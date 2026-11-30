@@ -13,15 +13,16 @@
  const link=(txt,url,cls)=>{const a=elem('a',cls,txt);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
  const state={period:'all',type:'apartments',size:5,measure:'logements',display:'nombre',statusDisplay:'part',tyMeasure:'logements',tyDisplay:'nombre',selected:null};
  let map=null,markers=null,currentMapWrap=null,rootRef=null,sourceState=null,geo=new Map(),geoRequested=new Set(),leafletPromise=null,drawToken=0;
- function entryNum(r){return state.type==='apartments'?r.col:state.type==='houses'?r.ind:r.nombre}
- function filterRows(rows){
+ function entryNum(r,kind=state.type){return kind==='apartments'?r.col:kind==='houses'?r.ind:r.nombre}
+ function filterRows(rows,options=state){
   let yrmin=2013,yrmax=2026;
-  if(state.period==='recent5')yrmin=2022;
-  if(state.period==='recent10')yrmin=2017;
-  if(state.period==='until2025')yrmax=2025;
-  return rows.map(r=>({record:r,qty:entryNum(r)})).filter(x=>x.record.annee>=yrmin&&x.record.annee<=yrmax&&
-   // Le seuil porte sur les logements DU TYPE sélectionné, pas le total du permis mixte.
-    typeof x.qty==='number'&&x.qty>0&&x.qty>=state.size);
+  if(options.period==='recent5')yrmin=2022;
+  if(options.period==='recent10')yrmin=2017;
+  if(options.period==='until2025')yrmax=2025;
+  return rows.map(r=>({record:r,qty:entryNum(r,options.type)}))
+   .filter(x=>x.record.annee>=yrmin&&x.record.annee<=yrmax&&
+    // Le seuil porte sur les logements DU TYPE choisi, même dans un permis mixte.
+    typeof x.qty==='number'&&x.qty>0&&x.qty>=options.size);
  }
  function yearRange(){return state.period==='recent5'?[2022,2026]:state.period==='recent10'?[2017,2026]:state.period==='until2025'?[2013,2025]:[2013,2026]}
  function cumulative(rows){return rows.reduce((sum,r)=>sum+r.qty,0)}
