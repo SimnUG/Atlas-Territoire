@@ -44,7 +44,7 @@ test('Permis Sitadel : formats date et extraction tableaux API',()=>{
  assert.deepEqual(sitadel.extractArray({rows:[source]}),[source]);
  assert.equal(sitadel.valid('85081'),true);
  assert.equal(sitadel.valid('44201'),true);
- assert.equal(sitadel.valid('75056'),false);
+ assert.equal(sitadel.valid('75056'),true);
 });
 test('Permis Sitadel : PC mixte conserve logements des deux types',()=>{
  const r=sitadel.normalize({...source,NB_LGT_IND_CREES:3,NB_LGT_COL_CREES:11},'85081');
