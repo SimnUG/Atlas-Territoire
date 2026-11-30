@@ -57,6 +57,34 @@ test('Volumes et statuts de la capture : 2016 = 28, autorisés 28, commencés 45
   [status,sum(rows.filter(x=>x.record.status===status))]));
  assert.deepEqual(counts,{Autorisé:28,Commencé:45,Terminé:18});
 });
+test('Poids des appartements de la capture : 91 logements sur 129, soit 70,5 %',()=>{
+ // Le contrôle Sitadel réel donne 7 opérations de maisons >=5, totalisant 38 maisons.
+ // Le détail de ces sept opérations est représenté par un jeu d'essai synthétique.
+ const houseCounts=[5,5,5,5,6,6,6];
+ const houses=houseCounts.map((ind,i)=>({id:'MAISON-FICTIVE-'+i,annee:2018,
+  col:0,ind,nombre:ind,status:'Autorisé'}));
+ const observed=ctx.AtlasPermisPage.apartmentShare([...inputs,...houses],options);
+ assert.equal(Number(observed.toFixed(1)),70.5);
+});
+test('Typologie des 9 PC retenus : 69 logements connus, 22 non renseignés',()=>{
+ const pieces={
+  '0850812500038':[0,2,4,0,0,0],
+  '08508124Y0012':[0,5,7,0,0,0],
+  '08508122Y0024':[0,0,0,0,0,0],
+  '08508120Y0010':[0,3,3,0,0,0],
+  '08508119Y0007':[0,3,2,0,0,0],
+  '08508117Y0042':[0,0,6,6,0,0],
+  '08508116Y0013':[0,3,10,0,1,0],
+  '08508115R0039':[0,0,0,0,0,0],
+  '08508114R0004':[0,1,5,8,0,0]
+ };
+ const sums=[0,0,0,0,0,0],selected=choose(inputs,options);
+ for(const {record} of selected){
+  for(let i=0;i<6;i++)sums[i]+=(pieces[record.id]||[])[i]||0;
+ }
+ assert.deepEqual(sums,[0,17,37,14,1,0]);
+ assert.equal(sum(selected)-sums.reduce((a,b)=>a+b,0),22);
+});
 test('Période restreinte et seuil 10 : calcul cohérent par type',()=>{
  assert.equal(sum(choose(inputs,{...options,period:'recent5'})),26);
  assert.equal(sum(choose(inputs,{...options,size:10})),66);
