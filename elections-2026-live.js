@@ -7,8 +7,10 @@
  */
 const SOURCES=[
  {tour:1,id:'4feeef01-24f7-4d5a-914f-8aa806f31ec2',
+  file:'https://static.data.gouv.fr/resources/elections-municipales-2026-resultats-du-premier-tour/20260320-164339/municipales-2026-resultats-communes-2026-03-20.csv',
   url:'https://www.data.gouv.fr/datasets/elections-municipales-2026-resultats-du-premier-tour'},
  {tour:2,id:'6ff67a28-01bf-459e-beca-dd7aa8132dc1',
+  file:'https://static.data.gouv.fr/resources/elections-municipales-2026-resultats-du-scond-tour/20260323-180124/municipales-2026-resultats-communes-2026-03-23-16h14.csv',
   url:'https://www.data.gouv.fr/datasets/elections-municipales-2026-resultats-du-second-tour'}
 ];
 const BASE='https://www.data.gouv.fr/api/1/datasets/r/';
@@ -77,7 +79,7 @@ function pick(row,...names){
 }
 function candidates(row){
  const list=[];
- for(let i=1;i<=30;i++){
+ for(let i=1;i<=60;i++){
   const voix=num(pick(row,'Voix '+i,'Nombre de voix '+i));
   if(voix===null)continue;
   const surname=String(pick(row,'Nom candidat '+i,'Nom du candidat '+i)||'').trim();
@@ -92,7 +94,7 @@ function candidates(row){
 }
 function parseRound(row,tour){
  const code=codeOf(row);
- if(!code||!/^(44|85)\d{3}$/.test(code))return null;
+ if(!code||!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))return null;
  const inscrits=num(pick(row,'Inscrits','Nombre inscrits','Nombre d inscrits'));
  const votants=num(pick(row,'Votants','Nombre votants','Nombre de votants'));
  const abstentions=num(pick(row,'Abstentions','Nombre abstentions'))??(inscrits!==null&&votants!==null?inscrits-votants:null);
@@ -141,7 +143,7 @@ function parseOfficial(text,tour){
   }
   if(parts.length<Math.min(8,head.length))return;
   const dept=String(parts[idxDept]??'').trim();
-  if(dept!=='44'&&dept!=='85')return;
+  if(!/^(?:[0-9]{2}|2A|2B|97[1-8])$/.test(dept))return;
   const code=String(parts[idxComm]??'').trim();
   if(!/^\d{1,5}$/.test(code))return;
   const row=Object.fromEntries(head.map((k,i)=>[k,parts[i]??'']));
@@ -175,7 +177,7 @@ async function index(source){
  catch(e){CACHE.delete(source.tour);throw e}
 }
 async function get(code){
- if(!/^(44|85)\d{3}$/.test(String(code||'')))return {statut:'hors_perimetre',scrutins:[]};
+ if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(String(code||'')))return {statut:'invalide',scrutins:[],raison:'Code INSEE invalide'};
  const batches=await Promise.allSettled(SOURCES.map(s=>index(s)));
  const scrutins=[],errors=[];
  for(let i=0;i<SOURCES.length;i++){
