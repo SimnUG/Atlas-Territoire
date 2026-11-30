@@ -310,6 +310,17 @@
     tiles.on('tileerror',()=>{if(map?.hasLayer(tiles)){map.removeLayer(tiles);osm.addTo(map)}});
     tiles.addTo(map);L.control.layers({'Plan IGN':tiles,'Plan OpenStreetMap':osm},null,{collapsed:true}).addTo(map);
     markers=L.featureGroup().addTo(map);
+    // Dessiner la limite communale vérifiée par l'API Géo, comme sur les captures.
+    fetch('/api/permis-contour?code_insee='+encodeURIComponent(code),{
+      signal:AbortSignal.timeout(16000)
+    }).then(r=>r.ok?r.json():null).then(d=>{
+      if(!pointBox.isConnected||!map||d?.statut!=='disponible'||!d.geometry)return;
+      const contour=L.geoJSON({type:'Feature',geometry:d.geometry,properties:{}},{
+        style:{color:'#25386b',weight:2,fillColor:'#536a8d',fillOpacity:0.035}
+      }).addTo(map);
+      const hasPoints=filtered.some(item=>geo.has(code+'/'+item.id));
+      if(!hasPoints&&contour.getBounds().isValid())map.fitBounds(contour.getBounds(),{padding:[15,15]});
+    }).catch(()=>{});
     const refresh=()=>{
      if(!map||!pointBox.isConnected)return;
      markers.clearLayers();
