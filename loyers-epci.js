@@ -58,15 +58,31 @@ async function build(code,historique){
  const members=await epciMembers(epci.code);
  if(!members.some(x=>x.code===code))throw Error('Le code INSEE n’appartient pas à l’EPCI retourné');
  const dates=historique?[2022,2023,2024,2025]:[2025];
- const rows=await pool(members,async member=>{
-  const a=await rental.rent({code:member.code,historique});
-  const byYear=Object.fromEntries(dates.map(y=>[y,extractYear(a,y)]));
-  return {...member,annees:byYear};
+ const tasks=dates.flatMap(year=>groups.map(type=>({year,type})));
+ const codes=members.map(member=>member.code);
+ const reports=await pool(tasks,async task=>{
+  try{return {...task,data:await rental.many(codes,task.year,task.type)}}
+  catch(e){return {...task,data:{},error:e.message}}
+ },4);
+ const missed=reports.filter(x=>x.error).map(x=>x.year+' '+x.type+' : '+x.error);
+ const rows=members.map(member=>{
+  const annees=Object.fromEntries(dates.map(year=>[year,Object.fromEntries(groups.map(type=>{
+   const report=reports.find(r=>r.year===year&&r.type===type);
+   const item=report?.data?.[member.code];
+   const ok=typeof item?.loyer==='number'&&item.loyer>0;
+   return [type,ok?{
+    valeur:item.loyer,observations:item.observations??null,
+    bas:item.borne_basse??null,haut:item.borne_haute??null,
+    niveau:item.niveau_prediction||null,r2:item.r2??null
+   }:null]
+  }))]));
+  return {...member,annees};
  });
- const successful=rows.filter(x=>x.annees);
+ const successful=rows.filter(member=>dates.some(y=>groups.some(type=>Number.isFinite(member.annees[y]?.[type]?.valeur))));
  if(!successful.length)
   return {statut:'indisponible',code_insee:code,epci:{code:epci.code,nom:epci.nom},communes:[],
-   raison:'Aucune valeur de la carte des loyers disponible pour les communes de cet EPCI'};
+   raison:missed.length?'Sources ANIL indisponibles : '+missed.slice(0,4).join('; '):
+    'Aucune valeur de la carte des loyers disponible pour les communes de cet EPCI'};
  const references={};
  for(const y of dates){
   references[y]={};
@@ -77,7 +93,7 @@ async function build(code,historique){
  }
  return {statut:'disponible',code_insee:code,epci:{code:epci.code,nom:epci.nom},
   annees:dates,communes:successful,communes_total:members.length,communes_avec_donnees:successful.length,
-  references, source:{nom:'Carte des loyers — ANIL/DGALN + découpage administratif API Géo',
+  references,erreurs_sources:missed,source:{nom:'Carte des loyers — ANIL/DGALN + découpage administratif API Géo',
     url:SOURCE,reference:'Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin'},
   methodologie:'Médiane non pondérée des indicateurs communaux disponibles. Les valeurs sur maille intercommunale ne sont pas des observations indépendantes et les changements de maillage limitent la comparaison des années.'};
 }
