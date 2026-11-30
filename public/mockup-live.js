@@ -1,7 +1,7 @@
 'use strict';
 const $ = id=>document.getElementById(id);
 const requested=new URLSearchParams(location.search).get('adresse')||'';
-const state={loc:null,analysis:null,housing:null,rent:null,rentHistoryLoaded:false,rentHistoryRequest:null,planning:null,risk:null,admin:null,extras:null,populationData:null,populationRequest:null,familiesData:null,familiesRequest:null,employmentData:null,employmentRequest:null,salariesData:null,salariesRequest:null,revenusData:null,revenusRequest:null,migrationsData:null,migrationsRequest:null,migrationsDetail:null,migrationsDetailRequest:null,migrationsMelodi:null,migrationsMelodiRequest:null,electionsData:null,electionsRequest:null,electionsPersona:null,electionsPersonaRequest:null,logementsReference:null,logementsReferenceRequest:null,logementsError:null,socialData:null,socialRequest:null,socialGeoRequest:null,socialGeoDone:false,sruData:null,sruRequest:null,zonageData:null,zonageRequest:null,permisData:null,permisRequest:null,rentEpci:null,rentEpciRequest:null,rentEpciHistory:null,rentEpciHistoryRequest:null,rentYield:null,rentYieldRequest:null,tab:['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','loyers'].includes(new URLSearchParams(location.search).get('onglet'))?new URLSearchParams(location.search).get('onglet'):'programmation'};
+const state={loc:null,analysis:null,housing:null,rent:null,rentHistoryLoaded:false,rentHistoryRequest:null,planning:null,risk:null,admin:null,extras:null,populationData:null,populationRequest:null,familiesData:null,familiesRequest:null,employmentData:null,employmentRequest:null,salariesData:null,salariesRequest:null,revenusData:null,revenusRequest:null,migrationsData:null,migrationsRequest:null,migrationsDetail:null,migrationsDetailRequest:null,migrationsMelodi:null,migrationsMelodiRequest:null,electionsData:null,electionsRequest:null,electionsPersona:null,electionsPersonaRequest:null,logementsReference:null,logementsReferenceRequest:null,logementsError:null,logementsAttemptEpci:null,socialData:null,socialRequest:null,socialGeoRequest:null,socialGeoDone:false,sruData:null,sruRequest:null,zonageData:null,zonageRequest:null,permisData:null,permisRequest:null,rentEpci:null,rentEpciRequest:null,rentEpciHistory:null,rentEpciHistoryRequest:null,rentYield:null,rentYieldRequest:null,tab:['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','loyers'].includes(new URLSearchParams(location.search).get('onglet'))?new URLSearchParams(location.search).get('onglet'):'programmation'};
 const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 const elem=(tag,cls,value)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(value!==undefined&&value!==null)a.textContent=String(value);return a};
 const append=(parent,...children)=>(parent.append(...children.filter(Boolean)),parent);
@@ -609,24 +609,48 @@ function ensureElections(){
  .finally(()=>{state.electionsRequest=null});
 }
 function ensureLogementsReference(){
- if(!state.loc?.code_insee||state.logementsReference||state.logementsReferenceRequest)return;
- // Le code INSEE communal est suffisant : toutes les communes actuelles 44/85
- // sont pré-indexées. L'API administrative EPCI n'est pas un prérequis.
+ if(state.logementsReference||state.logementsReferenceRequest)return;
+ if(!state.loc?.code_insee){
+  state.logementsError='Code INSEE communal absent de la recherche. Sélectionne une adresse ou une commune reconnue dans les suggestions.';
+  if(state.tab==='logements')redraw();
+  return;
+ }
  const code=state.loc.code_insee;
- const params=new URLSearchParams({code_insee:code});
+ const epci=state.admin?.epci?.code||state.admin?.commune?.code_epci||'';
+ // Premier essai par commune, puis nouvel essai lorsque le code EPCI est connu.
+ if(state.logementsError&&state.logementsAttemptEpci===epci)return;
+ state.logementsAttemptEpci=epci;
+ const params=new URLSearchParams({code_insee:code,nom_commune:state.loc.commune||''});
+ if(/^[0-9]{9}$/.test(epci)){
+  params.set('code_epci',epci);
+  if(state.admin?.epci?.nom)params.set('nom_epci',state.admin.epci.nom);
+ }
  state.logementsError=null;
- state.logementsReferenceRequest=get('/api/logements-insee-complet?'+params,30000)
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),65000);
+ state.logementsReferenceRequest=fetch('/api/logements-insee-complet?'+params,{signal:controller.signal})
+  .then(async r=>{
+   const data=await r.json().catch(()=>null);
+   if(!r.ok)return {statut:'indisponible',erreur:data?.erreur||'Service INSEE indisponible (HTTP '+r.status+')'};
+   return data;
+  })
+  .catch(e=>({statut:'indisponible',erreur:e?.name==='AbortError'?'Le chargement des logements a dépassé le délai autorisé.':String(e?.message||e)}))
   .then(data=>{
    if(data?.statut==='disponible'&&data?.commune?.code===code&&
-      data?.historique?.total?.commune?.length===9&&data?.tableaux?.length===5){
-     state.logementsReference=data;
-     state.logementsError=null;
+     data?.historique?.total?.commune?.length===9&&data?.tableaux?.length===5){
+    state.logementsReference=data;
+    state.logementsError=null;
    }else{
-     state.logementsError=data?.erreur||'Statistiques officielles INSEE indisponibles pour cette commune.';
+    state.logementsError=data?.erreur||data?.message||'Statistiques officielles INSEE non disponibles pour cette commune.';
    }
    if(state.tab==='logements')redraw();
   })
-  .finally(()=>{state.logementsReferenceRequest=null});
+  .finally(()=>{
+   clearTimeout(timeout);
+   state.logementsReferenceRequest=null;
+   const available=state.admin?.epci?.code||state.admin?.commune?.code_epci||'';
+   if(!state.logementsReference&&available&&available!==state.logementsAttemptEpci)ensureLogementsReference();
+  });
 }
 function ensureSocialGeo(){
  if(!state.loc?.code_insee||!state.socialData||state.socialGeoRequest||state.socialGeoDone)return;
