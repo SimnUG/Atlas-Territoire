@@ -27,6 +27,7 @@ const zonageABC2026 = require('./zonage-abc-2026');
 const permisSitadel = require('./permis-sitadel');
 const fullHousingInsee = require('./logements-insee-complet');
 const fullElections = require('./elections-officielles-44-85');
+const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -92,6 +93,13 @@ http.createServer(async(req,res)=>{
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{erreur:'Code INSEE invalide'});
     try{return send(res,200,await electionsPersona.portrait(code))}
     catch(e){return send(res,503,{statut:'indisponible',erreur:e.message})}
+  }
+  if(url.pathname==='/api/elections-bureaux'){
+    const code=(url.searchParams.get('code_insee')||'').trim();
+    if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{statut:'invalide',erreur:'Code INSEE invalide'});
+    try{return send(res,200,await electionsBureaux.get(code))}
+    catch(e){return send(res,e.status||503,{statut:'indisponible',code_insee:code,tours:[],
+      erreur:'Résultats officiels par bureau momentanément indisponibles : '+e.message})}
   }
   if(url.pathname==='/api/elections-officielles'){
     const code=(url.searchParams.get('code_insee')||'').trim();
