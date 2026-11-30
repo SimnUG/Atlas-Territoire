@@ -5,6 +5,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const zlib=require('node:zlib');
+const national=require('./elections-2026-live');
 const DATA=path.join(__dirname,'public','data');
 let cached;let attempted=false;
 const valid=/^(?:[0-9]{5}|2[AB][0-9]{3})$/i;
@@ -19,7 +20,7 @@ function index(){
  }catch(_){cached=null}
  return cached;
 }
-function get(code){
+async function get(code){
  if(!valid.test(code||''))throw Error('Code INSEE invalide');
  const target=path.join(DATA,'elections-'+code+'.json');
  let legacy=null;
@@ -35,13 +36,26 @@ function get(code){
  for(const x of scrutins){
   if(x.source)sourceArr.set(key(x),{annee:x.annee,tour:x.tour,url:x.source});
  }
- return scrutins.length?{
+ let fallback=null;
+ // Si la base locale ne comprend pas les municipales 2026, aller chercher
+ // les fichiers nationaux publiés par le ministère de l'Intérieur.
+ if(!scrutins.some(x=>x.annee===2026)){
+  try{fallback=await national.get(code)}
+  catch(e){fallback={statut:'indisponible',raison:'Récupération du ministère de l’Intérieur impossible : '+e.message,scrutins:[]}}
+ }
+ for(const x of fallback?.scrutins||[]){
+  if(!rounds.has(key(x)))rounds.set(key(x),x);
+ }
+ const combined=[...rounds.values()].sort((a,b)=>b.annee-a.annee||a.tour-b.tour);
+ for(const x of fallback?.sources||[])sourceArr.set(x.annee+'-'+x.tour,x);
+ return combined.length?{
   statut:'disponible',code_insee:code,commune:legacy?.commune||'',
-  scrutins,sources:[...sourceArr.values()],
-  avertissement:'Résultats officiels par commune. Les années sans fichiers exploitables restent absentes, et la définition des bureaux peut évoluer.'
+  scrutins:combined,sources:[...sourceArr.values()],
+  avertissement:'Résultats officiels communaux du ministère de l’Intérieur. Les millésimes non documentés restent absents. Le détail des bureaux n’est affiché que si une source contrôlée le fournit.'
  }:{
   statut:'indisponible',code_insee:code,scrutins:[],
-  raison:'Résultats officiels municipaux non répertoriés pour cette commune dans le fichier courant.'
+  raison:fallback?.raison||'Résultats municipaux non répertoriés pour cette commune dans les fichiers actuels.',
+  sources:fallback?.sources||[]
  };
 }
 module.exports={get,index};
