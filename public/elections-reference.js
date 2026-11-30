@@ -268,6 +268,24 @@ function render(root,state){
  const links=[['commune',"Résultats de l'élection municipale"],['vision',"Vision d'ensemble"],['details','Résultats détaillés'],['typologies','Résultats détaillés typologies de score']];
  let active=selectedTab;
  const area=el('div');
+ function loadBureaux(){
+  if(!state.loc?.code_insee||state.electionsBureauxData||state.electionsBureauxRequest)return;
+  const code=state.loc.code_insee;
+  state.electionsBureauxRequest=fetch('/api/elections-bureaux?code_insee='+encodeURIComponent(code),{
+   signal:AbortSignal.timeout(105000),headers:{Accept:'application/json'}
+  }).then(async r=>{
+   const d=await r.json().catch(()=>({statut:'indisponible',tours:[],erreur:'Réponse du serveur invalide'}));
+   return d;
+  }).catch(e=>({statut:'indisponible',tours:[],erreur:String(e?.message||e)}))
+  .then(d=>{
+   state.electionsBureauxData=d;
+   for(const entry of d?.tours||[]){
+    const round=rs.find(r=>r.annee===entry.annee&&r.tour===entry.tour);
+    if(round&&Array.isArray(entry.bureaux)&&entry.bureaux.length)round.bureaux=entry.bureaux;
+   }
+   if(root.isConnected)draw();
+  }).finally(()=>{state.electionsBureauxRequest=null});
+ }
  function draw(){
   area.replaceChildren();
   if(!rs.length){
@@ -281,7 +299,11 @@ function render(root,state){
   }
   if(active!=='commune'&&!rs.some(r=>Array.isArray(r.bureaux)&&r.bureaux.length)){
    const p=panel(area,'Résultats par bureau de vote',null);
-   p.append(el('p','el-muted','Les résultats communaux sont disponibles, mais les détails par bureau ne sont pas encore présents dans la base vérifiée pour cette commune. Aucun score par bureau n’est estimé.'));
+   const unavailable=state.electionsBureauxData?.statut==='indisponible';
+   p.append(el('p','el-muted',unavailable?
+     (state.electionsBureauxData?.erreur||'Aucune donnée vérifiée par bureau disponible pour cette commune.'):
+     'Chargement des bureaux de vote officiels du ministère de l’Intérieur (2026)…'));
+   if(!state.electionsBureauxData&&!state.electionsBureauxRequest)loadBureaux();
    return;
   }
   if(active==='commune')commune(area,state,rs);
@@ -292,7 +314,7 @@ function render(root,state){
  for(const [id,name] of links){
   if(id==='vision')nav.append(el('h4',null,'BUREAU DE VOTE'));
   const b=makeBtn(name,'el-local-button'+(id===active?' active':''));
-  b.onclick=()=>{active=id;selectedTab=id;nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));draw()};
+  b.onclick=()=>{active=id;selectedTab=id;nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));if(id!=='commune')loadBureaux();draw()};
   nav.append(b);
  }
  body.append(area);layout.append(nav,body);root.append(layout);
