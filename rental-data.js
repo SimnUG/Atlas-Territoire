@@ -41,11 +41,20 @@ async function get(url,timeout=13000){
 }
 function norm(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function category(resource){
- const label=norm([resource.title,resource.description,resource.url].join(' '));
- if(label.includes('maison')||label.includes('predmai')||label.includes('predm'))return 'maisons';
- if(/t1t2|12pieces|12piece|12p|1ou2/.test(label)||label.includes('appartementde1ou2'))return 'petits';
- if(/t3|3piecesouplus|3piecesetplus|3ouplus|3etplus|3p/.test(label))return 'grands';
- if(/appartement|predapp/.test(label))return 'appartements';
+ // Les descriptions data.gouv peuvent lister PLUSIEURS types de logements.
+ // Ne pas les utiliser pour classer les ressources : cela avait attribué
+ // « appartements de 3 pièces » à « T1/T2 » en 2022 et fait disparaître
+ // « ensemble des appartements » en 2023.
+ const path=norm(String(resource?.url||'').split('/').pop()?.split('?')[0]||'');
+ if(path.startsWith('predmai'))return 'maisons';
+ if(path.startsWith('predapp12'))return 'petits';
+ if(path.startsWith('predapp3'))return 'grands';
+ if(path.startsWith('predapp'))return 'appartements';
+ const label=norm(resource?.title||'');
+ if(/maison/.test(label))return 'maisons';
+ if(/3pieces|t3|3ouplus|3etplus/.test(label))return 'grands';
+ if(/1ou2|12pieces|t1t2/.test(label))return 'petits';
+ if(/appartement/.test(label))return 'appartements';
  return null;
 }
 async function manifest(y){
