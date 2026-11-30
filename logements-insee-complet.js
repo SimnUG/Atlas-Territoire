@@ -19,6 +19,7 @@ const DATA_CACHE=new Map();
 const fs=require('node:fs');
 const path=require('node:path');
 const zlib=require('node:zlib');
+const administrative=require('./administrative-profile');
 let REGIONAL_INDEX;
 let regionalLoadAttempted=false;
 function getIndexed(commune,epci){
@@ -229,22 +230,46 @@ async function loadRemote({commune,epci,nomCommune,nomEpci}){
  if(!obj.historique.total.commune.some(x=>x.valeur!==null))throw Error('Historique INSEE communal absent');
  return obj;
 }
+async function resolveCommuneAndEpci(args){
+ const commune=String(args?.commune||'').trim().toUpperCase();
+ let epci=String(args?.epci||'').trim().toUpperCase();
+ if(!VALID_COMMUNE.test(commune)||(epci&&!VALID_EPCI.test(epci)))
+   throw Object.assign(new Error('Codes INSEE commune / EPCI invalides'),{status:400});
+ let nomCommune=String(args?.nomCommune||'').trim();
+ let nomEpci=String(args?.nomEpci||'').trim();
+ // Le code communal suffit : l'API Géo renseigne l'intercommunalité lorsque
+ // la commune n'est pas couverte par la base pré-indexée des départements 44/85.
+ if(!epci||!nomCommune||!nomEpci){
+  try{
+   const profile=await administrative.profile(commune);
+   if(!epci){
+     const detected=String(profile?.epci?.code||profile?.commune?.code_epci||'');
+     if(/^[0-9]{9}$/.test(detected))epci=detected;
+   }
+   if(!nomCommune)nomCommune=profile?.commune?.nom||commune;
+   if(!nomEpci)nomEpci=profile?.epci?.nom||epci;
+  }catch(_){}
+ }
+ if(!epci||!VALID_EPCI.test(epci))
+  throw Object.assign(new Error('Commune non trouvée dans la base préchargée et EPCI non identifié par le référentiel administratif national'),{status:503});
+ return {commune,epci,nomCommune:nomCommune||commune,nomEpci:nomEpci||epci};
+}
 async function logement(args){
- const code=String(args?.commune||''),epci=String(args?.epci||'');
- if(!VALID_COMMUNE.test(code)||(epci&&!VALID_EPCI.test(epci)))throw Object.assign(new Error('Codes INSEE commune / EPCI invalides'),{status:400});
- // Dans les départements 44 et 85, l'index officiel est identifié PAR COMMUNE.
- // Ne jamais écarter les données si le profil administratif renvoie un autre EPCI
- // (retard de synchronisation, fusion communale ou indisponibilité du service).
+ const code=String(args?.commune||'').trim().toUpperCase();
+ const epci=String(args?.epci||'').trim().toUpperCase();
+ if(!VALID_COMMUNE.test(code)||(epci&&!VALID_EPCI.test(epci)))
+  throw Object.assign(new Error('Codes INSEE commune / EPCI invalides'),{status:400});
+ // La base INSEE locale reste prioritaire pour éviter tout appel externe.
  const indexed=getIndexed(code);
  if(indexed)return indexed;
- if(!epci)throw Object.assign(new Error('Commune non disponible dans la base locale INSEE. Code EPCI requis pour le repli en ligne.'),{status:404});
- const id=code+'/'+epci;
+ const resolved=await resolveCommuneAndEpci({...args,commune:code,epci});
+ const id=resolved.commune+'/'+resolved.epci;
  const cached=DATA_CACHE.get(id);
  if(cached&&cached.expire>Date.now())return cached.promise;
- const promise=loadRemote(args);
+ const promise=loadRemote(resolved);
  DATA_CACHE.set(id,{promise,expire:Date.now()+12*3600_000});
  if(DATA_CACHE.size>80)DATA_CACHE.delete(DATA_CACHE.keys().next().value);
  try{return await promise}
  catch(e){DATA_CACHE.delete(id);throw e}
 }
-module.exports={logement,melodi,one,metrics,ext,createArea,assemble,TABLE_SCHEMA,HISTORY_YEARS,observations,getIndexed};
+module.exports={logement,resolveCommuneAndEpci,melodi,one,metrics,ext,createArea,assemble,TABLE_SCHEMA,HISTORY_YEARS,observations,getIndexed};
