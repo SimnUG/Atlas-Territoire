@@ -26,7 +26,7 @@ async function search(q,limit=5){
  if(!resp.ok)throw Error('API Géo : HTTP '+resp.status);
  const payload=await resp.json();
  const list=(Array.isArray(payload)?payload:[payload]).filter(Boolean);
- const result=list.map(toLocation).filter(Boolean);
+ const result=list.map(toLocation).filter(Boolean).filter(x=>!direct||x.code_insee===q.toUpperCase());
  if(!direct)result.sort((a,b)=>Number(plain(b.commune)===plain(q))-Number(plain(a.commune)===plain(q))
   ||a.commune.localeCompare(b.commune,'fr'));
  return result.slice(0,Math.max(1,Math.min(8,Number(limit)||5)));
