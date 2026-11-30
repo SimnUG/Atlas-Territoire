@@ -20,7 +20,8 @@
   if(state.period==='recent10')yrmin=2017;
   if(state.period==='until2025')yrmax=2025;
   return rows.map(r=>({record:r,qty:entryNum(r)})).filter(x=>x.record.annee>=yrmin&&x.record.annee<=yrmax&&
-   typeof x.qty==='number'&&x.qty>0&&x.record.nombre>=state.size);
+   // Le seuil porte sur les logements DU TYPE sélectionné, pas le total du permis mixte.
+    typeof x.qty==='number'&&x.qty>0&&x.qty>=state.size);
  }
  function yearRange(){return state.period==='recent5'?[2022,2026]:state.period==='recent10'?[2017,2026]:state.period==='until2025'?[2013,2025]:[2013,2026]}
  function cumulative(rows){return rows.reduce((sum,r)=>sum+r.qty,0)}
