@@ -156,17 +156,25 @@ function parseOfficial(text,tour){
  return map;
 }
 async function download(source){
- const r=await fetch(BASE+source.id,{signal:AbortSignal.timeout(60000),
-  headers:{Accept:'text/csv,application/octet-stream;q=0.9,*/*;q=0.5'}});
- if(!r.ok)throw Error('Fichier officiel '+source.tour+' indisponible : HTTP '+r.status);
- const buffer=await r.arrayBuffer();
- if(buffer.byteLength<10000||buffer.byteLength>70000000)throw Error('Taille inattendue du fichier électoral');
- let text;
- try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer)}
- catch(_){text=new TextDecoder('windows-1252').decode(buffer)}
- const result=parseOfficial(text,source.tour);
- if(source.tour===1&&result.size<100)throw Error('Inventaire national du premier tour incomplet');
- return result;
+ const addresses=[source.file,BASE+source.id];
+ const errors=[];
+ for(const address of addresses){
+  try{
+   const r=await fetch(address,{signal:AbortSignal.timeout(60000),
+    headers:{Accept:'text/csv,application/octet-stream;q=0.9,*/*;q=0.5'}});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const buffer=await r.arrayBuffer();
+   if(buffer.byteLength<10000||buffer.byteLength>70000000)throw Error('Taille inattendue ('+buffer.byteLength+')');
+   let body;
+   try{body=new TextDecoder('utf-8',{fatal:true}).decode(buffer)}
+   catch(_){body=new TextDecoder('windows-1252').decode(buffer)}
+   const parsed=parseOfficial(body,source.tour);
+   if(source.tour===1&&parsed.size<10000)
+    throw Error('Inventaire national incomplet : '+parsed.size+' communes trouvées');
+   return parsed;
+  }catch(e){errors.push(new URL(address).hostname+' : '+e.message)}
+ }
+ throw Error('Fichier officiel du tour '+source.tour+' indisponible : '+errors.join('; '));
 }
 async function index(source){
  const old=CACHE.get(source.tour);
