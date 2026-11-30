@@ -327,4 +327,30 @@ http.createServer(async(req,res)=>{
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
   const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
   res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
-}).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
+}).listen(PORT,'0.0.0.0',()=>{
+ console.log('ATLAS Territoires — port '+PORT);
+ // Diagnostic temporaire à la publication, lecture uniquement, sans données personnelles.
+ if(process.env.RENDER_SERVICE_ID){
+  setTimeout(async()=>{
+   try{
+    const id=permisSitadel.RID;
+    const url='https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/'+id;
+    const res=await fetch(url,{signal:AbortSignal.timeout(21000)});
+    const body=await res.json().catch(()=>({}));
+    const m=body?.millesimes?.at?.(-1)||body?.millesime||body?.data||body;
+    const cols=(m?.columns||body?.columns||[]).map(c=>c.name||c.id).filter(Boolean);
+    console.log('[ATLAS-DIDO-TEST] metadata',JSON.stringify({status:res.status,
+       id,columns:cols.slice(0,100),keys:Object.keys(body||{}).slice(0,25),millesime:m?.millesime,rows:m?.rows}));
+   }catch(e){console.log('[ATLAS-DIDO-TEST] metadata_error',String(e.message).slice(0,400))}
+   try{
+    const permits=await permisSitadel.permits('85081');
+    const year=permits.dossiers.filter(d=>d.annee>=2013&&d.annee<=2026);
+    const chosen=year.filter(d=>(d.col||0)>0&&d.nombre>=5);
+    console.log('[ATLAS-DIDO-TEST] commune',JSON.stringify({status:permits.statut,
+      rows:permits.lignes_source,number:permits.dossiers.length,
+      mode:permits.mode_acces,selected:{operations:chosen.length,logements:chosen.reduce((a,x)=>a+(x.col||0),0)},
+      dossiers:chosen.map(x=>({id:x.id,annee:x.annee,etat:x.status,total:x.nombre,col:x.col,ind:x.ind,date:x.date_autorisation})).slice(0,80)}));
+   }catch(e){console.log('[ATLAS-DIDO-TEST] permits_error',String(e.message).slice(0,700))}
+  },2500);
+ }
+});
