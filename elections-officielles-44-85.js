@@ -39,12 +39,15 @@ async function get(code){
  let fallback=null;
  // Si la base locale ne comprend pas les municipales 2026, aller chercher
  // les fichiers nationaux publiés par le ministère de l'Intérieur.
- if(!scrutins.some(x=>x.annee===2026)){
-  try{fallback=await national.get(code)}
-  catch(e){fallback={statut:'indisponible',raison:'Récupération du ministère de l’Intérieur impossible : '+e.message,scrutins:[]}}
- }
+ // Le fichier local peut ne contenir que le premier tour, même pour Nantes.
+ // Rechercher les deux tours au ministère, puis garder la version la plus
+ // détaillée si un bureau de vote est déjà présent dans le cache local.
+ try{fallback=await national.get(code)}
+ catch(e){fallback={statut:'indisponible',raison:'Récupération du ministère de l’Intérieur impossible : '+e.message,scrutins:[]}}
  for(const x of fallback?.scrutins||[]){
-  if(!rounds.has(key(x)))rounds.set(key(x),x);
+  const previous=rounds.get(key(x));
+  if(!previous||!(Array.isArray(previous.bureaux)&&previous.bureaux.length))
+   rounds.set(key(x),x);
  }
  const combined=[...rounds.values()].sort((a,b)=>b.annee-a.annee||a.tour-b.tour);
  for(const x of fallback?.sources||[])sourceArr.set(x.annee+'-'+x.tour,x);
