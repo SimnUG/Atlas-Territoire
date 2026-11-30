@@ -164,7 +164,7 @@ function personaContent(root,state){
 }
 
 function bureauOverview(root,state,rs){
- const latest=r2026(rs)||rs[0];
+ const latest=rs.find(r=>r.annee===2026&&Array.isArray(r.bureaux)&&r.bureaux.length)||r2026(rs)||rs[0];
  const offices=latest?.bureaux||[];
  const filter=panel(root,'Résultats par candidat et par bureau de vote','Le score de chaque liste, bureau par bureau, en % des exprimés · Municipales '+latest?.annee);
  const options=el('div','el-filter-line');
@@ -202,7 +202,7 @@ function bureauOverview(root,state,rs){
  bureau.append(body);
 }
 function bureauDetailed(root,rs){
- const latest=r2026(rs)||rs[0];const offices=[...(latest?.bureaux||[])].sort((a,b)=>a.code.localeCompare(b.code));
+ const latest=rs.find(r=>r.annee===2026&&Array.isArray(r.bureaux)&&r.bureaux.length)||r2026(rs)||rs[0];const offices=[...(latest?.bureaux||[])].sort((a,b)=>a.code.localeCompare(b.code));
  const info=panel(root,'Résultats du dernier candidat élu dans les bureaux de vote','Résultats réellement publiés par le ministère de l’Intérieur');
  const checks=el('div','el-filter-line');
  for(const kind of ['Large victoire','Victoire disputée','Courte défaite','Large défaite'])checks.append(el('span','el-legend-item','● '+kind));
@@ -241,7 +241,7 @@ function bureauDetailed(root,rs){
  draw();
 }
 function typologies(root,state,rs){
- const latest=r2026(rs)||rs[0],offices=latest?.bureaux||[];
+ const latest=rs.find(r=>r.annee===2026&&Array.isArray(r.bureaux)&&r.bureaux.length)||r2026(rs)||rs[0],offices=latest?.bureaux||[];
  const p=panel(root,'Résultats du dernier candidat élu agrégés par typologie de victoire','Typologie calculée uniquement à partir des suffrages exprimés par bureau');
  const legend=el('div','el-filter-line');['Large victoire','Victoire disputée','Courte défaite','Large défaite','Sans opposition'].forEach(x=>legend.append(el('span','el-legend-item',x)));p.append(legend);
  const candidates=latest?.candidats||[];
@@ -297,7 +297,7 @@ function render(root,state){
    if(data?.statut==='indisponible')p.append(makeBtn('Réessayer le chargement','el-choice',()=>window.location.reload()));
    return;
   }
-  if(active!=='commune'&&!rs.some(r=>Array.isArray(r.bureaux)&&r.bureaux.length)){
+  if(active!=='commune'&&!rs.some(r=>r.annee===2026&&Array.isArray(r.bureaux)&&r.bureaux.length)){
    const p=panel(area,'Résultats par bureau de vote',null);
    const unavailable=state.electionsBureauxData?.statut==='indisponible';
    p.append(el('p','el-muted',unavailable?
@@ -314,7 +314,7 @@ function render(root,state){
  for(const [id,name] of links){
   if(id==='vision')nav.append(el('h4',null,'BUREAU DE VOTE'));
   const b=makeBtn(name,'el-local-button'+(id===active?' active':''));
-  b.onclick=()=>{active=id;selectedTab=id;nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));if(id!=='commune')loadBureaux();draw()};
+  b.onclick=()=>{active=id;selectedTab=id;nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));if(id!=='commune'&&!rs.some(r=>r.annee===2026&&Array.isArray(r.bureaux)&&r.bureaux.length))loadBureaux();draw()};
   nav.append(b);
  }
  body.append(area);layout.append(nav,body);root.append(layout);
