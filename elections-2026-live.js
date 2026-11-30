@@ -1,0 +1,162 @@
+'use strict';
+/*
+ * Résultats officiels des municipales 2026 — ministère de l'Intérieur.
+ * Les fichiers nationaux communaux sont indexés en mémoire par code INSEE pour
+ * éviter d'utiliser les chiffres d'une commune homonyme ou d'un autre département.
+ * Sources vérifiées (data.gouv.fr) : 1er tour et 2nd tour, mars 2026.
+ */
+const SOURCES=[
+ {tour:1,id:'4feeef01-24f7-4d5a-914f-8aa806f31ec2',
+  url:'https://www.data.gouv.fr/datasets/elections-municipales-2026-resultats-du-premier-tour'},
+ {tour:2,id:'6ff67a28-01bf-459e-beca-dd7aa8132dc1',
+  url:'https://www.data.gouv.fr/datasets/elections-municipales-2026-resultats-du-second-tour'}
+];
+const BASE='https://www.data.gouv.fr/api/1/datasets/r/';
+const CACHE=new Map(),TTL=24*3600000;
+function normalize(s){
+ return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+   .replace(/[^a-z0-9]+/g,' ').trim();
+}
+function num(v){
+ if(typeof v==='number')return Number.isFinite(v)?v:null;
+ const clean=String(v??'').replace(/[\u202f\u00a0\s%]/g,'').replace(',','.');
+ return /^-?\d+(?:\.\d+)?$/.test(clean)?Number(clean):null;
+}
+function csvRows(data,sep=';'){
+ const rows=[];let row=[],cell='',quoted=false;
+ data=String(data||'').replace(/^\uFEFF/,'');
+ for(let i=0;i<data.length;i++){
+  const char=data[i];
+  if(char==='"'){
+   if(quoted&&data[i+1]==='"'){cell+='"';i++}else quoted=!quoted;
+  }else if(!quoted&&char===sep){row.push(cell.trim());cell=''}
+  else if(!quoted&&(char==='\n'||char==='\r')){
+   if(char==='\r'&&data[i+1]==='\n')i++;
+   row.push(cell.trim());
+   if(row.some(Boolean))rows.push(row);
+   row=[];cell='';
+  }else cell+=char;
+ }
+ row.push(cell.trim());if(row.some(Boolean))rows.push(row);
+ return rows;
+}
+function titleLookup(head){
+ const names=head.map(normalize);
+ function col(...choices){
+  for(const key of choices){
+   const n=normalize(key),i=names.indexOf(n);
+   if(i>=0)return i;
+  }
+  return -1;
+ }
+ return {names,col};
+}
+function codeOf(record){
+ const keys=titleLookup(Object.keys(record)),values=Object.values(record);
+ const get=(...p)=>{const index=keys.col(...p);return index>=0?values[index]:null};
+ const direct=String(get('Code INSEE','Code INSEE de la commune','Codgeo','Code geo')??'').trim();
+ if(/^\d{5}$/.test(direct))return direct;
+ const dept=String(get('Code département','Code departement','Département','Code du département')??'').trim();
+ const commune=String(get('Code commune','Code de la commune','Code secteur')??'').trim();
+ if(!/^(?:44|85)$/.test(dept)||!/^\d{1,5}$/.test(commune))return null;
+ if(commune.length===5&&commune.startsWith(dept))return commune;
+ if(commune.length>3)return null;
+ return dept+commune.padStart(3,'0');
+}
+function pick(row,...names){
+ const entries=Object.entries(row);
+ for(const name of names){
+  const needle=normalize(name);
+  const match=entries.find(([k])=>normalize(k)===needle);
+  if(match&&match[1]!==null&&String(match[1]).trim()!=='')return match[1];
+ }
+ return null;
+}
+function candidates(row){
+ const list=[];
+ for(let i=1;i<=30;i++){
+  const voix=num(pick(row,'Voix '+i,'Nombre de voix '+i));
+  if(voix===null)continue;
+  const surname=String(pick(row,'Nom candidat '+i,'Nom du candidat '+i)||'').trim();
+  const firstname=String(pick(row,'Prénom candidat '+i,'Prenom candidat '+i)||'').trim();
+  const label=String(pick(row,'Libellé abrégé de liste '+i,'Libellé de liste '+i,'Liste '+i)||'').trim();
+  const nom=[firstname,surname].filter(Boolean).join(' ').trim()||label;
+  if(!nom)continue;
+  const nuance=String(pick(row,'Nuance liste '+i,'Nuance '+i)||'').trim();
+  list.push({nom,nuance,voix});
+ }
+ return list;
+}
+function parseRound(row,tour){
+ const code=codeOf(row);
+ if(!code||!/^(44|85)\d{3}$/.test(code))return null;
+ const inscrits=num(pick(row,'Inscrits','Nombre inscrits','Nombre d inscrits'));
+ const votants=num(pick(row,'Votants','Nombre votants','Nombre de votants'));
+ const abstentions=num(pick(row,'Abstentions','Nombre abstentions'))??(inscrits!==null&&votants!==null?inscrits-votants:null);
+ const exprimes=num(pick(row,'Exprimés','Exprimes','Nombre de suffrages exprimés'));
+ const blancs=num(pick(row,'Blancs','Bulletins blancs'));
+ const nuls=num(pick(row,'Nuls','Bulletins nuls'));
+ const choices=candidates(row);
+ if(inscrits===null||exprimes===null||!choices.length)return null;
+ if(choices.some(c=>c.voix<0)||choices.reduce((s,c)=>s+c.voix,0)>exprimes+2)return null;
+ return {code,annee:2026,tour,inscrits,votants,abstentions,exprimes,blancs,nuls,
+  blancs_nuls:blancs!==null&&nuls!==null?blancs+nuls:null,
+  candidats:choices,bureaux:[],commune:String(pick(row,'Libellé commune','Nom commune','Commune')||'').trim()};
+}
+function parseOfficial(text,tour){
+ const sep=(text.slice(0,12000).match(/;/g)||[]).length >= (text.slice(0,12000).match(/\t/g)||[]).length?';':'\t';
+ const rows=csvRows(text,sep);
+ const h=rows.findIndex((r,i)=>i<12&&r.some(c=>normalize(c)==='code commune')&&r.some(c=>normalize(c)==='code departement'));
+ if(h<0)throw Error('En-têtes officiels de code commune/département absents');
+ const head=rows[h],map=new Map();
+ for(const parts of rows.slice(h+1)){
+  if(parts.length<Math.min(8,head.length))continue;
+  const row=Object.fromEntries(head.map((k,i)=>[k,parts[i]??'']));
+  const item=parseRound(row,tour);
+  if(!item)continue;
+  if(map.has(item.code))throw Error('Doublon communal '+item.code+' dans les résultats du tour '+tour);
+  map.set(item.code,item);
+ }
+ if(map.size<100&&tour===1)throw Error('Inventaire national du premier tour incomplet');
+ return map;
+}
+async function download(source){
+ const r=await fetch(BASE+source.id,{signal:AbortSignal.timeout(60000),
+  headers:{Accept:'text/csv,application/octet-stream;q=0.9,*/*;q=0.5'}});
+ if(!r.ok)throw Error('Fichier officiel '+source.tour+' indisponible : HTTP '+r.status);
+ const buffer=await r.arrayBuffer();
+ if(buffer.byteLength<10000||buffer.byteLength>70000000)throw Error('Taille inattendue du fichier électoral');
+ let text;
+ try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer)}
+ catch(_){text=new TextDecoder('windows-1252').decode(buffer)}
+ return parseOfficial(text,source.tour);
+}
+async function index(source){
+ const old=CACHE.get(source.tour);
+ if(old&&old.expire>Date.now())return old.promise;
+ const promise=download(source);
+ CACHE.set(source.tour,{promise,expire:Date.now()+TTL});
+ try{return await promise}
+ catch(e){CACHE.delete(source.tour);throw e}
+}
+async function get(code){
+ if(!/^(44|85)\d{3}$/.test(String(code||'')))return {statut:'hors_perimetre',scrutins:[]};
+ const batches=await Promise.allSettled(SOURCES.map(s=>index(s)));
+ const scrutins=[],errors=[];
+ for(let i=0;i<SOURCES.length;i++){
+  const response=batches[i],source=SOURCES[i];
+  if(response.status==='rejected'){errors.push('Tour '+source.tour+' : '+response.reason.message);continue}
+  const record=response.value.get(code);
+  if(record){record.source=source.url;scrutins.push(record)}
+ }
+ if(!scrutins.length){
+  return {statut:'indisponible',code_insee:code,scrutins:[],
+   raison:errors.length?'Téléchargement des résultats officiels indisponible : '+errors.join('; '):
+    'Aucun résultat municipal identifié pour cette commune dans les fichiers officiels 2026.',
+   sources:SOURCES.map(x=>({annee:2026,tour:x.tour,url:x.url}))};
+ }
+ return {statut:'disponible',code_insee:code,scrutins,
+  sources:SOURCES.filter(s=>scrutins.some(x=>x.tour===s.tour)).map(s=>({annee:2026,tour:s.tour,url:s.url})),
+  avertissement:'Résultats officiels communaux des municipales 2026. Le détail par bureau de vote est affiché uniquement lorsqu’il existe dans l’index validé.'};
+}
+module.exports={get,parseOfficial,parseRound,codeOf,candidates,csvRows,SOURCES};
