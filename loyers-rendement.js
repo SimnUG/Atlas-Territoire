@@ -5,7 +5,7 @@
  */
 const rentals=require('./rental-data');
 const SOURCE={nom:'DVF+ open data — DGFiP / Cerema',
- url:'https://www.data.gouv.fr/datasets/dvfplus-open-data',
+ url:'https://www.data.gouv.fr/datasets/dvf-open-data',
  methode:'Prix de vente médian des mutations à destination exclusivement maison (111) ou appartement (121), prix foncier divisé par surface bâtie; min. 5 ventes par année et catégorie'};
 const HOSTS=['https://apidf-preprod.cerema.fr','https://apidf.k8-dev.cerema.fr'];
 const memo=new Map();
