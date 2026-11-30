@@ -684,12 +684,26 @@ function ensureZonageABC(){
   })
   .finally(()=>{state.zonageRequest=null});
 }
-function ensurePermisSitadel(){
-  if(!state.loc?.code_insee||state.permisData||state.permisRequest)return;
-  state.permisRequest=get('/api/permis-sitadel?code_insee='+encodeURIComponent(state.loc.code_insee),110000)
-   .then(data=>{state.permisData=data||{statut:'indisponible'};if(state.tab==='permis')redraw()})
-   .finally(()=>{state.permisRequest=null});
-}
+function ensurePermisSitadel(force=false){
+  if(!state.loc?.code_insee||state.permisRequest||(!force&&state.permisData))return;
+  if(force)state.permisData=null;
+  const code=state.loc.code_insee;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),115000);
+  state.permisRequest=fetch('/api/permis-sitadel?code_insee='+encodeURIComponent(code),{
+    signal:controller.signal,headers:{Accept:'application/json'}
+   }).then(async resp=>{
+    const data=await resp.json().catch(()=>({statut:'indisponible',erreur:'Réponse JSON Sitadel invalide'}));
+    if(!resp.ok||data?.statut==='indisponible')
+      return {statut:'indisponible',code_insee:code,
+        erreur:data?.erreur||'Service Sitadel inaccessible (HTTP '+resp.status+')'};
+    return data;
+   }).catch(e=>({statut:'indisponible',code_insee:code,
+     erreur:e?.name==='AbortError'?'La consultation Sitadel a dépassé le délai de 115 secondes.':String(e?.message||e)}))
+   .then(data=>{if(state.loc?.code_insee===code)state.permisData=data; if(state.tab==='permis')redraw()})
+   .finally(()=>{clearTimeout(timeout);state.permisRequest=null});
+ }
+ window.atlasReloadPermis=()=>ensurePermisSitadel(true);
 function ensureLoyersReference(){
   if(!state.loc?.code_insee)return;
   const code=encodeURIComponent(state.loc.code_insee);
