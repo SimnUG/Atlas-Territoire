@@ -114,6 +114,19 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await permisSitadel.permits(code))}
     catch(e){return send(res,503,{statut:'indisponible',erreur:e.message})}
   }
+  if(url.pathname==='/api/permis-contour'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    if(!permisSitadel.valid(code))return send(res,400,{statut:'invalide',erreur:'Code INSEE invalide'});
+    try{
+      const api='https://geo.api.gouv.fr/communes/'+encodeURIComponent(code)+'?geometry=contour&format=geojson';
+      const remote=await fetch(api,{headers:{Accept:'application/geo+json, application/json'},signal:AbortSignal.timeout(14000)});
+      if(!remote.ok)throw Error('API Géo : HTTP '+remote.status);
+      const data=await remote.json();
+      const geometry=data?.type==='Feature'?data.geometry:data?.type==='FeatureCollection'?data.features?.[0]?.geometry:data?.geometry;
+      if(!geometry||!['Polygon','MultiPolygon'].includes(geometry.type))throw Error('Contour communal absent');
+      return send(res,200,{statut:'disponible',code_insee:code,geometry,source:'API Géo — IGN'});
+    }catch(e){return send(res,200,{statut:'indisponible',code_insee:code,geometry:null,erreur:e.message})}
+  }
   if(url.pathname==='/api/permis-sitadel-geocode'){
     const code=(url.searchParams.get('code_insee')||'').trim();
     if(!permisSitadel.valid(code))return send(res,400,{statut:'invalide',erreur:'Code INSEE invalide'});
