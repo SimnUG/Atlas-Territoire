@@ -7,7 +7,7 @@
   {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#db0079'}
  ];
  const sourceURL='https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025';
- const dvfURL='https://www.data.gouv.fr/datasets/dvfplus-open-data';
+ const dvfURL='https://www.data.gouv.fr/datasets/dvf-open-data';
  const dataTypes={};
  kinds.forEach(x=>dataTypes[x.id]=x);
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined&&value!==null)n.textContent=String(value);return n};
@@ -133,6 +133,8 @@
     ?'Source DVF+ Cerema inaccessible actuellement : aucun rendement calculé.'
     :'Aucune année ne réunit un loyer et un prix de vente au m² vérifiés (au moins 5 ventes du segment).';
    p.append(el('p','rp-missing',!current?.rentYield?'Vérification des prix DVF+ en cours…':reason));
+   if(current?.rentYield?.raison)p.append(el('p','rp-small','Diagnostic : '+current.rentYield.raison));
+   if(['petits','grands'].includes(kind.id))p.append(el('p','rp-small','DVF+ ne ventile pas les transactions d’appartements en T1/T2 et T3+. Aucun rendement propre à ces segments ne peut être calculé à partir de cette seule source.'));
    return p;
   }
   const last=[...data].reverse().find(x=>any(x?.rendement));
@@ -168,7 +170,8 @@
   root.append(main);
  }
  function epciSection(root){
-  const epci=current?.rentEpci||current?.rentEpciHistory,details=epci?.epci;
+  const epci=current?.rentEpci?.statut==='disponible'?current.rentEpci:(current?.rentEpciHistory?.statut==='disponible'?current.rentEpciHistory:(current?.rentEpci||current?.rentEpciHistory));
+  const details=epci?.epci;
   const title=details?.nom?'Position dans '+details.nom:'Position dans l’intercommunalité';
   const p=box(title,'Classement des communes par loyer d’annonce 2025, du plus élevé au plus faible.');
   const tabs=el('div','rp-tabs');
