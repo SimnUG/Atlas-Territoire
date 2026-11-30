@@ -327,4 +327,24 @@ http.createServer(async(req,res)=>{
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
   const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
   res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
-}).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
+}).listen(PORT,'0.0.0.0',()=>{
+ console.log('ATLAS Territoires — port '+PORT);
+ // Diagnostic temporaire des seules sources publiques, sans identifiant utilisateur.
+ if(process.env.RENDER_SERVICE_ID)setTimeout(async()=>{
+  const code='85081';
+  try{
+   for(const y of [2022,2023,2024,2025]){
+    try{
+     const files=await rental.manifest(y);
+     console.log('[ATLAS-RENT-CHECK] manifest',JSON.stringify({year:y,types:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,{id:v.id,title:v.title,url:v.url}]))}));
+    }catch(e){console.log('[ATLAS-RENT-CHECK] manifest_error',JSON.stringify({year:y,error:e.message}))}
+   }
+   const result=await rental.rent({code,historique:true});
+   console.log('[ATLAS-RENT-CHECK] commune',JSON.stringify({code,types:result.types.map(t=>({id:t.id,serie:t.serie.map(x=>({year:x.annee,loyer:x.loyer,erreur:x.erreur||null,col:x.indicateur_colonne||null}))}))}));
+  }catch(e){console.log('[ATLAS-RENT-CHECK] commune_error',String(e.message))}
+  try{
+   const compare=await rentalYield.getMutationsForHost(code,rentalYield.HOSTS[0]);
+   console.log('[ATLAS-RENT-CHECK] dvf',JSON.stringify({host:compare.serveur,mutations:compare.mutations_lues,data:compare.data}));
+  }catch(e){console.log('[ATLAS-RENT-CHECK] dvf_error',String(e.message))}
+ },1500);
+});
