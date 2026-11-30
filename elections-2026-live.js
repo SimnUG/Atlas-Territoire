@@ -117,7 +117,6 @@ function parseOfficial(text,tour){
   if(map.has(item.code))throw Error('Doublon communal '+item.code+' dans les résultats du tour '+tour);
   map.set(item.code,item);
  }
- if(map.size<100&&tour===1)throw Error('Inventaire national du premier tour incomplet');
  return map;
 }
 async function download(source){
@@ -129,7 +128,9 @@ async function download(source){
  let text;
  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer)}
  catch(_){text=new TextDecoder('windows-1252').decode(buffer)}
- return parseOfficial(text,source.tour);
+ const result=parseOfficial(text,source.tour);
+ if(source.tour===1&&result.size<100)throw Error('Inventaire national du premier tour incomplet');
+ return result;
 }
 async function index(source){
  const old=CACHE.get(source.tour);
