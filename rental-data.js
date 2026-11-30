@@ -151,6 +151,28 @@ function rowFor(csv,code){
  }
  return {row:null,keys,issue:'Aucune ligne pour le code INSEE dans ce fichier'};
 }
+// Chargement groupé pour les classements EPCI : lire un CSV national une
+// seule fois, puis extraire les communes demandées. Cela remplace jusqu'à
+// 16 × N téléchargements/API tabulaires par 16 fichiers au maximum.
+async function many(codes,y,kind){
+ const wanted=new Set(codes.map(x=>String(x).toUpperCase()).filter(x=>/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(x)));
+ if(!wanted.size)return {};
+ const files=await manifest(y),res=files[kind];
+ if(!res?.url)throw Error('Fichier officiel ANIL '+y+' de type '+kind+' non identifié');
+ const csv=await cached('rentfile:'+res.id,()=>get(res.url,40000),86400000);
+ const {keys,delim,lines}=parseRecords(csv);
+ const ix=keys.map(norm).findIndex(k=>['insee','inseec','codeinsee','codinsee','codecommune','comcode','codgeo','inseecom','codcom'].includes(k));
+ if(ix<0)throw Error('Colonne INSEE manquante dans le fichier ANIL '+y+' '+kind);
+ const result={};
+ for(let i=1;i<lines.length;i++){
+  const parts=parseLine(lines[i],delim);
+  const code=String(parts[ix]||'').trim().toUpperCase();
+  if(!wanted.has(code)||Object.hasOwn(result,code))continue;
+  const row=Object.fromEntries(keys.map((k,j)=>[k,parts[j]||null]));
+  result[code]=interpret(row,y,kind);
+ }
+ return result;
+}
 function colValue(row,patterns){
  const keys=Object.keys(row||{});
  for(const regex of patterns){
@@ -225,4 +247,4 @@ async function rent({code,historique=false}){
   avertissement:'Le loyer est une estimation pour un bien type, pas celui du bien recherché. Les chiffres 2022-2025 ne sont comparables que si la prédiction est communale à chaque millésime.',
   date_recherche:new Date().toISOString()};
 }
-module.exports={rent,parseRecords,rowFor,interpret,category,getTabular,manifest};
+module.exports={rent,many,parseRecords,rowFor,interpret,category,getTabular,manifest};
