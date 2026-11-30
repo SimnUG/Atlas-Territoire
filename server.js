@@ -27,6 +27,7 @@ const zonageABC2026 = require('./zonage-abc-2026');
 const permisSitadel = require('./permis-sitadel');
 const fullHousingInsee = require('./logements-insee-complet');
 const fullElections = require('./elections-officielles-44-85');
+const communesGeo = require('./communes-geo');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
@@ -37,19 +38,31 @@ function send(res, status, body, type='application/json; charset=utf-8') {
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 async function geocode(q, limit=5) {
-  if (!q || q.length < 3 || q.length > 180) throw Object.assign(new Error('Adresse de 3 à 180 caractères requise'), {status:400});
-  const url = new URL(allowed);
-  url.searchParams.set('q', q);
-  url.searchParams.set('limit', String(Math.min(8,Math.max(1,Number(limit)||5))));
-  const response=await fetch(url, {signal:AbortSignal.timeout(9500),headers:{'Accept':'application/json'}});
-  if(!response.ok) throw Object.assign(new Error('Géocodage officiel momentanément indisponible'),{status:502});
+ if(!q||q.length<3||q.length>180)throw Object.assign(new Error('Recherche de 3 à 180 caractères requise'),{status:400});
+ const url=new URL(allowed);
+ url.searchParams.set('q',q);
+ url.searchParams.set('limit',String(Math.min(8,Math.max(1,Number(limit)||5))));
+ let found=[],sourceError=null;
+ try{
+  const response=await fetch(url,{signal:AbortSignal.timeout(9500),headers:{Accept:'application/json'}});
+  if(!response.ok)throw Error('Géocodeur : HTTP '+response.status);
   const json=await response.json();
-  return (json.features||[]).map(f=>({
-    adresse:f.properties?.label||'', code_insee:f.properties?.citycode||f.properties?.cityCode||null,
-    commune:f.properties?.city||null,code_postal:f.properties?.postcode||null,
-    ban_id:f.properties?.id||null,type:f.properties?.type||null,score:typeof f.properties?.score==='number'?f.properties.score:null,
-    longitude:f.geometry?.coordinates?.[0]??null,latitude:f.geometry?.coordinates?.[1]??null
-  }));
+  found=(json.features||[]).map(f=>({
+   adresse:f.properties?.label||'',code_insee:f.properties?.citycode||f.properties?.cityCode||null,
+   commune:f.properties?.city||null,code_postal:f.properties?.postcode||null,
+   ban_id:f.properties?.id||null,type:f.properties?.type||null,score:typeof f.properties?.score==='number'?f.properties.score:null,
+   longitude:f.geometry?.coordinates?.[0]??null,latitude:f.geometry?.coordinates?.[1]??null
+  })).filter(f=>communesGeo.valid(f.code_insee));
+ }catch(e){sourceError=e}
+ if(found.length)return found;
+ // Rechercher les communes de France par leur nom ou code INSEE.
+ // Les adresses par voie/numéro continuent d'utiliser uniquement le géocodeur BAN.
+ try{
+  const towns=await communesGeo.search(q,limit);
+  if(towns.length)return towns;
+ }catch(e){sourceError=sourceError||e}
+ if(sourceError)throw Object.assign(new Error('Sources officielles de localisation momentanément indisponibles : '+sourceError.message),{status:502});
+ return [];
 }
 const pending = new Map();
 http.createServer(async(req,res)=>{
