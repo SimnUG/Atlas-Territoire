@@ -54,14 +54,17 @@ function titleLookup(head){
 function codeOf(record){
  const keys=titleLookup(Object.keys(record)),values=Object.values(record);
  const get=(...p)=>{const index=keys.col(...p);return index>=0?values[index]:null};
- const direct=String(get('Code INSEE','Code INSEE de la commune','Codgeo','Code geo')??'').trim();
- if(/^\d{5}$/.test(direct))return direct;
- const dept=String(get('Code département','Code departement','Département','Code du département')??'').trim();
- const commune=String(get('Code commune','Code de la commune','Code secteur')??'').trim();
- if(!/^(?:44|85)$/.test(dept)||!/^\d{1,5}$/.test(commune))return null;
- if(commune.length===5&&commune.startsWith(dept))return commune;
- if(commune.length>3)return null;
- return dept+commune.padStart(3,'0');
+ const direct=String(get('Code INSEE','Code INSEE de la commune','Codgeo','Code geo')??'').trim().toUpperCase();
+ if(/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(direct))return direct;
+ const dept=String(get('Code département','Code departement','Département','Code du département')??'').trim().toUpperCase();
+ const commune=String(get('Code commune','Code de la commune','Code secteur')??'').trim().toUpperCase();
+ if(!/^(?:[0-9]{2}|2A|2B|97[1-8])$/.test(dept))return null;
+ const width=dept.length===3?2:3;
+ if(!new RegExp('^[0-9]{1,'+width+'}$').test(commune)){
+  if(commune.length===5&&commune.startsWith(dept))return commune;
+  return null;
+ }
+ return dept+commune.padStart(width,'0');
 }
 function pick(row,...names){
  const entries=Object.entries(row);
