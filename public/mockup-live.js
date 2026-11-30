@@ -736,7 +736,7 @@ async function load(){
  if(!requested){if(!['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','loyers'].includes(state.tab))location.assign('/');return}
  const geo=await get('/api/analyse?adresse='+encodeURIComponent(requested),13000);
  if(!geo?.localisation){location.assign('/');return}
- state.loc=geo.localisation;redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='social')ensureSocialRpls();if(state.tab==='sru')ensureSru();if(state.tab==='zonage')ensureZonageABC();if(state.tab==='permis')ensurePermisSitadel();if(state.tab==='loyers')ensureLoyersReference();
+ state.loc=geo.localisation;redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='social')ensureSocialRpls();if(state.tab==='sru')ensureSru();if(state.tab==='zonage')ensureZonageABC();if(state.tab==='permis')ensurePermisSitadel();if(state.tab==='loyers')ensureLoyersReference();if(state.tab==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment()}
  const l=state.loc,q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,code_postal:l.code_postal||'',ban_id:l.ban_id||''});
  await Promise.all([
   (async()=>{state.analysis=await get('/api/indicateurs?'+q,93000);redraw()})(),
