@@ -83,7 +83,7 @@ http.createServer(async(req,res)=>{
   if(url.pathname==='/api/elections-officielles'){
     const code=(url.searchParams.get('code_insee')||'').trim();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{erreur:'Code INSEE invalide'});
-    try{return send(res,200,fullElections.get(code));}
+    try{return send(res,200,await fullElections.get(code));}
     catch(_){return send(res,503,{statut:'indisponible',code_insee:code,scrutins:[],
       raison:'Répertoire national des municipales temporairement inaccessible'});}
   }
