@@ -68,12 +68,20 @@ function codeOf(record){
  }
  return dept+commune.padStart(width,'0');
 }
+// Les fichiers nationaux comportent de nombreuses colonnes candidates.
+ // Pré-indexer une seule fois les intitulés d'une ligne, au lieu de refaire
+ // Object.entries() et une recherche linéaire pour chacune des listes.
+const NORMALIZED_FIELDS=new WeakMap();
 function pick(row,...names){
- const entries=Object.entries(row);
+ let fields=NORMALIZED_FIELDS.get(row);
+ if(!fields){
+  fields=new Map();
+  for(const [key,value] of Object.entries(row))fields.set(normalize(key),value);
+  NORMALIZED_FIELDS.set(row,fields);
+ }
  for(const name of names){
-  const needle=normalize(name);
-  const match=entries.find(([k])=>normalize(k)===needle);
-  if(match&&match[1]!==null&&String(match[1]).trim()!=='')return match[1];
+  const value=fields.get(normalize(name));
+  if(value!==undefined&&value!==null&&String(value).trim()!=='')return value;
  }
  return null;
 }
