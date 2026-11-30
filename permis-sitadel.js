@@ -11,7 +11,7 @@ const SOURCE='https://www.data.gouv.fr/datasets/liste-des-permis-de-construire-e
 const FIELD='COMM';
 const cache=new Map(), geoCache=new Map();
 const now=()=>Date.now();
-const valid=c=>/^(44|85)\d{3}$/.test(String(c||''));
+const valid=c=>/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(String(c||''));
 function val(row,key) {
  if(!row||typeof row!=='object')return null;
  const wanted=key.toLowerCase(),k=Object.keys(row).find(k=>k.toLowerCase()===wanted);
@@ -66,63 +66,144 @@ function normalize(row,code){
 }
 function extractArray(json){
  if(Array.isArray(json))return json;
- for(const k of ['data','rows','results','items','records']){
-  if(Array.isArray(json?.[k]))return json[k];
-  if(Array.isArray(json?.data?.[k]))return json.data[k];
- }
+ if(!json||typeof json!=='object')return null;
+ const candidates=[json.rows,json.data,json.results,json.items,json.records,
+  json.data?.rows,json.data?.data,json.data?.items,json.result?.rows,json.result?.data];
+ for(const item of candidates)if(Array.isArray(item))return item;
  return null;
 }
-async function retrieve(code){
- const items=[], seen=new Set();
- const pageSize=1000,MAXPAGES=300;
- let pages=0,seenPages=new Set(),rawRows=0;
- for(let page=1;page<=MAXPAGES;page++){
-  const u=new URL(API);
-  u.searchParams.set(FIELD,'eq:'+code);
-  u.searchParams.set('TYPE_DAU','eq:PC');
-  u.searchParams.set('page',String(page));
-  u.searchParams.set('pageSize',String(pageSize));
-  const resp=await fetch(u,{signal:AbortSignal.timeout(22000),headers:{Accept:'application/json'}});
-  if(!resp.ok)throw Error('DiDo SDES : HTTP '+resp.status);
-  const result=await resp.json(),rows=extractArray(result);
-  if(!rows)throw Error('Réponse DiDo non reconnue');
-  pages=page;
-  if(rows.length===0)break;
-  rawRows+=rows.length;
-  const signature=JSON.stringify([rows.length,first(rows[0],'NUM_DAU'),first(rows.at(-1),'NUM_DAU')]);
-  if(seenPages.has(signature))throw Error('La pagination DiDo renvoie une page en double : inventaire incomplet');
-  seenPages.add(signature);
-  if(!rows.some(r=>String(first(r,'COMM')||'').trim().padStart(5,'0')===code))
-   throw Error('La requête DiDo n’a pas filtré les permis par code INSEE : résultats rejetés');
-  for(const row of rows){
-   const obj=normalize(row,code);
-   if(obj&&!seen.has(obj.id)){seen.add(obj.id);items.push(obj)}
-  }
-  // Pages limitées côté serveur : avancer jusqu'à la dernière page ou au total confirmé.
-  const total=n(result?.total??result?.pagination?.total??result?.meta?.total??result?.meta?.pagination?.total);
-  const pageCount=n(result?.totalPages??result?.pagination?.totalPages??result?.meta?.total_pages);
-  if(total!==null&&rawRows>=total)break;
-  if(pageCount!==null&&page>=pageCount)break;
-  if(page===MAXPAGES)throw Error('Pagination des dossiers Sitadel incomplète');
+function asRecords(result){
+ const records=extractArray(result);
+ if(!records)return null;
+ if(!Array.isArray(records[0]))return records;
+ // Certaines réponses de tabulaire renvoient des valeurs en lignes-tableaux.
+ const columns=(result?.columns||result?.metadata?.columns||result?.data?.columns||[])
+  .map(c=>typeof c==='string'?c:c?.name||c?.id||c?.field);
+ if(!columns.length)throw Error('Sitadel : lignes au format tableau sans noms de colonnes');
+ return records.map(row=>Object.fromEntries(columns.map((name,i)=>[name,row[i]??null])));
+}
+const CSV_API='https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/'+RID+'/csv';
+function csvParse(input){
+ const text=String(input||'').replace(/^\uFEFF/,'');
+ const first=text.split(/\r?\n/,1)[0]||'';
+ const sep=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const lines=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(ch==='"'){
+   if(quoted&&text[i+1]==='"'){cell+='"';i++}else quoted=!quoted;
+  }else if(ch===sep&&!quoted){row.push(cell.trim());cell=''}
+  else if((ch==='\n'||ch==='\r')&&!quoted){
+   if(ch==='\r'&&text[i+1]==='\n')i++;
+   row.push(cell.trim());if(row.some(v=>v!==''))lines.push(row);
+   row=[];cell='';
+  }else cell+=ch;
  }
- items.sort((a,b)=>b.date_autorisation.localeCompare(a.date_autorisation)||a.id.localeCompare(b.id));
- return {statut:'disponible',code_insee:code,dossiers:items,
-  tous_dossiers:true,pages_consultees:pages,lignes_source:rawRows,
+ row.push(cell.trim());if(row.some(v=>v!==''))lines.push(row);
+ const start=lines.findIndex(parts=>parts.some(v=>String(v).trim().toUpperCase()==='COMM')&&parts.some(v=>String(v).trim().toUpperCase()==='NUM_DAU'));
+ if(start<0)throw Error('Sitadel : colonnes COMM / Num_DAU introuvables dans le CSV');
+ const header=lines[start];
+ return lines.slice(start+1).filter(parts=>parts.length>1).map(parts=>Object.fromEntries(header.map((h,i)=>[h,parts[i]??''])));
+}
+async function fetchPage(url){
+ const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(21000)});
+ if(!r.ok){
+  const detail=await r.text().catch(()=>'');
+  throw Object.assign(new Error('DiDo SDES : HTTP '+r.status+' '+detail.slice(0,200)),{status:r.status});
+ }
+ let data;
+ try{data=await r.json()}catch(e){throw Error('DiDo : réponse JSON invalide : '+e.message)}
+ const rows=asRecords(data);
+ if(!rows)throw Error('DiDo : réponse sans tableau de permis ; clés : '+Object.keys(data||{}).slice(0,10).join(', '));
+ return {rows,info:data};
+}
+async function retrieveRows(code){
+ const pageSize=500,maxPages=200,raw=[],seenPages=new Set();
+ let sourceRows=0,pages=0;
+ for(let page=1;page<=maxPages;page++){
+  const url=new URL(API);
+  // Filtrer exclusivement par COMM sur le serveur : la colonne Type_DAU
+  // (casse mixte) est ensuite filtrée dans normalize(), côté serveur Node.
+  // Un filtre TYPE_DAU mal orthographié rendait l'API inexploitable.
+  url.searchParams.set(FIELD,'eq:'+code);
+  url.searchParams.set('page',String(page));
+  url.searchParams.set('pageSize',String(pageSize));
+  const {rows,info}=await fetchPage(url);
+  pages=page;
+  if(!rows.length)break;
+  const signature=JSON.stringify([rows.length,first(rows[0],'NUM_DAU'),first(rows.at(-1),'NUM_DAU')]);
+  if(seenPages.has(signature))throw Error('DiDo : pagination répétée / incohérente');
+  seenPages.add(signature);
+  // Ne jamais compter les permis d'une autre commune si un filtre est ignoré.
+  if(rows.some(r=>String(first(r,'COMM')||'').trim().toUpperCase().padStart(5,'0')!==code))
+   throw Error('DiDo : le filtre COMM n’a pas été appliqué correctement');
+  raw.push(...rows);
+  sourceRows+=rows.length;
+  const t=n(info?.total??info?.count??info?.pagination?.total??info?.meta?.total);
+  const pagesTotal=n(info?.totalPages??info?.pagination?.totalPages??info?.meta?.pages);
+  if(t!==null&&sourceRows>=t)break;
+  if(pagesTotal!==null&&page>=pagesTotal)break;
+  if(page===maxPages)throw Error('DiDo : pagination limitée avant le dernier permis');
+ }
+ return {rows:raw,pages,lignes_source:sourceRows,mode:'API DiDo (JSON)'};
+}
+async function retrieveCsv(code){
+ const url=new URL(CSV_API);
+ url.searchParams.set(FIELD,'eq:'+code);
+ url.searchParams.set('withColumnName','true');
+ url.searchParams.set('withColumnDescription','false');
+ url.searchParams.set('withColumnUnit','false');
+ const response=await fetch(url,{signal:AbortSignal.timeout(55000),headers:{Accept:'text/csv, text/plain;q=0.9,*/*;q=0.5'}});
+ if(!response.ok)throw Error('DiDo CSV : HTTP '+response.status);
+ const buffer=await response.arrayBuffer();
+ if(buffer.byteLength>22000000)throw Error('DiDo CSV : fichier trop volumineux, filtre communal non confirmé');
+ let csv;try{csv=new TextDecoder('utf-8',{fatal:true}).decode(buffer)}
+ catch(_){csv=new TextDecoder('windows-1252').decode(buffer)}
+ const rows=csvParse(csv);
+ if(rows.some(r=>String(first(r,'COMM')||'').trim().toUpperCase().padStart(5,'0')!==code))
+  throw Error('DiDo CSV : réponse non filtrée sur la commune');
+ return {rows,pages:1,lignes_source:rows.length,mode:'API DiDo (CSV filtré)'};
+}
+async function retrieve(code){
+ let out,errors=[];
+ try{out=await retrieveRows(code)}
+ catch(e){errors.push(e.message)}
+ // Si la route JSON est rejetée ou retourne zéro ligne pour une commune,
+ // réessayer l'export officiel filtré (la seconde voie ne change pas la source).
+ if(!out||!out.rows.length){
+  try{const csv=await retrieveCsv(code);if(!out||csv.rows.length)out=csv}
+  catch(e){errors.push(e.message)}
+ }
+ if(!out)throw Error('Sitadel inaccessible pour '+code+' : '+errors.join(' / '));
+ if(!out.rows.length&&errors.length)throw Error('Sitadel : aucune ligne vérifiée pour '+code+' ; '+errors.join(' / '));
+ const dossiers=[],seen=new Set();
+ for(const row of out.rows){
+  const obj=normalize(row,code);
+  if(obj&&!seen.has(obj.id)){seen.add(obj.id);dossiers.push(obj)}
+ }
+ dossiers.sort((a,b)=>b.date_autorisation.localeCompare(a.date_autorisation)||a.id.localeCompare(b.id));
+ // Des lignes communales existent sans aucun PC admissible : situation distincte d'une panne.
+ return {statut:'disponible',code_insee:code,dossiers,tous_dossiers:true,
+  pages_consultees:out.pages,lignes_source:out.lignes_source,mode_acces:out.mode,
+  message:dossiers.length?null:out.rows.length?
+   'Le fichier officiel contient des dossiers dans cette commune, mais aucun permis de construire non annulé créant des logements.':
+   'Aucun dossier Sitadel retourné pour cette commune.',
   source:{nom:'Sitadel — SDES, Ministère de la Transition écologique',
    url:SOURCE,api:API,date_recue:new Date().toISOString().slice(0,10),
-   licence:'Licence Ouverte 2.0',note:'Données administratives de PC, non équivalentes aux estimations corrigées DR++'}};
+   licence:'Licence Ouverte 2.0',
+   note:'Permis de construire réels, hors DP et PC annulés ; les derniers mois sont provisoires.'}};
 }
 async function permits(code){
- if(!valid(code))throw Object.assign(Error('Commune hors des départements 44 et 85'),{status:400});
+ code=String(code||'').trim().toUpperCase();
+ if(!valid(code))throw Object.assign(Error('Code INSEE communal invalide'),{status:400});
  const existing=cache.get(code);
- if(existing&&existing.until>now())return existing.result;
- const inFlight=existing?.promise;
- if(inFlight)return inFlight;
+ if(existing?.result&&existing.until>now())return existing.result;
+ if(existing?.promise)return existing.promise;
  const promise=retrieve(code);
- cache.set(code,{promise,until:now()+2*3600000});
+ cache.set(code,{promise,until:now()+120000});
  try{
   const result=await promise;
-  cache.set(code,{result,until:now()+24*3600000});
+  cache.set(code,{result,until:now()+(result.dossiers.length?6:1)*3600000});
   if(cache.size>35)cache.delete(cache.keys().next().value);
   return result;
  }catch(e){cache.delete(code);throw e}
@@ -166,4 +247,4 @@ async function geocodes(code,ids,city){
   source:{nom:'Géoplateforme — Base Adresse Nationale',url:'https://data.geopf.fr/geocodage/search'},
   note:'Seules les adresses avec code INSEE concordant et score de rapprochement suffisant sont placées.'};
 }
-module.exports={permits,geocodes,normalize,extractArray,n,date,valid,RID,API,SOURCE};
+module.exports={permits,geocodes,normalize,extractArray,asRecords,csvParse,retrieveRows,retrieveCsv,n,date,valid,RID,API,CSV_API,SOURCE};
