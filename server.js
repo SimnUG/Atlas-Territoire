@@ -346,5 +346,17 @@ http.createServer(async(req,res)=>{
    const compare=await rentalYield.getMutationsForHost(code,rentalYield.HOSTS[0]);
    console.log('[ATLAS-RENT-CHECK] dvf',JSON.stringify({host:compare.serveur,mutations:compare.mutations_lues,data:compare.data}));
   }catch(e){console.log('[ATLAS-RENT-CHECK] dvf_error',String(e.message))}
+  try{
+   const result=await rentalYield.rendement(code);
+   console.log('[ATLAS-RENT-CHECK] rendement',JSON.stringify({statut:result.statut,
+      raison:result.raison||null,maisons:Object.fromEntries([2022,2023,2024,2025].map(y=>
+       [y,result.annees?.[y]?.maisons||null]))}));
+  }catch(e){console.log('[ATLAS-RENT-CHECK] rendement_error',String(e.message))}
+  try{
+   const e=await rentalEpci.compare(code,false);
+   console.log('[ATLAS-RENT-CHECK] epci',JSON.stringify({statut:e.statut,raison:e.raison||null,
+     membres:e.communes_total,avec_donnees:e.communes_avec_donnees,mediane:e.references?.[2025]?.appartements?.mediane,
+     sources:e.erreurs_sources||[]}));
+  }catch(e){console.log('[ATLAS-RENT-CHECK] epci_error',String(e.message))}
  },1500);
 });
