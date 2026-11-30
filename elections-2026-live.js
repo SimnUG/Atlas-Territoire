@@ -103,20 +103,51 @@ function parseRound(row,tour){
   blancs_nuls:blancs!==null&&nuls!==null?blancs+nuls:null,
   candidats:choices,bureaux:[],commune:String(pick(row,'Libellé commune','Nom commune','Commune')||'').trim()};
 }
+function forEachCsvRow(text,sep,callback){
+ // Parcours en flux dans une unique chaîne : évite de conserver >2 millions
+ // de cellules CSV du fichier national en mémoire sur les instances Render.
+ let row=[],cell='',quoted=false;
+ text=String(text||'').replace(/^\uFEFF/,'');
+ for(let i=0;i<text.length;i++){
+  const char=text[i];
+  if(char==='"'){
+   if(quoted&&text[i+1]==='"'){cell+='"';i++}else quoted=!quoted;
+  }else if(!quoted&&char===sep){row.push(cell.trim());cell=''}
+  else if(!quoted&&(char==='\n'||char==='\r')){
+   if(char==='\r'&&text[i+1]==='\n')i++;
+   row.push(cell.trim());if(row.some(Boolean))callback(row);
+   row=[];cell='';
+  }else cell+=char;
+ }
+ row.push(cell.trim());if(row.some(Boolean))callback(row);
+}
 function parseOfficial(text,tour){
- const sep=(text.slice(0,12000).match(/;/g)||[]).length >= (text.slice(0,12000).match(/\t/g)||[]).length?';':'\t';
- const rows=csvRows(text,sep);
- const h=rows.findIndex((r,i)=>i<12&&r.some(c=>normalize(c)==='code commune')&&r.some(c=>normalize(c)==='code departement'));
- if(h<0)throw Error('En-têtes officiels de code commune/département absents');
- const head=rows[h],map=new Map();
- for(const parts of rows.slice(h+1)){
-  if(parts.length<Math.min(8,head.length))continue;
+ const firstLine=String(text).split(/\r?\n/,1)[0]||'';
+ const choices=[';','\t',','];
+ const sep=choices.sort((a,b)=>firstLine.split(b).length-firstLine.split(a).length)[0];
+ let head=null,idxDept=-1,idxComm=-1,seen=0;
+ const map=new Map();
+ forEachCsvRow(text,sep,parts=>{
+  seen++;
+  if(!head){
+   if(seen>15)throw Error('En-têtes officiels de code commune/département absents');
+   const name=parts.map(normalize);
+   idxDept=name.indexOf('code departement');idxComm=name.indexOf('code commune');
+   if(idxDept>=0&&idxComm>=0)head=parts;
+   return;
+  }
+  if(parts.length<Math.min(8,head.length))return;
+  const dept=String(parts[idxDept]??'').trim();
+  if(dept!=='44'&&dept!=='85')return;
+  const code=String(parts[idxComm]??'').trim();
+  if(!/^\d{1,5}$/.test(code))return;
   const row=Object.fromEntries(head.map((k,i)=>[k,parts[i]??'']));
   const item=parseRound(row,tour);
-  if(!item)continue;
+  if(!item)return;
   if(map.has(item.code))throw Error('Doublon communal '+item.code+' dans les résultats du tour '+tour);
   map.set(item.code,item);
- }
+ });
+ if(!head)throw Error('En-têtes officiels de code commune/département absents');
  return map;
 }
 async function download(source){
