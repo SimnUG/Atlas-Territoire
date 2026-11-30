@@ -396,10 +396,30 @@
    rootRef.append(elem('div','pc-loading','Chargement des données Sit@del du SDES…'));return;
   }
   if(d.statut!=='disponible'){
-   rootRef.append(elem('div','pc-loading','Les données Sit@del sont momentanément indisponibles. Aucune opération n’est inventée.'));
-   rootRef.append(footnote());return;
+   const message=elem('div','pc-loading pc-loading-diagnostic');
+   message.append(elem('strong',null,'Données Sitadel momentanément indisponibles'));
+   message.append(elem('p',null,d.erreur||d.message||'Le service national n’a pas répondu. Aucune donnée fictive n’est affichée.'));
+   const retry=elem('button','pc-retry','Réessayer la connexion Sitadel');
+   retry.type='button';retry.onclick=()=>window.atlasReloadPermis?.();
+   message.append(retry);rootRef.append(message,footnote());return;
   }
   const data=filterRows(d.dossiers||[]);
+  if(!data.length){
+   const info=elem('div','pc-no-results');
+   info.append(elem('strong',null,'Aucune opération pour les filtres sélectionnés'));
+   info.append(elem('p',null,(d.dossiers?.length||0)
+    ?'La source Sitadel contient '+f(d.dossiers.length)+' permis créant des logements pour cette commune, mais aucun ne répond à cette combinaison de filtres.'
+    :(d.message||'Aucun permis créant des logements n’est recensé dans la source officielle pour cette commune.')));
+   if(d.dossiers?.length){
+    const showAll=elem('button','pc-retry','Voir tous les logements et toutes les tailles');
+    showAll.type='button';showAll.onclick=()=>{state.type='all';state.size=0;state.period='all';draw()};
+    info.append(showAll);
+   }else{
+    const retry=elem('button','pc-retry','Actualiser les données Sitadel');retry.type='button';
+    retry.onclick=()=>window.atlasReloadPermis?.();info.append(retry);
+   }
+   rootRef.append(info,footnote());return;
+  }
   rootRef.append(kpiSet(data));
   const split=elem('div','pc-split');
   split.append(statusCard(data,city),summaryCard(data));rootRef.append(split);
