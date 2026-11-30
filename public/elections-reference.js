@@ -270,9 +270,18 @@ function render(root,state){
  const area=el('div');
  function draw(){
   area.replaceChildren();
-  if(!rs.length){const p=panel(area,'Résultats municipaux officiels',null);
-   p.append(el('p','el-muted',data?.statut==='indisponible'?
-   'Aucun résultat officiel chargé pour cette commune.':'Récupération des données officielles de la commune…'));
+  if(!rs.length){
+   const p=panel(area,'Résultats municipaux officiels',null);
+   const message=data?.statut==='indisponible'
+     ?(data.raison||data.erreur||'Les résultats officiels ne sont pas disponibles pour cette commune.')
+     :'Récupération des résultats municipaux du ministère de l’Intérieur en cours…';
+   p.append(el('p','el-muted',message));
+   if(data?.statut==='indisponible')p.append(makeBtn('Réessayer le chargement','el-choice',()=>window.location.reload()));
+   return;
+  }
+  if(active!=='commune'&&!rs.some(r=>Array.isArray(r.bureaux)&&r.bureaux.length)){
+   const p=panel(area,'Résultats par bureau de vote',null);
+   p.append(el('p','el-muted','Les résultats communaux sont disponibles, mais les détails par bureau ne sont pas encore présents dans la base vérifiée pour cette commune. Aucun score par bureau n’est estimé.'));
    return;
   }
   if(active==='commune')commune(area,state,rs);
