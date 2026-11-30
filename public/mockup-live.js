@@ -604,7 +604,7 @@ function ensureElectionsPersona(){
 }
 function ensureElections(){
  if(!state.loc?.code_insee||state.electionsData||state.electionsRequest)return;
- state.electionsRequest=get('/api/elections-officielles?code_insee='+encodeURIComponent(state.loc.code_insee),28000)
+ state.electionsRequest=get('/api/elections-officielles?code_insee='+encodeURIComponent(state.loc.code_insee),90000)
  .then(data=>{state.electionsData=data||{statut:'indisponible'};if(state.tab==='elections')redraw()})
  .finally(()=>{state.electionsRequest=null});
 }
