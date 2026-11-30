@@ -346,10 +346,22 @@ http.createServer(async(req,res)=>{
     const permits=await permisSitadel.permits('85081');
     const year=permits.dossiers.filter(d=>d.annee>=2013&&d.annee<=2026);
     const chosen=year.filter(d=>(d.col||0)>0&&d.nombre>=5);
+    const selected=year.filter(d=>(d.col||0)>=5);
+    const homes=year.filter(d=>(d.ind||0)>=5);
+    const total=year.filter(d=>d.nombre>=5);
+    const count=x=>x.reduce((s,d)=>s+(d.nombre||0),0);
+    const aptCount=x=>x.reduce((s,d)=>s+(d.col||0),0);
+    const houseCount=x=>x.reduce((s,d)=>s+(d.ind||0),0);
+    const pieces=[0,1,2,3,4,5].map(i=>selected.reduce((sum,d)=>sum+(d.pieces?.[i]||0),0));
     console.log('[ATLAS-DIDO-TEST] commune',JSON.stringify({status:permits.statut,
       rows:permits.lignes_source,number:permits.dossiers.length,
-      mode:permits.mode_acces,selected:{operations:chosen.length,logements:chosen.reduce((a,x)=>a+(x.col||0),0)},
-      dossiers:chosen.map(x=>({id:x.id,annee:x.annee,etat:x.status,total:x.nombre,col:x.col,ind:x.ind,date:x.date_autorisation})).slice(0,80)}));
+      mode:permits.mode_acces,
+      apartments:{operations:selected.length,logements:aptCount(selected),pieces,knownRooms:pieces.reduce((s,n)=>s+n,0)},
+      houses:{operations:homes.length,logements:houseCount(homes)},
+      total_min5:{operations:total.length,logements:count(total),apartments:aptCount(total),houses:houseCount(total)},
+      denominator_candidate:aptCount(selected)+houseCount(homes),
+      ratio_candidate:100*aptCount(selected)/Math.max(1,aptCount(selected)+houseCount(homes)),
+      dossiers:selected.map(x=>({id:x.id,annee:x.annee,etat:x.status,total:x.nombre,col:x.col,ind:x.ind,date:x.date_autorisation,doc:x.date_doc,daact:x.date_daact,pieces:x.pieces})).slice(0,60)}));
    }catch(e){console.log('[ATLAS-DIDO-TEST] permits_error',String(e.message).slice(0,700))}
   },2500);
  }
