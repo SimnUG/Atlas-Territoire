@@ -57,7 +57,7 @@
   append(left,elem('small','pc-eyebrow','TERRITOIRE DE RÉFÉRENCE'));
   const name=elem('div','pc-commune');
   append(name,elem('h1',null,city),elem('span','pc-pink-tag','2026 partiel'));
-  left.append(name,elem('p','pc-muted','Période 2013–2026 · Source : Sit@del · '+(data?.dossiers?.length??'—')+' permis PC créant des logements'));
+  left.append(name,elem('p','pc-muted','Période 2013–2026 · Source : Sit@del · '+(data?.lignes_source??data?.dossiers?.length??'—')+' dossiers Sitadel (PC et DP)'));
   const right=elem('div','pc-top-right');
   right.append(elem('small','pc-eyebrow','QUARTIER À AFFICHER'));
   const quart=dropdown('Quartier à afficher',[['commune','Commune seule']],'commune',()=>{},'pc-quarter');
@@ -90,11 +90,15 @@
     elem('b','pc-kpi-number',value),elem('span','pc-kpi-foot',foot));
   return e;
  }
- function kpiSet(rows){
+ function apartmentShare(allRows,options=state){
+  const apps=cumulative(filterRows(allRows,{period:options.period,type:'apartments',size:options.size}));
+  const houses=cumulative(filterRows(allRows,{period:options.period,type:'houses',size:options.size}));
+  return apps+houses>0?apps/(apps+houses)*100:null;
+ }
+ function kpiSet(rows,allRows){
   const sum=cumulative(rows),total=rows.length;
   const med=median(rows.map(x=>x.record.nombre));
-  const apartment=rows.reduce((s,x)=>s+(x.record.col||0),0);
-  const totalAll=rows.reduce((s,x)=>s+x.record.nombre,0);
+  const share=apartmentShare(allRows);
   const known=rows.filter(x=>duration(x.record)!==null).map(x=>duration(x.record));
   const noDoc=rows.filter(x=>!x.record.date_doc);
   const lost=cumulative(noDoc);
@@ -102,7 +106,7 @@
   block.append(kpi('Logements autorisés',f(sum),f(total)+' opérations retenues',true));
   block.append(kpi('Opérations',f(total),'permis de construire (PC)'));
   block.append(kpi('Taille médiane',f(med),'logements par opération'));
-  block.append(kpi('Poids des appartements',pct(totalAll?apartment/totalAll*100:null),'des logements retenus'));
+  block.append(kpi('Poids des appartements',pct(share),'des appartements et maisons autorisés'));
   block.append(kpi('Délai médian d’ouverture',known.length?decimal.format(median(known))+' mois':'—','Base : '+f(known.length)+' opérations'));
   block.append(kpi('Sans ouverture renseignée',f(lost),f(noDoc.length)+' opérations concernées',true));
   return block;
@@ -433,7 +437,7 @@
    }
    rootRef.append(info,footnote());return;
   }
-  rootRef.append(kpiSet(data));
+  rootRef.append(kpiSet(data,d.dossiers||[]));
   const split=elem('div','pc-split');
   split.append(statusCard(data,city),summaryCard(data));rootRef.append(split);
   rootRef.append(graphCard(data,city));
@@ -463,5 +467,5 @@
   rootRef=root;sourceState=siteState;
   draw();return true;
  }
- window.AtlasPermisPage={render,filterRows};
+ window.AtlasPermisPage={render,filterRows,apartmentShare};
 })();
