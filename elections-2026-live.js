@@ -212,4 +212,4 @@ async function get(code){
   sources:SOURCES.filter(s=>scrutins.some(x=>x.tour===s.tour)).map(s=>({annee:2026,tour:s.tour,url:s.url})),
   avertissement:'Résultats officiels communaux des municipales 2026. Le détail par bureau de vote est affiché uniquement lorsqu’il existe dans l’index validé.'};
 }
-module.exports={get,parseOfficial,parseRound,codeOf,candidates,csvRows,SOURCES};
+module.exports={get,parseOfficial,parseRound,codeOf,candidates,csvRows,forEachCsvRow,pick,SOURCES};
