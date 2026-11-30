@@ -19,7 +19,7 @@ test('API DiDo : filtre code INSEE et PC, avance jusqu’à la fin réelle de la
   const u=new URL(url);
   assert.ok(u.pathname.endsWith('/8b35affb-55fc-4c1f-915b-7750f974446a/rows'));
   assert.equal(u.searchParams.get('COMM'),'eq:85081');
-  assert.equal(u.searchParams.get('TYPE_DAU'),'eq:PC');
+  assert.equal(u.searchParams.get('TYPE_DAU'),null); // PC vérifié côté serveur, nom officiel Type_DAU
   requests.push(u);
   const page=u.searchParams.get('page');
   const rows=page==='1'?[fixture('PC1','2025-02-01')]:page==='2'?[fixture('PC2','2026-05-12')]:[];
