@@ -92,3 +92,9 @@
 @media print{.app.atlas-permis-active .sidebar,.app.atlas-permis-active .top-actions,.pc-root .pc-reset,.pc-root .pc-export{display:none!important}.pc-root .pc-panel{break-inside:avoid}}
 .pc-root .pc-status-control{float:right;margin:-4px 0 6px 12px}
 .pc-root .pc-status-control .pc-segmented button{padding:4px 9px}
+
+.pc-root .pc-loading-diagnostic,.pc-root .pc-no-results{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;min-height:145px;border:1px solid #e6e8ee;border-left:3px solid #de0079;border-radius:12px;padding:22px;background:#fff;margin:12px 0}
+.pc-root .pc-loading-diagnostic strong,.pc-root .pc-no-results strong{font-size:14px;color:#213665}
+.pc-root .pc-loading-diagnostic p,.pc-root .pc-no-results p{font-size:11px;color:#758399;margin:0;line-height:1.55;max-width:780px;overflow-wrap:anywhere}
+.pc-root .pc-retry{border:1px solid #de0079;background:#fff;color:#d90078;border-radius:22px;cursor:pointer;padding:9px 14px;font-size:10px;font-weight:750}
+.pc-root .pc-retry:hover{background:#fff1f7}
