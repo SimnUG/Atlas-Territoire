@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const pdf=require('../synthese-pdf');
 const word=require('../synthese-word');
-const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Yk2wyoAAAAASUVORK5CYII=';
+const png='iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAIAAAACDbGyAAAAFElEQVR4nGP8//8/AxJgYkAFpPIB6vYDBxf2tWQAAAAASUVORK5CYII=';
 const sample={
  address:'11 rue Monte il 44000 Nantes',commune:'Nantes',code_insee:'44109',
  groups:[{title:'Population',parts:[{title:'Évolution en séries longues',
@@ -24,6 +24,6 @@ test('PDF avec les mêmes données et deux graphiques côte à côte : PDF valid
  assert.ok(output.length>1000);
 });
 test('PDF et Word refusent un rapport vide',async()=>{
- await assert.rejects(pdf.generate({groups:[]}),/Aucune rubrique/);
+ assert.throws(()=>pdf.generate({groups:[]}),/Aucune rubrique/);
  await assert.rejects(word.generate({groups:[]}),/Aucune rubrique/);
 });
