@@ -328,5 +328,5 @@
   if(!text&&!content.querySelector('svg,img,table'))return fallback(id,sub,state);
   return content;
  }
- window.AtlasSyntheseContenu={extract,renderHost,groupBlocks,dataReady};
+ window.AtlasSyntheseContenu={extract,renderHost,groupBlocks,dataReady,mapping:GROUP_MAP};
 })();
