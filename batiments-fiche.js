@@ -38,7 +38,14 @@ function simplify(r,parcelles=[],relations={}){
  const principal=parcelles.find(p=>p.parcelle_principale===true)?.parcelle_id||null;
  const denoms=arr(r.l_denomination_proprietaire).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim());
  const sirens=arr(r.l_siren).filter(x=>/^\d{9}$/.test(String(x))).map(String);
- const persons=uniq(denoms.map((name,i)=>JSON.stringify({nom:name,siren:sirens[i]||null}))).map(x=>JSON.parse(x));
+ // Ces deux listes BDNB ne garantissent pas une correspondance index par index.
+ // Rapprocher un SIREN à une dénomination uniquement si les deux listes
+ // contiennent une seule entité ; sinon les afficher sans appariement.
+ const persons=denoms.length===1&&sirens.length===1?
+  [{nom:denoms[0],siren:sirens[0]}]:[
+   ...denoms.map(nom=>({nom,siren:null})),
+   ...sirens.map(siren=>({nom:null,siren}))
+  ];
  const copro=uniq([val(r,'numero_immat_principal'),...arr(relations.rnc).map(x=>x.numero_immat)]).map(String);
  const cls=val(r,'classe_bilan_dpe','dpe_representatif_classe_bilan');
  return {
