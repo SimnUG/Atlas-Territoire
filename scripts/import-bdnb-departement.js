@@ -61,7 +61,7 @@ function normalize(row){
 }
 async function main(){
  const pool=new Pool({connectionString:process.env.BDNB_DATABASE_URL,max:2});
- const client=await pool.connect();const counts={},seen=new Set();
+ const client=await pool.connect();const counts={},seen=new Set();let validBuildings=0;
  try{
   await ensure(client);
   const lock=await client.query('SELECT pg_try_advisory_lock(247700, $1::int) AS locked',[Number(dep)]);
@@ -85,11 +85,12 @@ async function main(){
    };
    (async()=>{
     const parser=parse({columns:true,bom:true,delimiter,skip_empty_lines:true,relax_quotes:true,relax_column_count:true});
-    stream.pipe(parser);
+    (header.name.toLowerCase().endsWith('.csv.gz')?stream.pipe(zlib.createGunzip()):stream).pipe(parser);
     for await(const raw of parser){
      const payload=normalize(raw);
      const id=String(payload.batiment_groupe_id||'').trim();
      const code=String(payload.code_commune_insee||'').trim();
+     if(['batiment_groupe','batiment_groupe_complet'].includes(table)&&id.startsWith('bdnb-bg-')&&code.startsWith(dep))validBuildings++;
      // Relations ne possèdent pas toujours code commune, mais chaque
      // enregistrement de l'archive départementale reste dans son département.
      if(code&&!code.startsWith(dep))continue;
@@ -112,6 +113,7 @@ async function main(){
   if(failed)throw failed;
   if(!((counts.batiment_groupe_complet||0)>0||(counts.batiment_groupe||0)>0))
    throw Error('Archive incomplète : ni batiment_groupe.csv ni batiment_groupe_complet.csv. Import non activé.');
+  if(validBuildings===0)throw Error('Archive illisible ou séparateur CSV incorrect : aucun groupe BDNB du département trouvé.');
   await client.query(`UPDATE atlas_bdnb_imports SET statut='complete',table_counts=$2::jsonb,completed_at=now() WHERE departement=$1`,[dep,JSON.stringify(counts)]);
   console.log('Import confirmé '+dep+' '+millesime+' '+JSON.stringify(counts));
  }catch(e){
