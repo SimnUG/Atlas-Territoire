@@ -1,0 +1,123 @@
+'use strict';
+/* Export PDF direct, pages A4 stabilisées — mêmes données officielles
+ * que l'export DOCX. La mise en page ne dépend pas du moteur de Word.
+ */
+const PDFDocument=require('pdfkit');
+const {validate,imageData}=require('./synthese-word');
+const W=595.28,H=841.89,M=44,INNER=W-2*M;
+const TEXT='#283247',PINK='#E84C66',MUTED='#6E7789';
+const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').trim().slice(0,n);
+function generate(input){
+ const data=validate(input);
+ return new Promise((resolve,reject)=>{
+  const doc=new PDFDocument({size:'A4',margin:M,compress:true,
+   info:{Title:'ATLAS Territoires — Synthèse des données',
+    Author:'ATLAS Territoires',Subject:'Rapport territorial'}});
+  const chunks=[];doc.on('data',x=>chunks.push(x));
+  doc.on('error',reject);doc.on('end',()=>resolve(Buffer.concat(chunks)));
+  let number=0;
+  function pageFooter(){
+   doc.save().font('Helvetica').fontSize(8).fillColor(MUTED)
+    .text('ATLAS TERRITOIRES — Synthèse des données',M,H-30,{width:INNER,align:'left'})
+    .text('Page '+number,M,H-30,{width:INNER,align:'right'}).restore();
+  }
+  doc.on('pageAdded',()=>{number++;});
+  number=1;
+  function nextPage(){pageFooter();doc.addPage();}
+  function room(h){
+   if(doc.y+h>H-M-38)nextPage();
+  }
+  function body(text,size=9,color=TEXT){
+   if(!text)return;
+   doc.font('Helvetica').fontSize(size);
+   const h=Math.max(14,doc.heightOfString(text,{width:INNER,align:'left'})+6);
+   room(Math.min(h,H-2*M-40));
+   doc.fillColor(color).text(text,M,doc.y,{width:INNER,align:'left',lineGap:2});
+   doc.moveDown(.45);
+  }
+  function heading(text,level){
+   const h=level===1?32:25;
+   room(h+18);
+   doc.font(level===1?'Helvetica-Bold':'Helvetica-Bold')
+    .fontSize(level===1?15:11).fillColor(level===1?PINK:TEXT)
+    .text(text,M,doc.y,{width:INNER,continued:false});
+   doc.moveDown(level===1?.7:.45);
+  }
+  function imagePair(images){
+   if(!images.length)return;
+   const cols=images.length===1?1:2,gap=12;
+   const area=(INNER-gap*(cols-1))/cols;
+   const sizes=images.map(im=>{
+    const i=imageData(im);if(!i)return null;
+    const scale=Math.min(area/i.width,196/i.height,1.3);
+    return {image:i,width:i.width*scale,height:i.height*scale};
+   });
+   const rowH=Math.max(0,...sizes.filter(Boolean).map(x=>x.height));
+   if(rowH===0)return;
+   room(rowH+17);
+   const top=doc.y;
+   for(let i=0;i<sizes.length;i++){
+    const it=sizes[i];if(!it)continue;
+    const x=M+i*(area+gap)+(area-it.width)/2;
+    try{doc.image(it.image.data,x,top,{width:it.width,height:it.height})}
+    catch(e){doc.font('Helvetica').fontSize(8).fillColor(MUTED).text('Graphique non rendu : '+e.message,x,top,{width:area})}
+   }
+   doc.y=top+rowH+14;
+  }
+  function table(rows){
+   const items=rows.filter(r=>Array.isArray(r)&&r.length>0&&r.length<=12);
+   if(!items.length)return;
+   const cols=Math.max(...items.map(r=>r.length));
+   const width=INNER/cols,pad=4,fontSize=cols>6?6.3:8;
+   let head=items[0];
+   function line(cells,index,isHeader=false){
+    doc.font(isHeader?'Helvetica-Bold':'Helvetica').fontSize(fontSize);
+    const normalized=Array.from({length:cols},(_,i)=>safe(cells[i]??'',260));
+    const heights=normalized.map(t=>doc.heightOfString(t,{width:width-2*pad,lineGap:1}));
+    const h=Math.max(19,...heights.map(x=>x+2*pad));
+    if(doc.y+h>H-M-39){
+     nextPage();
+     if(!isHeader)line(head,-1,true);
+    }
+    const y=doc.y;
+    if(isHeader){doc.rect(M,y,INNER,h).fill('#F0F2F6')}
+    doc.font(isHeader?'Helvetica-Bold':'Helvetica').fontSize(fontSize).fillColor(TEXT);
+    for(let i=0;i<cols;i++){
+     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#E6E9EE').lineWidth(.5).stroke();
+     doc.text(normalized[i],M+i*width+pad,y+pad,
+      {width:width-2*pad,height:h-2*pad,lineGap:1,ellipsis:true});
+    }
+    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#E6E9EE').lineWidth(.5).stroke();
+    doc.y=y+h;
+   }
+   items.forEach((row,i)=>line(row,i,i===0));
+   doc.moveDown(.9);
+  }
+  doc.font('Helvetica-Bold').fontSize(12).fillColor(TEXT).text('ATLAS TERRITOIRES',{align:'center'});
+  doc.moveDown(1);
+  doc.font('Helvetica-Bold').fontSize(20).fillColor(PINK).text('SYNTHÈSE DES DONNÉES',{align:'center'});
+  doc.moveDown(.5);
+  doc.font('Helvetica').fontSize(10).fillColor(MUTED)
+   .text(safe(data.address||data.commune||'Étude territoriale',240),{align:'center'});
+  doc.text('Commune INSEE : '+safe(data.code_insee,10),{align:'center'});
+  doc.moveDown(2);
+  for(const [gi,g] of data.groups.entries()){
+   heading((gi+1)+'. '+safe(g.title,170),1);
+   for(const [pi,part] of g.parts.entries()){
+    heading((gi+1)+'.'+(pi+1)+' '+safe(part.title,240),2);
+    // Garder les deux graphiques d'une comparaison côte à côte,
+    // avant les tableaux éditables répliqués à partir des données réelles.
+    for(let i=0;i<part.images.length;i+=2)imagePair(part.images.slice(i,i+2));
+    for(const t of part.tables||[])table(t.rows);
+    for(const paragraph of part.paragraphs)body(safe(paragraph,36000));
+    if(!part.images.length&&!(part.tables||[]).length&&!part.paragraphs.length)
+     body('Données officielles non disponibles pour cette sous-partie.',8,MUTED);
+   }
+  }
+  room(30);
+  body('Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section.',8,MUTED);
+  pageFooter();
+  doc.end();
+ });
+}
+module.exports={generate};
