@@ -46,8 +46,7 @@
    ['portrait','Portrait sociodémographique de la commune'],
    ['details','Résultats détaillés par bureau de vote'],
    ['typologies','Typologies de scores et répartition territoriale des votes']]},
-  {id:'equipements',label:'Équipements et transports',group:'Socio / Démographie',items:[
-   ['indisponible','Sous-parties statistiques non encore opérationnelles sur la plateforme']]},
+  {id:'equipements',label:'Équipements et transports',group:'Socio / Démographie',items:[]},
   {id:'logements',label:'Logements',group:'Immobilier',items:[
    ['evolution','Logements : évolution en séries longues (total, résidences principales, résidences secondaires, logements vacants)'],
    ['type','Logements par type de biens'],['residences','Logements par type de résidences'],
@@ -92,7 +91,7 @@
    ['fiche','Fiche détaillée des bâtiments : description, propriétaires personnes morales, copropriétés, DPE, mutations DVF et risques'],
    ['ademe','Diagnostics ADEME associés à l’adresse']]}
  ];
- const byId=new Map(CATALOGUE.map(x=>[x.id,x]));
+ const expandedByStudy=new Map();
  const allKeys=new Set(CATALOGUE.flatMap(g=>g.items.map(([id])=>g.id+'.'+id)));
  const node=(name,cls,value)=>{const e=document.createElement(name);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e};
  function studyKey(state){
@@ -122,7 +121,8 @@
  function render(root,state){
   root.classList.add('atlas-summary-page');
   const storageKey=studyKey(state),selected=read(storageKey);
-  const expanded=new Set();
+  const expanded=expandedByStudy.get(storageKey)||new Set();
+  expandedByStudy.set(storageKey,expanded);
   const header=node('div','sy-intro');
   header.append(node('h2','sy-title','Composer la synthèse des données'),
     node('p','sy-description','Choisissez les rubriques et sous-rubriques à inclure dans la future synthèse Word. La sélection est enregistrée pour cette adresse.'),
@@ -185,7 +185,8 @@
     const block=node('div','sy-group');
     const top=node('div','sy-group-top');
     const check=node('input','sy-parent-checkbox');
-    check.type='checkbox';check.checked=count===keys.length;
+    check.type='checkbox';check.checked=keys.length>0&&count===keys.length;
+    check.disabled=keys.length===0;
     check.indeterminate=count>0&&count<keys.length;
     check.setAttribute('aria-label','Sélectionner toutes les sous-parties : '+g.label);
     check.onchange=()=>{
@@ -196,6 +197,7 @@
     expand.type='button';
     const isOpen=expanded.has(g.id);
     expand.setAttribute('aria-expanded',String(isOpen));
+    if(!keys.length)expand.title='Cette rubrique ne dispose pas encore de sous-parties statistiques opérationnelles';
     expand.setAttribute('aria-label',(isOpen?'Replier ':'Déplier ')+g.label);
     expand.append(node('span','sy-chevron',isOpen?'▾':'▸'),
       node('span','sy-group-name',g.label),
@@ -204,6 +206,8 @@
     top.append(check,expand);block.append(top);
     if(isOpen){
      const children=node('div','sy-children');
+     if(!g.items.length)children.append(node('p','sy-unavailable','Aucune sous-partie statistique opérationnelle pour le moment.'));
+
      g.items.forEach(([id,label])=>{
       const key=g.id+'.'+id;
       const row=node('label','sy-child-row');
