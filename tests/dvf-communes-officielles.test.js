@@ -65,3 +65,26 @@ test('DVF : les 4 fichiers officiels donnent des médianes à partir de cinq ven
   assert.equal(requests.length,4);
  }finally{global.fetch=original}
 });
+
+test('DVF : loyers T1/T2 et T3+ associés aux prix de vente des appartements par nombre de pièces',async()=>{
+ const original=global.fetch;
+ global.fetch=async input=>{
+  const url=new URL(String(input)),year=Number(url.pathname.split('/')[4]);
+  const entries=year===2025?[
+   ...Array.from({length:6},(_,i)=>
+     ['petit-'+i,'2025-03-03','000001','Vente','120000','85081','Appartement','2','40','2'].join(',')),
+   ...Array.from({length:7},(_,i)=>
+     ['grand-'+i,'2025-04-04','000001','Vente','240000','85081','Appartement','2','80','4'].join(','))
+  ]:[];
+  const csv=['id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,code_commune,type_local,code_type_local,surface_reelle_bati,nombre_pieces_principales',...entries].join('\n');
+  return {ok:true,status:200,headers:{get:()=>String(csv.length)},text:async()=>csv};
+ };
+ try{
+  const result=await geo.getMutations('85081');
+  assert.equal(result.data[2025].petits.nombre_ventes,6);
+  assert.equal(result.data[2025].grands.nombre_ventes,7);
+  assert.equal(result.data[2025].appartements.nombre_ventes,13);
+  assert.equal(result.data[2025].petits.prix_m2,3000);
+  assert.equal(result.data[2025].grands.prix_m2,3000);
+ }finally{global.fetch=original}
+});
