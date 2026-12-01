@@ -144,14 +144,15 @@
   for(const node of cloned.querySelectorAll('[aria-hidden="true"]'))node.removeAttribute('aria-hidden');
   return cloned;
  }
- function renderHost(id,state){
+ function renderHost(id,state,sub){
   const api=window[RENDERERS[id]];
   if(!api?.render)return null;
   const host=el('div','sy-capture-host '+id);
   // Les cartes Leaflet ont besoin d'un DOM connecté et pourront être
   // représentées dans le document par les données/listes récupérées.
   try{
-   if(api.render(host,state)!==true)return null;
+   const success=id==='elections'&&api.renderForSummary?api.renderForSummary(host,state,sub):api.render(host,state);
+   if(success!==true)return null;
    return host;
   }catch(error){
    console.warn('Capture de synthèse :',id,error?.message||error);
@@ -270,7 +271,7 @@
   if(!dataReady(id,state))return fallback(id,sub,state);
   if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
   if(id==='equipements')return fallback(id,sub,state);
-  const host=renderHost(id,state);
+  const host=renderHost(id,state,sub);
   const blocks=groupBlocks(host,id,sub);
   if(!blocks.length)return fallback(id,sub,state);
   const content=el('div','sy-real-content');
