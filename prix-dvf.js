@@ -5,6 +5,8 @@
  */
 const geo=require('./dvf-communes-officielles');
 const admin=require('./administrative-profile');
+const historical=require('./prix-dvf-archives');
+const tabular2026=require('./prix-dvf-2026');
 const SOURCE=geo.SOURCE;
 const YEARS=[2019,2020,2021,2022,2023,2024,2025,2026];
 const TYPES=['T1','T2','T3','T4','T5+'];
@@ -45,7 +47,7 @@ function extract(rows,year,code){
    if(!['appartement','maison'].includes(kind))continue;
    const surface=num(r.surface_reelle_bati),pieces=num(r.nombre_pieces_principales);
    if(!surface||surface<10||surface>1200){unsuitable=true;break}
-   const lot=[1,2,3,4,5].map(i=>String(r['lot_'+i+'_numero']||'')).join('/');
+   const lot=[1,2,3,4,5].map(i=>String(r['lot_'+i+'_numero']||r['lot'+i+'_numero']||'')).join('/');
    const signature=[kind,surface,pieces,lot,String(r.id_parcelle||'')].join('|');
    property.set(signature,{
     type:kind==='maison'?'maisons':'appartements',
@@ -83,6 +85,13 @@ function ttl(key,fn,ms=90*60000){
  return promise.catch(e=>{cache.delete(key);throw e});
 }
 async function rawFile(year,code){
+ if(year===2026){
+  const res=await tabular2026.load(code);
+  return {ventes:extract(res.lignes,year,code),nombre_lignes:res.total_lignes,
+   annee:year,code,source:tabular2026.SOURCE.url,disponible:true,couverture:'semestre_1'};
+ }
+ if(year<2021)return {annee:year,code,ventes:[],nombre_lignes:0,
+  disponible:false,motif:'Année disponible uniquement en archive communale agrégée'};
  const urls=geo.paths(year,code),errors=[],missing=[];
  for(const url of urls){
   try{
@@ -118,22 +127,57 @@ async function yearFile(year,code){
  },120*60000);
 }
 async function town(code){
- code=String(code||'').toUpperCase();
+ code=String(code||'').trim().toUpperCase();
  if(!valid(code))throw Object.assign(Error('Code INSEE invalide'),{status:400});
  return ttl('town:'+code,async()=>{
-  const data=await Promise.allSettled(YEARS.map(y=>yearFile(y,code)));
-  const errors=data.map((r,i)=>r.status==='rejected'?{annee:YEARS[i],erreur:String(r.reason.message||r.reason)}:null).filter(Boolean);
-  if(errors.length===YEARS.length)
-   throw Error('Aucun fichier DVF accessible pour cette commune : '+errors.map(x=>x.annee).join(', '));
-  const files=data.filter(x=>x.status==='fulfilled').map(x=>x.value),active=files.filter(x=>x.disponible);
-  if(!active.length)throw Error('Aucun fichier DVF géolocalisé publié pour cette commune dans l’archive actuellement accessible.');
-  const sales=active.flatMap(x=>x.ventes).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
-  const periods=Object.fromEntries(YEARS.map((y,i)=>[y,data[i].status==='fulfilled'&&data[i].value.disponible?'disponible':data[i].status==='fulfilled'?'non_publié':'erreur']));
+  const contemporary=YEARS.filter(y=>y>=2021);
+  const [results,archive]=await Promise.all([
+   Promise.allSettled(contemporary.map(y=>yearFile(y,code))),
+   historical.many([code]).catch(e=>({par_commune:{},sources:[],
+    erreurs:[{annee:2019,erreur:e.message},{annee:2020,erreur:e.message}]}))
+  ]);
+  const errors=results.map((r,i)=>r.status==='rejected'?
+   {annee:contemporary[i],erreur:String(r.reason.message||r.reason)}:null).filter(Boolean);
+  const files=results.filter(x=>x.status==='fulfilled').map(x=>x.value);
+  const published=files.filter(x=>x.disponible);
+  const old=archive.par_commune?.[code]||{};
+  if(!published.length&&!Object.keys(old).length)
+   throw Error('Aucun historique de ventes DVF accessible pour cette commune. Aucune valeur n’est inventée : certaines communes ne disposent pas de transactions publiées.');
+  const sales=published.flatMap(x=>x.ventes).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  const periods={};
+  for(const y of YEARS){
+   if(y<=2020){
+    periods[y]=old[y]?'agrégé':archive.erreurs?.some(x=>x.annee===y)?'erreur':'non_publié';
+   }else{
+    const found=results[contemporary.indexOf(y)];
+    periods[y]=found.status==='rejected'?'erreur':found.value.disponible?
+     y===2021?'semestre_2':y===2026?'semestre_1':'disponible':'non_publié';
+   }
+  }
   return {statut:'disponible',code_insee:code,ventes:sales,annees:YEARS,
-   periodes:periods,erreurs:errors,
-   volumes:Object.fromEntries(YEARS.map(y=>[y,sales.filter(s=>s.annee===y).length])),
-   source:SOURCE,maj:'Fichiers DVF géolocalisés, version courante. Ventes hors VEFA et mutations multi-logements non individualisables exclues.'};
+   periodes:periods,erreurs:[...errors,...(archive.erreurs||[])],
+   historique_agrege:old,sources_historique:archive.sources||[],
+   volumes:Object.fromEntries(YEARS.map(y=>[y,y<=2020?(old[y]?.mutations??null):sales.filter(s=>s.annee===y).length])),
+   source:SOURCE,maj:'Ventes individuelles géolocalisées 2021–2026 ; 2019 et 2020 issus des indicateurs communaux historiques agrégés (Boris Mericskay, ODbL). Les prix par typologie ne sont pas publiés pour 2019 et 2020.'};
  },30*60000);
+}
+function overlayHistorical(series,kind,hist){
+ for(const year of [2019,2020]){
+  const h=hist?.[year];
+  if(!h)continue;
+  const count=Number(h[kind]);
+  if(!Number.isFinite(count)||count<0)continue;
+  series.annees[year]={
+   ...series.annees[year],count,prix_median:null,prix_moyen:null,
+   types:Object.fromEntries(TYPES.map(t=>[t,{
+    count:null,prix_median:null,prix_moyen:null,non_ventile:true
+   }])),semestres:{},source:'historique_agrege',ventilation_pieces:false,
+   prix_moyen_global_tous_logements:h.prix_moyen_m2_tous_logements??null
+  };
+  series.count+=count;
+ }
+ series.perimetre_prix='Les prix moyens/medians par typologie ne comprennent que les transactions individuelles (2021–2026).';
+ return series;
 }
 function summariseType(items,kind){
  const filtered=items.filter(x=>x.type===kind);
@@ -156,8 +200,8 @@ async function commune(code){
  return {...d,total_ventes:full.length,ventes:sampled,
   ventes_geolocalisees_partielles:sampled.length<full.length,
   limite_par_annee:sampled.length<full.length?limitPerYear:null,
-  appartements:summariseType(full,'appartements'),
-  maisons:summariseType(full,'maisons')};
+  appartements:overlayHistorical(summariseType(full,'appartements'),'appartements',d.historique_agrege),
+  maisons:overlayHistorical(summariseType(full,'maisons'),'maisons',d.historique_agrege)};
 }
 async function members(code){
  const profile=await admin.profile(code);
@@ -171,14 +215,16 @@ async function members(code){
  return {epci,communes:content.map(x=>({code:x.code,nom:x.nom})).filter(x=>valid(x.code))};
 }
 async function epci(code){
- code=String(code||'').toUpperCase();
+ code=String(code||'').trim().toUpperCase();
  if(!valid(code))throw Object.assign(Error('Code INSEE invalide'),{status:400});
  const {epci:group,communes}=await members(code);
  if(!group)return {statut:'indisponible',code_insee:code,raison:'EPCI non identifié pour cette commune'};
  const large=communes.length>45;
- const years=large?[2025]:YEARS;
+ const years=large?[2025]:YEARS.filter(y=>y>=2021);
  return ttl('epci:'+group.code+':'+years.join(','),async()=>{
   const all=[],errors=[],periods={},rawResults=[];
+  const archivePromise=historical.many(communes.map(c=>c.code))
+   .catch(e=>({par_commune:{},erreurs:[{annee:2019,erreur:e.message},{annee:2020,erreur:e.message}],sources:[]}));
   const tasks=communes.flatMap(c=>years.map(y=>({code:c.code,year:y})));
   for(let i=0;i<tasks.length;i+=6){
    const block=await Promise.allSettled(tasks.slice(i,i+6).map(t=>yearFile(t.year,t.code)));
@@ -191,15 +237,34 @@ async function epci(code){
   for(const y of years){
    const matched=rawResults.filter(x=>x.annee===y);
    const complete=matched.length===communes.length&&matched.every(x=>x.disponible);
-   periods[y]=complete?'disponible':'incomplet';
+   periods[y]=complete?(y===2021?'semestre_2':y===2026?'semestre_1':'disponible'):'incomplet';
    if(!complete)continue;
    all.push(...matched.flatMap(x=>x.ventes));
   }
+  if(large)for(const y of [2021,2022,2023,2024,2026])periods[y]='non_calculé';
+  const archives=await archivePromise,old={};
+  for(const year of [2019,2020]){
+   const rows=communes.map(c=>archives.par_commune?.[c.code]?.[year]).filter(Boolean);
+   if(rows.length!==communes.length){
+    periods[year]=archives.erreurs?.some(x=>x.annee===year)?'erreur':'incomplet';
+    continue;
+   }
+   const maisons=rows.reduce((s,x)=>s+x.maisons,0),appartements=rows.reduce((s,x)=>s+x.appartements,0),
+    mutations=rows.reduce((s,x)=>s+x.mutations,0);
+   const priced=rows.filter(x=>Number.isFinite(x.prix_moyen_m2_tous_logements));
+   old[year]={annee:year,mutations,maisons,appartements,
+    prix_moyen_m2_tous_logements:priced.length===rows.length&&mutations>0?
+     priced.reduce((s,x)=>s+x.prix_moyen_m2_tous_logements*x.mutations,0)/mutations:null,
+    source_niveau:'epci_agrégation_des_communes',source_nom:historical.SOURCE.nom};
+   periods[year]='agrégé';
+  }
   return {statut:'disponible',code_insee:code,epci:group,
    communes_total:communes.length,partiel:large,
-   avertissement:large?'EPCI de grande taille : comparaison calculée uniquement sur 2025 pour limiter les appels aux fichiers communaux.':null,
-   annees:years,periodes:periods,erreurs:errors.slice(0,20),
-   appartements:summariseType(all,'appartements'),maisons:summariseType(all,'maisons'),
+   avertissement:large?'EPCI de grande taille : les transactions détaillées sont calculées pour 2025 seulement, avec les archives agrégées 2019–2020 pour l’historique.':null,
+   annees:YEARS,periodes:periods,erreurs:[...errors.slice(0,20),...(archives.erreurs||[])],
+   historique_agrege:old,sources_historique:archives.sources||[],
+   appartements:overlayHistorical(summariseType(all,'appartements'),'appartements',old),
+   maisons:overlayHistorical(summariseType(all,'maisons'),'maisons',old),
    source:SOURCE};
  },60*60000);
 }
