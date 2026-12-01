@@ -13,3 +13,28 @@
 .sy-children{padding:4px 15px 11px 38px;border-top:1px solid #f0f1f5;background:#fff}.sy-child-row{display:flex;align-items:flex-start;gap:9px;padding:7px 0;font-size:12px;color:#475267;line-height:1.48;cursor:pointer}.sy-child-row input{margin-top:1px}.sy-child-row:hover span{color:#d30070}
 @media(max-width:1050px){.sy-layout{grid-template-columns:minmax(0,1fr)}.sy-editor{order:-1}.sy-tree{max-height:490px}.sy-paper{min-height:460px}}
 @media(max-width:600px){.sy-editor{padding:13px}.sy-paper{padding:20px;min-height:300px}.sy-pane-head{flex-wrap:wrap}}
+
+/* Données et graphiques réels insérés dans le futur document */
+.sy-document-subpart{padding:0 0 15px;margin:0 0 18px;border-bottom:1px solid #e8eaf0}
+.sy-document-subtitle{color:#2c3546;font-size:12px;line-height:1.55;margin:9px 0 14px;font-weight:730}
+.sy-document-data{min-width:0;overflow:hidden}.sy-real-content{max-width:100%;min-width:0}
+.sy-real-content svg{display:block;width:100%;height:auto;max-width:100%}
+.sy-real-content .atlas-pop-chart-pair,.sy-real-content .lg-history-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sy-real-content .atlas-pop-chartcard,.sy-real-content .lg-graph-card{min-width:0;border:1px solid #e6e9f0;padding:9px;border-radius:8px;overflow:hidden}
+.sy-real-content .atlas-pop-charttitle,.sy-real-content .lg-graph-card h3{font-size:10px;font-weight:780;line-height:1.35}
+.sy-real-content .atlas-pop-chartsub,.sy-real-content .lg-graph-card p{font-size:9px}
+.sy-real-content .atlas-pop-lineplot{width:100%;max-width:100%}
+.sy-real-content .atlas-pop-matrix,.sy-real-content .atlas-salaire-panel{max-width:100%}
+.sy-real-content .atlas-pop-matrix-scroll,.sy-real-content .atlas-salaire-table-scroll{overflow-x:auto}
+.sy-real-content .atlas-pop-col-label,.sy-real-content .atlas-pop-rowtitle,.sy-real-content .atlas-pop-stat,.sy-real-content .atlas-pop-share,.sy-real-content .atlas-salaire-row{font-size:10px}
+.sy-real-content .rs-two,.sy-real-content .pc-comparison-grid,.sy-real-content .dv-two-col,.sy-real-content .mr-top-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sy-real-content .leaflet-container,.sy-real-content .pc-map,.sy-real-content .rs-map,.sy-real-content .bd-map,.sy-real-content .dv-map{max-height:240px;overflow:hidden}
+.sy-data-unavailable{font-size:11px;padding:12px;border:1px dashed #d9deeb;background:#f8f9fc;color:#68738a;border-radius:6px}
+.sy-data-unavailable span{font-weight:750;color:#5e677c}.sy-data-unavailable p{margin:4px 0 0}
+.sy-data-wait{font-size:11px;color:#9298a7}
+.sy-real-table{width:100%;border-collapse:collapse;font-size:10px}.sy-real-table th,.sy-real-table td{border-bottom:1px solid #e6e9f1;text-align:left;padding:7px 5px}
+.sy-source-line{font-size:10px;color:#68738a;margin:9px 0}
+.sy-export-button{background:#e20079;color:white;border:1px solid #d40073;padding:8px 11px;border-radius:7px;font-size:11px;font-weight:800;cursor:pointer}
+.sy-export-button:disabled{opacity:.55;cursor:progress}
+.sy-export-button:hover:not(:disabled){background:#ba0065}
+@media(max-width:750px){.sy-real-content .atlas-pop-chart-pair,.sy-real-content .lg-history-pair{grid-template-columns:1fr}}
