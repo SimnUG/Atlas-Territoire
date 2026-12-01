@@ -141,13 +141,13 @@
    locationData=geo.localisation;
    if(!locationData?.code_insee)throw Error('Code INSEE introuvable pour cette adresse');
    $('progressAddress').textContent=locationData.adresse||requested;
-   if(history){
-    try{
-     historyEntry=await history.remember(locationData,requested);
-     await history.requestPersistence();
-    }catch(e){
-     status('Le navigateur refuse de sauvegarder l’historique : '+e.message);
-    }
+   if(!history)throw Error('Le module de sauvegarde est indisponible sur ce navigateur.');
+   try{
+    historyEntry=await history.remember(locationData,requested);
+    if(!historyEntry?.id)throw Error('Cette adresse ne peut pas être enregistrée');
+    await history.requestPersistence();
+   }catch(e){
+    throw Error('Impossible de sauvegarder cette recherche sur cet appareil : '+e.message);
    }
    phase='administratif';
    status('Identification de la commune et de l’intercommunalité…');
