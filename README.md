@@ -63,3 +63,25 @@ Le site est un service Node.js qui démarre avec `npm start`, déployé automati
 ### Limites actuelles
 
 Le tableau de bord est une interface d'analyse en cours d'alimentation, **pas une copie certifiée des données commerciales de Terre de Données**. Les rubriques famille, élections, migrations, parc social, zonage ABC, BDNB et environnement demandent encore leurs connecteurs de données. Les analyses et les recommandations de programme ne peuvent pas être chiffrées sans séries de logements, de ménages et de ventes comparables. Les appels extérieurs peuvent échouer, et les résultats réels par commune restent à contrôler.
+
+## Bâtiments et DPE — décembre 2026
+
+L'onglet « Bâtiments et DPE » exploite la BDNB Open (CSTB) pour afficher les groupes de bâtiments de la commune identifiée par code INSEE. Il ajoute un panneau cartographique de filtres, une couche Parcellaire Express IGN/DGFiP, un export CSV et une fiche latérale comportant cinq sous-onglets (Bâtiments, Propriétaires personnes morales, Copropriétés, DPE, DVF).
+
+| Source | Données effectivement branchées | Restrictions |
+|---|---|---|
+| BDNB Open / CSTB | Points, surfaces au sol, années, hauteurs, étages, usages, aléas, DPE représentatifs et identifiants | Non exhaustif si la pagination atteint la limite ; certaines variables ne sont pas publiées |
+| BAN | Géocodage de l'adresse recherchée et références BAN associées via BDNB | Adresse groupée ≠ identification d'un logement précis |
+| Cadastre DGFiP / IGN | Relation groupe–parcelles BDNB + couche cartographique Parcellaire Express | Parcelles multiples possibles, pas de déduction de propriété |
+| Géorisques | Aléas de la BDNB d'origine Géorisques (argile, radon, sismicité, etc.) | Pas d'état des risques réglementaire à l'adresse ; API Géorisques v2 directe non activée |
+| RNIC | Numéros de copropriété disponibles dans BDNB + relation BDNB/RNIC | Pas de téléchargement exhaustif du RNIC, certains champs indisponibles |
+| DGFiP personnes morales | Listes publiques l_denomination_proprietaire et l_siren reprises par BDNB | Les noms et les SIREN des listes multiples ne sont jamais appariés par leur ordre |
+| SIRENE INSEE | Vérification du SIREN par Recherche d'entreprises (API publique gouv.fr) | La vérification d'une entreprise ne démontre pas à elle seule une propriété |
+| ADEME DPE | Champs ADEME rapprochés par BDNB + diagnostics à l'adresse déjà présents dans l'analyse | Un DPE représentatif n'est pas le diagnostic de tous les logements |
+| DVF DGFiP | Ventes mono-logement de 2024–2026 sur les parcelles BDNB liées | Une mutation parcellaire n'est pas automatiquement la vente du groupe de bâtiments |
+
+Endpoints : `GET /api/batiments-bdnb?code_insee=85081`, `GET /api/batiments-fiche?code_insee=85081&id=bdnb-bg-...`, `GET /api/batiments-mutations?code_insee=85081&parcelles=...`, `GET /api/batiments-sirene?siren=...`.
+
+La recherche ne contient aucune liste de communes codée en dur ; une commune disposant d'un code INSEE valide peut être interrogée. Les très grandes communes peuvent fournir une extraction partielle, signalée dans l'interface : ce mode ne réplique pas une base BDNB nationale stockée localement.
+
+Les scripts sont vérifiés par la commande `npm run prestart` et les tests unitaires par `npm test`. La réponse réelle des services externes et le déploiement Render doivent être vérifiés sur le serveur, sans se fier aux seuls tests simulés.
