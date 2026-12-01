@@ -8,6 +8,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const files=[
   "site-auth.js",
+  "scope-44-85.js",
   "population-insee.js",
   "population-historique-epci.js",
   "familles-insee.js",
