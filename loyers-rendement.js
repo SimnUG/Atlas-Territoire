@@ -25,7 +25,7 @@ const field=(obj,...keys)=>{
 };
 function prepare(raw,code){
  const insee=field(raw,'codcomm','code_insee','codecomm','COMM');
- if(insee!==null&&String(insee).padStart(5,'0')!==code)return null;
+ if(insee!==null&&String(insee).trim().toUpperCase().padStart(5,'0')!==code)return null;
  const type=String(field(raw,'codtypbien')??'');
  if(type!=='111'&&type!=='121')return null;
  const vefa=String(field(raw,'vefa')??'').toLowerCase().trim();
@@ -97,7 +97,15 @@ async function getMutations(code){
  throw Error('Les deux endpoints officiels DVF+ du Cerema sont indisponibles : '+(error?.message||'erreur inconnue'));
 }
 async function rendement(code){
- if(!/^(44|85)\d{3}$/.test(String(code||'')))throw Error('Code INSEE invalide');
+ code=String(code||'').trim().toUpperCase();
+ if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))throw Error('Code INSEE invalide');
+ // Les DVF de l'Alsace-Moselle et de Mayotte ne sont pas publiées.
+ // Le calcul de rendement est donc impossible à partir des sources retenues.
+ const dep=code.startsWith('97')?code.slice(0,3):code.slice(0,2);
+ if(['57','67','68','976'].includes(dep)){
+  return {statut:'indisponible',code_insee:code,annees:{},source:SOURCE,
+   raison:'Les données DVF nécessaires au rendement brut ne sont pas publiées pour ce département ('+dep+'). Les loyers ANIL restent consultables lorsque disponibles.'};
+ }
  if(memo.has(code)&&memo.get(code).until>Date.now())return memo.get(code).promise;
  const promise=(async()=>{
   let dvf;
