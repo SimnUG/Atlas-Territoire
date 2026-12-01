@@ -1,0 +1,178 @@
+'use strict';
+/* Historique local durable d'Atlas Territoires.
+ * IndexedDB sur cet appareil, aucune date d'expiration fixée.
+ * Les réponses API déjà consultées sont relues localement à la visite suivante.
+ * Les cartes externes et les onglets jamais ouverts restent chargés normalement.
+ */
+(function(global){
+ const DB='atlas-territoires-historique';
+ const VER=1,STORE='recherches',RESP='reponses';
+ const skip=new Set(['/api/recherche','/api/analyse','/api/google-maps-config',
+  '/api/health','/api/catalogue','/api/jeux-de-donnees','/api/batiments-import-status']);
+ let opened=null,active=null,readonly=false,pending=new Set();
+ const canUse=()=>typeof indexedDB!=='undefined';
+ function openDB(){
+  if(!canUse())return Promise.reject(Error('Historique indisponible sur ce navigateur'));
+  if(opened)return opened;
+  opened=new Promise((resolve,reject)=>{
+   const req=indexedDB.open(DB,VER);
+   req.onupgradeneeded=()=>{
+    const db=req.result;
+    if(!db.objectStoreNames.contains(STORE)){
+     const entries=db.createObjectStore(STORE,{keyPath:'id'});
+     entries.createIndex('by_date','visited');
+    }
+    if(!db.objectStoreNames.contains(RESP)){
+     const responses=db.createObjectStore(RESP,{keyPath:'key'});
+     responses.createIndex('by_entry','entryId');
+    }
+   };
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error||Error('Ouverture du stockage impossible'));
+   req.onblocked=()=>reject(Error('Historique verrouillé par un autre onglet'));
+  }).catch(e=>{opened=null;throw e});
+  return opened;
+ }
+ async function transaction(mode,store,operation){
+  const db=await openDB();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction(store,mode);
+   const request=operation(tx.objectStore(store));
+   tx.oncomplete=()=>resolve(request?.result);
+   tx.onerror=()=>reject(tx.error||Error('Erreur de stockage'));
+   tx.onabort=()=>reject(tx.error||Error('Stockage interrompu'));
+  });
+ }
+ const keyOf=(code,ban,address)=>{
+  const c=String(code||'').trim().toUpperCase();
+  if(!/^(?:\d{5}|2[AB]\d{3})$/.test(c))return null;
+  const b=String(ban||'').trim();
+  return c+':'+(b?'ban:'+b:'adresse:'+String(address||'').normalize('NFD')
+   .replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' '));
+ };
+ const normalizeUrl=url=>{
+  try{
+   const u=new URL(String(url),global.location.href);
+   if(u.origin!==global.location.origin||!u.pathname.startsWith('/api/')||skip.has(u.pathname))return null;
+   const p=[...u.searchParams.entries()].sort(([a,av],[b,bv])=>a.localeCompare(b)||av.localeCompare(bv));
+   return u.pathname+'?'+new URLSearchParams(p);
+  }catch(_){return null}
+ };
+ function isSavable(data){
+  return data&&typeof data==='object'&&
+   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide'&&
+   data.exhaustif!==false&&data.couverture!=='partielle';
+ }
+ async function list(){
+  const data=await transaction('readonly',STORE,s=>s.getAll());
+  return (data||[]).sort((a,b)=>(b.visited||0)-(a.visited||0));
+ }
+ async function find(id){
+  if(typeof id!=='string'||id.length>260)return null;
+  return await transaction('readonly',STORE,s=>s.get(id))||null;
+ }
+ async function remember(loc,display){
+  const id=keyOf(loc?.code_insee,loc?.ban_id,loc?.adresse||display);
+  if(!id)return null;
+  const old=await find(id);
+  const item={
+   id,adresse:String(loc?.adresse||display||old?.adresse||'').trim().slice(0,200),
+   code_insee:loc.code_insee,commune:loc.commune||'',
+   ban_id:loc.ban_id||'',code_postal:loc.code_postal||'',
+   localisation:loc,created:old?.created||Date.now(),
+   visited:Date.now(),saved:old?.saved||0
+  };
+  await transaction('readwrite',STORE,s=>s.put(item));
+  active=id;
+  return item;
+ }
+ async function activateSaved(id){
+  const item=await find(id);
+  if(!item||!item.localisation?.code_insee)return null;
+  active=item.id;
+  item.visited=Date.now();
+  await transaction('readwrite',STORE,s=>s.put(item));
+  return item;
+ }
+ async function savedResponse(entryId,urlKey){
+  return await transaction('readonly',RESP,s=>s.get(entryId+'|'+urlKey))||null;
+ }
+ async function saveResponse(entryId,urlKey,data){
+  if(!entryId||!isSavable(data))return;
+  const key=entryId+'|'+urlKey;
+  await transaction('readwrite',RESP,s=>s.put({
+   key,entryId,url:urlKey,data,saved:Date.now()
+  }));
+ }
+ async function remove(id){
+  const db=await openDB();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction([STORE,RESP],'readwrite');
+   tx.objectStore(STORE).delete(id);
+   const ix=tx.objectStore(RESP).index('by_entry');
+   const cursor=ix.openCursor(IDBKeyRange.only(id));
+   cursor.onsuccess=()=>{
+    const c=cursor.result;
+    if(c){c.delete();c.continue()}
+   };
+   tx.oncomplete=()=>{if(active===id)active=null;resolve()};
+   tx.onerror=()=>reject(tx.error||Error('Suppression impossible'));
+  });
+ }
+ async function removeAll(){
+  const db=await openDB();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction([STORE,RESP],'readwrite');
+   tx.objectStore(STORE).clear();tx.objectStore(RESP).clear();
+   tx.oncomplete=()=>{active=null;resolve()};
+   tx.onerror=()=>reject(tx.error||Error('Effacement impossible'));
+  });
+ }
+ async function count(id){
+  return await transaction('readonly',RESP,s=>s.index('by_entry').count(id));
+ }
+ async function storageStatus(){
+  try{
+   const estimated=await global.navigator.storage?.estimate?.();
+   const persistent=await global.navigator.storage?.persisted?.();
+   return {persisted:!!persistent,usage:estimated?.usage||null,quota:estimated?.quota||null};
+  }catch(_){return {persisted:false,usage:null,quota:null}}
+ }
+ async function requestPersistence(){
+  try{return !!await global.navigator.storage?.persist?.()}catch(_){return false}
+ }
+ function track(p){
+  pending.add(p);
+  p.catch(e=>{global.dispatchEvent(new CustomEvent('atlas-history-error',{detail:String(e?.message||e)}))})
+   .finally(()=>pending.delete(p));
+ }
+ // Capture aussi les fetch effectués directement par d'autres onglets :
+ // BDNB, DVF, ADEME, etc. Sans modification du format des réponses.
+ const nativeFetch=global.fetch.bind(global);
+ global.fetch=async function(input,init){
+  const method=(init?.method||input?.method||'GET').toUpperCase();
+  const url=normalizeUrl(typeof input==='string'||input instanceof URL?input:input?.url);
+  const entryId=active;
+  if(!entryId||method!=='GET'||!url)return nativeFetch(input,init);
+  try{
+   const cached=await savedResponse(entryId,url);
+   if(cached){
+    return new Response(JSON.stringify(cached.data),{
+     status:200,headers:{'Content-Type':'application/json; charset=utf-8','X-Atlas-Historique':'HIT'}
+    });
+   }
+  }catch(_){/* IndexedDB indisponible : retour au réseau normal */}
+  const response=await nativeFetch(input,init);
+  if(response.ok){
+   const cloned=response.clone();
+   track(cloned.json().then(data=>saveResponse(entryId,url,data)).catch(()=>{}));
+  }
+  return response;
+ };
+ global.AtlasHistorique={
+  list,find,remember,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
+  flush:async()=>Promise.allSettled([...pending]),
+  get active(){return active},
+  keyOf,normalizeUrl
+ };
+})(window);
