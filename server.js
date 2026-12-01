@@ -266,19 +266,19 @@ http.createServer(async(req,res)=>{
     }
   }
   if(url.pathname==='/api/loyers-epci'){
-    const code=(url.searchParams.get('code_insee')||'').trim();
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{erreur:'Code INSEE communal invalide'});
     try{return send(res,200,await rentalEpci.compare(code,url.searchParams.get('historique')==='1'))}
     catch(e){return send(res,503,{statut:'indisponible',raison:e.message})}
   }
   if(url.pathname==='/api/loyers-rendement'){
-    const code=(url.searchParams.get('code_insee')||'').trim();
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{erreur:'Code INSEE communal invalide'});
     try{return send(res,200,await rentalYield.rendement(code))}
     catch(e){return send(res,503,{statut:'indisponible',raison:e.message})}
   }
   if(url.pathname==='/api/loyers'||url.pathname==='/api/logements-detail'){
-    const code=(url.searchParams.get('code_insee')||'').trim();
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{erreur:'Code INSEE invalide'});
     try{
       const result=url.pathname==='/api/loyers'
