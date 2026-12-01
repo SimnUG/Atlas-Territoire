@@ -1,0 +1,125 @@
+
+/* Atlas Territoires — Prix DVF, inspiré de la structure fournie par l'utilisateur */
+.app.atlas-dvf-active #body{background:#fff;padding:0!important;overflow:visible}
+.dv-root{--dv-pink:#e00079;--dv-navy:#243661;--dv-muted:#8593a9;--dv-border:#e1e6ef;
+ color:#253864;min-width:0;font:inherit;padding:15px 15px 28px;background:#fff}
+.dv-root *{box-sizing:border-box}
+.dv-root .dv-citation{font-size:10px;color:#8590a3;padding:6px 0 16px}
+.dv-root .dv-title{font-size:22px;font-weight:800;margin:0;color:#151f40;line-height:1.2}
+.dv-root .dv-subtitle{margin:4px 0 26px;font-size:12px;color:#8590a3}
+.dv-root .dv-top-nav{display:flex;align-items:center;gap:14px;padding:12px 15px;margin-bottom:25px;border:1px solid var(--dv-border);border-radius:11px;box-shadow:0 2px 2px #14162d18;background:#fff}
+.dv-root .dv-overline{font-size:10px;color:#6b798f;font-weight:850;letter-spacing:1px}
+.dv-root .dv-choose-row,.dv-root .dv-chips,.dv-root .dv-upper-tabs,.dv-root .dv-lower-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dv-root .dv-choice{font:inherit;border:1px solid #dfe4eb;background:#fff;color:#2e3c67;border-radius:22px;padding:6px 13px;font-size:11px;cursor:pointer;font-weight:650;transition:background .15s,color .15s}
+.dv-root .dv-choice:hover{border-color:#e00079}
+.dv-root .dv-choice.is-on{background:#e00079;border-color:#e00079;color:white;font-weight:850}
+.dv-root .dv-choice.dv-kind{border-radius:13px;font-size:12px;padding:9px 13px}
+.dv-root .dv-upper-tabs{margin-top:5px;margin-bottom:5px}
+.dv-root .dv-upper-tabs .dv-choice{border-radius:18px;padding:7px 14px}
+.dv-root .dv-lower-tabs{margin-bottom:20px;gap:4px}
+.dv-root .dv-lower-tabs .dv-choice{font-size:10px;padding:5px 11px}
+.dv-root .dv-pink-text{display:block;color:#db007a;font-size:10px;font-weight:800;letter-spacing:.7px;margin-bottom:5px}
+.dv-root .dv-section-head{padding:10px 0 14px;border-bottom:1px solid #e6e9ee;margin:15px 0 10px;display:flex;justify-content:space-between;align-items:center;gap:15px;scroll-margin-top:65px}
+.dv-root .dv-section-head h2{color:#24355f;font-size:15px;line-height:1.25;margin:1px 0}
+.dv-root .dv-section-head p{margin:2px 0;font-size:11px}
+.dv-root .dv-position{font-size:10px;line-height:1.6;color:#4b5984;text-align:right;font-weight:650;white-space:pre-line}
+.dv-root .dv-panel{border:1px solid #e1e6ef;border-radius:13px;background:#fff;padding:16px;margin:10px 0;box-shadow:0 1px 2px #18284412;min-width:0}
+.dv-root .dv-panel h3{margin:0 0 6px;color:#233663;font-size:13px;font-weight:800}
+.dv-root .dv-panel h4{margin:8px 0;color:#233663;font-size:12px;font-weight:800}
+.dv-root .dv-muted,.dv-root .dv-footline,.dv-root .dv-source{color:#8392a8;font-size:10px;line-height:1.55}
+.dv-root .dv-muted{margin:4px 0 10px}
+.dv-root .dv-main-panel{padding:15px}
+.dv-root .dv-main-top,.dv-root .dv-details-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 12px;border-bottom:1px solid #e7eaf0}
+.dv-root .dv-select-pink{background:#de0079;border:1px solid #de0079;border-radius:19px;color:#fff;padding:8px 13px;font:inherit;font-weight:800;font-size:10px;cursor:pointer;max-width:100%}
+.dv-root .dv-select-pink option{background:#fff;color:#263967}
+.dv-root .dv-two-col,.dv-root .dv-compare,.dv-root .dv-market-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dv-root .dv-bars{border:1px solid #e1e5ed;border-radius:21px;padding:16px 14px;min-width:0;margin:8px 0}
+.dv-root .dv-bars h4{font-size:12px;margin:2px 0;font-weight:800}
+.dv-root .dv-bar-row{display:grid;grid-template-columns:30px minmax(0,1fr) 58px 60px;align-items:center;gap:8px;min-width:0;margin:7px 0;font-size:10px}
+.dv-root .dv-bar-row>b:first-child{color:#283b69}
+.dv-root .dv-bar-track{height:9px;background:#edf0f5;border-radius:12px;min-width:0;overflow:hidden}
+.dv-root .dv-bar-fill{height:100%;border-radius:12px;min-width:1px}
+.dv-root .dv-bar-fill.dv-bar-dominant{background:#263e76!important}
+.dv-root .dv-bar-count{text-align:right;font-size:10px;white-space:nowrap}
+.dv-root .dv-bar-price{text-align:right;color:#7a869d;white-space:nowrap;font-size:10px}
+.dv-root .dv-center{display:flex;justify-content:center;align-items:center;padding:10px}
+.dv-root .dv-light-button{border:1px solid #d8deea;border-radius:20px;color:#233662;background:#fff;font-size:10px;font-weight:800;padding:8px 14px}
+.dv-root .dv-light-button:hover{background:#f8e9f1;border-color:#df0079}
+.dv-root .dv-market-lesson{background:#f9fafc;padding:16px;border:0;border-top:1px solid #e4e6ec;border-radius:0;margin:18px -15px 0}
+.dv-root .dv-side-name{font-size:10px;color:#26386a;font-weight:850;display:block;margin:10px 0}
+.dv-root .dv-market-sides .dv-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dv-root .dv-metric-pill{border-radius:23px;border:1px solid #e0e5ef;padding:8px 10px;text-align:center;background:#fff}
+.dv-root .dv-metric-pill small{display:block;color:#8b96a9;font-size:9px;margin-bottom:4px}
+.dv-root .dv-metric-pill strong{color:#e00079;font-size:12px}
+.dv-root .dv-shares{border:0;box-shadow:none;padding:10px 0 0;margin:0}
+.dv-root .dv-shares .dv-compare{gap:15px}
+.dv-root .dv-share-container>strong{display:block;font-size:10px;margin-bottom:5px}
+.dv-root .dv-share-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.dv-root .dv-share-pill{border:1px solid #dce1ec;border-radius:13px;text-align:center;padding:5px 2px}
+.dv-root .dv-share-pill small{font-size:9px;color:#7b8ba3;display:block}
+.dv-root .dv-share-pill strong{font-size:12px;color:#283962;display:block;margin:3px 0}
+.dv-root .dv-footline{margin:6px 0 21px}
+.dv-root .dv-graph-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dv-root .dv-graph-controls>b{font-size:12px;margin-right:6px}
+.dv-root .dv-graph-controls .dv-choice,.dv-root .dv-details-head .dv-choice{font-size:9px}
+.dv-root .dv-graph-controls .dv-choice{padding:6px 9px}
+.dv-root .dv-chart-panel{min-width:0;padding:14px;border-radius:20px;box-shadow:none}
+.dv-root .dv-year-head{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.dv-root .dv-year-stat-row{display:flex;gap:18px;margin-left:auto}
+.dv-root .dv-year-stat{display:flex;flex-direction:column;min-width:65px}
+.dv-root .dv-year-stat strong{font-size:15px}
+.dv-root .dv-year-stat small{font-size:9px;color:#8390a7}
+.dv-root .dv-graph-wrap{width:100%;margin-top:6px;overflow:hidden}
+.dv-root .dv-graph-wrap svg{display:block;width:100%;max-height:290px}
+.dv-root .dv-details-head .dv-chips{justify-content:flex-end}
+.dv-root .dv-table-scroll{max-width:100%;overflow-x:auto;border-radius:8px}
+.dv-root .dv-heatmap,.dv-root .dv-sales-table{width:100%;border-collapse:separate;border-spacing:2px;margin:8px 0;font-size:10px}
+.dv-root .dv-heatmap th,.dv-root .dv-sales-table th{color:#263967;font-size:10px;text-align:left;background:#f9fafc;padding:9px}
+.dv-root .dv-heatmap td{min-width:70px;text-align:center;border-radius:2px;padding:7px 3px;color:#233765}
+.dv-root .dv-heatmap td strong,.dv-root .dv-heatmap td small{display:block;white-space:nowrap}
+.dv-root .dv-heatmap td small{font-size:9px;opacity:.72;margin-top:3px}
+.dv-root .dv-heatmap .dv-total-cell{background:#f4f5f8!important;font-weight:800;color:#263867!important}
+.dv-root .dv-sales-table td{padding:9px;border-bottom:1px solid #ecedf2;white-space:nowrap}
+.dv-root .dv-map-section{padding:13px 15px}
+.dv-root .dv-filter-row{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:flex-start;gap:12px;margin:11px 0;font-size:10px}
+.dv-root .dv-filter-row>strong{font-size:10px;padding-top:7px;color:#68778e}
+.dv-root .dv-filter-row .dv-choice{font-size:10px;padding:5px 8px;line-height:1.3}
+.dv-root .dv-address-note{background:#f8f9fb;border-top:1px solid #e7eaf0;padding:9px 10px;color:#263962;font-size:11px;font-weight:800;margin:15px -15px 0}
+.dv-root .dv-map{height:400px;width:calc(100% + 30px);margin:0 -15px;background:#f2f3f5;min-width:0;z-index:0}
+.dv-root .dv-map .leaflet-container,.dv-root .dv-map.leaflet-container{z-index:0}
+.dv-root .dv-map-fallback{padding:30px;text-align:center;color:#8c96a8}
+.dv-root .dv-hist .dv-sale-stats,.dv-root .dv-sale-detail .dv-sale-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 15px}
+.dv-root .dv-metric{border:1px solid #dee4ee;border-radius:15px;display:flex;flex-direction:column;gap:5px;padding:11px}
+.dv-root .dv-metric small{color:#8491a8;font-size:9px}
+.dv-root .dv-metric strong{color:#26396b;font-size:13px}
+.dv-root .dv-hist-bars{height:180px;display:flex;justify-content:space-between;gap:8px;align-items:stretch;border-bottom:1px solid #e6eaf0;padding:4px 10px 18px}
+.dv-root .dv-hist-bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;flex:1;min-width:0;gap:4px}
+.dv-root .dv-hist-bar span{min-height:1px;background:#315db0;width:85%;max-width:55px;display:block}
+.dv-root .dv-hist-bar small{font-size:9px;color:#8590a3;text-align:center}
+.dv-root .dv-selected-sale{border:1px solid #e1e5ee;border-radius:15px;margin:11px 0;padding:16px}
+.dv-root .dv-sale-detail>h3{margin:2px 0;font-size:15px;color:#263963}
+.dv-root .dv-building{border:0;box-shadow:none;background:#fff;margin:15px 0 0;padding:10px 0 0}
+.dv-root .dv-building-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+.dv-root .dv-building-grid .dv-metric{min-height:65px}
+.dv-root .dv-warning{padding:10px 12px;border:1px solid #eacbcc;border-radius:9px;color:#8a4264;font-size:11px;margin:10px 0}
+.dv-root .dv-loading{font-size:13px;color:#6480a6;padding:30px 0}
+.dv-root .dv-source{border:1px solid #e5e9f0;padding:13px;border-radius:10px;margin-top:22px}
+.dv-root .dv-source a{color:#e00079}
+@media(max-width:1000px){
+ .dv-root .dv-two-col,.dv-root .dv-market-sides,.dv-root .dv-compare{grid-template-columns:1fr}
+ .dv-root .dv-bars{padding:12px}
+ .dv-root .dv-graph-controls{display:block}
+ .dv-root .dv-graph-controls .dv-chips{margin:7px 0}
+ .dv-root .dv-building-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:660px){
+ .dv-root{padding:12px}
+ .dv-root .dv-main-top,.dv-root .dv-details-head{align-items:flex-start;flex-direction:column}
+ .dv-root .dv-graph-controls{gap:8px}
+ .dv-root .dv-share-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .dv-root .dv-filter-row{grid-template-columns:1fr;gap:2px}
+ .dv-root .dv-bar-row{grid-template-columns:22px minmax(0,1fr) 45px 55px;gap:4px}
+ .dv-root .dv-hist .dv-sale-stats,.dv-root .dv-sale-detail .dv-sale-stats,.dv-root .dv-building-grid{grid-template-columns:1fr}
+ .dv-root .dv-map{height:310px}
+ .dv-root .dv-top-nav{flex-wrap:wrap}
+}
