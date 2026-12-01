@@ -9,6 +9,7 @@ const rentalEpci = require('./loyers-epci');
 const rentalYield = require('./loyers-rendement');
 const prixDvf = require('./prix-dvf');
 const prixBatiment = require('./prix-dvf-batiment');
+const batimentsBdnb = require('./batiments-bdnb');
 const housing = require('./housing-data');
 const territory = require('./territory-extra');
 const adminProfile = require('./administrative-profile');
@@ -109,6 +110,13 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await fullElections.get(code));}
     catch(_){return send(res,503,{statut:'indisponible',code_insee:code,scrutins:[],
       raison:'Répertoire national des municipales temporairement inaccessible'});}
+  }
+  if(url.pathname==='/api/batiments-bdnb'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
+     return send(res,400,{statut:'invalide',erreur:'Code INSEE communal invalide'});
+    try{return send(res,200,await batimentsBdnb.commune(code))}
+    catch(e){return send(res,503,{statut:'indisponible',code_insee:code,erreur:e.message})}
   }
   if(url.pathname==='/api/prix-dvf'){
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
