@@ -833,6 +833,26 @@ function refreshSummaryAfterFetch(){
  clearTimeout(syntheseRefreshTimer);
  syntheseRefreshTimer=setTimeout(()=>window.AtlasSynthesePage?.refresh?.(),220);
 }
+let syntheseBureauxRequest=null;
+function ensureElectionsBureauxPourSynthese(){
+ const code=state.loc?.code_insee;
+ if(!code||syntheseBureauxRequest)return;
+ if(state.electionsBureauxData?.tours?.length){
+  mergeBureauxPourSynthese();
+  return;
+ }
+ syntheseBureauxRequest=get('/api/elections-bureaux?code_insee='+encodeURIComponent(code),105000)
+  .then(data=>{
+   if(data?.tours?.length)state.electionsBureauxData=data;
+   mergeBureauxPourSynthese();
+  }).finally(()=>{syntheseBureauxRequest=null;refreshSummaryAfterFetch()});
+}
+function mergeBureauxPourSynthese(){
+ for(const tour of state.electionsBureauxData?.tours||[]){
+  const matching=state.electionsData?.scrutins?.find(r=>r.annee===tour.annee&&r.tour===tour.tour);
+  if(matching&&Array.isArray(tour.bureaux))matching.bureaux=tour.bureaux;
+ }
+}
 window.AtlasSummaryEnsure=(ids=[])=>{
  if(!state.loc?.code_insee||!state.admin)return;
  const chosen=new Set(ids);
@@ -842,7 +862,10 @@ window.AtlasSummaryEnsure=(ids=[])=>{
  if(chosen.has('salaires'))ensureSalaries();
  if(chosen.has('revenus'))ensureRevenus();
  if(chosen.has('migrations')){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}
- if(chosen.has('elections')){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment()}
+ if(chosen.has('elections')){
+  ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment();
+  ensureElectionsBureauxPourSynthese();
+ }
  if(chosen.has('logements'))ensureLogementsReference();
  if(chosen.has('social'))ensureSocialRpls();
  if(chosen.has('sru'))ensureSru();
