@@ -264,6 +264,7 @@
  }
  function render(root,state){
   if(!state?.loc?.code_insee)return false;
+  if(openPanel&&data?.code_insee!==state.loc.code_insee)closePanel();
   closeMap();rootEl=root;root.replaceChildren();root.classList.add('bd-root');
   const d=state.batimentsData;
   const intro=make('div','bd-intro');
@@ -308,5 +309,5 @@
   const source=make('p','bd-small','Sources officielles : BDNB — CSTB (bâtiments et caractéristiques), ADEME — Observatoire DPE. Licence : se référer aux licences des jeux publiés.');root.append(source);
   update();drawMap(mapHolder,state);return true;
  }
- window.AtlasBatimentsPage={render};
+ window.AtlasBatimentsPage={render,closePanel};
 })();
