@@ -158,8 +158,27 @@
    const geoQuery=new URLSearchParams({adresse:requested});
    if(/^(?:\d{5}|2[AB]\d{3})$/.test(selectedCode))geoQuery.set('code_insee',selectedCode);
    if(selectedBan&&selectedCode)geoQuery.set('ban_id',selectedBan);
-   const geo=await request('/api/analyse?'+geoQuery,25000);
-   locationData=geo.localisation;
+   // Si l'utilisateur a sélectionné une suggestion BAN officielle,
+   // sa localisation a déjà été obtenue sur l'accueil. Pas de deuxième
+   // requête réseau. Une entrée absente/ancienne est toujours regéocodée.
+   let selectedLocation=null;
+   try{
+    const memo=JSON.parse(sessionStorage.getItem('atlas-localisation-prechargee')||'null');
+    sessionStorage.removeItem('atlas-localisation-prechargee');
+    if(memo&&memo.search===requested&&
+       Date.now()-memo.at<5*60*1000&&
+       memo.localisation?.code_insee===selectedCode&&
+       (!selectedBan||memo.localisation?.ban_id===selectedBan)&&
+       Number.isFinite(memo.localisation?.longitude)&&
+       Number.isFinite(memo.localisation?.latitude)){
+      selectedLocation=memo.localisation;
+    }
+   }catch(_){}
+   if(selectedLocation)locationData=selectedLocation;
+   else{
+    const geo=await request('/api/analyse?'+geoQuery,25000);
+    locationData=geo.localisation;
+   }
    if(!locationData?.code_insee)throw Error('Code INSEE introuvable pour cette adresse');
    $('progressAddress').textContent=locationData.adresse||requested;
    // La sauvegarde est souhaitable, mais le refus d'IndexedDB ne doit
