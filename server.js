@@ -35,6 +35,7 @@ const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
+const syntheseWord = require('./synthese-word');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
@@ -134,6 +135,34 @@ http.createServer(async(req,res)=>{
   // Vérification avant TOUTES les routes, fichiers publics et endpoints API.
   if(!privateAccess.allow(req,res))return;
   const url = new URL(req.url,'http://localhost');
+  if(req.method==='POST'&&url.pathname==='/api/synthese-word'){
+   // Le fichier est constitué uniquement de fragments déjà affichés dans
+   // le navigateur de l'utilisateur. Aucune sauvegarde serveur permanente.
+   res._atlasStarted=Date.now();
+   res._atlasRoute='/api/synthese-word';
+   try{
+    let bytes=0;const chunks=[];const LIMIT=28*1024*1024;
+    for await(const part of req){
+     bytes+=part.length;
+     if(bytes>LIMIT){const error=Error('Synthèse Word trop volumineuse');error.status=413;throw error}
+     chunks.push(part);
+    }
+    const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!scope4485.supported(input.code_insee))
+     return send(res,422,{erreur:'La synthèse concerne actuellement les départements 44 et 85.'});
+    const buffer=await syntheseWord.generate(input);
+    res.writeHead(200,{
+     'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+     'Content-Disposition':'attachment; filename="Atlas-Synthese-'+input.code_insee+'.docx"',
+     'Content-Length':buffer.length,'Cache-Control':'no-store',
+     'X-Content-Type-Options':'nosniff'
+    });
+    return res.end(buffer);
+   }catch(e){
+    console.error('Erreur génération synthèse Word',e?.message||e);
+    return send(res,e.status||400,{erreur:String(e?.message||e)});
+   }
+  }
   if(req.method!=='GET')return send(res,405,{erreur:'Méthode non autorisée'});
   // Cache uniquement les statistiques publiques par code INSEE.
   // L'authentification est exécutée plus haut pour chaque requête.
