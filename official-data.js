@@ -12,8 +12,13 @@ const market = require('./market-data');
 const demographicDetails = require('./demographics');
 function memo(key, func, lifetime=3600000) {
   const prev=cache.get(key);
-  if(prev && prev.exp>Date.now())return Promise.resolve(prev.data);
-  return Promise.resolve().then(func).then(data=>{cache.set(key,{data,exp:Date.now()+lifetime}); if(cache.size>350)cache.delete(cache.keys().next().value); return data});
+  if(prev&&prev.exp>Date.now())return prev.promise;
+  // Mettre la promesse immédiatement en cache : les recherches menées
+  // sur plusieurs adresses d'une commune partagent les mêmes appels INSEE.
+  const promise=Promise.resolve().then(func);
+  cache.set(key,{promise,exp:Date.now()+lifetime});
+  if(cache.size>350)cache.delete(cache.keys().next().value);
+  return promise.catch(e=>{if(cache.get(key)?.promise===promise)cache.delete(key);throw e});
 }
 async function json(url, timeout=8500) {
   const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'AtlasTerritoires/1.0 (public official data)'},signal:AbortSignal.timeout(timeout)});
@@ -245,14 +250,42 @@ function deadline(task,ms,fallback){
  ]);
 }
 
+// Les neuf composantes à l'échelle communale ne dépendent PAS de
+// l'adresse. Les calculer une seule fois par commune, pendant que le DPE
+// spécifique à la maison est chargé séparément.
+const communalCache=new Map();
+async function communalBundle(code_insee){
+ const previous=communalCache.get(code_insee);
+ if(previous&&previous.expires>Date.now())return previous.promise;
+ const promise=(async()=>{
+  const [insee,geo,ofgl,rpLogements,dvf,sitadel,ages,employment,history]=await Promise.all([
+   population(code_insee),administrative(code_insee),finances(code_insee),logements(code_insee),
+   deadline(()=>market.dvf(code_insee),26000,{source:{nom:'DVF+ — DGFiP / Cerema',niveau:'commune'},statut:'indisponible',indicateurs:[],transactions:[],erreurs:['Délai maximum de réponse DVF+ dépassé'],exhaustif:false}),
+   deadline(()=>market.sitadel(code_insee),26000,{source:{nom:'Sitadel — SDES',niveau:'commune'},statut:'indisponible',indicateurs:[],permis:[],erreurs:['Délai maximum de réponse Sitadel dépassé'],exhaustif:false}),
+   demographicDetails.demographics({melodi,asObservations,code:code_insee}),
+   emploi(code_insee),populationHistory(code_insee)
+  ]);
+  return {insee,geo,ofgl,rpLogements,dvf,sitadel,ages,employment,history};
+ })();
+ communalCache.set(code_insee,{promise,expires:Date.now()+30*60000});
+ if(communalCache.size>12)communalCache.delete(communalCache.keys().next().value);
+ try{
+  const result=await promise;
+  const parts=['insee','geo','ofgl','rpLogements','dvf','sitadel','ages','employment'];
+  const hasErrors=parts.some(x=>result[x]?.erreurs?.length||result[x]?.statut==='indisponible');
+  communalCache.set(code_insee,{promise:Promise.resolve(result),
+   expires:Date.now()+(hasErrors?2*60000:30*60000)});
+  return result;
+ }catch(e){if(communalCache.get(code_insee)?.promise===promise)communalCache.delete(code_insee);throw e}
+}
 async function analyze({code_insee,adresse,code_postal,ban_id}){
  if(!/^([0-9]{5}|2[AB][0-9]{3})$/i.test(code_insee||''))throw Error('Code INSEE invalide');
- const [insee,geo,dpe,ofgl,rpLogements,dvf,sitadel,ages,employment,history]=await Promise.all([
-   population(code_insee), administrative(code_insee),
-   adresse?ademeDpe(adresse,code_insee,code_postal,ban_id):Promise.resolve({enregistrements:[],nombre_resultats_exacts:0,erreurs:[]}), finances(code_insee), logements(code_insee), deadline(()=>market.dvf(code_insee),26000,{source:{nom:'DVF+ — DGFiP / Cerema',niveau:'commune'},statut:'indisponible',indicateurs:[],transactions:[],erreurs:['Délai maximum de réponse DVF+ dépassé'],exhaustif:false}),
-   deadline(()=>market.sitadel(code_insee),26000,{source:{nom:'Sitadel — SDES',niveau:'commune'},statut:'indisponible',indicateurs:[],permis:[],erreurs:['Délai maximum de réponse Sitadel dépassé'],exhaustif:false}),
-   demographicDetails.demographics({melodi,asObservations,code:code_insee}), emploi(code_insee),populationHistory(code_insee)
+ const [communal,dpe]=await Promise.all([
+  communalBundle(code_insee),
+  adresse?ademeDpe(adresse,code_insee,code_postal,ban_id):
+   Promise.resolve({enregistrements:[],nombre_resultats_exacts:0,erreurs:[]})
  ]);
+ const {insee,geo,ofgl,rpLogements,dvf,sitadel,ages,employment,history}=communal;
  const byName=new Map();
  for(const v of [...geo.indicateurs,...insee.indicateurs,...ofgl.indicateurs,...rpLogements.indicateurs,...dvf.indicateurs,...sitadel.indicateurs,...employment.indicateurs])byName.set(v.nom,v);
  const all=[...byName.values()];
