@@ -21,7 +21,7 @@ async function epciMembers(epci){
  const r=await fetch(u,{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json'}});
  if(!r.ok)throw Error('Liste des communes EPCI indisponible');
  const list=await r.json();
- if(!Array.isArray(list)||!list.length||list.length>180)throw Error('Réponse des communes de l’EPCI invalide');
+ if(!Array.isArray(list)||!list.length||list.length>1200)throw Error('Réponse des communes de l’EPCI invalide');
  const unique=new Map();
  for(const row of list){
   const code=String(row.code||'').toUpperCase();
@@ -98,7 +98,8 @@ async function build(code,historique){
   methodologie:'Médiane non pondérée des indicateurs communaux disponibles. Les valeurs sur maille intercommunale ne sont pas des observations indépendantes et les changements de maillage limitent la comparaison des années.'};
 }
 async function compare(code,historique=false){
- if(!/^(44|85)\d{3}$/.test(String(code||'')))throw Error('Recherche réservée aux départements 44 et 85');
+ code=String(code||'').trim().toUpperCase();
+ if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))throw Error('Code INSEE communal invalide');
  const key=code+':'+historique,old=cache.get(key);
  if(old&&old.until>Date.now())return old.promise;
  const promise=build(code,historique);
