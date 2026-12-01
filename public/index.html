@@ -107,24 +107,15 @@ form.addEventListener('submit',async(e)=>{
  e.preventDefault();
  window.AtlasHistorique?.requestPersistence();closeSuggestions();const q=input.value.trim();
  if(q.length<3)return;
- showStatus('Analyse de l’adresse en cours…');
- try{
-  // Préserver le lieu réellement choisi dans les suggestions.
-  // Une deuxième recherche texte peut renvoyer une autre commune.
-  const params=new URLSearchParams({adresse:q});
-  if(selected?.adresse===q&&/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(selected.code_insee||'')){
-   params.set('code_insee',selected.code_insee);
-   if(selected.ban_id)params.set('ban_id',selected.ban_id);
-  }
-  const resp=await fetch('/api/analyse?'+params);
-  const data=await resp.json();
-  if(!resp.ok)throw Error(data.erreur||'Localisation indisponible');
-  const geo=data.localisation;
-  if(!geo?.code_insee)throw Error('Commune non identifiée pour cette adresse');
-  const next=new URLSearchParams({adresse:geo.adresse||q,code_insee:geo.code_insee});
-  if(geo.ban_id)next.set('ban_id',geo.ban_id);
-  window.location.assign('/dashboard.html?'+next);
- }catch(err){showStatus(err.message||'Impossible d’analyser cette adresse.')}
+ showStatus('Préparation de votre analyse…');
+ // Une nouvelle recherche passe par la progression en temps réel.
+ // Les rectangles d'historique ouvrent le dashboard directement.
+ const next=new URLSearchParams({adresse:q});
+ if(selected?.adresse===q&&/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(selected.code_insee||'')){
+  next.set('code_insee',selected.code_insee);
+  if(selected.ban_id)next.set('ban_id',selected.ban_id);
+ }
+ window.location.assign('/chargement.html?'+next);
 });
 document.getElementById('back').addEventListener('click',()=>{document.getElementById('results').style.display='none';document.getElementById('home').style.display='flex';input.focus();window.scrollTo(0,0)});
 document.addEventListener('click',(e)=>{if(!e.target.closest('.center'))closeSuggestions()});
