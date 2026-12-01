@@ -360,11 +360,22 @@ http.createServer(async(req,res)=>{
   if(url.pathname==='/api/recherche'||url.pathname==='/api/analyse'){
     const q=(url.searchParams.get('adresse')||'').trim();
     try {
-      const adresses=await geocode(q,url.pathname==='/api/analyse'?1:5);
+      const requestedCode=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+      const requestedBan=(url.searchParams.get('ban_id')||'').trim();
+      if(requestedCode&&!communesGeo.valid(requestedCode))
+        return send(res,400,{erreur:'Code INSEE invalide'});
+      if(requestedBan.length>120)return send(res,400,{erreur:'Identifiant BAN invalide'});
+      // L'analyse avec suggestion doit pouvoir retrouver un des résultats
+      // proposés, pas seulement le premier nouveau résultat de géocodage.
+      const adresses=await geocode(q,url.pathname==='/api/analyse'&&requestedCode?8:url.pathname==='/api/analyse'?1:5);
       if(url.pathname==='/api/recherche')return send(res,200,{resultats:adresses,source:{nom:'Géoplateforme — Base Adresse Nationale',catalogue:'data.gouv.fr',url:'https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage'}});
       if(!adresses.length)return send(res,404,{erreur:'Adresse introuvable'});
+      const selected=requestedCode?
+       adresses.find(a=>a.code_insee===requestedCode&&(!requestedBan||a.ban_id===requestedBan))
+       ||adresses.find(a=>a.code_insee===requestedCode):adresses[0];
+      if(!selected)return send(res,409,{erreur:'La commune du résultat sélectionné ne correspond plus à la recherche. Sélectionnez de nouveau cette adresse.'});
       return send(res,200,{
-        localisation:adresses[0],
+        localisation:selected,
         indicateurs:[],
         categories:[
           {id:'demographie',nom:'Démographie',statut:'non_connecte',source_prevue:'INSEE'},
