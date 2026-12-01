@@ -151,9 +151,16 @@
    }
    phase='administratif';
    status('Identification de la commune et de l’intercommunalité…');
-   const admin=await request('/api/profil-administratif?code_insee='+
-     encodeURIComponent(locationData.code_insee),35000);
+   let admin=null;
+   for(let attempt=0;attempt<3;attempt++){
+    try{
+     admin=await request('/api/profil-administratif?code_insee='+
+      encodeURIComponent(locationData.code_insee),35000);
+     if(admin?.commune?.code===locationData.code_insee&&admin?.epci?.code)break;
+    }catch(e){if(attempt===2)throw e}
+   }
    if(!admin?.commune?.code)throw Error('Référentiel administratif incomplet');
+   if(!admin?.epci?.code)throw Error('Intercommunalité introuvable pour cette adresse. Vérifiez le référentiel officiel et réessayez.');
    if(historyEntry&&history)await history.flush();
    createTasks(locationData,admin);
    update();
@@ -164,7 +171,7 @@
     const savedCount=await history.count(historyEntry.id);
     // Sans stockage local, annoncer "100 %" serait trompeur :
     // les données devraient être rechargées au prochain affichage.
-    const expected=1+tasks.length-problems.filter(p=>p.label!=='Identification EPCI').length;
+    const expected=1+tasks.length-problems.length;
     if(savedCount<expected){
      throw Error('Sauvegarde incomplète ('+savedCount+'/'+expected+' réponses attendues). Vérifiez l’espace de stockage du navigateur puis réessayez.');
     }
