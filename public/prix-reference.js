@@ -209,10 +209,9 @@
   const head=elt('div','dv-year-head');
   head.append(elt('small','dv-overline',label));
   const cards=elt('div','dv-year-stat-row');
-  cards.append(elt('div','dv-year-stat',append(elt('span',null),elt('strong',null,n(latest?.count)),
-   elt('small',null,'transactions'))));
-  cards.append(elt('div','dv-year-stat',append(elt('span',null),elt('strong',null,euro(latest?.prix_moyen)),
-   elt('small',null,'prix moyen au m²'))));
+  const volume=elt('div','dv-year-stat');volume.append(elt('strong',null,n(latest?.count)),elt('small',null,'transactions'));
+  const price=elt('div','dv-year-stat');price.append(elt('strong',null,euro(latest?.prix_moyen)),elt('small',null,'prix moyen au m²'));
+  cards.append(volume,price);
   head.append(cards);return head;
  }
  function evolution(root){
@@ -277,7 +276,7 @@
     row.append(td);
    });
    const totalType=type==='Total'?stats:stats.types?.[type]||{};
-   row.append(elt('td','dv-total-cell',append(elt('span'),elt('strong',null,n(totalType.count)),elt('small',null,euro(totalType.prix_moyen)))));
+   const last=elt('td','dv-total-cell');last.append(elt('strong',null,n(totalType.count)),elt('small',null,euro(totalType.prix_moyen)));row.append(last);
    body.append(row);
   });
   table.append(body);scroll.append(table);box.append(scroll);
