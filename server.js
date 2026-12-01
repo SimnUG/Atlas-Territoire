@@ -327,4 +327,17 @@ http.createServer(async(req,res)=>{
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
   const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
   res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
-}).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
+}).listen(PORT,'0.0.0.0',()=>{
+ console.log('ATLAS Territoires — port '+PORT);
+ // Vérification ponctuelle publique, sans adresses utilisateur.
+ if(process.env.RENDER_SERVICE_ID)setTimeout(async()=>{
+  try{
+   const geo=require('./dvf-communes-officielles');
+   const d=await geo.getMutations('85081');
+   console.log('[ATLAS-GEODVF-PROBE]',JSON.stringify({result:'ok',rows:d.mutations_lues,
+    errorYears:d.erreurs_annees||[],houses:Object.fromEntries([2022,2023,2024,2025].map(y=>
+      [y,d.data[y]?.maisons])),apartments:Object.fromEntries([2022,2023,2024,2025].map(y=>
+      [y,d.data[y]?.appartements]))}));
+  }catch(e){console.log('[ATLAS-GEODVF-PROBE]',JSON.stringify({result:'error',detail:String(e?.stack||e).slice(0,2000)}))}
+ },1800);
+});
