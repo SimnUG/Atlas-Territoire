@@ -307,7 +307,7 @@
   showPoints();
   if(layers.emprises)updateOutlines();
  }
- function render(root,state){
+ function render(root,state,options={}){
   if(!state?.loc?.code_insee)return false;
   if(openPanel&&data?.code_insee!==state.loc.code_insee)closePanel();
   closeMap();rootEl=root;root.replaceChildren();root.classList.add('bd-root');
@@ -353,7 +353,7 @@
   if(!d.exhaustif)root.append(make('p','bd-error','Extraction tabulaire partielle : les pourcentages du panneau ne portent que sur les groupes affichés. Les emprises vectorielles sont affichées séparément dès le zoom 14.'));
   if(d.avertissements?.length)root.append(make('p','bd-error',d.avertissements.join(' ; ')));
   const source=make('p','bd-small','Sources officielles : BDNB — CSTB (bâtiments et caractéristiques), ADEME — Observatoire DPE. Licence : se référer aux licences des jeux publiés.');root.append(source);
-  update();drawMap(mapHolder,state);return true;
+  update();if(!options.synthese)drawMap(mapHolder,state);return true;
  }
  window.AtlasBatimentsPage={render,closePanel};
 })();
