@@ -376,7 +376,20 @@ http.createServer(async(req,res)=>{
     countAll:d.total_ventes,first2026:d.ventes.find(x=>x.annee===2026)||null
    }));
   }catch(e){console.log('[ATLAS-DVF-NATIONAL-TEST] commune_error',String(e.stack||e).slice(0,1200))}
-  for(const code of ['44109','35238']){
+  try{
+   const epci=await prixDvf.epci('85081');
+   console.log('[ATLAS-DVF-NATIONAL-TEST] epci_final',JSON.stringify({name:epci.epci?.nom,
+    communes:epci.communes_total,periodes:epci.periodes,appartements2019:epci.appartements?.annees?.[2019]?.count,
+    maisons2020:epci.maisons?.annees?.[2020]?.count,
+    logements2026:(epci.appartements?.annees?.[2026]?.count||0)+(epci.maisons?.annees?.[2026]?.count||0),
+    errors:epci.erreurs?.slice(0,5)}));
+  }catch(e){console.log('[ATLAS-DVF-NATIONAL-TEST] epci_final_error',String(e.stack||e).slice(0,900))}
+  try{
+   const p=await prixBatiment.get('85081000AH0673','85081');
+   console.log('[ATLAS-DVF-NATIONAL-TEST] bdnb',JSON.stringify({status:p.statut,
+    reason:p.raison||p.erreur||null,building:p.batiment||null}));
+  }catch(e){console.log('[ATLAS-DVF-NATIONAL-TEST] bdnb_error',String(e.message).slice(0,500))}
+  for(const code of ['44109','35238','97411']){
    try{
     const d=await prixDvf.yearFile(2026,code);
     console.log('[ATLAS-DVF-NATIONAL-TEST] another',JSON.stringify({code,available:d.disponible,
