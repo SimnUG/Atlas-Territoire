@@ -307,8 +307,22 @@
        if(text&&text.length<1400&&!paragraphs.includes(text))paragraphs.push(text);
       }
       const images=[];
-      for(const svg of [...data.querySelectorAll('svg')].slice(0,14)){
-       try{const img=await pngFromSvg(svg);if(img)images.push(img)}catch(e){console.warn('Graphique non exportable',e)}
+      const cards=g.id==='population'&&item.id==='evolution'?
+       [...data.querySelectorAll('.atlas-pop-chartcard')]:[];
+      if(cards.length){
+       // Une carte complète contient aussi le titre du territoire,
+       // la période et le badge de variation : exporter la carte entière,
+       // pas uniquement sa courbe SVG isolée.
+       for(const card of cards.slice(0,2)){
+        try{const img=await pngFromPopulationCard(card);if(img)images.push(img)}
+        catch(e){console.warn('Carte population non exportable',e)}
+       }
+      }
+      if(!images.length){
+       for(const svg of [...data.querySelectorAll('svg')].slice(0,14)){
+        try{const img=await pngFromSvg(svg);if(img)images.push(img)}
+        catch(e){console.warn('Graphique non exportable',e)}
+       }
       }
       result.parts.push({title:item.label,paragraphs:paragraphs.slice(0,350),tables,images});
      }
@@ -334,6 +348,35 @@
     exportButton.textContent='Télécharger le Word (.docx)';
     pdfButton.textContent='Télécharger le PDF (.pdf)';
    }
+  }
+  async function pngFromPopulationCard(card){
+   const svg=card.querySelector('svg');if(!svg)return null;
+   const source=await pngFromSvg(svg);if(!source)return null;
+   const image=new Image();
+   await new Promise((resolve,reject)=>{
+    image.onload=resolve;image.onerror=reject;
+    image.src='data:image/png;base64,'+source.png;
+   });
+   const canvas=document.createElement('canvas');
+   canvas.width=1600;canvas.height=800;
+   const c=canvas.getContext('2d');
+   c.fillStyle='#fff';c.fillRect(0,0,1600,800);
+   c.strokeStyle='#e3e7ed';c.lineWidth=3;c.strokeRect(4,4,1592,792);
+   const name=card.querySelector('.atlas-pop-charttitle')?.textContent?.trim()||'Territoire';
+   const label=card.querySelector('.atlas-pop-chartsub')?.textContent?.trim()||'';
+   const change=card.querySelector('.atlas-pop-neutral-pill')?.textContent?.trim()||'';
+   c.fillStyle='#13233b';c.font='bold 34px Arial, sans-serif';
+   let title=name;
+   while(c.measureText(title).width>1480&&title.length>10)title=title.slice(0,-2);
+   if(title!==name)title+='…';
+   c.fillText(title,36,64);
+   c.fillStyle='#8c95a6';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
+   c.fillStyle=change.startsWith('-')?'#fce5e5':'#e5f6ea';
+   c.fillRect(36,121,140,45);
+   c.fillStyle=change.startsWith('-')?'#a44040':'#238047';
+   c.font='bold 24px Arial, sans-serif';c.fillText(change||'—',53,153);
+   c.drawImage(image,25,180,1550,595);
+   return {png:canvas.toDataURL('image/png').split(',')[1],width:470,height:235};
   }
   function pngFromSvg(svg){
    return new Promise((resolve,reject)=>{
