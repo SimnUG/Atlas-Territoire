@@ -30,6 +30,7 @@ const files=[
   "public/synthese-donnees.js",
   "public/synthese-contenu.js",
   "synthese-word.js",
+  "synthese-pdf.js",
   "official-data.js",
   "market-data.js",
   "data-catalog.js",
