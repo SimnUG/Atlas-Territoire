@@ -99,7 +99,12 @@ function oneSale(rows,year,code){
  }
  return sales;
 }
-async function fetchYear(year,code){
+const CITY_ARRONDISSEMENTS={
+ '75056':Array.from({length:20},(_,i)=>'75'+String(101+i)),
+ '69123':Array.from({length:9},(_,i)=>'69'+String(381+i)),
+ '13055':Array.from({length:16},(_,i)=>'13'+String(201+i))
+};
+async function fetchSingleYear(year,code){
  const urls=paths(year,code),errors=[];
  for(const url of urls){
   try{
@@ -120,6 +125,24 @@ async function fetchYear(year,code){
   }catch(e){errors.push(new URL(url).hostname+' : '+e.message)}
  }
  throw Error('DVF géolocalisée '+year+' : '+errors.join('; '));
+}
+async function fetchYear(year,code){
+ const districts=CITY_ARRONDISSEMENTS[code];
+ if(!districts)return fetchSingleYear(year,code);
+ // Paris, Lyon et Marseille : les fichiers DGFiP sont classés par
+ // arrondissement ; agréger les transactions, jamais les seules médianes.
+ const files=[];
+ for(let i=0;i<districts.length;i+=4){
+  const block=await Promise.all(districts.slice(i,i+4).map(c=>fetchSingleYear(year,c)));
+  // Ne pas calculer une médiane prétendument municipale à partir d'une ville
+  // partiellement téléchargée.
+  if(block.some(f=>f.fichier_absent))throw Error('Archives DVF manquantes pour un arrondissement de '+code+' en '+year);
+  files.push(...block);
+ }
+ return {annee:year,ventes:files.flatMap(f=>f.ventes),
+  lignes_source:files.reduce((s,f)=>s+f.lignes_source,0),
+  source:'DVF géolocalisées, arrondissements de '+code,
+  agrégation_arrondissements:districts.length};
 }
 async function getMutations(code){
  code=String(code||'').trim().toUpperCase();
@@ -161,4 +184,4 @@ async function getMutations(code){
   source:SOURCE,exhaustif:!errors.length
  };
 }
-module.exports={getMutations,parseCSV,oneSale,fetchYear,department,paths,median,SOURCE};
+module.exports={getMutations,parseCSV,oneSale,fetchYear,fetchSingleYear,department,paths,median,SOURCE,CITY_ARRONDISSEMENTS};
