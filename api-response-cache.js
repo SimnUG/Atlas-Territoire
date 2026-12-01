@@ -19,12 +19,12 @@ const PATHS=new Set([
  '/api/permis-sitadel','/api/elections-officielles',
  '/api/elections-bureaux','/api/elections-persona-insee'
 ]);
-const VALID=/^(?:\d{5}|2[AB]\d{3})$/i;
+const scope=require('./scope-44-85');
 let size=0;
 function keyOf(url){
  if(!PATHS.has(url.pathname))return null;
  const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
- if(!VALID.test(code))return null;
+ if(!scope.supported(code))return null;
  // Préserver tous les paramètres de millésime et de géographie.
  // Ne PAS partager les endpoints localisés (coordonnées, BAN, adresses).
  if(['adresse','ban_id','lon','lat','longitude','latitude','parcelle','id'].some(x=>url.searchParams.has(x)))return null;
