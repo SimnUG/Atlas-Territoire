@@ -28,7 +28,13 @@ function normalize(raw,kind){
 async function object(kind,code){
  if(!code||!/^[0-9A-Z]{2,10}$/.test(code))return null;
  const url=new URL('https://geo.api.gouv.fr/'+kind+'/'+encodeURIComponent(code));
- url.searchParams.set('fields','nom,code,population,codeEpci,codeDepartement,codeRegion');
+ const fields={
+   communes:'nom,code,population,codeEpci,codeDepartement,codeRegion',
+   epcis:'nom,code,population',
+   departements:'nom,code,codeRegion',
+   regions:'nom,code'
+ };
+ url.searchParams.set('fields',fields[kind]);
  url.searchParams.set('format','json');
  try{return normalize(await memo(kind+':'+code,()=>get(url.toString())),
    {communes:'commune',epcis:'epci',departements:'département',regions:'région'}[kind])}
