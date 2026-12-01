@@ -129,12 +129,23 @@
   const data=years.map(y=>current?.rentYield?.annees?.[y]?.[kind.id]||null);
   const found=data.map(r=>r?.rendement).filter(any);
   if(!found.length){
-   const reason=current?.rentYield?.statut==='indisponible'
-    ?'Source DVF+ Cerema inaccessible actuellement : aucun rendement calculé.'
-    :'Aucune année ne réunit un loyer et un prix de vente au m² vérifiés (au moins 5 ventes du segment).';
-   p.append(el('p','rp-missing',!current?.rentYield?'Vérification des prix DVF+ en cours…':reason));
+   if(['petits','grands'].includes(kind.id)){
+    p.append(el('p','rp-missing','Rendement non calculé par typologie : Atlas Territoires ne ventile pas encore les prix de vente des appartements entre T1/T2 et T3+.'));
+   }else if(!current?.rentYield){
+    p.append(el('p','rp-missing','Chargement des prix de vente DVF+…'));
+   }else if(current.rentYield.statut==='indisponible'){
+    p.append(el('p','rp-missing','La consultation DVF+ n’a pas abouti.'));
+   }else{
+    const samples=years.map((y,i)=>String(y)+' : '+(any(data[i]?.ventes)?data[i].ventes+' vente'+(data[i].ventes>1?'s':''):'ventes indisponibles')).join(' · ');
+    p.append(el('p','rp-missing','Aucune année ne réunit cinq ventes exploitables et un loyer connu dans cette catégorie.'));
+    p.append(el('p','rp-small',samples));
+   }
    if(current?.rentYield?.raison)p.append(el('p','rp-small','Diagnostic : '+current.rentYield.raison));
-   if(['petits','grands'].includes(kind.id))p.append(el('p','rp-small','DVF+ ne ventile pas les transactions d’appartements en T1/T2 et T3+. Aucun rendement propre à ces segments ne peut être calculé à partir de cette seule source.'));
+   if(current?.rentYield?.statut==='indisponible'){
+    const retry=el('button','rp-retry','Réessayer la connexion DVF+');
+    retry.type='button';retry.onclick=()=>window.atlasReloadRentYield?.();
+    p.append(retry);
+   }
    return p;
   }
   const last=[...data].reverse().find(x=>any(x?.rendement));
