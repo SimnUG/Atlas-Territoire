@@ -32,6 +32,15 @@ async function list(table,key,value,limit=100){
  if(!Array.isArray(rows))throw Error('Réponse BDNB invalide : '+table);
  return rows;
 }
+function estimateUsableArea(r){
+ // Estimation illustrative, jamais une surface habitable ou cadastrale.
+ // Hypothèse explicite : 90 % de l'emprise par niveau, uniquement si les
+ // niveaux et l'emprise sont renseignés par la BDNB.
+ const footprint=num(val(r,'surface_emprise_sol','s_geom_groupe'));
+ const levels=num(val(r,'nb_niveau'));
+ if(!(footprint>0&&levels>=1&&levels<=40&&Number.isInteger(levels)))return null;
+ return Math.round(footprint*levels*.9);
+}
 function simplify(r,parcelles=[],relations={}){
  const adresses=uniq([...arr(r.l_libelle_adr),val(r,'libelle_adr_principale_ban')]).map(String);
  const parcelleIds=uniq([...arr(r.l_parcelle_id),...parcelles.map(p=>p.parcelle_id)]).filter(x=>/^[0-9A-Z]{10,18}$/i.test(String(x)));
@@ -55,7 +64,8 @@ function simplify(r,parcelles=[],relations={}){
   parcelle_principale:principal,parcelles:parcelleIds,
   surface_parcelle:null,emprise:num(val(r,'surface_emprise_sol','s_geom_groupe')),
   hauteur:num(val(r,'hauteur_mean')),niveaux:num(val(r,'nb_niveau')),
-  surface_utile_estimee:null,
+  surface_utile_estimee:estimateUsableArea(r),
+  methode_surface_utile:estimateUsableArea(r)===null?null:'Estimation indicative : emprise au sol BDNB × nombre de niveaux BDNB × 0,90. Non assimilable à une surface Carrez, habitable ou fiscale.',
   annee_construction:num(val(r,'annee_construction')),
   logements:num(val(r,'nb_log','nb_log_rnc')),usage:val(r,'usage_principal_bdnb_open','usage_niveau_1_txt'),
   toiture:val(r,'mat_toit_txt'),murs:val(r,'mat_mur_txt'),stationnements:num(val(r,'nb_lot_garpark_rnc')),
@@ -130,4 +140,4 @@ async function sirene(siren){
   source:'https://recherche-entreprises.api.gouv.fr/',
   avertissement:'La fiche SIRENE identifie une entreprise ; seul le rapprochement BDNB/DGFiP constitue un lien de propriété éventuel au bâtiment.'};
 }
-module.exports={get,mutations,simplify,sirene,validCode,validId,source};
+module.exports={get,mutations,simplify,estimateUsableArea,sirene,validCode,validId,source};
