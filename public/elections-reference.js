@@ -325,5 +325,13 @@ function render(root,state){
  draw();
  return true;
 }
-window.AtlasElectionsPage={render};
+window.AtlasElectionsPage={
+ render,
+ renderForSummary(root,state,subpart){
+  const before=selectedTab;
+  selectedTab={municipales:'commune',bureaux:'vision',comportements:'commune',
+   candidats:'commune',portrait:'commune',details:'details',typologies:'typologies'}[subpart]||'commune';
+  try{return render(root,state)}finally{selectedTab=before}
+ }
+};
 })();
