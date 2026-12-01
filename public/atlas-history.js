@@ -9,7 +9,7 @@
  const VER=1,STORE='recherches',RESP='reponses';
  const skip=new Set(['/api/recherche','/api/analyse','/api/google-maps-config',
   '/api/health','/api/catalogue','/api/jeux-de-donnees','/api/batiments-import-status']);
- let opened=null,active=null,readonly=false,pending=new Set();
+ let opened=null,active=null,pending=new Set();
  const canUse=()=>typeof indexedDB!=='undefined';
  function openDB(){
   if(!canUse())return Promise.reject(Error('Historique indisponible sur ce navigateur'));
@@ -80,7 +80,7 @@
    code_insee:loc.code_insee,commune:loc.commune||'',
    ban_id:loc.ban_id||'',code_postal:loc.code_postal||'',
    localisation:loc,created:old?.created||Date.now(),
-   visited:Date.now(),saved:old?.saved||0
+   visited:Date.now(),lastTab:old?.lastTab||'programmation'
   };
   await transaction('readwrite',STORE,s=>s.put(item));
   active=id;
