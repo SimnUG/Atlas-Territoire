@@ -798,6 +798,7 @@ window.atlasReloadRentYield=()=>{
 };
 function pick(id){
  if(!tabs.some(t=>t.id===id))return;
+ if(id!=='batiments')window.AtlasBatimentsPage?.closePanel?.();
  state.tab=id;redraw();if(id==='population')ensurePopulation();if(id==='familles')ensureFamilies();if(id==='emploi')ensureEmployment();if(id==='salaires')ensureSalaries();if(id==='revenus')ensureRevenus();if(id==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(id==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment();}if(id==='logements')ensureLogementsReference();if(id==='social')ensureSocialRpls();if(id==='sru')ensureSru();if(id==='zonage')ensureZonageABC();if(id==='permis')ensurePermisSitadel();if(id==='prix'){ensurePrixDvf();ensurePrixEpci()}if(id==='loyers')ensureLoyersReference();if(id==='batiments')ensureBatiments();$('sidebar').classList.remove('open');
  window.scrollTo({top:0,behavior:'smooth'});
 }
