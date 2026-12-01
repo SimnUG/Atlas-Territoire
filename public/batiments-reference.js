@@ -11,7 +11,7 @@
  ];
  let data=null,selected=null,map=null,markers=null,loadPromise=null,rootEl=null,draw=0;
  const enabled={};CATEGORIES.forEach(([key,,opts])=>enabled[key]=new Set(opts.map(x=>x[0])));
- const layers={points:true,emprises:false,addresses:false,parcelles:false};
+ const layers={points:true,emprises:true,addresses:false,parcelles:false};
  let parcelLayer=null,outlineLayer=null,vectorGridPromise=null;
  const make=(tag,cls,label)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e};
  const format=n=>Number.isFinite(n)?new Intl.NumberFormat('fr-FR').format(n):'—';
@@ -209,11 +209,12 @@
    ['Parcelle cadastrale principale',d.parcelle_principale],
    ['Autres parcelles',d.parcelles?.filter(x=>x!==d.parcelle_principale).join(' · ')||null],
    ['Emprise au sol',Number.isFinite(d.emprise)?format(d.emprise)+' m²':null],
-   ['Surface utile',d.surface_utile_estimee],
+   ['Surface utile estimée',Number.isFinite(d.surface_utile_estimee)?format(d.surface_utile_estimee)+' m²':null],
    ['Année de construction',d.annee_construction],
    ['Hauteur',Number.isFinite(d.hauteur)?format(d.hauteur)+' m':null],
    ['Niveaux',d.niveaux]
   ]);
+  if(d.methode_surface_utile)content.append(make('p','bd-small',d.methode_surface_utile));
   const tabs=make('div','bd-detail-tabs');
   for(const [id,label] of [['batiments','Bâtiments'],['proprietaires','Propriétaires personnes morales'],['copro','Copropriétés'],['dpe','DPE'],['dvf','DVF']]){
    const tab=make('button',activeTab===id?'bd-tab-active':'',label);
@@ -227,6 +228,7 @@
     ['Usage principal',d.usage],['Logements',d.logements],['Étages',d.niveaux],
     ['Hauteur',Number.isFinite(d.hauteur)?d.hauteur+' m':null],
     ['Emprise au sol',Number.isFinite(d.emprise)?d.emprise+' m²':null],
+    ['Surface utile estimée',Number.isFinite(d.surface_utile_estimee)?format(d.surface_utile_estimee)+' m²':null],
     ['Toiture',d.toiture],['Matériaux de murs',d.murs],
     ['Stationnements',d.stationnements]
    ]);
@@ -347,7 +349,7 @@
    root.append(section);
   }
   root.append(make('p','bd-small','Les pastilles grises indiquent un DPE représentatif non renseigné. La présence d’un DPE dans l’ADEME à l’adresse ne constitue pas un DPE vérifié de l’ensemble du groupe BDNB.'));
-  if(!d.exhaustif)root.append(make('p','bd-error','Extraction partielle de la commune : certains groupes ne sont pas retournés. Les pourcentages reflètent uniquement les lignes récupérées.'));
+  if(!d.exhaustif)root.append(make('p','bd-error','Extraction tabulaire partielle de la commune (BDNB Open : 10 lignes par appel). Les pourcentages du panneau ne portent que sur les groupes récupérés. Les emprises vectorielles sont affichées séparément dès le zoom 14.'));
   if(d.avertissements?.length)root.append(make('p','bd-error',d.avertissements.join(' ; ')));
   const source=make('p','bd-small','Sources officielles : BDNB — CSTB (bâtiments et caractéristiques), ADEME — Observatoire DPE. Licence : se référer aux licences des jeux publiés.');root.append(source);
   update();drawMap(mapHolder,state);return true;
