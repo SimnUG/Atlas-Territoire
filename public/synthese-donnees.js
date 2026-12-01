@@ -239,6 +239,24 @@
       if(!body)continue;
       const data=body.querySelector('.sy-document-data');
       const paragraphs=[];
+      const sources={
+       population:'INSEE — Recensements successifs de la population, millésimes précisés sur les graphiques.',
+       familles:'INSEE — Recensement de la population, ménages et familles.',
+       emploi:'INSEE — Recensement de la population, emploi et activité.',
+       salaires:'INSEE — Base Tous salariés, indicateurs conventionnels et millésimes précisés.',
+       revenus:'INSEE — FiLoSoFi, revenu disponible et niveau de vie.',
+       migrations:'INSEE — Recensement et fichiers de migrations résidentielles.',
+       elections:'Ministère de l’Intérieur — Résultats municipaux officiels.',
+       logements:'INSEE — Recensement de la population, parc de logements.',
+       social:'SDES — Répertoire du Parc Locatif Social (RPLS).',
+       sru:'Ministère chargé du Logement — Inventaire SRU.',
+       zonage:'Ministère chargé du Logement — Classement ABC.',
+       permis:'SDES — Sitadel, autorisations de construire.',
+       prix:'DGFiP / Etalab — Demandes de valeurs foncières (DVF).',
+       loyers:'ANIL / DGALN — Cartes des loyers d’annonces ; DGFiP pour les rendements.',
+       batiments:'CSTB — Base nationale des bâtiments (BDNB) ; ADEME pour les DPE.'
+      };
+      if(sources[g.id])paragraphs.push('Source : '+sources[g.id]);
       const tables=[];
       // Pour la courbe de population, ajouter la série numérique exacte
       // en plus de l'image des deux graphiques commune / EPCI.
