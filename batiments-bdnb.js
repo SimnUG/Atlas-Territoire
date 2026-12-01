@@ -13,14 +13,14 @@ function transform(r){
  const id=fields(r,'batiment_groupe_id');
  if(!id)return null;
  const lat=numeric(fields(r,'latitude')),lon=numeric(fields(r,'longitude'));
- const dpe=fields(r,'dpe_representatif_classe_bilan','etiquette_dpe_representatif_logement','classe_bilan_dpe','classe_dpe');
+ const dpe=fields(r,'dpe_representatif_classe_bilan','etiquette_dpe_representatif_logement','classe_bilan_dpe','classe_dpe','etiquette_dpe','etiquette_dpe_representatif_logement');
  const range=fields(r,'annee_construction','annee_construction_mean','annee_construction_min','an_construction');
  const owner=fields(r,'type_propriete','type_proprietaire','nature_proprietaire');
  const usage=fields(r,'usage_principal_batiment_groupe','usage_batiment','type_usage_batiment');
  return {
   id:String(id),latitude:lat!==null&&Math.abs(lat)<=90?lat:null,
   longitude:lon!==null&&Math.abs(lon)<=180?lon:null,
-  adresse:fields(r,'libelle_adr_principale_ban','adresse_principale','libelle_adresse'),
+  adresse:(()=>{const v=fields(r,'libelle_adr_principale_ban','adresse_principale','libelle_adresse','l_libelle_adr');return Array.isArray(v)?v.join(' · '):v===null?null:String(v)})(),
   surface:numeric(fields(r,'s_geom_groupe','surface_emprise_sol','surface_emprise')),
   annee_construction:numeric(range),
   dpe:typeof dpe==='string'&&/^[A-G]$/i.test(dpe.trim())?dpe.trim().toUpperCase():null,
