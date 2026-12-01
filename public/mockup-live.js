@@ -438,7 +438,19 @@ function realInsight(root){
  root.append(box);
 }
 
+// Regrouper les nombreux retours API arrivant pendant le même frame :
+ // ne jamais reconstruire plusieurs fois les graphiques et la carte
+ // pour des données successives qui sont déjà en mémoire.
+let redrawQueued=false;
 function redraw(){
+ if(redrawQueued)return;
+ redrawQueued=true;
+ requestAnimationFrame(()=>{
+  redrawQueued=false;
+  paintDashboard();
+ });
+}
+function paintDashboard(){
  buildNav();
  const selected=tabs.find(t=>t.id===state.tab)||tabs[0];state.tab=selected.id;
  $('title').textContent=selected.label;
