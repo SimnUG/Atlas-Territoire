@@ -15,6 +15,37 @@ const URL='https://www.insee.fr/fr/statistiques/fichier/9004805/RP2023_migcom.zi
 const SOURCE={nom:'INSEE — RP2023, fichier détail MIGCOM',url:'https://www.insee.fr/fr/statistiques/9004805',millesime:2023,ponderation:'IPONDI',geographie:'2025'};
 const CACHE=new Map();
 const DATA_DIR=path.join(__dirname,'public','data');
+// La source INSEE MIGCOM est nationale. Télécharger l'archive UNE fois
+// par instance et la réutiliser pour les communes successives, sans
+// conserver les lignes individuelles dans la base du site.
+let sharedZipPromise=null;
+const SHARED_ZIP=path.join(os.tmpdir(),'atlas-insee-rp2023-migcom.zip');
+async function sharedZip(){
+ const supplied=process.env.MIGCOM_ZIP;
+ if(supplied&&fs.existsSync(supplied))return supplied;
+ if(sharedZipPromise)return sharedZipPromise;
+ sharedZipPromise=(async()=>{
+  if(fs.existsSync(SHARED_ZIP)&&(await fs.promises.stat(SHARED_ZIP)).size>50000)
+   return SHARED_ZIP;
+  const target=SHARED_ZIP+'.part-'+process.pid;
+  try{
+   const response=await fetch(URL,{signal:AbortSignal.timeout(175000),headers:{Accept:'application/zip'}});
+   if(!response.ok||!response.body)throw Error('Téléchargement INSEE HTTP '+response.status);
+   let read=0;
+   const {Transform}=require('node:stream');
+   const limiter=new Transform({transform(chunk,_enc,cb){
+    read+=chunk.length;
+    if(read>320*1024*1024)cb(Error('Archive INSEE trop volumineuse'));
+    else cb(null,chunk);
+   }});
+   await pipeline(Readable.fromWeb(response.body),limiter,fs.createWriteStream(target));
+   if(read<50000)throw Error('Archive INSEE téléchargée incomplète');
+   await fs.promises.rename(target,SHARED_ZIP);
+   return SHARED_ZIP;
+  }finally{await fs.promises.rm(target,{force:true}).catch(()=>{})}
+ })().catch(e=>{sharedZipPromise=null;throw e});
+ return sharedZipPromise;
+}
 function precomputed(code){
  const file=path.join(DATA_DIR,'migrations-'+code+'.json');
  try{const obj=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -120,22 +151,8 @@ async function detail(code){
  const hit=CACHE.get(code);
  if(hit&&hit.until>Date.now())return hit.value;
  const promise=(async()=>{
-  const predownloaded=process.env.MIGCOM_ZIP;
-  if(predownloaded&&fs.existsSync(predownloaded))return compileZip(predownloaded,code);
-  const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),'atlas-insee-mig-'));
-  const target=path.join(dir,'RP2023_migcom.zip');
-  try{
-   const response=await fetch(URL,{signal:AbortSignal.timeout(175000),headers:{Accept:'application/zip'}});
-   if(!response.ok)throw Error('Téléchargement INSEE HTTP '+response.status);
-   let read=0;
-   const {Transform}=require('node:stream');
-   const limiter=new Transform({transform(chunk,_enc,cb){
-    read+=chunk.length;
-    if(read>320*1024*1024)cb(Error('Archive INSEE trop volumineuse'));else cb(null,chunk);
-   }});
-   await pipeline(Readable.fromWeb(response.body),limiter,fs.createWriteStream(target));
-   return await compileZip(target,code);
-  }finally{await fs.promises.rm(dir,{recursive:true,force:true})}
+  const filename=await sharedZip();
+  return compileZip(filename,code);
  })();
  CACHE.set(code,{value:promise,until:Date.now()+180000});
  try{
