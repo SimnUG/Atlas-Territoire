@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Préchargement des données officielles d’Atlas Territoires">
+<title>Chargement de l'étude — ATLAS Territoires</title>
+<style>
+*{box-sizing:border-box}
+html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff;color:#16171d}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header{height:82px;padding:0 clamp(22px,5vw,75px);display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:17px;font-weight:800;letter-spacing:-.4px}.brand span{color:#80818a;font-weight:450}
+header small{color:#a7a9b2}
+main{width:min(780px,100%);margin:auto;padding:55px 26px 90px}
+.eyebrow{letter-spacing:1.9px;color:#777a86;font-size:11px;font-weight:760;text-transform:uppercase;margin-bottom:12px}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.2px;margin:0 0 12px}
+.address{color:#646875;font-size:15px;line-height:1.5;margin:0 0 42px;overflow-wrap:anywhere}
+.progress-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
+.progress-head strong{font-size:18px;font-weight:720}
+.percent{font-size:29px;font-weight:760;font-variant-numeric:tabular-nums;letter-spacing:-.8px}
+.progress-track{height:16px;border-radius:20px;background:#eceef3;overflow:hidden;margin:13px 0 12px;border:1px solid #e6e8ee}
+.progress-fill{height:100%;width:0;background:#15161d;border-radius:20px;transition:width .25s ease}
+.message{font-size:14px;color:#535967;line-height:1.6;min-height:45px}
+.meta{display:flex;justify-content:space-between;color:#878c99;font-size:12px;margin:9px 0 0}
+.errors{font-size:12px;color:#9b5b28;line-height:1.5;min-height:16px;margin:12px 0 0}
+.steps{padding:0;margin:27px 0 0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 22px;max-height:230px;overflow:auto}
+.steps li{font-size:11px;padding:8px 10px;border:1px solid #e9ebf0;border-radius:7px;background:#f8f9fb;color:#657080;overflow-wrap:anywhere}
+.steps .step-ok{color:#416f57}.steps .step-error{color:#9e6131;background:#fff9f1}
+.actions{display:flex;gap:12px;margin-top:22px}
+.actions button,.actions a{padding:10px 19px;border-radius:9px;border:1px solid #15161d;color:#15161d;background:#fff;cursor:pointer;font-size:13px}
+.actions button:first-child{color:white;background:#15161d}
+.note{font-size:12px;line-height:1.65;color:#979ba6;margin-top:24px}
+footer{text-align:center;color:#bbbcc2;font-size:11px;padding:22px}
+@media(max-width:600px){header small{display:none}.steps{grid-template-columns:1fr}main{padding-top:45px}.address{margin-bottom:28px}}
+@media(prefers-reduced-motion:reduce){.progress-fill{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="brand">ATLAS <span>Territoires</span></div><small>Explorer les territoires, comprendre les adresses.</small></header>
+<main>
+<div class="eyebrow">Création de votre analyse territoriale</div>
+<h1 id="progressHeadline">Recherche des données officielles</h1>
+<p class="address" id="progressAddress">Identification de l’adresse…</p>
+<div class="progress-head">
+<strong>Chargement des données</strong>
+<span class="percent" id="progressPercent">0 %</span>
+</div>
+<div class="progress-track">
+ <div id="progressBar" class="progress-fill" role="progressbar"
+  aria-label="Progression des requêtes officielles" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+</div>
+<div class="meta"><span id="progressCount">0 vérification terminée</span><span>Sources officielles</span></div>
+<p class="message" aria-live="polite" id="progressMessage">Initialisation de la recherche…</p>
+<p class="errors" id="progressErrors" role="status"></p>
+<ul id="progressSteps" class="steps" aria-label="État des sources consultées"></ul>
+<div class="actions">
+<button type="button" id="retryButton" hidden>Réessayer le chargement</button>
+<button type="button" id="fallbackButton" hidden>Accéder aux données déjà disponibles</button>
+</div>
+<p class="note">La progression indique le nombre réel de vérifications achevées. Certaines sources peuvent ne pas posséder de données pour cette commune. Les réponses déjà obtenues sont enregistrées dans l’historique de votre navigateur.</p>
+</main>
+<footer>ATLAS Territoires · INSEE, DVF, ADEME, BDNB et autres sources publiques autorisées</footer>
+<script src="/atlas-history.js"></script>
+<script src="/atlas-preload.js"></script>
+</body>
+</html>
