@@ -13,13 +13,14 @@ test('Rendements : codes de communes françaises acceptés (35, 75, Corse, outre
  global.fetch=async input=>{
   const u=new URL(String(input));
   requests.push(u);
-  assert.equal(u.searchParams.get('code_insee'),global.__testCommune);
-  return {ok:true,json:async()=>({count:5,next:null,results:
-   Array.from({length:5},(_,i)=>({
-    codcomm:global.__testCommune,idmutation:'vente-'+i,anneemut:'2025',
-    codtypbien:'111',vefa:false,valeurfonc:200000,sbati:100
-   }))
-  })};
+  const city=global.__testCommune,year=Number(u.pathname.split('/')[4]);
+  assert.ok(u.hostname==='files.data.gouv.fr',u.hostname);
+  assert.ok(u.pathname.endsWith('/'+city+'.csv'),u.pathname);
+  const head='id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,code_commune,type_local,code_type_local,surface_reelle_bati,nombre_pieces_principales';
+  const lines=year===2025?Array.from({length:5},(_,i)=>
+    ['vente-'+i,'2025-06-05','000001','Vente','200000',city,'Maison','1','100','4'].join(',')):[];
+  const csv=[head,...lines].join('\\n');
+  return {ok:true,status:200,headers:{get:()=>String(csv.length)},text:async()=>csv};
  };
  rental.rent=async({code,historique})=>{
   assert.equal(code,global.__testCommune);
@@ -35,7 +36,7 @@ test('Rendements : codes de communes françaises acceptés (35, 75, Corse, outre
    assert.equal(data.annees[2025].maisons.ventes,5);
    assert.equal(data.annees[2025].maisons.rendement,6);
   }
-  assert.equal(requests.length,4);
+  assert.equal(requests.length,16);
  }finally{
   delete global.__testCommune;
   global.fetch=originalFetch;
