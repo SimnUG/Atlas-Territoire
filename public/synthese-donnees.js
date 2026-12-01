@@ -375,7 +375,11 @@
    c.fillRect(36,121,140,45);
    c.fillStyle=change.startsWith('-')?'#a44040':'#238047';
    c.font='bold 24px Arial, sans-serif';c.fillText(change||'—',53,153);
-   c.drawImage(image,25,180,1550,595);
+   // Conserver le rapport largeur/hauteur du SVG original :
+   // aucune déformation des axes ni des courbes à l'export.
+   const scale=Math.min(1550/image.naturalWidth,595/image.naturalHeight);
+   const drawWidth=image.naturalWidth*scale,drawHeight=image.naturalHeight*scale;
+   c.drawImage(image,25+(1550-drawWidth)/2,180+(595-drawHeight)/2,drawWidth,drawHeight);
    return {png:canvas.toDataURL('image/png').split(',')[1],width:470,height:235};
   }
   function pngFromSvg(svg){
