@@ -10,7 +10,7 @@ function dataset(y){
   '"3","35238","'+y+'",20,8,12,40,60,265000,2830,78'
  ];
  const extra=Array.from({length:16000},(_,i)=>
-  [i+4,'8'+String(i).padStart(4,'0'),String(y),'1','1','0','100','0','300000','2500','100'].map((x,j)=>j<3?'"'+x+'"':x).join(','));
+  [i+4,String(50000+i),String(y),'1','1','0','100','0','300000','2500','100'].map((x,j)=>j<3?'"'+x+'"':x).join(','));
  return [h,...content,...extra].join('\n');
 }
 test('Archives DVF 2019 : indexation par INSEE, prix globaux non ventilés',()=>{
