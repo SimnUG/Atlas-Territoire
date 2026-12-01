@@ -117,7 +117,7 @@ async function rendement(code){
   const annual={};
   for(const year of [2022,2023,2024,2025]){
    annual[year]={};
-   for(const type of ['appartements','maisons']){
+   for(const type of ['appartements','petits','grands','maisons']){
     const price=dvf.data[year][type],obs=rent.types?.find(x=>x.id===type)?.serie?.find(x=>x.annee===year);
     const loyer=typeof obs?.loyer==='number'&&obs.loyer>0?obs.loyer:null;
     const yieldRate=loyer&&price.prix_m2?loyer*12/price.prix_m2*100:null;
@@ -129,7 +129,7 @@ async function rendement(code){
   return {statut:'disponible',code_insee:code,annees:annual,
    source:dvf.source||officialGeoDvf.SOURCE,
    mode:dvf.mode,erreurs_annees:dvf.erreurs_annees||[],
-   note:'Rendement brut indicatif fondé sur les ventes simples des fichiers DVF géolocalisés DGFiP / Etalab et les loyers ANIL charges comprises. Médiane annuelle des ventes uniques de maisons ou appartements (minimum 5). Hors vacance, frais, taxe foncière, autres charges et frais d’acquisition.'};
+   note:'Rendement brut indicatif fondé sur les ventes simples de logements uniques des fichiers DVF géolocalisés DGFiP / Etalab et sur les loyers ANIL charges comprises. Appartements T1/T2 et T3+ ventilés selon le nombre de pièces déclaré dans DVF. Au moins 5 ventes par année et segment. Hors vacance, frais, taxe foncière, autres charges et frais d’acquisition.'};
  })();
  memo.set(code,{until:Date.now()+2*3600000,promise});
  try{return await promise}catch(e){memo.delete(code);throw e}
