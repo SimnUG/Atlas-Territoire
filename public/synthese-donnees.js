@@ -126,7 +126,7 @@
   const header=node('div','sy-intro');
   header.append(node('h2','sy-title','Composer la synthèse des données'),
     node('p','sy-description','Choisissez les rubriques et sous-rubriques à inclure dans la future synthèse Word. La sélection est enregistrée pour cette adresse.'),
-    node('p','sy-note','La création et la mise en page du fichier Word seront ajoutées dans une prochaine étape.'));
+    node('p','sy-note','Les valeurs et graphiques proviennent des onglets Atlas. Les données indisponibles restent signalées.'));
   const layout=node('div','sy-layout');
   const preview=node('section','sy-preview');
   const editor=node('section','sy-editor');
@@ -140,7 +140,10 @@
   selectAll.type=clearAll.type='button';
   selectAll.onclick=()=>{allKeys.forEach(k=>selected.add(k));commit()};
   clearAll.onclick=()=>{selected.clear();commit()};
-  commands.append(selectAll,clearAll);
+  const exportButton=node('button','sy-export-button','Télécharger le Word (.docx)');
+  exportButton.type='button';
+  exportButton.onclick=()=>exportWord();
+  commands.append(selectAll,clearAll,exportButton);
   editor.append(selectionHead,commands);
   const tree=node('div','sy-tree');editor.append(tree);
   const documentHead=node('div','sy-pane-head');
@@ -148,7 +151,11 @@
   preview.append(documentHead);
   const sheet=node('div','sy-paper');
   preview.append(sheet);
+  let generation=0,previewTimer=null;
+  const contentMemo=new Map();
   function paintPreview(){
+   const current=++generation;
+   if(previewTimer)clearTimeout(previewTimer);
    sheet.replaceChildren();
    const heading=node('div','sy-paper-header');
    heading.append(node('div','sy-paper-kicker','ATLAS TERRITOIRES'),
@@ -159,18 +166,135 @@
    if(!groups.length){
     const empty=node('div','sy-paper-empty');
     empty.append(node('strong',null,'Aucune rubrique sélectionnée'),
-     node('p',null,'Cochez une rubrique dans la colonne de droite pour qu’elle apparaisse ici.'));
+     node('p',null,'Cochez une rubrique dans la colonne de droite pour afficher ses données réelles.'));
     sheet.append(empty);
    }else{
-    groups.forEach((g,index)=>{
+    const pending=[];
+    for(const [index,g] of groups.entries()){
      const section=node('section','sy-document-section');
      section.append(node('h4','sy-document-group',(index+1)+'. '+g.label));
-     const list=node('ol','sy-document-list');
-     g.items.forEach(item=>list.append(node('li',null,item.label)));
-     section.append(list);sheet.append(section);
-    });
+     for(const [partIndex,item] of g.items.entries()){
+      const part=node('div','sy-document-subpart');
+      part.dataset.reportKey=g.id+'.'+item.id;
+      part.append(node('h5','sy-document-subtitle',(index+1)+'.'+(partIndex+1)+' '+item.label));
+      const body=node('div','sy-document-data');
+      body.append(node('p','sy-data-wait','Recherche des graphiques et données disponibles…'));
+      part.append(body);section.append(part);
+      pending.push({g,item,body});
+     }
+     sheet.append(section);
+    }
+    // Différer le rendu par bloc pour garder l'interface réactive même
+    // lors d'une sélection globale de 70+ sous-parties.
+    let index=0;
+    function next(){
+     if(current!==generation)return;
+     const item=pending[index++];
+     if(!item){previewTimer=null;return}
+     item.body.replaceChildren();
+     try{
+      const data=window.AtlasSyntheseContenu?.extract?.(item.g.id,item.item.id,state);
+      if(data)item.body.append(data);
+      else item.body.append(node('p','sy-data-unavailable','Aucune donnée vérifiée disponible pour cette partie.'));
+     }catch(e){
+      console.warn('Synthèse',item.g.id,item.item.id,e);
+      item.body.append(node('p','sy-data-unavailable','Cette partie ne peut pas être présentée avec les données actuellement chargées.'));
+     }
+     previewTimer=setTimeout(next,0);
+    }
+    previewTimer=setTimeout(next,0);
    }
    selectionHead.lastChild.textContent=selected.size+' / '+allKeys.size+' sous-rubriques';
+  }
+  function ensureSelection(){
+   const groupIds=selectedGroups(selected).map(g=>g.id);
+   window.AtlasSummaryEnsure?.(groupIds);
+  }
+  function refreshData(){
+   // Les modules INSEE remplissent l'état après leurs appels API :
+   // reconstituer le document uniquement quand une donnée a changé.
+   contentMemo.clear();
+   paintPreview();
+  }
+  window.AtlasSyntheseRefresh=refreshData;
+  async function exportWord(){
+   const items=selectedGroups(selected);
+   if(!items.length){window.alert('Cochez au moins une sous-partie avant de créer le document Word.');return}
+   exportButton.disabled=true;exportButton.textContent='Préparation du Word…';
+   try{
+    // Finir d'abord les rendus encore en file afin de récupérer tous les
+    // textes et SVG réellement affichés dans la synthèse.
+    const expected=items.reduce((n,g)=>n+g.items.length,0);
+    const started=Date.now();
+    while(sheet.querySelectorAll('.sy-document-data').length===expected&&
+      sheet.querySelector('.sy-data-wait')&&Date.now()-started<35000){
+     await new Promise(resolve=>setTimeout(resolve,150));
+    }
+    const groups=[];
+    for(const g of items){
+     const result={title:g.label,parts:[]};
+     for(const item of g.items){
+      const key=g.id+'.'+item.id;
+      const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
+      if(!body)continue;
+      const data=body.querySelector('.sy-document-data');
+      const paragraphs=[];
+      // Extraire les vraies valeurs, titres et lignes des tableaux plutôt
+      // qu'un simple intitulé de rubrique.
+      const nodes=data.querySelectorAll('h1,h2,h3,h4,h5,p,li,tr,.atlas-pop-charttitle,.atlas-pop-chartsub,.atlas-pop-stat,.atlas-pop-change,.atlas-pop-share,.atlas-pop-rowtitle,.sy-source-line');
+      for(const element of nodes){
+       if(element.closest('svg')||element.closest('tr')&&element.tagName!=='TR')continue;
+       const text=(element.innerText||element.textContent||'').trim().replace(/\s+/g,' ');
+       if(text&&text.length<1400&&!paragraphs.includes(text))paragraphs.push(text);
+      }
+      const images=[];
+      for(const svg of [...data.querySelectorAll('svg')].slice(0,14)){
+       try{const img=await pngFromSvg(svg);if(img)images.push(img)}catch(e){console.warn('Graphique non exportable',e)}
+      }
+      result.parts.push({title:item.label,paragraphs:paragraphs.slice(0,350),images});
+     }
+     groups.push(result);
+    }
+    const response=await fetch('/api/synthese-word',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({address:state?.loc?.adresse||'',commune:state?.loc?.commune||'',
+      code_insee:state?.loc?.code_insee||'',groups})
+    });
+    if(!response.ok){
+     const msg=await response.json().catch(()=>({erreur:'Erreur du serveur'}));
+     throw Error(msg.erreur||'Génération Word impossible');
+    }
+    const blob=await response.blob(),url=URL.createObjectURL(blob);
+    const anchor=document.createElement('a');anchor.href=url;
+    anchor.download='Atlas-Synthese-'+(state?.loc?.code_insee||'territoire')+'.docx';
+    document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+   }catch(e){window.alert('Impossible de générer le document Word : '+(e.message||e))}
+   finally{exportButton.disabled=false;exportButton.textContent='Télécharger le Word (.docx)'}
+  }
+  function pngFromSvg(svg){
+   return new Promise((resolve,reject)=>{
+    const original=svg.cloneNode(true),box=svg.viewBox?.baseVal;
+    const width=Math.max(150,Math.min(1100,box?.width||540));
+    const height=Math.max(90,Math.min(800,box?.height||220));
+    original.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    original.setAttribute('width',String(width));original.setAttribute('height',String(height));
+    const raw=new XMLSerializer().serializeToString(original);
+    const img=new Image(),url=URL.createObjectURL(new Blob([raw],{type:'image/svg+xml'}));
+    img.onload=()=>{
+     try{
+      const canvas=document.createElement('canvas');
+      const scale=Math.min(2,1000/width);
+      canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const png=canvas.toDataURL('image/png').split(',')[1];
+      resolve({png,width:Math.min(470,width),height:Math.round(Math.min(470,width)*height/width)});
+     }catch(e){reject(e)}finally{URL.revokeObjectURL(url)}
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);resolve(null)};
+    img.src=url;
+   });
   }
   function paintTree(){
    tree.replaceChildren();
@@ -220,12 +344,14 @@
     tree.append(block);
    }
   }
-  function commit(){save(storageKey,selected);paintTree();paintPreview()}
+  function commit(){save(storageKey,selected);paintTree();paintPreview();ensureSelection()}
   layout.append(preview,editor);root.append(header,layout);
   paintTree();paintPreview();
+  queueMicrotask(ensureSelection);
   return true;
  }
  window.AtlasSynthesePage={render,catalogue:CATALOGUE,
   readSelection:state=>[...read(studyKey(state))],
+  refresh:()=>window.AtlasSyntheseRefresh?.(),
   selectedGroups:state=>selectedGroups(read(studyKey(state)))};
 })();
