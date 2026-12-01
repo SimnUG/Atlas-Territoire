@@ -1,0 +1,249 @@
+'use strict';
+/* Projection des graphiques et tableaux existants vers la synthèse.
+ * Une rubrique sélectionnée n'est jamais remplie par des nombres simulés.
+ * Les fragments sont obtenus à partir des mêmes renderers et du même state
+ * que les pages normales d'Atlas Territoires.
+ */
+(function(){
+ const RENDERERS={
+  population:'AtlasPopulationPage',familles:'AtlasFamiliesPage',
+  emploi:'AtlasEmploymentPage',salaires:'AtlasSalariesPage',
+  revenus:'AtlasRevenusPage',migrations:'AtlasMigrationsPage',
+  elections:'AtlasElectionsPage',logements:'AtlasLogementsPage',
+  social:'AtlasSocialPage',sru:'AtlasSruPage',zonage:'AtlasZonagePage',
+  permis:'AtlasPermisPage',prix:'AtlasPrixPage',
+  loyers:'AtlasLoyersPage',batiments:'AtlasBatimentsPage'
+ };
+ const GROUP_MAP={
+  population:{
+   evolution:['.atlas-pop-overview'],ages:['[data-population-section="ages"]'],
+   csp:['[data-population-section="csp"]'],origines:['[data-population-section="origines"]']},
+  familles:{
+   menages:['[data-families-section="menages"]'],
+   familles:['[data-families-section="familles"]'],
+   enfants:['[data-families-section="enfants"]']},
+  emploi:{
+   activite:['[data-employment-section="activite"]'],
+   chomage:['[data-employment-section="chomage"]'],
+   inactifs:['[data-employment-section="inactifs"]'],
+   concentration:['[data-employment-section="concentration"]']},
+  salaires:{
+   moyen:['[data-salary-section="moyen"]'],csp:['[data-salary-section="csp"]'],
+   age:['[data-salary-section="age"]']},
+  revenus:{
+   profils:['.atlas-rev-main-card','.atlas-rev-context'],
+   emprunt:['.atlas-rev-finance'],
+   composition:['.atlas-rev-composition'],
+   details:['.atlas-rev-details'],
+   mediane:['.atlas-rev-median-card']},
+  migrations:{
+   mobilite:['.mr-overview'],
+   profils:['.mr-persons'],
+   mouvements:['.mr-movement-section'],
+   classement:['.mr-movement-section .mr-sub-card:first-child'],
+   selection:['.mr-movement-section .mr-sub-card:last-child'],
+   provenances:['.mr-flow-side','.mr-flow-graphic']},
+  elections:{
+   municipales:['.el-card'],
+   bureaux:['.el-layout','.el-card'],
+   comportements:['.el-accordion'],
+   candidats:['.el-accordion'],
+   portrait:['.el-persona-section'],
+   details:['.el-layout','.el-card'],
+   typologies:['.el-layout','.el-card']},
+  logements:{
+   evolution:['.lg-history-pair'],
+   type:['.lg-comparison-card'],
+   residences:['.lg-comparison-card'],
+   occupation:['.lg-comparison-card'],
+   pieces:['.lg-comparison-card'],
+   anciennete:['.lg-comparison-card']},
+  social:{
+   occupation:['.rs-section','.rs-two'],
+   typologie:['.rs-section','.rs-two'],
+   age:['.rs-section','.rs-two'],
+   evolution:['.rs-section','.rs-two'],
+   mobilite:['.rs-section','.rs-two'],
+   financements:['.rs-section','.rs-two'],
+   loyers:['.rs-section','.rs-two'],
+   carte:['.rs-map-layout']},
+  sru:{
+   indicateurs:['.sru-kpis'],
+   progression:['.sru-progress'],
+   situation:['.sru-situation']},
+  zonage:{
+   reglementaire:['.za-kpis'],
+   tension:['.za-panel'],
+   position:['.za-panel']},
+  permis:{
+   production:['.pc-kpi-grid','.pc-status-section','.pc-comparison-grid'],
+   typologie:['.pc-typ-row','.pc-graph-head'],
+   carte:['.pc-map-layout'],
+   details:['.pc-details','.pc-table-wrap']},
+  prix:{
+   synthese:['.dv-main-panel'],
+   evolution:['.dv-chart-panel'],
+   details:['.dv-heatmap','.dv-table-scroll'],
+   transactions:['.dv-map-section','.dv-sale-stats'],
+   historique:['.dv-sale-detail','.dv-sales-table']},
+  loyers:{
+   types:['.rp-grid-four'],
+   evolution:['.rp-panel','.rp-chart'],
+   rendement:['.rp-yield-card','.rp-panel'],
+   epci:['.rp-ranking-row','.rp-panel']},
+  batiments:{
+   carte:['.bd-layout','.bd-summary'],
+   dpe:['.bd-filter-group'],
+   emprise:['.bd-summary','.bd-layout'],
+   nature:['.bd-filter-group'],
+   proprietaires:['.bd-filter-group'],
+   fiche:['.bd-side-content','.bd-info'],
+   ademe:['.bd-ademe']}
+ };
+ const SECTIONS_TO_INDEX={
+  logements:{type:0,residences:1,occupation:2,pieces:3,anciennete:4},
+  social:{occupation:0,typologie:1,age:2,evolution:3,mobilite:4,financements:5,loyers:6}
+ };
+ const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n};
+ function dataReady(id,state){
+  const check={
+   population:!!state.populationData?.series?.commune?.some(x=>Number.isFinite(x.value)),
+   familles:!!state.familiesData?.sections,
+   emploi:!!state.employmentData?.sections,
+   salaires:!!state.salariesData?.sections,
+   revenus:!!state.revenusData,
+   migrations:!!(state.migrationsData||state.migrationsDetail||state.migrationsMelodi),
+   elections:!!state.electionsData,
+   logements:!!state.logementsReference,
+   social:!!state.socialData,
+   sru:!!state.sruData,
+   zonage:!!state.zonageData,
+   permis:!!state.permisData,
+   prix:!!state.prixData,
+   loyers:!!(state.rent||state.rentEpci||state.rentYield),
+   batiments:!!(state.batimentsData||state.analysis?.energie),
+   programmation:!!state.analysis,
+   commercialisation:!!state.analysis
+  };
+  return check[id]!==false;
+ }
+ function fallback(id,item,state,reason){
+  const box=el('div','sy-data-unavailable');
+  const message=!dataReady(id,state)
+   ?'Les observations officielles de cette rubrique ne sont pas encore chargées ou sont indisponibles pour cette commune.'
+   :reason||'Aucune donnée vérifiée correspondante n’est actuellement affichée dans cette partie de la plateforme.';
+  box.append(el('span',null,'Données indisponibles'),el('p',null,message));
+  return box;
+ }
+ function cleanClone(node){
+  const cloned=node.cloneNode(true);
+  for(const unwanted of cloned.querySelectorAll('button,input,select,textarea,.leaflet-control-container,.leaflet-pane,.bd-backdrop,.bd-side-panel,.pc-filters,.rs-map-filters,.dv-chips,.atlas-pop-excel')){
+   unwanted.remove();
+  }
+  for(const node of cloned.querySelectorAll('[hidden]'))node.removeAttribute('hidden');
+  for(const node of cloned.querySelectorAll('[aria-hidden="true"]'))node.removeAttribute('aria-hidden');
+  return cloned;
+ }
+ function renderHost(id,state){
+  const api=window[RENDERERS[id]];
+  if(!api?.render)return null;
+  const host=el('div','sy-capture-host '+id);
+  // Les cartes Leaflet ont besoin d'un DOM connecté et pourront être
+  // représentées dans le document par les données/listes récupérées.
+  try{
+   if(api.render(host,state)!==true)return null;
+   return host;
+  }catch(error){
+   console.warn('Capture de synthèse :',id,error?.message||error);
+   return host;
+  }
+ }
+ function groupBlocks(host,id,sub){
+  if(!host)return [];
+  const selectors=GROUP_MAP[id]?.[sub]||[];
+  if(id==='logements'&&sub==='evolution'){
+   const pairs=[...host.querySelectorAll('.lg-history-pair')];
+   return pairs.map(pair=>pair.previousElementSibling&&pair.previousElementSibling.matches('.lg-section-header')?
+    [pair.previousElementSibling,pair]:[pair]).flat();
+  }
+  if(id==='logements'&&sub in SECTIONS_TO_INDEX.logements){
+   const cards=[...host.querySelectorAll('.lg-comparison-card')];
+   return cards[SECTIONS_TO_INDEX.logements[sub]]?[cards[SECTIONS_TO_INDEX.logements[sub]]]:[];
+  }
+  if(id==='social'&&sub in SECTIONS_TO_INDEX.social){
+   const headings=[...host.querySelectorAll('.rs-section')];
+   const start=headings[SECTIONS_TO_INDEX.social[sub]];
+   if(!start)return [];
+   const blocks=[start];let current=start.nextElementSibling;
+   while(current&&!current.matches('.rs-section')){
+    blocks.push(current);current=current.nextElementSibling;
+   }
+   return blocks;
+  }
+  if(id==='migrations'&&sub==='classement')return [...host.querySelectorAll('.mr-movement-section .mr-sub-card')].slice(0,1);
+  if(id==='migrations'&&sub==='selection')return [...host.querySelectorAll('.mr-movement-section .mr-sub-card')].slice(1,2);
+  if(id==='elections'&&['comportements','candidats','portrait'].includes(sub)){
+   const labels={comportements:'Comportements électoraux',candidats:'Résultats par candidats',portrait:'Personae'};
+   return [...host.querySelectorAll('.el-accordion,.el-persona-section')].filter(n=>
+    (n.textContent||'').includes(labels[sub]));
+  }
+  if(id==='elections'&&['municipales','bureaux','details','typologies'].includes(sub)){
+   return [...host.querySelectorAll('.el-card')].filter(n=>{
+    const text=n.textContent||'';
+    const match={
+     municipales:/Résumé des résultats|Résultats municipaux officiels/,
+     bureaux:/Situation de la commune|Résultats par bureau/,
+     details:/candidat|bureau de vote/i,
+     typologies:/typologie|score/i
+    };
+    return match[sub].test(text);
+   }).slice(0,4);
+  }
+  if(id==='prix'){
+   const selectorsById={synthese:'.dv-main-panel',evolution:'.dv-chart-panel',
+    details:'.dv-heatmap, .dv-table-scroll',transactions:'.dv-map-section',
+    historique:'.dv-sale-detail, .dv-sales-table'};
+   const nodes=[...host.querySelectorAll(selectorsById[sub])];
+   if(sub==='synthese')return nodes.slice(0,1);
+   return nodes;
+  }
+  const found=selectors.flatMap(q=>[...host.querySelectorAll(q)]);
+  const unique=[...new Set(found)];
+  return unique.filter(x=>!unique.some(other=>other!==x&&other.contains(x))).slice(0,12);
+ }
+ function basicData(id,sub,state){
+  const wrapper=el('div','sy-basic-data');
+  if(id==='programmation'||id==='commercialisation'){
+   const categories={demographie:'population',logements:'logements',permis:'permis',prix:'prix',
+    'prix-marche':'prix',revenus:'revenus',loyers:'loyers',dvf:'prix'};
+   const cat=categories[sub];
+   const indicators=state.analysis?.categories?.[cat]||[];
+   const valid=indicators.filter(x=>typeof x.valeur==='number'&&Number.isFinite(x.valeur)&&x.statut==='disponible');
+   if(valid.length){
+    const table=el('table','sy-real-table'),thead=el('thead'),line=el('tr');
+    ['Indicateur','Valeur','Unité','Millésime'].forEach(x=>line.append(el('th',null,x)));thead.append(line);table.append(thead);
+    const tbody=el('tbody');valid.forEach(x=>{
+     const row=el('tr');[x.nom,x.valeur,x.unite||'',x.millesime||''].forEach(v=>row.append(el('td',null,v)));tbody.append(row);
+    });table.append(tbody);wrapper.append(table);
+    wrapper.append(el('p','sy-source-line','Source : indicateurs officiels collectés par Atlas Territoires, avec leurs millésimes.'));
+   }
+  }
+  return wrapper.childElementCount?wrapper:null;
+ }
+ function extract(id,sub,state){
+  if(!state?.loc)return fallback(id,sub,state);
+  if(!dataReady(id,state))return fallback(id,sub,state);
+  if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
+  if(id==='equipements')return fallback(id,sub,state);
+  const host=renderHost(id,state);
+  const blocks=groupBlocks(host,id,sub);
+  if(!blocks.length)return fallback(id,sub,state);
+  const content=el('div','sy-real-content');
+  for(const block of blocks)content.append(cleanClone(block));
+  // Ne pas déclarer « présent » un composant uniquement vide.
+  const text=(content.textContent||'').trim();
+  if(!text&&!content.querySelector('svg,img,table'))return fallback(id,sub,state);
+  return content;
+ }
+ window.AtlasSyntheseContenu={extract,renderHost,groupBlocks,dataReady};
+})();
