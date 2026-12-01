@@ -4,7 +4,9 @@
  * inter-recherches. Le cache ne modifie aucun résultat officiel.
  */
 const CACHE=new Map();
-const LIMIT=260,MAX_BYTES=12*1024*1024,MAX_TOTAL_BYTES=72*1024*1024;
+// Render Free dispose de 512 Mo RAM ; plafonner strictement les réponses
+// sérialisées pour laisser de la mémoire aux traitements DVF/INSEE.
+const LIMIT=200,MAX_BYTES=4*1024*1024,MAX_TOTAL_BYTES=24*1024*1024;
 const TTL_MS=6*60*60*1000,PARTIAL_TTL_MS=10*60*1000;
 const PATHS=new Set([
  '/api/profil-administratif','/api/population-insee','/api/familles-insee',
