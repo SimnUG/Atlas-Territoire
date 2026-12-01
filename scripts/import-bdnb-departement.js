@@ -22,14 +22,32 @@ const TABLES=new Set([
  'batiment_groupe_dpe_tertiaire'
 ]);
 const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,ar)=>i%2===0&&v.startsWith('--')?[...a,[v.slice(2),ar[i+1]]]:a,[]));
-const dep=args.department,archive=args.archive,url=args.url,millesime=args.millesime||'2026-02.b';
+const dep=args.department,archive=args.archive,url=args.url,official=args.official==='true',millesime=args.millesime||'2026-02.b';
 const delimiter=args.delimiter||',';
-if(!['44','85'].includes(dep)||!process.env.BDNB_DATABASE_URL||!(archive||url)||![';',',','\t'].includes(delimiter)){
+if(!['44','85'].includes(dep)||!process.env.BDNB_DATABASE_URL||!(archive||url||official)||![';',',','\t'].includes(delimiter)){
  console.error('Usage: BDNB_DATABASE_URL=postgres://... node scripts/import-bdnb-departement.js --department 44|85 --archive fichier.tar.gz [--delimiter ,|;] [--millesime 2026-02.b]');
  process.exit(2);
 }
-if(archive&&url)throw Error('Choisir --archive OU --url');
+if([!!archive,!!url,official].filter(Boolean).length!==1)throw Error('Choisir --archive OU --url OU --official true');
 if(url&&!/^https:\/\//.test(url))throw Error('URL HTTPS nécessaire');
+async function officialUrl(dep){
+ const page='https://www.bdnb.io/archives_data/bdnb_millesime_2026_02_b/';
+ const res=await fetch(page,{signal:AbortSignal.timeout(20000),headers:{Accept:'text/html'}});
+ if(!res.ok)throw Error('Catalogue BDNB HTTP '+res.status);
+ const html=await res.text();
+ const rows=html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[];
+ const target=rows.find(x=>new RegExp('D[ée]partement\\s*'+dep+'\\b','i').test(x.replace(/<[^>]+>/g,' ')));
+ if(!target)throw Error('Département '+dep+' introuvable dans le catalogue officiel');
+ const anchors=[...target.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+ const selected=anchors.find(m=>new RegExp('dep_'+dep+'_csv','i').test(m[2].replace(/<[^>]+>/g,' ')));
+ if(!selected)throw Error('Lien CSV du département '+dep+' absent');
+ const absolute=new URL(selected[1].replace(/&amp;/g,'&'),page);
+ if(absolute.protocol!=='https:'||absolute.hostname!=='open-data.s3.fr-par.scw.cloud')
+  throw Error('Hôte du téléchargement non autorisé : '+absolute.hostname);
+ if(!/\.tar\.gz(?:[?#]|$)/i.test(absolute.toString()))
+  throw Error('Le lien officiel ne pointe pas vers une archive tar.gz : '+absolute.pathname);
+ return absolute.toString();
+}
 function pathTable(name){
  const filename=name.split('/').pop().toLowerCase();
  const base=filename.replace(/\.csv(?:\.gz)?$/,'');
@@ -103,8 +121,9 @@ async function main(){
     next();
    })().catch(e=>{failed=e;extractor.destroy(e);stream.destroy(e)});
   });
+  const sourceUrl=official?await officialUrl(dep):url;
   const reader=archive?fs.createReadStream(archive):await(async()=>{
-   const r=await fetch(url,{signal:AbortSignal.timeout(180000)});
+   const r=await fetch(sourceUrl,{signal:AbortSignal.timeout(180000)});
    if(!r.ok||!r.body)throw Error('Téléchargement HTTP '+r.status);
    return Readable.fromWeb(r.body);
   })();
