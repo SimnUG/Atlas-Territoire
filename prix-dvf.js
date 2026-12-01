@@ -231,7 +231,7 @@ async function epci(code){
   // Une file de travailleurs bornée limite la concurrence sans bloquer
   // le lancement de la tâche suivante dès qu'une requête est terminée.
   let cursor=0;
-  await Promise.all(Array.from({length:Math.min(10,tasks.length)},async()=>{
+  await Promise.all(Array.from({length:Math.min(6,tasks.length)},async()=>{
    while(cursor<tasks.length){
     const t=tasks[cursor++];
     try{rawResults.push(await yearFile(t.year,t.code))}
