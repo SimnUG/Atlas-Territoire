@@ -1,0 +1,38 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const code=fs.readFileSync(require('node:path').join(__dirname,'../public/atlas-history.js'),'utf8');
+function app(){
+ const window={
+  location:{href:'https://atlas.test/dashboard.html',origin:'https://atlas.test'},
+  fetch:async()=>({ok:true}),
+  navigator:{storage:{}},
+  dispatchEvent:()=>{}
+ };
+ vm.runInNewContext(code,{window,URL,URLSearchParams,Response,CustomEvent:class{}});
+ return window.AtlasHistorique;
+}
+test('L’historique identifie les adresses de manière stable et sépare les maisons',()=>{
+ const history=app();
+ assert.equal(history.keyOf('44109','44109_0001_00001','1 rue X'),
+              history.keyOf('44109','44109_0001_00001','1 RUE X'));
+ assert.notEqual(history.keyOf('44109','44109_0001_00001','1 rue X'),
+                 history.keyOf('44109','44109_0001_00002','2 rue X'));
+ assert.equal(history.keyOf('INVALID','','rue X'),null);
+});
+test('N’enregistre pas les routes non officielles, ni les clés Google Maps',()=>{
+ const history=app();
+ assert.equal(history.normalizeUrl('https://outside.test/api/indicateurs?code_insee=44109'),null);
+ assert.equal(history.normalizeUrl('/api/google-maps-config'),null);
+ assert.equal(history.normalizeUrl('/api/recherche?adresse=Nantes'),null);
+ assert.equal(history.normalizeUrl('/dashboard.html'),null);
+});
+test('Les paramètres INSEE/commune sont canonisés sans confondre les requêtes',()=>{
+ const history=app();
+ const a=history.normalizeUrl('/api/population-insee?code_epci=244400404&code_insee=44109');
+ const b=history.normalizeUrl('/api/population-insee?code_insee=44109&code_epci=244400404');
+ assert.equal(a,b);
+ assert.notEqual(a,history.normalizeUrl('/api/population-insee?code_insee=44109'));
+});
