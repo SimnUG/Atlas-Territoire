@@ -45,6 +45,7 @@ async function ensure(client){
  departement text NOT NULL,table_name text NOT NULL,
  row_key text NOT NULL,building_id text,code_insee text,
  payload jsonb NOT NULL,PRIMARY KEY(departement,table_name,row_key))`);
+ await client.query('CREATE TABLE IF NOT EXISTS atlas_bdnb_rows_staging (LIKE atlas_bdnb_rows INCLUDING ALL)');
  await client.query('CREATE INDEX IF NOT EXISTS atlas_bdnb_rows_commune_idx ON atlas_bdnb_rows (code_insee,table_name,building_id)');
  await client.query('CREATE INDEX IF NOT EXISTS atlas_bdnb_rows_building_idx ON atlas_bdnb_rows (departement,building_id,table_name)');
 }
@@ -66,10 +67,8 @@ async function main(){
   await ensure(client);
   const lock=await client.query('SELECT pg_try_advisory_lock(247700, $1::int) AS locked',[Number(dep)]);
   if(!lock.rows[0].locked)throw Error('Import du département '+dep+' déjà en cours');
-  await client.query('DELETE FROM atlas_bdnb_rows WHERE departement=$1',[dep]);
-  await client.query(`INSERT INTO atlas_bdnb_imports(departement,millesime,statut,table_counts,completed_at,started_at)
-   VALUES($1,$2,'importing','{}'::jsonb,NULL,now())
-   ON CONFLICT(departement) DO UPDATE SET millesime=$2,statut='importing',table_counts='{}'::jsonb,completed_at=NULL,started_at=now()`,[dep,millesime]);
+  // Importer dans une table de transit, sans effacer le millésime actif.
+  await client.query('DELETE FROM atlas_bdnb_rows_staging WHERE departement=$1',[dep]);
   const extractor=tar.extract();let failed=null;
   extractor.on('entry',(header,stream,next)=>{
    const table=header.type==='file'?pathTable(header.name):null;
@@ -78,7 +77,7 @@ async function main(){
    const flush=async()=>{
     if(!pending.length)return;
     const batch=pending;pending=[];
-    await client.query(`INSERT INTO atlas_bdnb_rows(departement,table_name,row_key,building_id,code_insee,payload)
+    await client.query(`INSERT INTO atlas_bdnb_rows_staging(departement,table_name,row_key,building_id,code_insee,payload)
       SELECT $1,$2,v->>'row_key',v->>'building_id',v->>'code_insee',v->'payload'
       FROM jsonb_array_elements($3::jsonb) v
       ON CONFLICT(departement,table_name,row_key) DO NOTHING`,[dep,table,JSON.stringify(batch)]);
@@ -114,11 +113,23 @@ async function main(){
   if(!((counts.batiment_groupe_complet||0)>0||(counts.batiment_groupe||0)>0))
    throw Error('Archive incomplète : ni batiment_groupe.csv ni batiment_groupe_complet.csv. Import non activé.');
   if(validBuildings===0)throw Error('Archive illisible ou séparateur CSV incorrect : aucun groupe BDNB du département trouvé.');
-  await client.query(`UPDATE atlas_bdnb_imports SET statut='complete',table_counts=$2::jsonb,completed_at=now() WHERE departement=$1`,[dep,JSON.stringify(counts)]);
+  // Une transaction atomique active le nouveau millésime en une fois.
+  await client.query('BEGIN');
+  try{
+   await client.query('DELETE FROM atlas_bdnb_rows WHERE departement=$1',[dep]);
+   await client.query('INSERT INTO atlas_bdnb_rows SELECT * FROM atlas_bdnb_rows_staging WHERE departement=$1',[dep]);
+   await client.query(`INSERT INTO atlas_bdnb_imports(departement,millesime,statut,table_counts,completed_at,started_at)
+    VALUES($1,$2,'complete',$3::jsonb,now(),now())
+    ON CONFLICT(departement) DO UPDATE SET millesime=EXCLUDED.millesime,
+    statut='complete',table_counts=EXCLUDED.table_counts,completed_at=now(),started_at=now()`,[dep,millesime,JSON.stringify(counts)]);
+   await client.query('COMMIT');
+  }catch(e){await client.query('ROLLBACK');throw e}
+  await client.query('DELETE FROM atlas_bdnb_rows_staging WHERE departement=$1',[dep]);
   console.log('Import confirmé '+dep+' '+millesime+' '+JSON.stringify(counts));
  }catch(e){
   console.error('ÉCHEC IMPORT '+dep+': '+e.stack);
-  try{await client.query("UPDATE atlas_bdnb_imports SET statut='error' WHERE departement=$1",[dep])}catch(_){}
+  try{await client.query('DELETE FROM atlas_bdnb_rows_staging WHERE departement=$1',[dep])}catch(_){}
+  // Un ancien import complet reste exploitable après un échec.
   process.exitCode=1;
  }finally{
   try{await client.query('SELECT pg_advisory_unlock(247700,$1::int)',[Number(dep)])}catch(_){}
