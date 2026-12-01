@@ -1,0 +1,186 @@
+'use strict';
+/* Préchargement avant affichage d'une étude Atlas Territoires.
+ * La progression est fondée sur le nombre réel de tâches terminées.
+ * Aucun pourcentage artificiel, aucune valeur estimée.
+ */
+(function(){
+ const $=id=>document.getElementById(id);
+ const params=new URLSearchParams(location.search);
+ const requested=(params.get('adresse')||'').trim();
+ const selectedCode=(params.get('code_insee')||'').trim().toUpperCase();
+ const selectedBan=(params.get('ban_id')||'').trim();
+ const history=window.AtlasHistorique;
+ const done=new Set(),problems=[];
+ let tasks=[],completed=0,stopped=false,locationData=null,historyEntry=null,phase='initialisation';
+ const percent=()=>tasks.length?Math.round(completed/tasks.length*100):0;
+ function setTitle(t){$('progressHeadline').textContent=t}
+ function status(t){$('progressMessage').textContent=t}
+ function update(){
+  const p=Math.min(100,percent());
+  $('progressBar').style.width=p+'%';
+  $('progressBar').setAttribute('aria-valuenow',String(p));
+  $('progressPercent').textContent=p+' %';
+  $('progressCount').textContent=completed+' / '+tasks.length+' vérifications terminées';
+  $('progressErrors').textContent=problems.length?
+   problems.length+' rubrique'+(problems.length>1?'s':'')+' non disponible'+(problems.length>1?'s':'')+' auprès des sources officielles.':'';
+ }
+ function add(id,label,url,timeout=90000,validate=null){
+  if(tasks.some(x=>x.id===id))return;
+  tasks.push({id,label,url,timeout,validate});
+ }
+ async function request(url,timeout=90000){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeout);
+  try{
+   const response=await fetch(url,{headers:{Accept:'application/json'},signal:controller.signal});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const payload=await response.json();
+   if(!payload||payload.statut==='indisponible'||payload.statut==='invalide'||payload.erreur)
+    throw Error(payload?.erreur||payload?.raison||'Données officielles indisponibles');
+   return payload;
+  }finally{clearTimeout(timer)}
+ }
+ function createTasks(loc,admin){
+  const c=loc.code_insee,e=admin?.epci?.code||admin?.commune?.code_epci||'';
+  const d=admin?.departement?.code||admin?.commune?.code_departement||'';
+  const query=new URLSearchParams({code_insee:c,adresse:loc.adresse||requested,
+   code_postal:loc.code_postal||'',ban_id:loc.ban_id||''});
+  const base='code_insee='+encodeURIComponent(c);
+  const adminQuery=new URLSearchParams({code_insee:c});
+  if(/^\d{9}$/.test(e))adminQuery.set('code_epci',e);
+  const salaryQuery=new URLSearchParams(adminQuery);
+  if(/^(?:\d{2,3}|2[AB])$/i.test(d))salaryQuery.set('code_departement',d);
+  add('indicateurs','Indicateurs territoriaux et DVF à l’adresse','/api/indicateurs?'+query,100000);
+  add('complements','Compléments territoriaux','/api/etude-complements?'+base,45000);
+  add('logements-detail','Structure du parc de logements','/api/logements-detail?'+base,80000);
+  add('loyers-commune','Loyers du parc privé','/api/loyers?'+base,75000);
+  if(Number.isFinite(loc.longitude)&&Number.isFinite(loc.latitude))
+   add('contexte','Risques et contexte foncier localisés','/api/contexte-foncier?'+base+
+    '&lon='+loc.longitude+'&lat='+loc.latitude,35000);
+  add('population','Population commune et intercommunalité','/api/population-insee?'+adminQuery,90000);
+  add('familles','Familles et ménages','/api/familles-insee?'+adminQuery,90000);
+  add('emploi','Emploi et activité','/api/emploi-insee?'+adminQuery,95000);
+  add('salaires','Salaires nets','/api/salaires-insee?'+salaryQuery,115000);
+  add('revenus','Revenus et niveau de vie','/api/revenus-insee?'+base,115000);
+  add('migrations','Migrations résidentielles INSEE','/api/migrations-insee?'+base,110000);
+  add('migrations-melodi','Migrations détaillées Melodi','/api/migrations-melodi?'+base,45000);
+  add('migrations-detail','Origines et destinations des migrations','/api/migrations-detail-insee?'+base,255000);
+  add('elections','Résultats électoraux officiels','/api/elections-officielles?'+base,110000);
+  add('elections-persona','Profils électoraux','/api/elections-persona-insee?'+base,55000);
+  add('elections-bureaux','Bureaux de vote','/api/elections-bureaux?'+base,95000);
+  const h=new URLSearchParams({code_insee:c,nom_commune:loc.commune||''});
+  if(/^\d{9}$/.test(e)){
+   h.set('code_epci',e);
+   if(admin?.epci?.nom)h.set('nom_epci',admin.epci.nom);
+  }
+  add('logements-insee','Logements historiques INSEE','/api/logements-insee-complet?'+h,85000);
+  add('social','Parc locatif social','/api/parc-social-rpls?'+base,55000);
+  add('social-points','Localisation du parc locatif social','/api/parc-social-rpls-points?'+base,100000);
+  add('sru','Obligations loi SRU','/api/loi-sru?'+base,55000);
+  add('zonage','Zonage ABC','/api/zonage-abc?'+base,60000);
+  add('permis','Permis de construire Sitadel','/api/permis-sitadel?'+base,130000);
+  add('prix','Prix immobiliers DVF','/api/prix-dvf?'+base,145000);
+  add('prix-epci','Prix DVF dans l’EPCI','/api/prix-dvf-epci?'+base,205000);
+  add('loyers-historiques','Historique des loyers','/api/loyers?historique=1&'+base,130000);
+  add('loyers-epci','Loyers intercommunaux','/api/loyers-epci?'+base,110000);
+  add('loyers-epci-historiques','Historique des loyers intercommunaux','/api/loyers-epci?historique=1&'+base,135000);
+  add('rentabilite','Rendement locatif brut','/api/loyers-rendement?'+base,130000);
+  add('batiments','Bâtiments et DPE BDNB','/api/batiments-bdnb?'+base,160000);
+ }
+ async function run(task){
+  if(stopped)return;
+  status('Recherche : '+task.label);
+  const row=$('progressSteps');
+  const el=document.createElement('li');
+  el.textContent='En cours — '+task.label;
+  row.prepend(el);
+  let ok=false;
+  for(let attempt=0;attempt<2&&!ok;attempt++){
+   try{
+    const data=await request(task.url,task.timeout);
+    if(task.validate&&!task.validate(data))throw Error('Réponse incomplète');
+    ok=true;
+   }catch(e){
+    if(attempt===1){
+     problems.push({label:task.label,reason:String(e.message||e)});
+     el.textContent='Indisponible — '+task.label;
+     el.className='step-error';
+    }
+   }
+  }
+  if(ok){el.textContent='Terminé — '+task.label;el.className='step-ok'}
+  done.add(task.id);completed++;update();
+ }
+ async function pool(workers=5){
+  const queue=[...tasks];let i=0;
+  await Promise.all(Array.from({length:Math.min(workers,queue.length)},async()=>{
+   while(i<queue.length&&!stopped){
+    const task=queue[i++];
+    await run(task);
+   }
+  }));
+ }
+ function goDashboard(){
+  const next=new URLSearchParams({adresse:locationData?.adresse||requested,
+   code_insee:locationData?.code_insee||selectedCode});
+  if(locationData?.ban_id)next.set('ban_id',locationData.ban_id);
+  if(historyEntry?.id)next.set('historique',historyEntry.id);
+  location.replace('/dashboard.html?'+next);
+ }
+ async function start(){
+  if(!requested){location.replace('/');return}
+  $('progressAddress').textContent=requested;
+  setTitle('Recherche des données officielles');
+  try{
+   phase='localisation';
+   status('Identification de l’adresse et de la commune…');
+   const geoQuery=new URLSearchParams({adresse:requested});
+   if(/^(?:\d{5}|2[AB]\d{3})$/.test(selectedCode))geoQuery.set('code_insee',selectedCode);
+   if(selectedBan&&selectedCode)geoQuery.set('ban_id',selectedBan);
+   const geo=await request('/api/analyse?'+geoQuery,25000);
+   locationData=geo.localisation;
+   if(!locationData?.code_insee)throw Error('Code INSEE introuvable pour cette adresse');
+   $('progressAddress').textContent=locationData.adresse||requested;
+   if(history){
+    try{
+     historyEntry=await history.remember(locationData,requested);
+     await history.requestPersistence();
+    }catch(e){
+     status('Le navigateur refuse de sauvegarder l’historique : '+e.message);
+    }
+   }
+   phase='administratif';
+   status('Identification de la commune et de l’intercommunalité…');
+   const admin=await request('/api/profil-administratif?code_insee='+
+     encodeURIComponent(locationData.code_insee),35000);
+   if(!admin?.commune?.code)throw Error('Référentiel administratif incomplet');
+   if(historyEntry&&history)await history.flush();
+   createTasks(locationData,admin);
+   update();
+   phase='statistiques';
+   await pool(5);
+   if(historyEntry&&history)await history.flush();
+   phase='complete';
+   if(problems.length){
+    setTitle('Recherche terminée avec des données indisponibles');
+    status(problems.length+' source(s) n’ont pas fourni toutes les données. Leur statut restera visible dans le tableau de bord.');
+   }else{
+    setTitle('Toutes les données accessibles sont chargées');
+    status('Données enregistrées pour cette adresse. Ouverture du tableau de bord…');
+   }
+   $('progressBar').style.width='100%';
+   $('progressBar').setAttribute('aria-valuenow','100');
+   $('progressPercent').textContent='100 %';
+   update();
+   goDashboard();
+  }catch(e){
+   setTitle('Chargement interrompu');
+   status(String(e.message||e));
+   $('retryButton').hidden=false;
+   $('fallbackButton').hidden=!locationData;
+   $('retryButton').onclick=()=>location.reload();
+   $('fallbackButton').onclick=goDashboard;
+  }
+ }
+ start();
+})();
