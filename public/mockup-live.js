@@ -808,11 +808,31 @@ function pick(id){
 }
 
 
+// Déduplication de requêtes identiques entre onglets et cache court
+// en mémoire du navigateur. Les échecs ne sont jamais conservés.
+const atlasRequests=new Map(),atlasAnswers=new Map();
 async function get(url,ms=65000){
- const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);
- try{const r=await fetch(url,{signal:c.signal});return r.ok?await r.json():null}
- catch(_){return null}
- finally{clearTimeout(timer)}
+ const saved=atlasAnswers.get(url);
+ if(saved&&saved.until>Date.now())return saved.data;
+ if(saved)atlasAnswers.delete(url);
+ if(atlasRequests.has(url))return atlasRequests.get(url);
+ const task=(async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+  try{
+   const response=await fetch(url,{signal:controller.signal});
+   if(!response.ok)return null;
+   const data=await response.json();
+   if(data&&typeof data==='object'&&data.statut!=='indisponible'&&!data.erreur&&data.exhaustif!==false){
+    atlasAnswers.delete(url);
+    atlasAnswers.set(url,{data,until:Date.now()+15*60*1000});
+    while(atlasAnswers.size>70)atlasAnswers.delete(atlasAnswers.keys().next().value);
+   }
+   return data;
+  }catch(_){return null}
+  finally{clearTimeout(timer)}
+ })();
+ atlasRequests.set(url,task);
+ try{return await task}finally{atlasRequests.delete(url)}
 }
 async function load(){
  // Étape 1 : autoriser l'aperçu de Population sans recherche ni statistiques.
