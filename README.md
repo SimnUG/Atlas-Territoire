@@ -82,6 +82,8 @@ L'onglet « Bâtiments et DPE » exploite la BDNB Open (CSTB) pour afficher les 
 
 Endpoints : `GET /api/batiments-bdnb?code_insee=85081`, `GET /api/batiments-fiche?code_insee=85081&id=bdnb-bg-...`, `GET /api/batiments-mutations?code_insee=85081&parcelles=...`, `GET /api/batiments-sirene?siren=...`.
 
+Amélioration du 1er décembre 2026 : l'API BDNB Open ne retourne au maximum que **10 objets par appel**. Le connecteur utilise donc une pagination de 10 et un plafond explicite de 110 pages (1 100 groupes) pour ne pas saturer le quota gratuit. Les surfaces filtrables et leurs pourcentages ne sont **pas exhaustifs** au-delà de cette limite. La carte affiche en parallèle les vraies **emprises BDNB en tuiles vectorielles** dès le zoom 14, indépendamment de cette limite tabulaire. La surface utile indicative est calculée uniquement si l'emprise et le nombre de niveaux BDNB existent : surface estimée = emprise × niveaux × 0,90, sans prétention de valeur Carrez ou habitable.
+
 La recherche ne contient aucune liste de communes codée en dur ; une commune disposant d'un code INSEE valide peut être interrogée. Les très grandes communes peuvent fournir une extraction partielle, signalée dans l'interface : ce mode ne réplique pas une base BDNB nationale stockée localement.
 
 Les scripts sont vérifiés par la commande `npm run prestart` et les tests unitaires par `npm test`. La réponse réelle des services externes et le déploiement Render doivent être vérifiés sur le serveur, sans se fier aux seuls tests simulés.
