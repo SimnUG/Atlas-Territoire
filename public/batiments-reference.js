@@ -190,7 +190,7 @@
    if(!list.length)body.append(make('p','bd-info','Aucune personne morale liée à ce groupe n’est publiée dans la réponse BDNB Open. Cela ne signifie pas que le bâtiment est détenu par une personne physique.'));
    for(const p of list){
     const block=section(body,'Personne morale publiée BDNB / DGFiP',[['Dénomination',p.nom],['SIREN',p.siren]]);
-    if(!/^\\d{9}$/.test(String(p.siren||'')))continue;
+    if(!/^\d{9}$/.test(String(p.siren||'')))continue;
     const existing=sireneCache.get(p.siren);
     if(existing?.statut==='disponible')detailRow(block,'SIRENE — dénomination',existing.entreprise?.denomination);
     else if(existing?.statut==='non_trouve')detailRow(block,'SIRENE','Entreprise non trouvée');
