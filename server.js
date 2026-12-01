@@ -39,11 +39,33 @@ const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
 const allowed = 'https://data.geopf.fr/geocodage/search';
 
+function finish(res,status,raw,type,cacheStatus){
+ if(res.destroyed||res.writableEnded)return;
+ const elapsed=Math.max(0,Date.now()-(res._atlasStarted||Date.now()));
+ res.writeHead(status,{
+  'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+  'Server-Timing':'atlas;dur='+elapsed,
+  'X-Atlas-Cache':cacheStatus||'MISS'
+ });
+ res.end(raw);
+ if(res._atlasRoute&&elapsed>=3000){
+  // Pas d'adresse, de parcelle ni d'identifiant personnel dans les logs.
+  console.info('[ATLAS-PERF]',res._atlasRoute,status,elapsed+'ms',cacheStatus||'MISS');
+ }
+}
 function send(res, status, body, type='application/json; charset=utf-8') {
-  const raw=typeof body==='string'?body:JSON.stringify(body);
-  if(res._atlasCacheKey)apiCache.put(res._atlasCacheKey,status,body,type);
-  res.writeHead(status, {'Content-Type': type, 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-  res.end(raw);
+ const raw=typeof body==='string'?body:JSON.stringify(body);
+ const key=res._atlasCacheKey;
+ if(key)apiCache.put(key,status,raw,type);
+ finish(res,status,raw,type,'MISS');
+ if(key){
+  const job=pending.get(key);
+  if(job&&job.owner===res){
+   pending.delete(key);
+   clearTimeout(job.timer);
+   for(const waiter of job.waiters)finish(waiter,status,raw,type,'SHARED');
+  }
+ }
 }
 async function geocodeUncached(q, limit=5) {
  if(!q||q.length<3||q.length>180)throw Object.assign(new Error('Recherche de 3 à 180 caractères requise'),{status:400});
@@ -101,14 +123,32 @@ http.createServer(async(req,res)=>{
   if(req.method!=='GET')return send(res,405,{erreur:'Méthode non autorisée'});
   // Cache uniquement les statistiques publiques par code INSEE.
   // L'authentification est exécutée plus haut pour chaque requête.
+  res._atlasStarted=Date.now();
+  res._atlasRoute=url.pathname;
   res._atlasCacheKey=apiCache.keyOf(url);
   if(res._atlasCacheKey){
     const cached=apiCache.get(res._atlasCacheKey);
-    if(cached){
-      res.writeHead(200,{'Content-Type':cached.type,'Cache-Control':'no-store',
-       'X-Content-Type-Options':'nosniff','X-Atlas-Cache':'HIT'});
-      return res.end(cached.raw);
+    if(cached)return finish(res,200,cached.raw,cached.type,'HIT');
+    // Une même commune et le même millésime ne doivent jamais déclencher
+    // deux calculs longs en parallèle. Le second appel reçoit exactement
+    // le résultat du premier, y compris les détails de provenance.
+    const job=pending.get(res._atlasCacheKey);
+    if(job){
+      job.waiters.add(res);
+      res.once('close',()=>job.waiters.delete(res));
+      return;
     }
+    const key=res._atlasCacheKey;
+    const jobNew={owner:res,waiters:new Set(),timer:null};
+    jobNew.timer=setTimeout(()=>{
+      if(pending.get(key)!==jobNew)return;
+      pending.delete(key);
+      for(const waiter of jobNew.waiters){
+       finish(waiter,503,JSON.stringify({statut:'indisponible',erreur:'Requête partagée expirée, réessayer'}),'application/json; charset=utf-8','EXPIRED');
+      }
+    },360000);
+    jobNew.timer.unref?.();
+    pending.set(key,jobNew);
   }
   if(url.pathname==='/api/google-maps-config'){
     // Restrict the browser key by HTTPS referrer (Render domain) in Google Cloud.
