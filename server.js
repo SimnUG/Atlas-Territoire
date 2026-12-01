@@ -367,10 +367,16 @@ http.createServer(async(req,res)=>{
    }
   }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] err',String(e.message).slice(0,600))}
   try{
-   const url='https://tabular-api.data.gouv.fr/api/resources/4fa87df4-ac08-447f-8460-2daed16c2cfb/data/?code_commune=85081&page_size=2';
+   const url='https://tabular-api.data.gouv.fr/api/resources/4fa87df4-ac08-447f-8460-2daed16c2cfb/data/?code_commune__exact=85081&page_size=4';
    const r=await fetch(url,{signal:AbortSignal.timeout(18000)});
    const s=await r.text();
    console.log('[ATLAS-DVF-ARCHIVE-PROBE] tabular2026',JSON.stringify({status:r.status,text:s.slice(0,1900)}));
   }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] tabular_error',String(e.message).slice(0,600))}
+  try{
+   const archive=require('./prix-dvf-archives');
+   const d=await archive.many(['85081','44109','35238']);
+   console.log('[ATLAS-DVF-ARCHIVE-PROBE] parsed_archive',JSON.stringify({entries:d.par_commune,
+     errors:d.erreurs,sources:d.sources}));
+  }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] parsed_error',String(e.stack||e).slice(0,1600))}
  },1700);
 });
