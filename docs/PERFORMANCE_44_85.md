@@ -79,3 +79,38 @@ MIGCOM), la pagination BDNB et les grands calculs EPCI sont intrinsèquement
 plus coûteux qu'une réponse déjà stockée. Une base locale BDNB persistante et
 pré-indexée augmenterait encore les performances et la couverture, mais son
 hébergement suffisant nécessite une décision explicite sur le stockage.
+
+## Focalisation supplémentaire du 1er décembre 2026 — Loire-Atlantique et Vendée
+- La sélection de nouvelles adresses et de communes utilise les filtres officiels
+  `depcode=44` et `depcode=85` de la Géoplateforme (paramètre introduit en avril 2026).
+  Les deux requêtes sont parallèles et les résultats sont dédupliqués par identifiant BAN.
+- La recherche par nom de commune passe les filtres officiels
+  `codeDepartement=44` et `codeDepartement=85` à l'API Géo,
+  ce qui évite que les communes homonymes d'autres départements
+  supplantent celles du périmètre.
+- Les codes INSEE autres que 44/85 ne sont pas proposés dans les
+  nouvelles recherches. Les études déjà enregistrées sont conservées.
+- Le cache RAM du serveur est réservé aux communes 44/85.
+- Les fiches administratives tentent de récupérer commune, EPCI, département
+  et région en une seule réponse officielle. Les données manquantes sont
+  récupérées via les endpoints dédiés et les populations EPCI sont conservées.
+- Une incohérence entre le code INSEE et le département ou entre les identifiants
+  d'une réponse communale et le profil EPCI est détectée : le site ne substitue
+  jamais un EPCI appartenant à une autre commune.
+- Une ancienne étude peut être relue sans date limite programmée ; la réutilisation
+  de ses statistiques pour une **nouvelle** adresse est limitée à un échantillon
+  de réponses de moins de 7 jours pour réduire le risque de données périmées.
+- Les tests du périmètre 44/85, des communes homonymes et de la composition
+  du profil EPCI sont ajoutés au contrôle automatique des builds.
+
+### Statut de mise en service
+Les modifications ci-dessus sont enregistrées sur GitHub. Les déploiements
+Render doivent être vérifiés individuellement, sans considérer qu'un commit
+sauvegardé vaut confirmation de sa mise en production.
+
+### Limites restant à résoudre
+Les archives locales BDNB 44/85 ne sont pas importées tant qu'aucun stockage
+persistant adapté n'est créé. Les fichiers DVF, DPE, INSEE et Sitadel restent
+dépendants des APIs/exports officiels : les latences externes ne peuvent pas
+être éliminées par une modification frontend. Ne pas supprimer d'indicateurs,
+de millésimes ou de rapports pour contourner ces délais.
