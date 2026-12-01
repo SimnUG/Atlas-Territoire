@@ -92,7 +92,12 @@
  function sumObj(area){return dataType(area)||{count:0,types:{},annees:{}}}
  function typeSummary(area,label){
   const total=sumObj(area),cards=elt('div','dv-bars');
-  cards.append(elt('h4',null,label),elt('p','dv-muted',area?.epci?.nom||'Volume observé : '+n(total.count)+' ventes'));
+  cards.append(elt('h4',null,label));
+  if(!area||area.statut!=='disponible'){
+   cards.append(elt('p','dv-loading',area?.raison||area?.erreur||'Lecture des fichiers DVF de l’EPCI en cours…'));
+   return cards;
+  }
+  cards.append(elt('p','dv-muted','Volume observé : '+n(total.count)+' ventes'));
   const rows=elt('div');
   let maximum=0;LABELS.forEach(t=>maximum=Math.max(maximum,total.types?.[t]?.count||0));
   const denom=LABELS.reduce((a,t)=>a+(total.types?.[t]?.count||0),0);
@@ -221,7 +226,7 @@
   const controls=elt('div','dv-graph-controls');
   controls.append(elt('b',null,'Évolution d’une typologie dans le temps'));
   const types=elt('div','dv-chips');
-  (ui.kind==='appartements'?[...LABELS,'Toutes']:['Toutes']).forEach(t=>
+  [...LABELS,'Toutes'].forEach(t=>
    types.append(toggle(t==='Toutes'?'Toutes typologies':t,ui.graphType===t,()=>change('graphType',t),'dv-small-choice')));
   controls.append(types);
   const periods=elt('div','dv-chips');
@@ -258,7 +263,7 @@
   yearsShown.forEach(y=>headRow.append(elt('th',null,y+(y===2020?'*':''))));
   headRow.append(elt('th',null,'Synthèse'));head.append(headRow);table.append(head);
   const body=elt('tbody');
-  [...(ui.kind==='appartements'?LABELS:[]),'Total'].forEach(type=>{
+  [...LABELS,'Total'].forEach(type=>{
    const row=elt('tr');row.append(elt('th',null,type));
    const cells=yearsShown.map(y=>type==='Total'?stats.annees[y]:stats.annees[y]?.types?.[type]);
    const counts=cells.map(v=>v?.count||0),max=Math.max(1,...counts);
@@ -287,7 +292,7 @@
  function exportCsv(){
   const data=ui.detailArea==='epci'?current.prixEpci:current.prixData,stats=sumObj(data);
   const lines=[['typologie','annee','transactions','prix_median_m2','prix_moyen_m2'].join(';')];
-  for(const type of ui.kind==='appartements'?LABELS:['Total']){
+  for(const type of [...LABELS,'Total']){
    for(const year of years){
     if(data?.periodes?.[year]!=='disponible')continue;
     const v=type==='Total'?stats.annees?.[year]:stats.annees?.[year]?.types?.[type];
@@ -481,6 +486,8 @@
   chipRow(box,'Rayon de marché',[['none','Aucun'],['400','Environ 5 min à pied'],['800','Environ 10 min à pied'],
    ['1200','Environ 15 min à pied'],['2400','Environ 30 min à pied']],'mapRadius');
   const records=filterSales();
+  if(current.prixData?.ventes_geolocalisees_partielles)
+   box.append(elt('p','dv-warning','Carte allégée pour une grande ville : affichage limité à '+current.prixData.limite_par_annee+' ventes par millésime ; les indicateurs statistiques sont calculés sur la totalité des ventes retenues.'));
   box.append(elt('div','dv-address-note','Adresse étudiée : '+(current.loc?.adresse||current.loc?.commune||'Commune')));
   const mapWrap=elt('div','dv-map');box.append(mapWrap);
   box.append(elt('p','dv-muted',(current.loc?.commune||'Commune')+' — '+n(records.length)+' transaction(s) retenue(s), dont '+
@@ -518,7 +525,6 @@
    root.append(p);
   }
   if(appState.prixEpci?.statut==='indisponible')root.append(elt('p','dv-warning','Comparaison EPCI indisponible : '+(appState.prixEpci.erreur||appState.prixEpci.raison||'source non accessible')));
-  if(ui.kind==='maisons'&&ui.graphType!=='Toutes')ui.graphType='Toutes';
   if(ui.mode==='dashboard'){summary(root);evolution(root);detailTable(root)}
   else geolocated(root);
   root.append(elt('p','dv-source','Source : DGFiP (DVF géolocalisées publiées par Etalab) — Licence Ouverte 2.0. '));
