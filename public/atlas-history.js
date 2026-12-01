@@ -86,6 +86,13 @@
   active=id;
   return item;
  }
+ async function rememberTab(tab){
+  if(!active||!/^[a-z-]{2,40}$/.test(String(tab)))return;
+  const item=await find(active);
+  if(!item)return;
+  item.lastTab=tab;
+  await transaction('readwrite',STORE,store=>store.put(item));
+ }
  async function activateSaved(id){
   const item=await find(id);
   if(!item||!item.localisation?.code_insee)return null;
@@ -170,7 +177,7 @@
   return response;
  };
  global.AtlasHistorique={
-  list,find,remember,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
+  list,find,remember,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
   keyOf,normalizeUrl
