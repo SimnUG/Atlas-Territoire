@@ -33,6 +33,7 @@ const fullHousingInsee = require('./logements-insee-complet');
 const fullElections = require('./elections-officielles-44-85');
 const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
+const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -67,31 +68,44 @@ function send(res, status, body, type='application/json; charset=utf-8') {
   }
  }
 }
-async function geocodeUncached(q, limit=5) {
+async function geocodeUncached(q,limit=5){
  if(!q||q.length<3||q.length>180)throw Object.assign(new Error('Recherche de 3 à 180 caractères requise'),{status:400});
- const url=new URL(allowed);
- url.searchParams.set('q',q);
- url.searchParams.set('limit',String(Math.min(8,Math.max(1,Number(limit)||5))));
- let found=[],sourceError=null;
- try{
-  const response=await fetch(url,{signal:AbortSignal.timeout(9500),headers:{Accept:'application/json'}});
-  if(!response.ok)throw Error('Géocodeur : HTTP '+response.status);
+ const max=Math.min(8,Math.max(1,Number(limit)||5));
+ const geocodeFor=async dep=>{
+  const url=new URL(allowed);
+  url.searchParams.set('q',q);
+  url.searchParams.set('limit',String(max));
+  // Fonctionnalité officielle Géoplateforme (avril 2026).
+  url.searchParams.set('depcode',dep);
+  const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{Accept:'application/json'}});
+  if(!response.ok)throw Error('Géocodeur '+dep+' : HTTP '+response.status);
   const json=await response.json();
-  found=(json.features||[]).map(f=>({
-   adresse:f.properties?.label||'',code_insee:f.properties?.citycode||f.properties?.cityCode||null,
+  return (json.features||[]).map(f=>({
+   adresse:f.properties?.label||'',
+   code_insee:f.properties?.citycode||f.properties?.cityCode||null,
    commune:f.properties?.city||null,code_postal:f.properties?.postcode||null,
-   ban_id:f.properties?.id||null,type:f.properties?.type||null,score:typeof f.properties?.score==='number'?f.properties.score:null,
-   longitude:f.geometry?.coordinates?.[0]??null,latitude:f.geometry?.coordinates?.[1]??null
-  })).filter(f=>communesGeo.valid(f.code_insee));
- }catch(e){sourceError=e}
- if(found.length)return found;
- // Rechercher les communes de France par leur nom ou code INSEE.
- // Les adresses par voie/numéro continuent d'utiliser uniquement le géocodeur BAN.
+   ban_id:f.properties?.id||null,type:f.properties?.type||null,
+   score:typeof f.properties?.score==='number'?f.properties.score:null,
+   longitude:f.geometry?.coordinates?.[0]??null,
+   latitude:f.geometry?.coordinates?.[1]??null
+  })).filter(f=>scope4485.supported(f.code_insee));
+ };
+ // 44 et 85 en parallèle. Le filtre fait gagner du temps et empêche qu'une
+ // ville homonyme d'un autre département masque le résultat demandé.
+ const checks=await Promise.allSettled(scope4485.DEPARTEMENTS.map(geocodeFor));
+ const addresses=checks.flatMap(r=>r.status==='fulfilled'?r.value:[]);
+ const dedup=[...new Map(addresses.map(a=>[a.ban_id||a.code_insee+'|'+a.adresse,a])).values()];
+ dedup.sort((a,b)=>(b.score??0)-(a.score??0));
+ if(dedup.length)return dedup.slice(0,max);
  try{
-  const towns=await communesGeo.search(q,limit);
+  const towns=await communesGeo.search(q,max);
   if(towns.length)return towns;
- }catch(e){sourceError=sourceError||e}
- if(sourceError)throw Object.assign(new Error('Sources officielles de localisation momentanément indisponibles : '+sourceError.message),{status:502});
+ }catch(e){
+  if(checks.every(r=>r.status==='rejected'))
+   throw Object.assign(new Error('Localisation 44/85 indisponible : '+e.message),{status:502});
+ }
+ if(checks.every(r=>r.status==='rejected'))
+  throw Object.assign(new Error('Géocodage 44/85 indisponible'),{status:502});
  return [];
 }
 // Les mêmes adresses sont géocodées pendant la recherche et l'ouverture
@@ -437,14 +451,14 @@ http.createServer(async(req,res)=>{
     try {
       const requestedCode=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
       const requestedBan=(url.searchParams.get('ban_id')||'').trim();
-      if(requestedCode&&!communesGeo.valid(requestedCode))
-        return send(res,400,{erreur:'Code INSEE invalide'});
+      if(requestedCode&&!scope4485.supported(requestedCode))
+        return send(res,422,{erreur:'Atlas Territoires étudie actuellement uniquement les communes du 44 et du 85.'});
       if(requestedBan.length>120)return send(res,400,{erreur:'Identifiant BAN invalide'});
       // L'analyse avec suggestion doit pouvoir retrouver un des résultats
       // proposés, pas seulement le premier nouveau résultat de géocodage.
       const adresses=await geocode(q,url.pathname==='/api/analyse'&&requestedCode?8:url.pathname==='/api/analyse'?1:5);
       if(url.pathname==='/api/recherche')return send(res,200,{resultats:adresses,source:{nom:'Géoplateforme — Base Adresse Nationale',catalogue:'data.gouv.fr',url:'https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage'}});
-      if(!adresses.length)return send(res,404,{erreur:'Adresse introuvable'});
+      if(!adresses.length)return send(res,404,{erreur:'Adresse introuvable dans les départements 44 ou 85'});
       const selected=requestedCode?
        adresses.find(a=>a.code_insee===requestedCode&&(!requestedBan||a.ban_id===requestedBan))
        ||adresses.find(a=>a.code_insee===requestedCode):adresses[0];
