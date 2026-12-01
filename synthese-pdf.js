@@ -18,8 +18,8 @@ function generate(input){
   let number=0;
   function pageFooter(){
    doc.save().font('Helvetica').fontSize(8).fillColor(MUTED)
-    .text('ATLAS TERRITOIRES — Synthèse des données',M,H-30,{width:INNER,align:'left'})
-    .text('Page '+number,M,H-30,{width:INNER,align:'right'}).restore();
+    .text('ATLAS TERRITOIRES — Synthèse des données',M,H-M-18,{width:INNER,align:'left',lineBreak:false})
+    .text('Page '+number,M,H-M-18,{width:INNER,align:'right',lineBreak:false}).restore();
   }
   doc.on('pageAdded',()=>{number++;});
   number=1;
