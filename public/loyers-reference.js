@@ -7,7 +7,7 @@
   {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#db0079'}
  ];
  const sourceURL='https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025';
- const dvfURL='https://www.data.gouv.fr/datasets/dvf-open-data';
+ const dvfURL='https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees';
  const dataTypes={};
  kinds.forEach(x=>dataTypes[x.id]=x);
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined&&value!==null)n.textContent=String(value);return n};
@@ -129,12 +129,10 @@
   const data=years.map(y=>current?.rentYield?.annees?.[y]?.[kind.id]||null);
   const found=data.map(r=>r?.rendement).filter(any);
   if(!found.length){
-   if(['petits','grands'].includes(kind.id)){
-    p.append(el('p','rp-missing','Rendement non calculé par typologie : Atlas Territoires ne ventile pas encore les prix de vente des appartements entre T1/T2 et T3+.'));
-   }else if(!current?.rentYield){
-    p.append(el('p','rp-missing','Chargement des prix de vente DVF+…'));
+   if(!current?.rentYield){
+    p.append(el('p','rp-missing','Chargement des transactions DVF géolocalisées…'));
    }else if(current.rentYield.statut==='indisponible'){
-    p.append(el('p','rp-missing','La consultation DVF+ n’a pas abouti.'));
+    p.append(el('p','rp-missing','La consultation des fichiers DVF géolocalisés n’a pas abouti.'));
    }else{
     const samples=years.map((y,i)=>String(y)+' : '+(any(data[i]?.ventes)?data[i].ventes+' vente'+(data[i].ventes>1?'s':''):'ventes indisponibles')).join(' · ');
     p.append(el('p','rp-missing','Aucune année ne réunit cinq ventes exploitables et un loyer connu dans cette catégorie.'));
@@ -142,7 +140,7 @@
    }
    if(current?.rentYield?.raison)p.append(el('p','rp-small','Diagnostic : '+current.rentYield.raison));
    if(current?.rentYield?.statut==='indisponible'){
-    const retry=el('button','rp-retry','Réessayer la connexion DVF+');
+    const retry=el('button','rp-retry','Réessayer le calcul DVF');
     retry.type='button';retry.onclick=()=>window.atlasReloadRentYield?.();
     p.append(retry);
    }
@@ -159,13 +157,13 @@
     el('span',null,data[index]?.loyer?Math.round(data[index].loyer*12)+' €':'—'));
    table.append(row);
   }
-  p.append(el('p','rp-small','Prix médian DVF au m² / loyer annuel ANIL au m²'));
+  p.append(el('p','rp-small','Prix médian des ventes DVF au m² / loyer annuel ANIL au m²'));
   p.append(table);
   return p;
  }
  function allCharts(root){
   const main=box('Évolution des loyers et du rendement brut 2022 → 2025',
-    'Loyer d’annonce au m², segment par segment, et rendement brut indicatif rapporté aux mutations DVF+.');
+    'Loyer d’annonce au m², segment par segment, et rendement brut indicatif rapporté aux ventes DVF géolocalisées.');
   main.append(el('h3','rp-subheading','Loyer au m², charges comprises'));
   const row=el('div','rp-grid-four');
   kinds.forEach(k=>row.append(historicalCard(k)));
@@ -237,8 +235,8 @@
     text.append(document.createTextNode(' · '));
     text.append(link('ANIL '+year,'https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-'+year));
   }
-  text.append(document.createTextNode(' · Rendement : données DVF+ DGFiP / Cerema. '));
-  text.append(link('Jeu de données DVF+',dvfURL));
+  text.append(document.createTextNode(' · Rendement : données DVF géolocalisées DGFiP / Etalab. '));
+  text.append(link('Jeu de données DVF géolocalisées',dvfURL));
   text.append(document.createTextNode(' · Licence Ouverte 2.0. Traitement : Atlas Territoires.'));
   foot.append(text);root.append(foot);
  }
