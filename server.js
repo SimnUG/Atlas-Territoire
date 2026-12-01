@@ -470,5 +470,15 @@ http.createServer(async(req,res)=>{
   if(!file.startsWith(PUBLIC+path.sep) && file!==path.join(PUBLIC,'index.html'))return send(res,403,{erreur:'Accès interdit'});
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
   const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
-  res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
+  // Validation conditionnelle : si le fichier n'a pas changé, aucune
+  // retransmission du JS/CSS/HTML. Les nouvelles versions sont toujours
+  // vérifiées, sans conserver une version périmée plusieurs semaines.
+  const info=fs.statSync(file);
+  const etag='W/"'+info.size+'-'+Math.floor(info.mtimeMs)+'"';
+  const headers={'Content-Type':type,'X-Content-Type-Options':'nosniff',
+   'ETag':etag,'Cache-Control':file.endsWith('.html')?'no-cache, must-revalidate':'public, max-age=60, must-revalidate'};
+  if(req.headers['if-none-match']===etag){
+   res.writeHead(304,headers);return res.end();
+  }
+  res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
 }).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
