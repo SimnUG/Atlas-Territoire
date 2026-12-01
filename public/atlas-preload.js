@@ -89,26 +89,38 @@
  }
  async function run(task){
   if(stopped)return;
+  const started=performance.now();
   status('Recherche : '+task.label);
   const row=$('progressSteps');
   const el=document.createElement('li');
   el.textContent='En cours — '+task.label;
   row.prepend(el);
-  let ok=false;
-  for(let attempt=0;attempt<2&&!ok;attempt++){
+  // Les erreurs 4xx et les requêtes très longues ne doivent pas être
+  // répétées automatiquement : auparavant un échec pouvait coûter
+  // deux fois 255 secondes sans amélioration possible.
+  let ok=false,lastError=null;
+  for(let attempt=0;attempt<(task.timeout>=90000?1:2)&&!ok;attempt++){
    try{
     const data=await request(task.url,task.timeout);
     if(task.validate&&!task.validate(data))throw Error('Réponse incomplète');
     ok=true;
    }catch(e){
-    if(attempt===1){
-     problems.push({label:task.label,reason:String(e.message||e)});
-     el.textContent='Indisponible — '+task.label;
-     el.className='step-error';
-    }
+    lastError=e;
+    if(/HTTP 4\\d\\d/.test(String(e.message||e)))break;
+    // Réessayer seulement les appels courts en erreur réseau/serveur.
    }
   }
-  if(ok){el.textContent='Terminé — '+task.label;el.className='step-ok'}
+  const elapsed=Math.round((performance.now()-started)/1000);
+  if(ok){
+   el.textContent='Terminé — '+task.label+' ('+elapsed+' s)';
+   el.className='step-ok';
+  }else{
+   const reason=String(lastError?.message||lastError||'Source indisponible');
+   problems.push({label:task.label,reason,secondes:elapsed});
+   el.textContent='Indisponible — '+task.label+' ('+elapsed+' s)';
+   el.className='step-error';
+  }
+  console.info('[Atlas] Préchargement',task.id,elapsed+' s',ok?'OK':'Indisponible');
   done.add(task.id);completed++;update();
  }
  async function pool(workers=5){
