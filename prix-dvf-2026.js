@@ -48,7 +48,7 @@ async function load(code){
  if(old?.until>Date.now())return old.promise;
  const promise=(async()=>{
   const id=await resource(),root='https://tabular-api.data.gouv.fr/api/resources/'+id+'/data/';
-  let page=1,pageSize=1000,all=[],lastTotal=null;
+  let page=1,pageSize=200,all=[],lastTotal=null;
   while(true){
    const u=new URL(root);
    u.searchParams.set('code_commune__exact',code);
@@ -56,14 +56,14 @@ async function load(code){
    u.searchParams.set('page',String(page));
    const j=await request(u);
    const total=Number(j.meta.total);
-   if(total>50000)throw Error('Plus de 50 000 lignes DVF 2026 dans cette commune : extraction complète non disponible dans ce mode');
+   if(total>60000)throw Error('Plus de 60 000 lignes DVF 2026 dans cette commune : extraction complète non disponible dans ce mode');
    if(lastTotal!==null&&total!==lastTotal)throw Error('Contenu DVF 2026 modifié pendant la pagination : requête à renouveler');
    lastTotal=total;
    const rows=j.data.filter(r=>String(r.code_commune||'').trim().toUpperCase()===code);
    if(rows.length!==j.data.length)throw Error('Le filtre code commune DVF 2026 a renvoyé des enregistrements hors commune');
    all.push(...rows);
    if(all.length>=total)break;
-   if(!j.data.length||page>=60)throw Error('Pagination DVF 2026 incomplète pour '+code+' ('+all.length+'/'+total+')');
+   if(!j.data.length||page>=300)throw Error('Pagination DVF 2026 incomplète pour '+code+' ('+all.length+'/'+total+')');
    page++;
   }
   return {annee:2026,code,lignes:all,disponible:true,source:SOURCE,
