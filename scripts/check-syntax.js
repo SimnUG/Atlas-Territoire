@@ -28,6 +28,8 @@ const files=[
   "public/atlas-history.js",
   "public/atlas-preload.js",
   "public/synthese-donnees.js",
+  "public/synthese-contenu.js",
+  "synthese-word.js",
   "official-data.js",
   "market-data.js",
   "data-catalog.js",
