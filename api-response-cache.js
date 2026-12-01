@@ -1,50 +1,61 @@
 'use strict';
-/* Cache mémoire borné pour les données territoriales publiques réutilisées.
- * Pas de stockage permanent, aucune donnée privée ni identifiant d'adresse.
- * Ne jamais cacher une réponse en erreur ou incomplète.
+/* Cache LRU, borné par les octets réels : statistiques publiques uniquement.
+ * Pas de données d'adresse, parcelle ou diagnostic individuel en mémoire
+ * inter-recherches. Le cache ne modifie aucun résultat officiel.
  */
 const CACHE=new Map();
-const LIMIT=240,MAX_BYTES=2500000;
-const TTL_MS=6*60*60*1000;
+const LIMIT=260,MAX_BYTES=12*1024*1024,MAX_TOTAL_BYTES=72*1024*1024;
+const TTL_MS=6*60*60*1000,PARTIAL_TTL_MS=10*60*1000;
 const PATHS=new Set([
  '/api/profil-administratif','/api/population-insee','/api/familles-insee',
  '/api/emploi-insee','/api/salaires-insee','/api/revenus-insee',
  '/api/migrations-insee','/api/migrations-melodi','/api/migrations-detail-insee',
  '/api/logements-insee-complet','/api/logements-detail','/api/etude-complements',
- '/api/parc-social-rpls','/api/loi-sru','/api/zonage-abc',
- '/api/loyers','/api/loyers-epci','/api/prix-dvf-epci'
+ '/api/parc-social-rpls','/api/parc-social-rpls-points','/api/loi-sru',
+ '/api/zonage-abc','/api/loyers','/api/loyers-epci','/api/loyers-rendement',
+ '/api/prix-dvf','/api/prix-dvf-epci','/api/batiments-bdnb',
+ '/api/permis-sitadel','/api/elections-officielles',
+ '/api/elections-bureaux','/api/elections-persona-insee'
 ]);
 const VALID=/^(?:\d{5}|2[AB]\d{3})$/i;
+let size=0;
 function keyOf(url){
  if(!PATHS.has(url.pathname))return null;
  const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
  if(!VALID.test(code))return null;
- // La clé tient compte de TOUS les paramètres : millésime, pagination,
- // géographie et éventuel code EPCI ne doivent jamais être confondus.
+ // Préserver tous les paramètres de millésime et de géographie.
+ // Ne PAS partager les endpoints localisés (coordonnées, BAN, adresses).
+ if(['adresse','ban_id','lon','lat','longitude','latitude','parcelle','id'].some(x=>url.searchParams.has(x)))return null;
  const params=[...url.searchParams.entries()].sort(([a,av],[b,bv])=>a.localeCompare(b)||av.localeCompare(bv));
  return url.pathname+'?'+new URLSearchParams(params);
 }
 function get(key){
  const hit=CACHE.get(key);
  if(!hit)return null;
- if(hit.expires<=Date.now()){CACHE.delete(key);return null}
+ if(hit.expires<=Date.now()){CACHE.delete(key);size-=hit.bytes;return null}
  CACHE.delete(key);CACHE.set(key,hit);
  return hit;
 }
 function put(key,status,body,type){
  if(!key||status!==200||!type.startsWith('application/json'))return false;
  const raw=typeof body==='string'?body:JSON.stringify(body);
- if(raw.length>MAX_BYTES)return false;
+ const bytes=Buffer.byteLength(raw,'utf8');
+ if(bytes>MAX_BYTES)return false;
  let data;
  try{data=typeof body==='string'?JSON.parse(body):body}catch(_){return false}
- if(!data||typeof data!=='object'||data.statut==='indisponible'||data.statut==='invalide'||data.erreur||data.raison&&data.statut!=='disponible')return false;
- // Le profil administratif sans commune ou sans EPCI doit être relu.
+ if(!data||typeof data!=='object'||data.statut==='indisponible'||data.statut==='invalide'||data.erreur)return false;
  if(key.startsWith('/api/profil-administratif')&&(!data.commune?.code||!data.epci?.code))return false;
- // Certaines réponses peuvent signaler une extraction partielle.
- if(data.exhaustif===false||data.couverture==='partielle')return false;
- CACHE.delete(key);
- CACHE.set(key,{raw,type,expires:Date.now()+TTL_MS});
- while(CACHE.size>LIMIT)CACHE.delete(CACHE.keys().next().value);
+ // Les résultats explicitement partiels restent signalés comme partiels,
+ // mais sont conservés seulement dix minutes pour faciliter leur relance.
+ const partial=data.exhaustif===false||data.couverture==='partielle'||data.partiel===true;
+ if(CACHE.has(key)){size-=CACHE.get(key).bytes;CACHE.delete(key)}
+ CACHE.set(key,{raw,type,bytes,expires:Date.now()+(partial?PARTIAL_TTL_MS:TTL_MS),partial});
+ size+=bytes;
+ while(CACHE.size>LIMIT||size>MAX_TOTAL_BYTES){
+  const first=CACHE.keys().next().value;
+  size-=CACHE.get(first).bytes;CACHE.delete(first);
+ }
  return true;
 }
-module.exports={keyOf,get,put,LIMIT,TTL_MS};
+function stats(){return {entries:CACHE.size,bytes:size,maxBytes:MAX_TOTAL_BYTES}}
+module.exports={keyOf,get,put,stats,LIMIT,TTL_MS};
