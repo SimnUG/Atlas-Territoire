@@ -36,6 +36,7 @@ const communesGeo = require('./communes-geo');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 const syntheseWord = require('./synthese-word');
+const synthesePdf = require('./synthese-pdf');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
@@ -135,7 +136,7 @@ http.createServer(async(req,res)=>{
   // Vérification avant TOUTES les routes, fichiers publics et endpoints API.
   if(!privateAccess.allow(req,res))return;
   const url = new URL(req.url,'http://localhost');
-  if(req.method==='POST'&&url.pathname==='/api/synthese-word'){
+  if(req.method==='POST'&&['/api/synthese-word','/api/synthese-pdf'].includes(url.pathname)){
    // Le fichier est constitué uniquement de fragments déjà affichés dans
    // le navigateur de l'utilisateur. Aucune sauvegarde serveur permanente.
    res._atlasStarted=Date.now();
@@ -150,10 +151,12 @@ http.createServer(async(req,res)=>{
     const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if(!scope4485.supported(input.code_insee))
      return send(res,422,{erreur:'La synthèse concerne actuellement les départements 44 et 85.'});
-    const buffer=await syntheseWord.generate(input);
+    const pdf=url.pathname==='/api/synthese-pdf';
+    const buffer=pdf?await synthesePdf.generate(input):await syntheseWord.generate(input);
+    const ext=pdf?'pdf':'docx';
     res.writeHead(200,{
-     'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-     'Content-Disposition':'attachment; filename="Atlas-Synthese-'+input.code_insee+'.docx"',
+     'Content-Type':pdf?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+     'Content-Disposition':'attachment; filename="Atlas-Synthese-'+input.code_insee+'.'+ext+'"',
      'Content-Length':buffer.length,'Cache-Control':'no-store',
      'X-Content-Type-Options':'nosniff'
     });
