@@ -266,11 +266,57 @@
   }
   return wrapper.childElementCount?wrapper:null;
  }
+ function geographicDetails(id,sub,state){
+  const n=el('div','sy-geographic-records');
+  let rows=[],columns=[],title='';
+  if(id==='batiments'&&['carte','fiche'].includes(sub)){
+   const records=Array.isArray(state.batimentsData?.batiments)?state.batimentsData.batiments:[];
+   columns=[['adresse','Adresse'],['dpe','Classe DPE'],['surface','Emprise (m²)'],
+    ['annee_construction','Année de construction'],['usage','Usage'],['logements','Logements']];
+   rows=records;title='Inventaire BDNB des groupes de bâtiments de la commune';
+  }else if(id==='permis'&&['carte','details'].includes(sub)){
+   rows=Array.isArray(state.permisData?.dossiers)?state.permisData.dossiers:[];
+   columns=[['id','Référence permis'],['adresse','Adresse'],['date','Date'],
+    ['nombre','Logements'],['destination','Destination']];
+   title='Opérations autorisées / commencées, données Sitadel';
+  }else if(id==='prix'&&['historique','transactions'].includes(sub)){
+   rows=Array.isArray(state.prixData?.ventes)?state.prixData.ventes:[];
+   columns=[['date','Date'],['adresse','Adresse'],['typologie','Type'],
+    ['valeur','Valeur (€)'],['surface','Surface (m²)'],['prix_m2','Prix (€/m²)']];
+   title='Mutations DVF géolocalisées publiées';
+  }
+  if(!rows.length)return null;
+  n.append(el('h3','sy-geographic-title',title),
+   el('p','sy-source-line','Source : données officielles déjà récupérées par Atlas Territoires. Les emplacements cartographiques interactifs sont représentés par leur inventaire dans le document Word.'));
+  const table=el('table','sy-real-table'),thead=el('thead'),header=el('tr');
+  columns.forEach(([,label])=>header.append(el('th',null,label)));
+  thead.append(header);table.append(thead);
+  const tbody=el('tbody');
+  // Un aperçu de synthèse porte sur des indicateurs, pas un export brut de
+  // plusieurs milliers de lignes. Toujours rendre explicite la couverture.
+  const visible=rows.slice(0,200);
+  for(const record of visible){
+   const line=el('tr');
+   for(const [key] of columns){
+    const value=record?.[key];
+    line.append(el('td',null,value===null||value===undefined||value===''?'—':String(value)));
+   }
+   tbody.append(line);
+  }
+  table.append(tbody);n.append(table);
+  if(rows.length>visible.length)n.append(el('p','sy-source-line',
+   'Aperçu de '+visible.length+' éléments sur '+rows.length+' ; l’inventaire intégral est consultable dans l’onglet d’origine.'));
+  return n;
+ }
  function extract(id,sub,state){
   if(!state?.loc)return fallback(id,sub,state);
   if(!dataReady(id,state))return fallback(id,sub,state);
   if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
   if(id==='equipements')return fallback(id,sub,state);
+  // Une carte interactive Leaflet ne peut pas toujours être copiée
+  // dans un fichier Word. Les lignes officielles restent disponibles.
+  const geographic=geographicDetails(id,sub,state);
+  if(geographic)return geographic;
   const host=renderHost(id,state,sub);
   const blocks=groupBlocks(host,id,sub);
   if(!blocks.length)return fallback(id,sub,state);
