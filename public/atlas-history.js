@@ -87,13 +87,14 @@
   active=id;
   return item;
  }
- async function markComplete(issues=[]){
+ async function markComplete(issues=[],timings=[]){
   if(!active)return;
   const item=await find(active);
   if(!item)return;
   item.complete=true;
   item.preloadProblems=Array.isArray(issues)?issues.slice(0,40):[];
   item.preloadedAt=Date.now();
+  item.chargement=Array.isArray(timings)?timings.slice(0,50):[];
   await transaction('readwrite',STORE,s=>s.put(item));
  }
  async function rememberTab(tab){
