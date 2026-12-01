@@ -59,3 +59,6 @@
 @media(max-width:1330px){.rp-root .rp-grid-four{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-root .rp-graph-card{min-height:190px}}
 @media(max-width:700px){.rp-root .rp-grid-four{grid-template-columns:1fr}.rp-root .rp-ranking-row{grid-template-columns:minmax(100px,1fr) minmax(55px,2fr) 50px;gap:5px}.rp-root .rp-panel{padding:14px 11px}.rp-root .rp-kpi{min-height:82px}.rp-root .rp-intro{margin-bottom:20px}}
 @media print{.rp-root .rp-kpi,.rp-root .rp-panel{break-inside:avoid}.rp-root .rp-more{display:none}}
+
+.rp-root .rp-retry{border:1px solid #d90078;border-radius:20px;padding:8px 12px;color:#d90078;background:#fff;cursor:pointer;font-size:10px;font-weight:750;margin:8px 0}
+.rp-root .rp-retry:hover{background:#fff2f8}
