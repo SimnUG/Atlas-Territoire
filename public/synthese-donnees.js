@@ -141,9 +141,11 @@
   selectAll.onclick=()=>{allKeys.forEach(k=>selected.add(k));commit()};
   clearAll.onclick=()=>{selected.clear();commit()};
   const exportButton=node('button','sy-export-button','Télécharger le Word (.docx)');
-  exportButton.type='button';
-  exportButton.onclick=()=>exportWord();
-  commands.append(selectAll,clearAll,exportButton);
+  const pdfButton=node('button','sy-export-button sy-export-pdf','Télécharger le PDF (.pdf)');
+  exportButton.type=pdfButton.type='button';
+  exportButton.onclick=()=>exportWord('docx');
+  pdfButton.onclick=()=>exportWord('pdf');
+  commands.append(selectAll,clearAll,exportButton,pdfButton);
   editor.append(selectionHead,commands);
   const tree=node('div','sy-tree');editor.append(tree);
   const documentHead=node('div','sy-pane-head');
@@ -217,10 +219,13 @@
    paintPreview();
   }
   window.AtlasSyntheseRefresh=refreshData;
-  async function exportWord(){
+  async function exportWord(format='docx'){
+   if(!['docx','pdf'].includes(format))throw Error('Format non accepté');
    const items=selectedGroups(selected);
    if(!items.length){window.alert('Cochez au moins une sous-partie avant de créer le document Word.');return}
-   exportButton.disabled=true;exportButton.textContent='Préparation du Word…';
+   exportButton.disabled=pdfButton.disabled=true;
+   const activeButton=format==='pdf'?pdfButton:exportButton;
+   activeButton.textContent='Préparation du '+(format==='pdf'?'PDF':'Word')+'…';
    try{
     // Finir d'abord les rendus encore en file afin de récupérer tous les
     // textes et SVG réellement affichés dans la synthèse.
@@ -309,28 +314,47 @@
      }
      groups.push(result);
     }
-    const response=await fetch('/api/synthese-word',{
+    const response=await fetch('/api/synthese-'+(format==='pdf'?'pdf':'word'),{
      method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({address:state?.loc?.adresse||'',commune:state?.loc?.commune||'',
       code_insee:state?.loc?.code_insee||'',groups})
     });
     if(!response.ok){
      const msg=await response.json().catch(()=>({erreur:'Erreur du serveur'}));
-     throw Error(msg.erreur||'Génération Word impossible');
+     throw Error(msg.erreur||'Génération du document impossible');
     }
     const blob=await response.blob(),url=URL.createObjectURL(blob);
     const anchor=document.createElement('a');anchor.href=url;
-    anchor.download='Atlas-Synthese-'+(state?.loc?.code_insee||'territoire')+'.docx';
+    anchor.download='Atlas-Synthese-'+(state?.loc?.code_insee||'territoire')+'.'+format;
     document.body.append(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(url),120000);
-   }catch(e){window.alert('Impossible de générer le document Word : '+(e.message||e))}
-   finally{exportButton.disabled=false;exportButton.textContent='Télécharger le Word (.docx)'}
+   }catch(e){window.alert('Impossible de générer le document '+(format==='pdf'?'PDF':'Word')+' : '+(e.message||e))}
+   finally{
+    exportButton.disabled=pdfButton.disabled=false;
+    exportButton.textContent='Télécharger le Word (.docx)';
+    pdfButton.textContent='Télécharger le PDF (.pdf)';
+   }
   }
   function pngFromSvg(svg){
    return new Promise((resolve,reject)=>{
     const original=svg.cloneNode(true),box=svg.viewBox?.baseVal;
     const width=Math.max(150,Math.min(1100,box?.width||540));
     const height=Math.max(90,Math.min(800,box?.height||220));
+    // Les graphiques peuvent dépendre de classes CSS du tableau de bord.
+    // Les recopier en styles inline avant rasterisation conserve les
+    // courbes, couleurs, graduations et étiquettes du rendu affiché.
+    const sources=[svg,...svg.querySelectorAll('*')];
+    const copies=[original,...original.querySelectorAll('*')];
+    const cssKeys=['fill','stroke','stroke-width','stroke-dasharray','opacity',
+     'font-family','font-size','font-weight','font-style','text-anchor',
+     'dominant-baseline','letter-spacing'];
+    for(let i=0;i<Math.min(sources.length,copies.length);i++){
+     const computed=getComputedStyle(sources[i]);
+     for(const key of cssKeys){
+      const value=computed.getPropertyValue(key);
+      if(value&&value!=='normal')copies[i].style.setProperty(key,value);
+     }
+    }
     original.setAttribute('xmlns','http://www.w3.org/2000/svg');
     original.setAttribute('width',String(width));original.setAttribute('height',String(height));
     const raw=new XMLSerializer().serializeToString(original);
@@ -338,7 +362,9 @@
     img.onload=()=>{
      try{
       const canvas=document.createElement('canvas');
-      const scale=Math.min(2,1000/width);
+      // Rendu haute définition : deux courbes côte à côte restent nettes
+      // sur une feuille A4 et lors de la conversion PDF.
+      const scale=Math.min(3,1800/width,1400/height);
       canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
       const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(img,0,0,canvas.width,canvas.height);
