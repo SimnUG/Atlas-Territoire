@@ -19,7 +19,7 @@ test('Rendements : codes de communes françaises acceptés (35, 75, Corse, outre
   const head='id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,code_commune,type_local,code_type_local,surface_reelle_bati,nombre_pieces_principales';
   const lines=year===2025?Array.from({length:5},(_,i)=>
     ['vente-'+i,'2025-06-05','000001','Vente','200000',city,'Maison','1','100','4'].join(',')):[];
-  const csv=[head,...lines].join('\\n');
+  const csv=[head,...lines].join('\n');
   return {ok:true,status:200,headers:{get:()=>String(csv.length)},text:async()=>csv};
  };
  rental.rent=async({code,historique})=>{
