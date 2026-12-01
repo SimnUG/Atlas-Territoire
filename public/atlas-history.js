@@ -111,11 +111,17 @@
   await transaction('readwrite',STORE,s=>s.put(item));
   return item;
  }
+ function usableResponse(url,data){
+  if(!isSavable(data))return false;
+  if(url.startsWith('/api/profil-administratif?')&&
+    (!data.commune?.code||!data.epci?.code))return false;
+  return true;
+ }
  async function savedResponse(entryId,urlKey){
   return await transaction('readonly',RESP,s=>s.get(entryId+'|'+urlKey))||null;
  }
  async function saveResponse(entryId,urlKey,data){
-  if(!entryId||!isSavable(data))return;
+  if(!entryId||!usableResponse(urlKey,data))return;
   const key=entryId+'|'+urlKey;
   await transaction('readwrite',RESP,s=>s.put({
    key,entryId,url:urlKey,data,saved:Date.now()
@@ -173,7 +179,7 @@
   if(!entryId||method!=='GET'||!url)return nativeFetch(input,init);
   try{
    const cached=await savedResponse(entryId,url);
-   if(cached){
+   if(cached&&usableResponse(url,cached.data)){
     return new Response(JSON.stringify(cached.data),{
      status:200,headers:{'Content-Type':'application/json; charset=utf-8','X-Atlas-Historique':'HIT'}
     });
