@@ -9,7 +9,8 @@ test('Générer un vrai DOCX avec seulement les sous-parties sélectionnées',as
    title:'Population : évolution en séries longues',
    paragraphs:['CA de la Région Nazairienne et de l’Estuaire','Population 2023 : 133 408 habitants',
     'Saint-Nazaire','Population 2023 : 74 568 habitants','Source : INSEE RP 2023'],
-   images:[]
+   tables:[{rows:[['Année','CARENE','Saint-Nazaire'],['2017','124 487','69 993'],['2023','133 408','74 568']]}],
+   images:[{png:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Yk2wyoAAAAASUVORK5CYII=',width:150,height:80}]
   }]}]
  };
  const blob=await word.generate(input);
