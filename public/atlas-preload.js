@@ -162,41 +162,61 @@
    locationData=geo.localisation;
    if(!locationData?.code_insee)throw Error('Code INSEE introuvable pour cette adresse');
    $('progressAddress').textContent=locationData.adresse||requested;
-   if(!history)throw Error('Le module de sauvegarde est indisponible sur ce navigateur.');
-   try{
-    historyEntry=await history.remember(locationData,requested);
-    if(!historyEntry?.id)throw Error('Cette adresse ne peut pas être enregistrée');
-    await history.requestPersistence();
-   }catch(e){
-    throw Error('Impossible de sauvegarder cette recherche sur cet appareil : '+e.message);
-   }
+   // La sauvegarde est souhaitable, mais le refus d'IndexedDB ne doit
+   // jamais rendre la recherche territoriale inaccessible.
+   if(history){
+    try{
+     historyEntry=await history.remember(locationData,requested);
+     await history.requestPersistence();
+    }catch(e){
+     historyEntry=null;
+     problems.push({label:'Sauvegarde locale',reason:String(e.message||e)});
+     console.warn('[Atlas] Historique indisponible :',e);
+    }
+   }else problems.push({label:'Sauvegarde locale',reason:'Stockage du navigateur indisponible'});
    phase='administratif';
    status('Identification de la commune et de l’intercommunalité…');
    let admin=null;
-   for(let attempt=0;attempt<3;attempt++){
+   // L'API Géo peut échouer indépendamment des autres données INSEE.
+   // Deux essais courts évitent de bloquer la barre pendant 105 secondes.
+   for(let attempt=0;attempt<2;attempt++){
     try{
-     admin=await request('/api/profil-administratif?code_insee='+
-      encodeURIComponent(locationData.code_insee),35000);
-     if(admin?.commune?.code===locationData.code_insee&&admin?.epci?.code)break;
-    }catch(e){if(attempt===2)throw e}
+     const answer=await request('/api/profil-administratif?code_insee='+
+      encodeURIComponent(locationData.code_insee),14000);
+     if(answer?.commune?.code===locationData.code_insee)admin=answer;
+     if(admin?.epci?.code)break;
+    }catch(e){console.warn('[Atlas] Référentiel administratif :',e.message)}
    }
-   if(!admin?.commune?.code)throw Error('Référentiel administratif incomplet');
-   if(!admin?.epci?.code)throw Error('Intercommunalité introuvable pour cette adresse. Vérifiez le référentiel officiel et réessayez.');
-   if(historyEntry&&history)await history.flush();
+   if(!admin?.commune?.code){
+    admin={commune:{code:locationData.code_insee,nom:locationData.commune||''},epci:null};
+    problems.push({label:'Référentiel administratif',
+     reason:'Le référentiel communal ne répond pas. Les données EPCI seront réessayées dans le tableau de bord.'});
+   }else if(!admin.epci?.code){
+    problems.push({label:'Intercommunalité',
+     reason:'Code EPCI non obtenu. Les rubriques communales restent consultables.'});
+   }
    createTasks(locationData,admin);
    update();
    phase='statistiques';
    await pool(5);
    if(historyEntry&&history){
-    await history.flush();
-    const savedCount=await history.count(historyEntry.id);
-    // Sans stockage local, annoncer "100 %" serait trompeur :
-    // les données devraient être rechargées au prochain affichage.
-    const expected=1+tasks.length-problems.length;
-    if(savedCount<expected){
-     throw Error('Sauvegarde incomplète ('+savedCount+'/'+expected+' réponses attendues). Vérifiez l’espace de stockage du navigateur puis réessayez.');
+    try{
+     await history.flush();
+     const savedCount=await history.count(historyEntry.id);
+     // Vérifier qu'au moins une réponse officielle a été réellement sauvée.
+     // Les données incomplètes peuvent être relues plus tard : leur
+     // indisponibilité n'est pas une défaillance globale de l'analyse.
+     if(savedCount>0){
+      await history.markComplete(problems,timings);
+     }else{
+      historyEntry=null;
+      problems.push({label:'Sauvegarde locale',reason:'Aucune réponse enregistrée : les données devront être relues.'});
+     }
+    }catch(e){
+     historyEntry=null;
+     problems.push({label:'Sauvegarde locale',reason:String(e.message||e)});
+     console.warn('[Atlas] Sauvegarde incomplète :',e);
     }
-    await history.markComplete(problems,timings);
    }
    phase='complete';
    if(problems.length){
