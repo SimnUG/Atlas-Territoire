@@ -78,7 +78,7 @@ for(const entry of files){
  const file=path.resolve(__dirname,'..',entry);
  try{
   const source=fs.readFileSync(file,'utf8').replace(/^#![^\\n]*\\n/,'');
-  new vm.Script(source,{filename:entry});
+  vm.compileFunction(source,['require','module','exports','__filename','__dirname'],{filename:entry});
  }catch(e){failures++;console.error('ERREUR SYNTAXE',entry,e.message)}
 }
 if(failures){console.error(failures+' erreur(s) de syntaxe');process.exitCode=1}
