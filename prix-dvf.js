@@ -17,7 +17,8 @@ const typeOf=p=>p>=1&&p<=4?'T'+p:p>=5?'T5+':null;
 function summarize(rows){
  const values=rows.filter(x=>Number.isFinite(x.prix_m2)).map(x=>x.prix_m2);
  return {count:rows.length,prix_median:median(values),prix_moyen:average(values),
-  prix_min:values.length?Math.min(...values):null,prix_max:values.length?Math.max(...values):null};
+  prix_min:values.length?values.reduce((v,n)=>Math.min(v,n),Infinity):null,
+  prix_max:values.length?values.reduce((v,n)=>Math.max(v,n),-Infinity):null};
 }
 function extract(rows,year,code){
  const buckets=new Map();
@@ -146,8 +147,16 @@ function summariseType(items,kind){
 }
 async function commune(code){
  const d=await town(code);
- return {...d,appartements:summariseType(d.ventes,'appartements'),
-  maisons:summariseType(d.ventes,'maisons')};
+ const full=d.ventes;
+ // Conserver toutes les ventes pour les statistiques, mais limiter la
+ // restitution cartographique à 500 ventes par millésime dans les mégapoles.
+ const limitPerYear=500;
+ const sampled=YEARS.flatMap(y=>full.filter(x=>x.annee===y).slice(0,limitPerYear));
+ return {...d,total_ventes:full.length,ventes:sampled,
+  ventes_geolocalisees_partielles:sampled.length<full.length,
+  limite_par_annee:sampled.length<full.length?limitPerYear:null,
+  appartements:summariseType(full,'appartements'),
+  maisons:summariseType(full,'maisons')};
 }
 async function members(code){
  const profile=await admin.profile(code);
