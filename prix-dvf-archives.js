@@ -12,6 +12,7 @@ const SOURCE={
  regle:'Statistiques 2019–2020 par commune, mutations mono-ventes : volumes maisons et appartements, prix moyens et prix au m² uniquement tous types confondus. Non comparable directement aux prix par typologie calculés à partir des ventes 2021–2026.'
 };
 const YEARS=[2019,2020];
+const geo=require('./dvf-communes-officielles');
 let meta=null,metaUntil=0,metaPromise=null;
 const stored=new Map();
 const number=v=>{
@@ -102,6 +103,23 @@ async function load(year){
  stored.set(year,{promise,until:Date.now()+86400000});
  try{return await promise}catch(e){stored.delete(year);throw e}
 }
+function lookup(rows,code,year){
+ const direct=rows.get(code);
+ if(direct)return direct;
+ const arr=geo.CITY_ARRONDISSEMENTS[code];
+ if(!arr?.length)return null;
+ const matches=arr.map(id=>rows.get(id));
+ if(matches.some(x=>!x))return null;
+ const mutations=matches.reduce((s,x)=>s+x.mutations,0),
+  maisons=matches.reduce((s,x)=>s+x.maisons,0),
+  appartements=matches.reduce((s,x)=>s+x.appartements,0);
+ const prices=matches.filter(x=>Number.isFinite(x.prix_moyen_m2_tous_logements));
+ return {annee:year,code,mutations,maisons,appartements,
+  prix_moyen_m2_tous_logements:prices.length===matches.length&&mutations>0?
+   prices.reduce((s,x)=>s+x.prix_moyen_m2_tous_logements*x.mutations,0)/mutations:null,
+  prix_moyen_tous_logements:null,source_niveau:'agregation_des_arrondissements',
+  source_nom:SOURCE.nom};
+}
 async function many(codes){
  const wanted=new Set(codes.map(x=>String(x).toUpperCase()));
  const results=await Promise.allSettled(YEARS.map(load));
@@ -111,11 +129,12 @@ async function many(codes){
   if(r.status!=='fulfilled'){errors.push({annee:year,erreur:String(r.reason.message||r.reason)});continue}
   for(const code of wanted){
    if(!entries[code])entries[code]={};
-   if(r.value.rows.has(code))entries[code][year]=r.value.rows.get(code);
+   const value=lookup(r.value.rows,code,year);
+   if(value)entries[code][year]=value;
   }
  }
  return {par_commune:entries,annees:YEARS,
   sources:results.filter(x=>x.status==='fulfilled').map(x=>({annee:x.value.year,url:x.value.url})),
   erreurs:errors,source:SOURCE};
 }
-module.exports={load,many,parse,metadata,SOURCE,YEARS};
+module.exports={load,many,lookup,parse,metadata,SOURCE,YEARS};
