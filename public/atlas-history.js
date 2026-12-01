@@ -64,7 +64,8 @@
  }
  async function list(){
   const data=await transaction('readonly',STORE,s=>s.getAll());
-  return (data||[]).sort((a,b)=>(b.visited||0)-(a.visited||0));
+  return (data||[]).filter(entry=>entry.complete!==false)
+   .sort((a,b)=>(b.visited||0)-(a.visited||0));
  }
  async function find(id){
   if(typeof id!=='string'||id.length>260)return null;
@@ -79,11 +80,21 @@
    code_insee:loc.code_insee,commune:loc.commune||'',
    ban_id:loc.ban_id||'',code_postal:loc.code_postal||'',
    localisation:loc,created:old?.created||Date.now(),
-   visited:Date.now(),lastTab:old?.lastTab||'programmation'
+   visited:Date.now(),lastTab:old?.lastTab||'programmation',
+   complete:old?.complete===true,preloadProblems:old?.preloadProblems||[]
   };
   await transaction('readwrite',STORE,s=>s.put(item));
   active=id;
   return item;
+ }
+ async function markComplete(issues=[]){
+  if(!active)return;
+  const item=await find(active);
+  if(!item)return;
+  item.complete=true;
+  item.preloadProblems=Array.isArray(issues)?issues.slice(0,40):[];
+  item.preloadedAt=Date.now();
+  await transaction('readwrite',STORE,s=>s.put(item));
  }
  async function rememberTab(tab){
   if(!active||!/^[a-z-]{2,40}$/.test(String(tab)))return;
@@ -176,7 +187,7 @@
   return response;
  };
  global.AtlasHistorique={
-  list,find,remember,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
+  list,find,remember,markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
   keyOf,normalizeUrl
