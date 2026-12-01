@@ -45,7 +45,7 @@ function send(res, status, body, type='application/json; charset=utf-8') {
   res.writeHead(status, {'Content-Type': type, 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
   res.end(raw);
 }
-async function geocode(q, limit=5) {
+async function geocodeUncached(q, limit=5) {
  if(!q||q.length<3||q.length>180)throw Object.assign(new Error('Recherche de 3 à 180 caractères requise'),{status:400});
  const url=new URL(allowed);
  url.searchParams.set('q',q);
@@ -71,6 +71,27 @@ async function geocode(q, limit=5) {
  }catch(e){sourceError=sourceError||e}
  if(sourceError)throw Object.assign(new Error('Sources officielles de localisation momentanément indisponibles : '+sourceError.message),{status:502});
  return [];
+}
+// Les mêmes adresses sont géocodées pendant la recherche et l'ouverture
+// du tableau de bord. Mémoriser les réponses BAN vérifiées pendant 24 h
+// et partager les requêtes simultanées ; ne jamais conserver un échec.
+const geoCache=new Map(),geoPending=new Map();
+async function geocode(q,limit=5){
+ const key=String(q||'').trim().normalize('NFC').toLowerCase()+'|'+Math.min(8,Math.max(1,Number(limit)||5));
+ const hit=geoCache.get(key);
+ if(hit&&hit.until>Date.now())return hit.data;
+ if(hit)geoCache.delete(key);
+ if(geoPending.has(key))return geoPending.get(key);
+ const promise=geocodeUncached(q,limit);
+ geoPending.set(key,promise);
+ try{
+  const result=await promise;
+  if(result.length){
+   geoCache.set(key,{data:result,until:Date.now()+24*3600000});
+   while(geoCache.size>350)geoCache.delete(geoCache.keys().next().value);
+  }
+  return result;
+ }finally{geoPending.delete(key)}
 }
 const pending = new Map();
 http.createServer(async(req,res)=>{
