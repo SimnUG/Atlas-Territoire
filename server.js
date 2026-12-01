@@ -33,14 +33,17 @@ const fullHousingInsee = require('./logements-insee-complet');
 const fullElections = require('./elections-officielles-44-85');
 const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
+const apiCache = require('./api-response-cache');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
 const allowed = 'https://data.geopf.fr/geocodage/search';
 
 function send(res, status, body, type='application/json; charset=utf-8') {
+  const raw=typeof body==='string'?body:JSON.stringify(body);
+  if(res._atlasCacheKey)apiCache.put(res._atlasCacheKey,status,body,type);
   res.writeHead(status, {'Content-Type': type, 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+  res.end(raw);
 }
 async function geocode(q, limit=5) {
  if(!q||q.length<3||q.length>180)throw Object.assign(new Error('Recherche de 3 à 180 caractères requise'),{status:400});
@@ -75,6 +78,17 @@ http.createServer(async(req,res)=>{
   if(!privateAccess.allow(req,res))return;
   const url = new URL(req.url,'http://localhost');
   if(req.method!=='GET')return send(res,405,{erreur:'Méthode non autorisée'});
+  // Cache uniquement les statistiques publiques par code INSEE.
+  // L'authentification est exécutée plus haut pour chaque requête.
+  res._atlasCacheKey=apiCache.keyOf(url);
+  if(res._atlasCacheKey){
+    const cached=apiCache.get(res._atlasCacheKey);
+    if(cached){
+      res.writeHead(200,{'Content-Type':cached.type,'Cache-Control':'no-store',
+       'X-Content-Type-Options':'nosniff','X-Atlas-Cache':'HIT'});
+      return res.end(cached.raw);
+    }
+  }
   if(url.pathname==='/api/google-maps-config'){
     // Restrict the browser key by HTTPS referrer (Render domain) in Google Cloud.
     const key=process.env.GOOGLE_MAPS_BROWSER_KEY||'';
