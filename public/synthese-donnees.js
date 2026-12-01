@@ -239,6 +239,42 @@
       if(!body)continue;
       const data=body.querySelector('.sy-document-data');
       const paragraphs=[];
+      const tables=[];
+      // Pour la courbe de population, ajouter la série numérique exacte
+      // en plus de l'image des deux graphiques commune / EPCI.
+      if(g.id==='population'&&item.id==='evolution'){
+       const epci=state.populationData?.series?.epci||[];
+       const commune=state.populationData?.series?.commune||[];
+       const years=[...new Set([...epci,...commune].map(x=>x.year).filter(Number.isInteger))].sort((a,b)=>a-b);
+       if(years.length){
+        tables.push({rows:[
+         ['Année',state.admin?.epci?.nom||'EPCI',state.loc?.commune||'Commune'],
+         ...years.map(year=>[String(year),
+          String(epci.find(x=>x.year===year)?.value??'—'),
+          String(commune.find(x=>x.year===year)?.value??'—')])
+        ]});
+       }
+      }
+      // Les matrices CSS sont sauvegardées en vrais tableaux éditables
+      // dans Word, pas uniquement en captures d'écran.
+      const matrices=[...data.querySelectorAll('.atlas-pop-matrix-row')];
+      if(matrices.length){
+       const rows=[['Catégorie','EPCI (effectif)','EPCI (évolution)','EPCI (part)','Commune (effectif)','Commune (évolution)','Commune (part)']];
+       for(const row of matrices){
+        const label=row.querySelector('.atlas-pop-rowtitle')?.textContent?.trim()||'';
+        const indicators=[...row.querySelectorAll('.atlas-pop-indicator')];
+        if(!label||indicators.length<2)continue;
+        rows.push([label,...indicators.slice(0,2).flatMap(x=>[
+         x.querySelector('.atlas-pop-stat')?.textContent?.trim()||'—',
+         x.querySelector('.atlas-pop-change')?.textContent?.trim()||'—',
+         x.querySelector('.atlas-pop-share')?.textContent?.trim()||'—'])]);
+       }
+       if(rows.length>1)tables.push({rows});
+      }
+      for(const table of data.querySelectorAll('table')){
+       const rows=[...table.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(cell=>(cell.textContent||'').trim().replace(/\s+/g,' ')));
+       if(rows.length&&rows.some(r=>r.some(Boolean)))tables.push({rows:rows.slice(0,1500)});
+      }
       // Extraire les vraies valeurs, titres et lignes des tableaux plutôt
       // qu'un simple intitulé de rubrique.
       const nodes=data.querySelectorAll('h1,h2,h3,h4,h5,p,li,tr,.atlas-pop-charttitle,.atlas-pop-chartsub,.atlas-pop-stat,.atlas-pop-change,.atlas-pop-share,.atlas-pop-rowtitle,.sy-source-line');
@@ -251,7 +287,7 @@
       for(const svg of [...data.querySelectorAll('svg')].slice(0,14)){
        try{const img=await pngFromSvg(svg);if(img)images.push(img)}catch(e){console.warn('Graphique non exportable',e)}
       }
-      result.parts.push({title:item.label,paragraphs:paragraphs.slice(0,350),images});
+      result.parts.push({title:item.label,paragraphs:paragraphs.slice(0,350),tables,images});
      }
      groups.push(result);
     }
