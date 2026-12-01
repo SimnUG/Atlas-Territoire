@@ -486,7 +486,7 @@ function redraw(){
   realInsight(root);
  }
  // La grille, les marges et les cartes sont définies par les styles de la maquette.
- if(compact&&!['population','familles','emploi','salaires','revenus'].includes(selected.id)&&selected.id!=='migrations'&&selected.id!=='elections'&&selected.id!=='logements'&&selected.id!=='social'&&selected.id!=='sru'&&selected.id!=='zonage'&&selected.id!=='permis'&&selected.id!=='prix'&&selected.id!=='loyers'){
+ if(compact&&!['population','familles','emploi','salaires','revenus'].includes(selected.id)&&selected.id!=='migrations'&&selected.id!=='elections'&&selected.id!=='logements'&&selected.id!=='social'&&selected.id!=='sru'&&selected.id!=='zonage'&&selected.id!=='permis'&&selected.id!=='prix'&&selected.id!=='loyers'&&selected.id!=='batiments'){
   // Même comportement que dans la maquette : KPI + première rangée,
   // aucune suppression définitive des panneaux de la vue détaillée.
   const children=[...root.children];
