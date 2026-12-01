@@ -139,7 +139,7 @@
   try{
    const u=new URL(urlKey,global.location.href);
    if(!SHAREABLE.has(u.pathname))return false;
-   if(!/^(?:\\d{5}|2[AB]\\d{3})$/i.test(u.searchParams.get('code_insee')||''))return false;
+   if(!/^(?:\d{5}|2[AB]\d{3})$/i.test(u.searchParams.get('code_insee')||''))return false;
    return !['adresse','ban_id','lon','lat','latitude','longitude','parcelle','id'].some(x=>u.searchParams.has(x));
   }catch(_){return false}
  }
