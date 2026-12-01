@@ -376,5 +376,25 @@ http.createServer(async(req,res)=>{
     erreurs:result.erreurs?.slice(0,5)
    }));
   }catch(e){console.log('[ATLAS-DVF-PRICE-TEST] epci_error',String(e?.stack||e).slice(0,1000))}
+  try{
+   const town=await prixDvf.commune(code);
+   console.log('[ATLAS-DVF-PRICE-TEST] audit',JSON.stringify(
+    town.ventes.filter(x=>x.type==='appartements').map(x=>({
+     annee:x.annee,date:x.date,pieces:x.pieces,prix:x.prix_m2,
+     surface:x.surface,valeur:x.valeur,parcelle:x.parcelle
+    }))));
+   const parcel=town.ventes.find(x=>x.type==='appartements'&&x.parcelle)?.parcelle;
+   if(parcel){
+    const building=await prixBatiment.get(parcel,code);
+    console.log('[ATLAS-DVF-PRICE-TEST] bdnb',JSON.stringify({result:building.statut,raison:building.raison||building.erreur||null,
+     batiment:building.batiment||null}));
+   }
+  }catch(e){console.log('[ATLAS-DVF-PRICE-TEST] bdnb_error',String(e).slice(0,500))}
+  for(const city of ['35238','44109','75056']){
+   try{
+    const one=await prixDvf.yearFile(2025,city);
+    console.log('[ATLAS-DVF-PRICE-TEST] another',JSON.stringify({city,annee:one.annee,available:one.disponible,ventes:one.ventes?.length}));
+   }catch(e){console.log('[ATLAS-DVF-PRICE-TEST] another_error',city,String(e.message).slice(0,300))}
+  }
  },2000);
 });
