@@ -80,6 +80,15 @@ async function commune(code){
  code=String(code||'').trim().toUpperCase();
  if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
   throw Object.assign(Error('Code INSEE invalide'),{status:400});
+ // Utiliser les archives départementales complètes dès qu'elles sont
+ // importées et vérifiées. En l'absence de base prête, conserver l'API
+ // historique et son avertissement d'extraction partielle.
+ if(['44','85'].includes(code.slice(0,2))){
+  try{
+   const imported=await require('./bdnb-store').commune(code);
+   if(imported)return imported;
+  }catch(e){console.warn('Import BDNB non exploitable, repli API : '+e.message)}
+ }
  const prev=cache.get(code);if(prev&&prev.expires>Date.now())return prev.promise;
  const promise=request(code);cache.set(code,{promise,expires:Date.now()+45*60000});
  if(cache.size>70)cache.delete(cache.keys().next().value);
