@@ -536,8 +536,18 @@
    p.append(elt('p','dv-loading','Récupération des données officielles…'));root.append(p);return true;
   }
   if(appState.prixData.statut!=='disponible'){
-   const p=panel('Source DVF indisponible',appState.prixData.erreur||'Aucun fichier DVF disponible pour cette commune.');
-   p.append(toggle('Réessayer la connexion',false,()=>window.atlasReloadPrix?.(),'dv-light-button'));root.append(p);return true;
+   const p=panel('Données DVF communales indisponibles',
+    appState.prixData.erreur||appState.prixData.raison||'Aucun fichier DVF disponible pour cette commune.');
+   p.append(elt('p','dv-muted','Les données de la commune ne sont pas remplacées par une moyenne du territoire voisin.'));
+   p.append(toggle('Réessayer la connexion',false,()=>window.atlasReloadPrix?.(),'dv-light-button'));
+   root.append(p);
+   if(appState.prixEpci?.statut==='disponible'){
+    const c=panel('Repères intercommunaux disponibles',
+     'Ces valeurs concernent uniquement l’EPCI '+(appState.prixEpci.epci?.nom||'de la commune')+', et non la commune recherchée.');
+    c.append(typeSummary(appState.prixEpci,'EPCI — '+(appState.prixEpci.epci?.nom||'Intercommunalité')));
+    root.append(c);
+   }
+   return true;
   }
   if(appState.prixData.erreurs?.length||appState.prixData.periodes&&Object.values(appState.prixData.periodes).some(x=>!periodAvailable(x))){
    const p=elt('p','dv-warning','Certaines années ou communes n’ont pas de transactions publiées. Les périodes manquantes restent vides et ne sont jamais remplacées par une estimation.');
