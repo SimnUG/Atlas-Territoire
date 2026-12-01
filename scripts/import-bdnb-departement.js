@@ -15,7 +15,7 @@ const tar=require('tar-stream');
 const {parse}=require('csv-parse');
 const {Pool}=require('pg');
 const TABLES=new Set([
- 'batiment_groupe_complet','rel_batiment_groupe_parcelle',
+ 'batiment_groupe','batiment_groupe_complet','rel_batiment_groupe_parcelle',
  'rel_batiment_groupe_rnc','rel_batiment_groupe_proprietaire',
  'proprietaire','batiment_groupe_dpe_representatif_logement',
  'batiment_groupe_risques','batiment_groupe_dpe_logement',
@@ -32,7 +32,8 @@ if(archive&&url)throw Error('Choisir --archive OU --url');
 if(url&&!/^https:\/\//.test(url))throw Error('URL HTTPS nécessaire');
 function pathTable(name){
  const filename=name.split('/').pop().toLowerCase();
- const table=filename.replace(/\.csv(?:\.gz)?$/,'');
+ const base=filename.replace(/\.csv(?:\.gz)?$/,'');
+ const table=base.split('.').at(-1);
  return TABLES.has(table)?table:null;
 }
 async function ensure(client){
@@ -109,8 +110,8 @@ async function main(){
   })();
   await pipeline(reader,zlib.createGunzip(),extractor);
   if(failed)throw failed;
-  if(!seen.has('batiment_groupe_complet')||!(counts.batiment_groupe_complet>0))
-   throw Error('Archive incomplète : table batiment_groupe_complet.csv absente ou vide. Import non activé.');
+  if(!((counts.batiment_groupe_complet||0)>0||(counts.batiment_groupe||0)>0))
+   throw Error('Archive incomplète : ni batiment_groupe.csv ni batiment_groupe_complet.csv. Import non activé.');
   await client.query(`UPDATE atlas_bdnb_imports SET statut='complete',table_counts=$2::jsonb,completed_at=now() WHERE departement=$1`,[dep,JSON.stringify(counts)]);
   console.log('Import confirmé '+dep+' '+millesime+' '+JSON.stringify(counts));
  }catch(e){
