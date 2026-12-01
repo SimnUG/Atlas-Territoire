@@ -2,7 +2,7 @@
 /* Génération DOCX à partir des fragments de données déjà rendus
  * sur la plateforme. Pas d'appel tiers ni de chiffres fabriqués.
  */
-const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,AlignmentType}=require('docx');
+const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,AlignmentType,Table,TableRow,TableCell,WidthType}=require('docx');
 const MAX_PARTS=120,MAX_IMG=180,MAX_PARA=36000;
 const string=(v,n=250)=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').trim().slice(0,n);
 function validate(data){
@@ -12,8 +12,8 @@ function validate(data){
   if(!g||!Array.isArray(g.parts))throw Error('Structure des sous-parties invalide');
   parts+=g.parts.length;
   for(const p of g.parts){
-   if(!Array.isArray(p.paragraphs)||!Array.isArray(p.images))throw Error('Contenu Word invalide');
-   if(p.paragraphs.length>1000||p.images.length>24)throw Error('Une partie dépasse la limite de sécurité');
+   if(!Array.isArray(p.paragraphs)||!Array.isArray(p.images)||p.tables!=null&&!Array.isArray(p.tables))throw Error('Contenu Word invalide');
+   if(p.paragraphs.length>1000||p.images.length>24||(p.tables||[]).length>20)throw Error('Une partie dépasse la limite de sécurité');
    images+=p.images.length;
   }
  }
@@ -42,6 +42,20 @@ async function generate(input){
     if(!value)continue;
     hasContent=true;content.push(new Paragraph({children:[new TextRun({text:value,size:18})],
      spacing:{after:95}}));blockCount++;
+   }
+   for(const table of part.tables||[]){
+    if(!Array.isArray(table?.rows)||table.rows.length>1500)throw Error('Tableau de synthèse invalide');
+    const rows=table.rows.filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12).map((cells,index)=>
+     new TableRow({children:cells.map(cell=>new TableCell({
+      children:[new Paragraph({children:[new TextRun({
+       text:string(cell,270),bold:index===0,size:16
+      })]})]
+     }))}));
+    if(rows.length){
+     content.push(new Table({rows,width:{size:100,type:WidthType.PERCENTAGE}}));
+     content.push(new Paragraph({text:'',spacing:{after:100}}));
+     hasContent=true;
+    }
    }
    for(const img of part.images){
     if(!img?.png||typeof img.png!=='string')continue;
