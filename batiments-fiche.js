@@ -88,6 +88,12 @@ function simplify(r,parcelles=[],relations={}){
 async function get(code,id){
  code=String(code||'').trim().toUpperCase();id=String(id||'').trim();
  if(!validCode(code)||!validId(id))throw Object.assign(Error('Identifiant de commune ou bâtiment invalide'),{status:400});
+ if(['44','85'].includes(code.slice(0,2))){
+  try{
+   const imported=await require('./bdnb-store').fiche(code,id);
+   if(imported)return imported;
+  }catch(e){console.warn('Fiche BDNB locale indisponible, repli API : '+e.message)}
+ }
  const key=code+'/'+id,old=cache.get(key);
  if(old&&old.expire>Date.now())return old.promise;
  const promise=(async()=>{
