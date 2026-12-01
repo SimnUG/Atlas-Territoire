@@ -727,11 +727,25 @@ function ensureLoyersReference(){
       .finally(()=>{state.rentEpciHistoryRequest=null});
   }
   if(!state.rentYield&&!state.rentYieldRequest){
-    state.rentYieldRequest=get('/api/loyers-rendement?code_insee='+code,115000)
-      .then(d=>{state.rentYield=d||{statut:'indisponible',annees:{}};if(state.tab==='loyers')redraw()})
-      .finally(()=>{state.rentYieldRequest=null});
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),115000);
+    state.rentYieldRequest=fetch('/api/loyers-rendement?code_insee='+code,{
+      signal:controller.signal,headers:{Accept:'application/json'}
+    }).then(async response=>{
+      const result=await response.json().catch(()=>({statut:'indisponible',raison:'Réponse DVF+ illisible'}));
+      if(!response.ok)return {statut:'indisponible',annees:{},raison:result?.raison||result?.erreur||'Erreur HTTP '+response.status};
+      return result;
+    }).catch(error=>({statut:'indisponible',annees:{},
+      raison:error?.name==='AbortError'?'Le chargement DVF+ a dépassé le délai autorisé.':String(error?.message||error)}))
+    .then(data=>{state.rentYield=data;if(state.tab==='loyers')redraw()})
+    .finally(()=>{clearTimeout(timeout);state.rentYieldRequest=null});
   }
 }
+window.atlasReloadRentYield=()=>{
+  if(state.rentYieldRequest)return;
+  state.rentYield=null;
+  ensureLoyersReference();
+};
 function pick(id){
  if(!tabs.some(t=>t.id===id))return;
  state.tab=id;redraw();if(id==='population')ensurePopulation();if(id==='familles')ensureFamilies();if(id==='emploi')ensureEmployment();if(id==='salaires')ensureSalaries();if(id==='revenus')ensureRevenus();if(id==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(id==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment();}if(id==='logements')ensureLogementsReference();if(id==='social')ensureSocialRpls();if(id==='sru')ensureSru();if(id==='zonage')ensureZonageABC();if(id==='permis')ensurePermisSitadel();if(id==='loyers')ensureLoyersReference();$('sidebar').classList.remove('open');
