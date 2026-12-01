@@ -11,7 +11,8 @@
  ];
  let data=null,selected=null,map=null,markers=null,loadPromise=null,rootEl=null,draw=0;
  const enabled={};CATEGORIES.forEach(([key,,opts])=>enabled[key]=new Set(opts.map(x=>x[0])));
- const layers={points:true,addresses:false};
+ const layers={points:true,addresses:false,parcelles:false};
+ let parcelLayer=null;
  const make=(tag,cls,label)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e};
  const format=n=>Number.isFinite(n)?new Intl.NumberFormat('fr-FR').format(n):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -71,7 +72,7 @@
    script.onerror=()=>reject(Error('Le module de carte ne se charge pas'));document.head.append(script);
   }).catch(e=>{loadPromise=null;throw e});return loadPromise;
  }
- function closeMap(){if(map){try{map.remove()}catch(_){}map=null;markers=null}}
+ function closeMap(){if(map){try{map.remove()}catch(_){}map=null;markers=null;parcelLayer=null}}
  function drawMap(container,state){
   const current=++draw;
   loadLeaflet().then(L=>{
@@ -88,6 +89,9 @@
    const backup=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
    primary.on('tileerror',()=>{if(map&&map.hasLayer(primary)){map.removeLayer(primary);backup.addTo(map)}});
    primary.addTo(map);L.control.layers({'Plan IGN':primary,'OpenStreetMap':backup}).addTo(map);
+   const parcelles='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=CADASTRALPARCELS.PARCELLAIRE_EXPRESS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png';
+   parcelLayer=L.tileLayer(parcelles,{maxZoom:19,opacity:.65,attribution:'© IGN / DGFiP – Parcellaire Express'});
+   if(layers.parcelles)parcelLayer.addTo(map);
    markers=L.layerGroup().addTo(map);
    map.on('zoomend',()=>{if(map&&layers.addresses)showPoints()});
    if(Number.isFinite(loc.latitude)&&Number.isFinite(loc.longitude)){
@@ -272,9 +276,9 @@
   }
   data=d;
   const toolbar=make('div','bd-toolbar');
-  for(const [key,title] of [['points','Pastilles BDNB'],['addresses','Adresses (BAN)']]){
+  for(const [key,title] of [['points','Pastilles BDNB'],['parcelles','Parcelles (cadastre)'],['addresses','Adresses (BAN)']]){
    const label=make('label');const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=layers[key];
-   checkbox.onchange=()=>{layers[key]=checkbox.checked;showPoints()};label.append(checkbox,document.createTextNode(' '+title));toolbar.append(label);
+   checkbox.onchange=()=>{layers[key]=checkbox.checked;if(key==='parcelles'&&map&&parcelLayer){layers.parcelles?parcelLayer.addTo(map):map.removeLayer(parcelLayer)}else showPoints()};label.append(checkbox,document.createTextNode(' '+title));toolbar.append(label);
   }
   toolbar.append(make('span','bd-summary',''));root.append(toolbar);
   const layout=make('div','bd-layout'),filterPanel=sidebar(d.batiments),mapHolder=make('div','bd-map');
