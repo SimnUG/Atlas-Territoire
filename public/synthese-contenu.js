@@ -180,6 +180,41 @@
    }
    return blocks;
   }
+  if(id==='loyers'){
+   const panels=[...host.querySelectorAll('.rp-panel')];
+   const evolution=panels.find(x=>/Évolution des loyers et du rendement brut/.test(x.querySelector('h2')?.textContent||''));
+   const epci=panels.find(x=>/Position dans/.test(x.querySelector('h2')?.textContent||''));
+   if(sub==='types')return [...host.querySelectorAll('.rp-kpis')];
+   if(sub==='epci')return epci?[epci]:[];
+   if(evolution){
+    const grids=[...evolution.children].filter(n=>n.matches?.('.rp-grid-four'));
+    if(sub==='evolution')return grids[0]?[grids[0]]:[];
+    if(sub==='rendement')return grids[1]?[grids[1]]:[];
+   }
+  }
+  if(id==='batiments'){
+   const groups=[...host.querySelectorAll('.bd-filter-group')];
+   const byTitle=(regex)=>groups.filter(x=>regex.test(x.querySelector('h3')?.textContent||''));
+   if(sub==='dpe')return byTitle(/DPE représentatifs/i);
+   if(sub==='emprise')return byTitle(/Emprise au sol/i);
+   if(sub==='nature')return byTitle(/Nature du bâtiment|Type de bâtiment/i);
+   if(sub==='proprietaires')return byTitle(/Type de propriétaires/i);
+   if(sub==='ademe')return [...host.querySelectorAll('.bd-ademe')];
+   if(sub==='fiche')return [...host.querySelectorAll('.bd-side-content,.bd-fiche-section')];
+   if(sub==='carte')return [...host.querySelectorAll('.bd-summary,.bd-info')];
+  }
+  if(id==='permis'){
+   const panels=[...host.querySelectorAll('.pc-panel')];
+   if(sub==='production')return [...host.querySelectorAll('.pc-kpi-grid,.pc-status-section,.pc-comparison-grid')];
+   if(sub==='typologie')return panels.filter(x=>/typologie|taille|pièces/i.test(x.querySelector('h3')?.textContent||''));
+   if(sub==='carte')return [...host.querySelectorAll('.pc-map-layout')];
+   if(sub==='details')return panels.filter(x=>/Liste des opérations|Détail d’une opération/i.test(x.querySelector('h3')?.textContent||''));
+  }
+  if(id==='zonage'){
+   if(sub==='reglementaire')return [...host.querySelectorAll('.za-kpis')];
+   if(sub==='tension')return [...host.querySelectorAll('.za-kpis,.za-warning')];
+   if(sub==='position')return [...host.querySelectorAll('.za-panel')];
+  }
   if(id==='migrations'&&sub==='classement')return [...host.querySelectorAll('.mr-movement-section .mr-sub-card')].slice(0,1);
   if(id==='migrations'&&sub==='selection')return [...host.querySelectorAll('.mr-movement-section .mr-sub-card')].slice(1,2);
   if(id==='elections'&&['comportements','candidats','portrait'].includes(sub)){
