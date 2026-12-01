@@ -6,7 +6,8 @@
     "yauzl": "^3.2.0",
     "pg": "^8.13.3",
     "csv-parse": "^5.6.0",
-    "tar-stream": "^3.1.7"
+    "tar-stream": "^3.1.7",
+    "docx": "^9.5.1"
   },
   "description": "Recherche d'adresse et analyse territoriale à partir de sources officielles",
   "scripts": {
@@ -15,7 +16,7 @@
     "prestart": "node scripts/check-syntax.js",
     "verify": "npm test",
     "import:bdnb": "node scripts/import-bdnb-departement.js",
-    "postinstall": "node --test tests/api-response-cache.test.js tests/atlas-history.test.js tests/server-singleflight.test.js tests/preload-new-search.test.js tests/batiments-bdnb-performance.test.js tests/scope-44-85.test.js tests/admin-profile-4485.test.js tests/synthese-donnees.test.js"
+    "postinstall": "node --test tests/api-response-cache.test.js tests/atlas-history.test.js tests/server-singleflight.test.js tests/preload-new-search.test.js tests/batiments-bdnb-performance.test.js tests/scope-44-85.test.js tests/admin-profile-4485.test.js tests/synthese-donnees.test.js tests/synthese-word.test.js"
   },
   "engines": {
     "node": ">=20"
