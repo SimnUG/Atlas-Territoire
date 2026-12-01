@@ -17,7 +17,8 @@ test('Fiche BDNB : jointures vérifiées, unités et risques sans estimation',()
  assert.equal(f.parcelle_principale,'85081000AB1001');
  assert.equal(f.emprise,107);assert.equal(f.hauteur,5);assert.equal(f.niveaux,2);
  assert.equal(f.classe_dpe,'D');assert.equal(f.risques.argile,'Moyen');
- assert.equal(f.surface_utile_estimee,null);
+ assert.equal(f.surface_utile_estimee,193);
+ assert.match(f.methode_surface_utile,/emprise au sol/);
  assert.equal(f.personnes_morales.length,4);
  assert.ok(f.personnes_morales.every(p=>!(p.nom&&p.siren)),
   'ne pas apparier deux listes indépendantes par ordre');
@@ -30,6 +31,7 @@ test('Fiche BDNB : ne jamais inventer une copropriété ou un DPE',()=>{
  const f=fiche.simplify({batiment_groupe_id:'bdnb-bg-TEST-1ABC-2DEF',code_commune_insee:'44109'});
  assert.deepEqual(f.coproprietes,[]);
  assert.equal(f.dpe.classe,null);assert.equal(f.risques.radon,null);
+ assert.equal(f.surface_utile_estimee,null);
 });
 test('Identifiants BDNB et codes nationaux validés',()=>{
  assert.equal(fiche.validCode('2A004'),true);
