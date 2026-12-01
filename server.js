@@ -118,6 +118,9 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await batimentsFiche.sirene(siren))}
     catch(e){return send(res,503,{statut:'indisponible',erreur:e.message})}
   }
+  if(url.pathname==='/api/batiments-import-status'){
+    return send(res,200,await require('./bdnb-store').status());
+  }
   if(url.pathname==='/api/batiments-fiche'){
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     const id=(url.searchParams.get('id')||'').trim();
