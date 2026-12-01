@@ -226,14 +226,18 @@ async function epci(code){
   const archivePromise=historical.many(communes.map(c=>c.code))
    .catch(e=>({par_commune:{},erreurs:[{annee:2019,erreur:e.message},{annee:2020,erreur:e.message}],sources:[]}));
   const tasks=communes.flatMap(c=>years.map(y=>({code:c.code,year:y})));
-  for(let i=0;i<tasks.length;i+=6){
-   const block=await Promise.allSettled(tasks.slice(i,i+6).map(t=>yearFile(t.year,t.code)));
-   for(let j=0;j<block.length;j++){
-    const r=block[j],t=tasks[i+j];
-    if(r.status==='rejected')errors.push({code:t.code,annee:t.year,erreur:String(r.reason?.message||r.reason)});
-    else rawResults.push(r.value);
+  // Les lots de 6 lancés successivement retenaient l'ensemble de la
+  // comparaison EPCI jusqu'au retour du plus lent de chaque lot.
+  // Une file de travailleurs bornée limite la concurrence sans bloquer
+  // le lancement de la tâche suivante dès qu'une requête est terminée.
+  let cursor=0;
+  await Promise.all(Array.from({length:Math.min(10,tasks.length)},async()=>{
+   while(cursor<tasks.length){
+    const t=tasks[cursor++];
+    try{rawResults.push(await yearFile(t.year,t.code))}
+    catch(error){errors.push({code:t.code,annee:t.year,erreur:String(error?.message||error)})}
    }
-  }
+  }));
   for(const y of years){
    const matched=rawResults.filter(x=>x.annee===y);
    const complete=matched.length===communes.length&&matched.every(x=>x.disponible);
