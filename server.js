@@ -354,29 +354,34 @@ http.createServer(async(req,res)=>{
 }).listen(PORT,'0.0.0.0',()=>{
  console.log('ATLAS Territoires — port '+PORT);
  if(process.env.RENDER_SERVICE_ID)setTimeout(async()=>{
-  try{
-   const url='https://www.data.gouv.fr/api/1/datasets/indicateurs-immobiliers-par-commune-et-par-annee-prix-et-volumes-sur-la-periode-2014-2024/';
-   const r=await fetch(url,{signal:AbortSignal.timeout(18000)});
-   const j=await r.json();
-   console.log('[ATLAS-DVF-ARCHIVE-PROBE] metadata',JSON.stringify({status:r.status,records:(j.resources||[]).filter(x=>/2019|2020/.test(x.title||'')).map(x=>({title:x.title,id:x.id,url:x.url})),count:j.resources?.length}));
-   const item=(j.resources||[]).find(x=>/DVF_Communes_2019/.test(x.title||''))||(j.resources||[]).find(x=>/2019/.test(x.title||''));
-   if(item?.url){
-    const t=await fetch(item.url,{signal:AbortSignal.timeout(18000)});
-    const s=await t.text();
-    console.log('[ATLAS-DVF-ARCHIVE-PROBE] csv2019',JSON.stringify({status:t.status,size:s.length,first:s.slice(0,1600)}));
-   }
-  }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] err',String(e.message).slice(0,600))}
-  try{
-   const url='https://tabular-api.data.gouv.fr/api/resources/4fa87df4-ac08-447f-8460-2daed16c2cfb/data/?code_commune__exact=85081&page_size=4';
-   const r=await fetch(url,{signal:AbortSignal.timeout(18000)});
-   const s=await r.text();
-   console.log('[ATLAS-DVF-ARCHIVE-PROBE] tabular2026',JSON.stringify({status:r.status,text:s.slice(0,1900)}));
-  }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] tabular_error',String(e.message).slice(0,600))}
+  const cities=['85081','44109','35238','75056','69123','13055'];
   try{
    const archive=require('./prix-dvf-archives');
-   const d=await archive.many(['85081','44109','35238']);
-   console.log('[ATLAS-DVF-ARCHIVE-PROBE] parsed_archive',JSON.stringify({entries:d.par_commune,
-     errors:d.erreurs,sources:d.sources}));
-  }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] parsed_error',String(e.stack||e).slice(0,1600))}
- },1700);
+   const d=await archive.many(cities);
+   console.log('[ATLAS-DVF-NATIONAL-TEST] historique',JSON.stringify({
+    sources:d.sources,errors:d.erreurs,
+    cities:Object.fromEntries(cities.map(code=>[code,Object.fromEntries([2019,2020].map(y=>
+      [y,{ventes:d.par_commune?.[code]?.[y]?.mutations??null,
+      appartements:d.par_commune?.[code]?.[y]?.appartements??null,
+      maisons:d.par_commune?.[code]?.[y]?.maisons??null}]))]))
+   }));
+  }catch(e){console.log('[ATLAS-DVF-NATIONAL-TEST] historique_error',String(e.stack||e).slice(0,1200))}
+  try{
+   const d=await prixDvf.commune('85081');
+   console.log('[ATLAS-DVF-NATIONAL-TEST] commune',JSON.stringify({
+    periodes:d.periodes,erreurs:d.erreurs,
+    historic2019:d.appartements.annees[2019],
+    historic2020:d.maisons.annees[2020],
+    ventes2026:d.appartements.annees[2026]?.count+d.maisons.annees[2026]?.count,
+    countAll:d.total_ventes,first2026:d.ventes.find(x=>x.annee===2026)||null
+   }));
+  }catch(e){console.log('[ATLAS-DVF-NATIONAL-TEST] commune_error',String(e.stack||e).slice(0,1200))}
+  for(const code of ['44109','35238']){
+   try{
+    const d=await prixDvf.yearFile(2026,code);
+    console.log('[ATLAS-DVF-NATIONAL-TEST] another',JSON.stringify({code,available:d.disponible,
+      count:d.ventes?.length,lines:d.nombre_lignes,source:d.source}));
+   }catch(e){console.log('[ATLAS-DVF-NATIONAL-TEST] another_error',code,String(e.message).slice(0,400))}
+  }
+ },1400);
 });
