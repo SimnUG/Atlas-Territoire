@@ -339,5 +339,14 @@ http.createServer(async(req,res)=>{
       [y,d.data[y]?.maisons])),apartments:Object.fromEntries([2022,2023,2024,2025].map(y=>
       [y,d.data[y]?.appartements]))}));
   }catch(e){console.log('[ATLAS-GEODVF-PROBE]',JSON.stringify({result:'error',detail:String(e?.stack||e).slice(0,2000)}))}
+  try{
+   const result=await rentalYield.rendement('85081');
+   console.log('[ATLAS-YIELD-PROBE]',JSON.stringify({
+    statut:result.statut,raison:result.raison||null,source:result.source?.nom||null,
+    annees:Object.fromEntries([2022,2023,2024,2025].map(y=>
+      [y,Object.fromEntries(['appartements','petits','grands','maisons'].map(type=>
+       [type,result.annees?.[y]?.[type]||null]))]))
+   }));
+  }catch(e){console.log('[ATLAS-YIELD-PROBE]',JSON.stringify({result:'error',detail:String(e?.stack||e).slice(0,2000)}))}
  },1800);
 });
