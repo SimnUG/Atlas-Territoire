@@ -1,6 +1,10 @@
 'use strict';
 const $ = id=>document.getElementById(id);
-const requested=new URLSearchParams(location.search).get('adresse')||'';
+const searchParams=new URLSearchParams(location.search);
+const requested=searchParams.get('adresse')||'';
+const selectedCode=/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(searchParams.get('code_insee')||'')
+ ?searchParams.get('code_insee').toUpperCase():'';
+const selectedBan=(searchParams.get('ban_id')||'').slice(0,120);
 const state={loc:null,analysis:null,housing:null,rent:null,rentHistoryLoaded:false,rentHistoryRequest:null,planning:null,risk:null,admin:null,extras:null,populationData:null,populationRequest:null,familiesData:null,familiesRequest:null,employmentData:null,employmentRequest:null,salariesData:null,salariesRequest:null,revenusData:null,revenusRequest:null,migrationsData:null,migrationsRequest:null,migrationsDetail:null,migrationsDetailRequest:null,migrationsMelodi:null,migrationsMelodiRequest:null,electionsData:null,electionsRequest:null,electionsBureauxData:null,electionsBureauxRequest:null,electionsPersona:null,electionsPersonaRequest:null,logementsReference:null,logementsReferenceRequest:null,logementsError:null,logementsAttemptEpci:null,socialData:null,socialRequest:null,socialGeoRequest:null,socialGeoDone:false,sruData:null,sruRequest:null,zonageData:null,zonageRequest:null,permisData:null,permisRequest:null,prixData:null,prixRequest:null,prixEpci:null,prixEpciRequest:null,batimentsData:null,batimentsRequest:null,rentEpci:null,rentEpciRequest:null,rentEpciHistory:null,rentEpciHistoryRequest:null,rentYield:null,rentYieldRequest:null,tab:['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','prix','loyers'].includes(new URLSearchParams(location.search).get('onglet'))?new URLSearchParams(location.search).get('onglet'):'programmation'};
 const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 const elem=(tag,cls,value)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(value!==undefined&&value!==null)a.textContent=String(value);return a};
@@ -813,13 +817,29 @@ async function get(url,ms=65000){
 async function load(){
  // Étape 1 : autoriser l'aperçu de Population sans recherche ni statistiques.
  if(!requested){if(!['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','prix','loyers','batiments'].includes(state.tab))location.assign('/');return}
- const geo=await get('/api/analyse?adresse='+encodeURIComponent(requested),13000);
+ const locationQuery=new URLSearchParams({adresse:requested});
+ if(selectedCode)locationQuery.set('code_insee',selectedCode);
+ if(selectedBan&&selectedCode)locationQuery.set('ban_id',selectedBan);
+ const geo=await get('/api/analyse?'+locationQuery,18000);
  if(!geo?.localisation){location.assign('/');return}
  state.loc=geo.localisation;redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='social')ensureSocialRpls();if(state.tab==='sru')ensureSru();if(state.tab==='zonage')ensureZonageABC();if(state.tab==='permis')ensurePermisSitadel();if(state.tab==='prix'){ensurePrixDvf();ensurePrixEpci()}if(state.tab==='loyers')ensureLoyersReference();if(state.tab==='batiments')ensureBatiments();if(state.tab==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment()}
  const l=state.loc,q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,code_postal:l.code_postal||'',ban_id:l.ban_id||''});
  await Promise.all([
   (async()=>{state.analysis=await get('/api/indicateurs?'+q,93000);redraw()})(),
-  (async()=>{state.admin=await get('/api/profil-administratif?code_insee='+encodeURIComponent(l.code_insee),18000)||{};redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='population')ensurePopulation();if(state.tab==='familles')ensureFamilies();if(state.tab==='emploi')ensureEmployment();if(state.tab==='salaires')ensureSalaries();if(state.tab==='revenus')ensureRevenus();if(state.tab==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(state.tab==='elections'){ensureElections();ensurePopulation();ensureEmployment()}})(),
+  (async()=>{
+    // La commune INSEE de l'adresse est la source de vérité pour toutes
+    // les statistiques commune/EPCI, même si la recherche porte sur une maison.
+    // Ne pas mémoriser un échec transitoire comme un EPCI vide.
+    for(let attempt=0;attempt<3;attempt++){
+      const profile=await get('/api/profil-administratif?code_insee='+encodeURIComponent(l.code_insee),18000);
+      if(profile?.commune?.code===l.code_insee&&profile?.epci?.code){
+        state.admin=profile;break;
+      }
+      if(profile?.commune?.code===l.code_insee)state.admin=profile;
+      if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+    }
+    if(!state.admin)state.admin={};
+    redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='population')ensurePopulation();if(state.tab==='familles')ensureFamilies();if(state.tab==='emploi')ensureEmployment();if(state.tab==='salaires')ensureSalaries();if(state.tab==='revenus')ensureRevenus();if(state.tab==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(state.tab==='elections'){ensureElections();ensurePopulation();ensureEmployment()}})(),
   (async()=>{state.extras=await get('/api/etude-complements?code_insee='+encodeURIComponent(l.code_insee),33000);redraw()})(),
   (async()=>{state.housing=await get('/api/logements-detail?code_insee='+encodeURIComponent(l.code_insee),65000);redraw()})(),
   (async()=>{const data=await get('/api/loyers?code_insee='+encodeURIComponent(l.code_insee),60000);if(!state.rentHistoryLoaded)state.rent=data;redraw()})(),
