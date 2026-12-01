@@ -104,4 +104,23 @@ async function mutations(code,parcelles){
   annees:[2024,2025,2026],couverture:files.map((f,i)=>({annee:[2024,2025,2026][i],statut:f.status==='fulfilled'&&f.value.disponible?'disponible':'incomplet'})),
   avertissement:'Mutations de logements individuels identifiables seulement : les mutations multi-biens et VEFA sont exclues. Une vente sur la parcelle ne prouve pas qu’elle concerne ce groupe de bâtiments.'};
 }
-module.exports={get,mutations,simplify,validCode,validId,source};
+async function sirene(siren){
+ siren=String(siren||'').trim();
+ if(!/^\d{9}$/.test(siren))throw Object.assign(Error('SIREN invalide'),{status:400});
+ const u=new URL('https://recherche-entreprises.api.gouv.fr/search');
+ u.searchParams.set('q',siren);u.searchParams.set('per_page','1');
+ const r=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error('Recherche d’entreprises HTTP '+r.status);
+ const payload=await r.json();
+ const item=(payload.results||[]).find(x=>String(x.siren)===siren);
+ return {statut:item?'disponible':'non_trouve',siren,
+  entreprise:item?{
+   denomination:val(item,'nom_complet','nom_raison_sociale'),
+   forme_juridique:val(item,'nature_juridique'),
+   activite:val(item,'activite_principale'),
+   etat:val(item,'etat_administratif')
+  }:null,
+  source:'https://recherche-entreprises.api.gouv.fr/',
+  avertissement:'La fiche SIRENE identifie une entreprise ; seul le rapprochement BDNB/DGFiP constitue un lien de propriété éventuel au bâtiment.'};
+}
+module.exports={get,mutations,simplify,sirene,validCode,validId,source};
