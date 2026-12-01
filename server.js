@@ -7,6 +7,8 @@ const catalog = require('./data-catalog');
 const rental = require('./rental-data');
 const rentalEpci = require('./loyers-epci');
 const rentalYield = require('./loyers-rendement');
+const prixDvf = require('./prix-dvf');
+const prixBatiment = require('./prix-dvf-batiment');
 const housing = require('./housing-data');
 const territory = require('./territory-extra');
 const adminProfile = require('./administrative-profile');
@@ -107,6 +109,28 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await fullElections.get(code));}
     catch(_){return send(res,503,{statut:'indisponible',code_insee:code,scrutins:[],
       raison:'Répertoire national des municipales temporairement inaccessible'});}
+  }
+  if(url.pathname==='/api/prix-dvf'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
+      return send(res,400,{statut:'invalide',erreur:'Code INSEE communal invalide'});
+    try{return send(res,200,await prixDvf.commune(code))}
+    catch(e){return send(res,503,{statut:'indisponible',code_insee:code,erreur:e.message})}
+  }
+  if(url.pathname==='/api/prix-dvf-epci'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
+      return send(res,400,{statut:'invalide',erreur:'Code INSEE communal invalide'});
+    try{return send(res,200,await prixDvf.epci(code))}
+    catch(e){return send(res,503,{statut:'indisponible',code_insee:code,erreur:e.message})}
+  }
+  if(url.pathname==='/api/prix-dvf-batiment'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    const parcel=(url.searchParams.get('parcelle')||'').trim().toUpperCase();
+    if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code)||!/^[A-Z0-9]{10,18}$/.test(parcel))
+      return send(res,400,{statut:'invalide',erreur:'Code INSEE ou parcelle invalide'});
+    try{return send(res,200,await prixBatiment.get(parcel,code))}
+    catch(e){return send(res,200,{statut:'indisponible',code_insee:code,erreur:'BDNB momentanément inaccessible : '+e.message})}
   }
   if(url.pathname==='/api/permis-sitadel'){
     const code=(url.searchParams.get('code_insee')||'').trim();
