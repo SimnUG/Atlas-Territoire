@@ -124,22 +124,22 @@
   console.info('[Atlas] Préchargement',task.id,elapsed+' s',ok?'OK':'Indisponible');
   done.add(task.id);completed++;update();
  }
- async function pool(workers=5){
-  // Démarrer les trois sources les plus lourdes dès le début.
-  // Elles sont traitées en même temps que les rubriques courtes, afin
-  // de ne pas commencer une archive nationale après 20 autres appels.
-  const priority=['migrations-detail','prix-epci','batiments'];
-  const queue=[...tasks].sort((a,b)=>{
-   const ia=priority.indexOf(a.id),ib=priority.indexOf(b.id);
-   return (ia<0?priority.length:ia)-(ib<0?priority.length:ib);
-  });
-  let i=0;
-  await Promise.all(Array.from({length:Math.min(workers,queue.length)},async()=>{
-   while(i<queue.length&&!stopped){
-    const task=queue[i++];
-    await run(task);
-   }
-  }));
+ async function pool(){
+  // Deux files indépendantes : les archives nationales et agrégations
+  // intercommunales ne monopolisent plus tous les créneaux réservés aux
+  // statistiques INSEE ordinaires. Aucune rubrique n'est supprimée.
+  const heavyIds=new Set(['migrations-detail','prix-epci','batiments','prix','permis']);
+  const heavy=tasks.filter(t=>heavyIds.has(t.id));
+  const ordinary=tasks.filter(t=>!heavyIds.has(t.id));
+  async function lane(queue,workers){
+   let i=0;
+   await Promise.all(Array.from({length:Math.min(workers,queue.length)},async()=>{
+    while(i<queue.length&&!stopped){
+     await run(queue[i++]);
+    }
+   }));
+  }
+  await Promise.all([lane(heavy,3),lane(ordinary,5)]);
  }
  function goDashboard(){
   const next=new URLSearchParams({adresse:locationData?.adresse||requested,
