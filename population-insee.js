@@ -5,6 +5,7 @@
  * agrégée et validée ou d'une somme de catégories disjointes vérifiables.
  * Les pages du site restent indépendantes de l'état de connexion de la source.
  */
+const epciHistorique=require('./population-historique-epci');
 const SOURCE={nom:'INSEE — Recensement de la population, API Melodi',
  url:'https://api.insee.fr/melodi',licence:'Licence Ouverte / Open Licence 2.0',
  info:'https://www.insee.fr/fr/information/8184146'};
@@ -143,12 +144,15 @@ async function getGeo(kind,code){
    {TIME_PERIOD:2023,SEX:'_T',EMPSTA_ENQ:'_T'},200)]
  ];
  if(kind==='COM')loaders.push(['history',()=>request('DS_POPULATIONS_HISTORIQUES',geo,{},120)]);
+ if(kind==='EPCI')loaders.push(['epci-history',()=>epciHistorique.get(code)]);
  const result={},errors=[];
  await Promise.all(loaders.map(async([name,fn])=>{
   try{result[name]=await fn()}catch(e){result[name]=[];errors.push(name+' : '+e.message)}
  }));
  const princ=result.ages||[];
- const timeline=kind==='COM'?historic(result.history||[],princ):shortHistory(princ);
+ const timeline=kind==='COM'?historic(result.history||[],princ):
+  kind==='EPCI'&&Array.isArray(result['epci-history'])&&result['epci-history'].length===epciHistorique.YEARS.length?
+   result['epci-history']:shortHistory(princ);
  return {
   timeline,
   ages:extractTable(princ,'ages'),
