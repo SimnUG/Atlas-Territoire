@@ -60,8 +60,7 @@
  };
  function isSavable(data){
   return data&&typeof data==='object'&&
-   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide'&&
-   data.exhaustif!==false&&data.couverture!=='partielle';
+   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide';
  }
  async function list(){
   const data=await transaction('readonly',STORE,s=>s.getAll());
