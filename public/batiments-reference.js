@@ -1,0 +1,153 @@
+'use strict';
+(function(){
+ const COLORS={A:'#168044',B:'#59bd20',C:'#a0da1a',D:'#f6dd20',E:'#f6a112',F:'#e65c16',G:'#c92320',NR:'#777e88'};
+ const CATEGORIES=[
+  ['dpe','DPE représentatifs',Object.keys(COLORS).map(k=>[k,k==='NR'?'Non renseigné':k])],
+  ['surface','Surfaces utiles (emprise BDNB)',[['lt250','< 250 m²'],['250-500','251 à 500 m²'],['500-1000','501 à 1 000 m²'],['1000-1500','1001 à 1500 m²'],['1500-2000','1501 à 2000 m²'],['2000-2500','2001 à 2500 m²'],['gt2500','> 2500 m²'],['unknown','Non renseigné']]],
+  ['parc','Nature du bâtiment',[['prive','Parc privé'],['social','Parc social'],['unknown','Non renseigné']]],
+  ['owner','Type de propriétaires',[['physique','Pers. physique'],['morale','Pers. morale'],['unknown','Non renseigné']]],
+  ['usage','Type de bâtiment',[['residentiel','Résidentiel'],['tertiaire','Tertiaire / autre'],['unknown','Non renseigné']]],
+  ['annee','Périodes de construction',[['pre1949','< 1949'],['1949-1959','1949 à 1959'],['1960-1974','1960 à 1974'],['1975-1993','1975 à 1993'],['1994-2000','1994 à 2000'],['2001-2010','2001 à 2010'],['post2010','> 2010'],['unknown','Non renseigné']]]
+ ];
+ let data=null,selected=null,map=null,markers=null,loadPromise=null,rootEl=null,draw=0;
+ const enabled={};CATEGORIES.forEach(([key,,opts])=>enabled[key]=new Set(opts.map(x=>x[0])));
+ const layers={points:true,addresses:false};
+ const make=(tag,cls,label)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e};
+ const format=n=>Number.isFinite(n)?new Intl.NumberFormat('fr-FR').format(n):'—';
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function band(r,key){
+  const n=key==='surface'?r.surface:r.annee_construction;
+  if(!Number.isFinite(n))return 'unknown';
+  if(key==='surface')return n<250?'lt250':n<=500?'250-500':n<=1000?'500-1000':n<=1500?'1000-1500':n<=2000?'1500-2000':n<=2500?'2000-2500':'gt2500';
+  return n<1949?'pre1949':n<=1959?'1949-1959':n<=1974?'1960-1974':n<=1993?'1975-1993':n<=2000?'1994-2000':n<=2010?'2001-2010':'post2010';
+ }
+ function category(r,key){
+  if(key==='dpe')return r.dpe||'NR';
+  if(key==='surface'||key==='annee')return band(r,key);
+  if(key==='parc')return r.parc_social===true?'social':r.parc_prive===true?'prive':'unknown';
+  if(key==='owner'){const s=(r.proprietaire_type||'').toLowerCase();return s.includes('morale')?'morale':s.includes('physique')?'physique':'unknown'}
+  if(key==='usage'){const s=(r.usage||r.type_batiment||'').toLowerCase();return !s?'unknown':/(résiden|residen|logement|habitation|maison|collectif)/.test(s)?'residentiel':'tertiaire'}
+  return 'unknown';
+ }
+ function visible(r){return CATEGORIES.every(([key])=>enabled[key].has(category(r,key)))}
+ function totals(rows,key){const result={};for(const r of rows){const val=category(r,key);result[val]=(result[val]||0)+1}return result}
+ function sidebar(all){
+  const aside=make('aside','bd-filters');
+  for(const [key,title,opts] of CATEGORIES){
+   const section=make('section','bd-filter-group');
+   section.append(make('h3',null,title));const counts=totals(all,key);
+   for(const [value,label] of opts){
+    const count=counts[value]||0;
+    if(!count&&value==='unknown')continue;
+    const row=make('label','bd-filter-row');
+    const input=make('input');input.type='checkbox';input.checked=enabled[key].has(value);
+    input.onchange=()=>{input.checked?enabled[key].add(value):enabled[key].delete(value);update()};
+    const square=make('span','bd-color');square.style.background=key==='dpe'?COLORS[value]:'#bdc3cf';
+    const name=make('span','bd-filter-name',label),n=make('span','bd-count',format(count));
+    const pct=make('span','bd-percent',all.length?(100*count/all.length).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'—');
+    row.append(input,square,name,n,pct);section.append(row);
+   }
+   aside.append(section);
+  }
+  const exportButton=make('button','bd-export','▦ Export CSV');exportButton.type='button';
+  exportButton.onclick=()=>{
+   const head=['ID BDNB','Adresse','DPE représentatif','Surface emprise','Construction','Latitude','Longitude','Usage','Logements'];
+   const csv=[head,...data.batiments.filter(visible).map(r=>[r.id,r.adresse,r.dpe,r.surface,r.annee_construction,r.latitude,r.longitude,r.usage,r.logements])]
+    .map(a=>a.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n');
+   const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=make('a');
+   a.href=url;a.download='batiments-bdnb-'+data.code_insee+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  };
+  aside.append(exportButton);
+  const source=make('p','bd-small','Sources : BDNB / CSTB pour les groupes et caractéristiques ; ADEME pour les diagnostics lorsqu’ils sont disponibles. Les absences ne sont pas estimées.');
+  aside.append(source);return aside;
+ }
+ function loadLeaflet(){
+  if(window.L)return Promise.resolve(window.L);
+  if(loadPromise)return loadPromise;
+  loadPromise=new Promise((resolve,reject)=>{
+   if(!document.querySelector('link[data-bd-leaflet]')){const link=make('link');link.rel='stylesheet';link.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';link.dataset.bdLeaflet='1';document.head.append(link)}
+   const script=make('script');script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+   script.onload=()=>window.L?resolve(window.L):reject(Error('Carte indisponible'));
+   script.onerror=()=>reject(Error('Le module de carte ne se charge pas'));document.head.append(script);
+  }).catch(e=>{loadPromise=null;throw e});return loadPromise;
+ }
+ function closeMap(){if(map){try{map.remove()}catch(_){}map=null;markers=null}}
+ function drawMap(container,state){
+  const current=++draw;
+  loadLeaflet().then(L=>{
+   if(current!==draw||!container.isConnected)return;
+   const loc=state.loc||{},lat=Number(loc.latitude)||46.7,lon=Number(loc.longitude)||-1.3;
+   map=L.map(container,{preferCanvas:true,scrollWheelZoom:false}).setView([lat,lon],12);
+   const ign='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png';
+   const primary=L.tileLayer(ign,{maxZoom:19,attribution:'© IGN'});
+   const backup=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+   primary.on('tileerror',()=>{if(map&&map.hasLayer(primary)){map.removeLayer(primary);backup.addTo(map)}});
+   primary.addTo(map);L.control.layers({'Plan IGN':primary,'OpenStreetMap':backup}).addTo(map);
+   markers=L.layerGroup().addTo(map);
+   const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#f4007e',fillOpacity:1}).addTo(map);
+   location.bindPopup('Adresse étudiée : '+esc(loc.adresse||loc.commune||''));
+   showPoints();
+  }).catch(e=>container.append(make('p','bd-error',e.message)));
+ }
+ function showPoints(){
+  if(!map||!markers)return;
+  markers.clearLayers();
+  if(!layers.points)return;
+  const L=window.L;
+  const all=data?.batiments||[],filtered=all.filter(visible),fg=L.featureGroup(),bounds=[];
+  for(const b of filtered){
+   if(!Number.isFinite(b.latitude)||!Number.isFinite(b.longitude))continue;
+   const layer=L.circleMarker([b.latitude,b.longitude],{radius:3,color:'#23262f',weight:.8,fillColor:COLORS[b.dpe||'NR'],fillOpacity:.85});
+   layer.bindPopup('<strong>'+esc(b.adresse||'Groupe BDNB')+'</strong><p>Classe DPE représentative : '+esc(b.dpe||'non renseignée')+'</p><p>Emprise : '+esc(format(b.surface))+' m²</p>');
+   layer.on('click',()=>select(b));layer.addTo(fg);bounds.push([b.latitude,b.longitude]);
+  }
+  fg.addTo(markers);
+  if(bounds.length&&!map._bdPositioned){map.fitBounds(bounds,{maxZoom:15,padding:[18,18]});map._bdPositioned=true}
+ }
+ function select(b){
+  selected=b;const detail=rootEl?.querySelector('.bd-detail');
+  if(!detail)return;
+  detail.replaceChildren();
+  detail.append(make('strong',null,b.adresse||'Groupe de bâtiments '+b.id));
+  const dl=make('div','bd-detail-grid');
+  for(const [label,val] of [['ID BDNB',b.id],['DPE représentatif',b.dpe],['Surface au sol',Number.isFinite(b.surface)?format(b.surface)+' m²':null],['Année de construction',b.annee_construction],['Logements déclarés',b.logements],['Usage',b.usage],['Propriétaire (catégorie)',b.proprietaire_type],['Stationnements',b.stationnements]]){
+   const row=make('div');row.append(make('span',null,label),make('strong',null,val===undefined||val===null||val===''?'Non renseigné':String(val)));dl.append(row);
+  }
+  detail.append(dl,make('p','bd-small','Fiche BDNB : ces données concernent un groupe de bâtiments et ne prouvent pas le DPE de chaque logement.'));
+ }
+ function update(){
+  if(!rootEl)return;
+  const shown=data.batiments.filter(visible);
+  const p=rootEl.querySelector('.bd-summary');if(p)p.textContent=format(shown.length)+' groupes affichés sur '+format(data.batiments.length)+' groupes BDNB récupérés'+(data.exhaustif?'':', extraction partielle')+'.';
+  showPoints();
+ }
+ function render(root,state){
+  if(!state?.loc?.code_insee)return false;
+  closeMap();rootEl=root;root.replaceChildren();root.classList.add('bd-root');
+  const d=state.batimentsData;
+  const intro=make('div','bd-intro');
+  intro.append(make('h2',null,'Bâtiments et DPE'),make('p',null,'Carte des groupes de bâtiments et DPE représentatifs disponibles — '+(state.loc.commune||'')));
+  root.append(intro);
+  if(!d){root.append(make('p','bd-info','Chargement des données BDNB pour la commune…'));return true}
+  if(d.statut!=='disponible'){
+   root.append(make('p','bd-error',d.erreur||'Service BDNB momentanément indisponible.'));
+   const btn=make('button','bd-export','Réessayer');btn.onclick=()=>window.atlasReloadBatiments?.();root.append(btn);return true;
+  }
+  data=d;
+  const toolbar=make('div','bd-toolbar');
+  for(const [key,title] of [['points','Pastilles BDNB'],['addresses','Adresses (BAN)']]){
+   const label=make('label');const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=layers[key];
+   checkbox.onchange=()=>{layers[key]=checkbox.checked;showPoints()};label.append(checkbox,document.createTextNode(' '+title));toolbar.append(label);
+  }
+  toolbar.append(make('span','bd-summary',''));root.append(toolbar);
+  const layout=make('div','bd-layout'),sidebar=sidebar(d.batiments),mapHolder=make('div','bd-map');
+  layout.append(sidebar,mapHolder);root.append(layout);
+  const detail=make('div','bd-detail');detail.append(make('strong',null,'Cliquez sur une pastille pour afficher la fiche du bâtiment.'));root.append(detail);
+  root.append(make('p','bd-small','Les pastilles grises indiquent un DPE représentatif non renseigné. La présence d’un DPE dans l’ADEME à l’adresse ne constitue pas un DPE vérifié de l’ensemble du groupe BDNB.'));
+  if(!d.exhaustif)root.append(make('p','bd-error','Extraction partielle de la commune : certains groupes ne sont pas retournés. Les pourcentages reflètent uniquement les lignes récupérées.'));
+  if(d.avertissements?.length)root.append(make('p','bd-error',d.avertissements.join(' ; ')));
+  const source=make('p','bd-small','Sources officielles : BDNB — CSTB (bâtiments et caractéristiques), ADEME — Observatoire DPE. Licence : se référer aux licences des jeux publiés.');root.append(source);
+  update();drawMap(mapHolder,state);return true;
+ }
+ window.AtlasBatimentsPage={render};
+})();
