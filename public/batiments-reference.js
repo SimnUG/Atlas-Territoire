@@ -84,6 +84,7 @@
    primary.on('tileerror',()=>{if(map&&map.hasLayer(primary)){map.removeLayer(primary);backup.addTo(map)}});
    primary.addTo(map);L.control.layers({'Plan IGN':primary,'OpenStreetMap':backup}).addTo(map);
    markers=L.layerGroup().addTo(map);
+   map.on('zoomend',()=>{if(map&&layers.addresses)showPoints()});
    const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#f4007e',fillOpacity:1}).addTo(map);
    location.bindPopup('Adresse étudiée : '+esc(loc.adresse||loc.commune||''));
    showPoints();
@@ -99,6 +100,8 @@
    if(!Number.isFinite(b.latitude)||!Number.isFinite(b.longitude))continue;
    const layer=L.circleMarker([b.latitude,b.longitude],{radius:3,color:'#23262f',weight:.8,fillColor:COLORS[b.dpe||'NR'],fillOpacity:.85});
    layer.bindPopup('<strong>'+esc(b.adresse||'Groupe BDNB')+'</strong><p>Classe DPE représentative : '+esc(b.dpe||'non renseignée')+'</p><p>Emprise : '+esc(format(b.surface))+' m²</p>');
+   if(layers.addresses&&map.getZoom()>=16&&filtered.length<=300&&b.adresse)
+    layer.bindTooltip(esc(b.adresse),{permanent:true,direction:'top',opacity:.8});
    layer.on('click',()=>select(b));layer.addTo(fg);bounds.push([b.latitude,b.longitude]);
   }
   fg.addTo(markers);
@@ -143,6 +146,24 @@
   const layout=make('div','bd-layout'),filterPanel=sidebar(d.batiments),mapHolder=make('div','bd-map');
   layout.append(filterPanel,mapHolder);root.append(layout);
   const detail=make('div','bd-detail');detail.append(make('strong',null,'Cliquez sur une pastille pour afficher la fiche du bâtiment.'));root.append(detail);
+  const ade=Array.isArray(state.analysis?.dpe?.enregistrements)?state.analysis.dpe.enregistrements.filter(x=>x?.numero):[];
+  if(ade.length){
+   const section=make('section','bd-ademe');
+   section.append(make('h3',null,'Diagnostics ADEME associés à l’adresse recherchée'));
+   section.append(make('p','bd-small','DPE à la maille adresse, distincts des groupes de bâtiments BDNB. Vérifier la correspondance avec le lot ou logement étudié.'));
+   const tab=make('table','bd-ademe-table'),thead=make('thead'),tr=make('tr');
+   for(const name of ['Date','DPE','GES','Surface','Numéro DPE'])tr.append(make('th',null,name));
+   thead.append(tr);tab.append(thead);const tbody=make('tbody');
+   for(const x of ade.slice(0,100)){
+    const row=make('tr');
+    for(const val of [x.date||'—',x.dpe||'—',x.ges||'—',x.surface||'—',x.numero])
+     row.append(make('td',null,String(val??'—')));
+    tbody.append(row);
+   }
+   tab.append(tbody);section.append(tab);
+   if(ade.length>100)section.append(make('p','bd-small','Liste limitée à 100 DPE sur '+format(ade.length)+' diagnostics rapprochés.'));
+   root.append(section);
+  }
   root.append(make('p','bd-small','Les pastilles grises indiquent un DPE représentatif non renseigné. La présence d’un DPE dans l’ADEME à l’adresse ne constitue pas un DPE vérifié de l’ensemble du groupe BDNB.'));
   if(!d.exhaustif)root.append(make('p','bd-error','Extraction partielle de la commune : certains groupes ne sont pas retournés. Les pourcentages reflètent uniquement les lignes récupérées.'));
   if(d.avertissements?.length)root.append(make('p','bd-error',d.avertissements.join(' ; ')));
