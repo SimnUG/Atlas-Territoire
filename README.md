@@ -87,3 +87,15 @@ Amélioration du 1er décembre 2026 : l'API BDNB Open ne retourne au maximum que
 La recherche ne contient aucune liste de communes codée en dur ; une commune disposant d'un code INSEE valide peut être interrogée. Les très grandes communes peuvent fournir une extraction partielle, signalée dans l'interface : ce mode ne réplique pas une base BDNB nationale stockée localement.
 
 Les scripts sont vérifiés par la commande `npm run prestart` et les tests unitaires par `npm test`. La réponse réelle des services externes et le déploiement Render doivent être vérifiés sur le serveur, sans se fier aux seuls tests simulés.
+
+## Historique et préchargement des études — décembre 2026
+
+- Depuis l'accueil, une **nouvelle recherche** ouvre `/chargement.html` avant le tableau de bord.
+- Les adresses officielles BAN sont validées, puis la commune et l'EPCI sont identifiés avant de lancer les appels territoriaux.
+- La barre **0–100 % mesure les requêtes réellement terminées**, sans timer ni progression fictive. L'interface indique les sources en cours, terminées et indisponibles.
+- Les principales données des onglets Population, Familles, Emploi, Salaires, Revenus, Migrations, Élections, Logements, RPLS, SRU, Zonage ABC, Permis, DVF, Loyers et Bâtiments/DPE sont préchargées, avec au plus cinq requêtes en parallèle.
+- Les résultats sont sauvegardés par adresse dans **IndexedDB du navigateur**, sans expiration programmée, avant de rediriger automatiquement vers `/dashboard.html`. Un échec de stockage bloque la redirection à 100 % et affiche une erreur claire, avec accès manuel aux données disponibles.
+- Les cartes de l'**Historique** sur la page d'accueil restent des liens directs vers `/dashboard.html` : **aucune barre de chargement** pour rouvrir une recherche passée.
+- La reprise d'une analyse relit les réponses sauvegardées. Les requêtes d'approfondissement dépendant d'un bâtiment, d'un filtre ou d'un élément sélectionné qui n'a **jamais** été consulté peuvent encore nécessiter un premier appel au serveur.
+- Les données non publiées ou temporairement indisponibles ne sont pas inventées ; « 100 % » signifie **toutes les vérifications planifiées terminées**, pas 100 % des données possibles dans les sources nationales.
+- Les données historiques sont **locales à l'appareil et au navigateur**. Elles peuvent disparaître si les données du site sont effacées ou si le navigateur supprime son stockage. Aucun stockage Cloud durable ou service payant supplémentaire n'a été activé.
