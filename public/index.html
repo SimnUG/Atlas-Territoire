@@ -114,6 +114,15 @@ form.addEventListener('submit',async(e)=>{
  if(selected?.adresse===q&&/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(selected.code_insee||'')){
   next.set('code_insee',selected.code_insee);
   if(selected.ban_id)next.set('ban_id',selected.ban_id);
+  // L'adresse et ses coordonnées proviennent déjà d'une suggestion BAN
+  // officielle. Les transmettre dans l'onglet courant évite un second
+  // géocodage identique juste après la validation de la recherche.
+  try{
+   sessionStorage.setItem('atlas-localisation-prechargee',JSON.stringify({
+    search:q,code_insee:selected.code_insee,ban_id:selected.ban_id||'',
+    at:Date.now(),localisation:selected
+   }));
+  }catch(_){}
  }
  window.location.assign('/chargement.html?'+next);
 });
