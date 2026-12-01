@@ -139,7 +139,7 @@
     }
    }));
   }
-  await Promise.all([lane(heavy,3),lane(ordinary,5)]);
+  await Promise.all([lane(heavy,2),lane(ordinary,5)]);
  }
  function goDashboard(){
   const next=new URLSearchParams({adresse:locationData?.adresse||requested,
