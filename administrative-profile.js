@@ -34,6 +34,9 @@ async function object(kind,code){
    departements:'nom,code,codeRegion',
    regions:'nom,code'
  };
+ // Le référentiel Géo peut joindre directement EPCI, département et
+ // région à la commune : éviter jusqu'à trois appels réseau supplémentaires.
+ if(kind==='communes')fields.communes+=',epci,departement,region';
  url.searchParams.set('fields',fields[kind]);
  url.searchParams.set('format','json');
  try{return normalize(await memo(kind+':'+code,()=>get(url.toString())),
@@ -42,12 +45,33 @@ async function object(kind,code){
 }
 async function profile(code){
  if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code||''))throw Error('Code INSEE invalide');
- const commune=await object('communes',code);
+ const key=String(code).toUpperCase();
+ // Une seule réponse officielle est suffisante si tous les liens
+ // administratifs y sont renseignés ; sinon repli sur les API dédiées.
+ const u=new URL('https://geo.api.gouv.fr/communes/'+encodeURIComponent(key));
+ u.searchParams.set('fields','nom,code,population,codeEpci,codeDepartement,codeRegion,epci,departement,region');
+ u.searchParams.set('format','json');
+ let raw=null;
+ try{raw=await memo('commune-enrichie:'+key,()=>get(u.toString()))}catch(_){}
+ const commune=normalize(raw,'commune')||await object('communes',key);
  if(!commune)return {source,commune:null,epci:null,departement:null,region:null,comparaisons:[]};
- const [epci,departement,region]=await Promise.all([
-   object('epcis',commune.code_epci),object('departements',commune.code_departement),
-   object('regions',commune.code_region)
+ const linked=(kind,rawLink,expected)=>{
+  const value=normalize(rawLink,kind);
+  return value&&value.code===expected?value:null;
+ };
+ const partialEpci=linked('epci',raw?.epci,commune.code_epci);
+ const partialDep=linked('département',raw?.departement,commune.code_departement);
+ const partialRegion=linked('région',raw?.region,commune.code_region);
+ const [officialEpci,officialDep,officialRegion]=await Promise.all([
+  // Ne pas faire disparaître la population de comparaison : la
+  // récupération EPCI reste nécessaire si l'objet joint ne l'a pas.
+  partialEpci?.population!=null?Promise.resolve(null):object('epcis',commune.code_epci),
+  partialDep?Promise.resolve(null):object('departements',commune.code_departement),
+  partialRegion?Promise.resolve(null):object('regions',commune.code_region)
  ]);
+ const epci=officialEpci||partialEpci;
+ const departement=officialDep||partialDep;
+ const region=officialRegion||partialRegion;
  const comparaisons=[commune,epci,departement,region].filter(x=>x&&typeof x.population==='number');
  return {source,commune,epci,departement,region,comparaisons,
   population_millesime:null,
