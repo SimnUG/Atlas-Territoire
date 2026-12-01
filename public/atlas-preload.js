@@ -10,7 +10,7 @@
  const selectedCode=(params.get('code_insee')||'').trim().toUpperCase();
  const selectedBan=(params.get('ban_id')||'').trim();
  const history=window.AtlasHistorique;
- const done=new Set(),problems=[];
+ const done=new Set(),problems=[],timings=[];
  let tasks=[],completed=0,stopped=false,locationData=null,historyEntry=null,phase='initialisation';
  const percent=()=>tasks.length?Math.round(completed/tasks.length*100):0;
  function setTitle(t){$('progressHeadline').textContent=t}
@@ -99,7 +99,7 @@
   // répétées automatiquement : auparavant un échec pouvait coûter
   // deux fois 255 secondes sans amélioration possible.
   let ok=false,lastError=null;
-  for(let attempt=0;attempt<(task.timeout>=90000?1:2)&&!ok;attempt++){
+  for(let attempt=0;attempt<(task.timeout>=45000?1:2)&&!ok;attempt++){
    try{
     const data=await request(task.url,task.timeout);
     if(task.validate&&!task.validate(data))throw Error('Réponse incomplète');
@@ -120,11 +120,20 @@
    el.textContent='Indisponible — '+task.label+' ('+elapsed+' s)';
    el.className='step-error';
   }
+  timings.push({id:task.id,label:task.label,secondes:elapsed,statut:ok?'disponible':'indisponible'});
   console.info('[Atlas] Préchargement',task.id,elapsed+' s',ok?'OK':'Indisponible');
   done.add(task.id);completed++;update();
  }
  async function pool(workers=5){
-  const queue=[...tasks];let i=0;
+  // Démarrer les trois sources les plus lourdes dès le début.
+  // Elles sont traitées en même temps que les rubriques courtes, afin
+  // de ne pas commencer une archive nationale après 20 autres appels.
+  const priority=['migrations-detail','prix-epci','batiments'];
+  const queue=[...tasks].sort((a,b)=>{
+   const ia=priority.indexOf(a.id),ib=priority.indexOf(b.id);
+   return (ia<0?priority.length:ia)-(ib<0?priority.length:ib);
+  });
+  let i=0;
   await Promise.all(Array.from({length:Math.min(workers,queue.length)},async()=>{
    while(i<queue.length&&!stopped){
     const task=queue[i++];
@@ -187,7 +196,7 @@
     if(savedCount<expected){
      throw Error('Sauvegarde incomplète ('+savedCount+'/'+expected+' réponses attendues). Vérifiez l’espace de stockage du navigateur puis réessayez.');
     }
-    await history.markComplete(problems);
+    await history.markComplete(problems,timings);
    }
    phase='complete';
    if(problems.length){
