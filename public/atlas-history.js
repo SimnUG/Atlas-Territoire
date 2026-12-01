@@ -150,7 +150,10 @@
   // Un ancien projet de la même commune détient déjà cette réponse :
   // la restituer directement sans refaire l'appel INSEE/DVF/BDNB.
   const shared=await transaction('readonly',RESP,s=>s.index('by_url').get(urlKey));
-  return shared||null;
+  // Une analyse historique conserve ses réponses indéfiniment, mais une
+  // NOUVELLE adresse ne doit pas reprendre des statistiques devenues
+  // trop anciennes : vérifier leur fraîcheur avant réutilisation.
+  return shared&&Number.isFinite(shared.saved)&&Date.now()-shared.saved<7*86400000?shared:null;
  }
  async function saveResponse(entryId,urlKey,data){
   if(!entryId||!usableResponse(urlKey,data))return;
