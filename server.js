@@ -10,6 +10,7 @@ const rentalYield = require('./loyers-rendement');
 const prixDvf = require('./prix-dvf');
 const prixBatiment = require('./prix-dvf-batiment');
 const batimentsBdnb = require('./batiments-bdnb');
+const batimentsFiche = require('./batiments-fiche');
 const housing = require('./housing-data');
 const territory = require('./territory-extra');
 const adminProfile = require('./administrative-profile');
@@ -110,6 +111,22 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await fullElections.get(code));}
     catch(_){return send(res,503,{statut:'indisponible',code_insee:code,scrutins:[],
       raison:'Répertoire national des municipales temporairement inaccessible'});}
+  }
+  if(url.pathname==='/api/batiments-fiche'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    const id=(url.searchParams.get('id')||'').trim();
+    if(!batimentsFiche.validCode(code)||!batimentsFiche.validId(id))
+     return send(res,400,{statut:'invalide',erreur:'Identifiant communal ou BDNB invalide'});
+    try{return send(res,200,await batimentsFiche.get(code,id))}
+    catch(e){return send(res,503,{statut:'indisponible',erreur:'Fiche BDNB indisponible : '+e.message})}
+  }
+  if(url.pathname==='/api/batiments-mutations'){
+    const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
+    const parcels=(url.searchParams.get('parcelles')||'').split(',').slice(0,30);
+    if(!batimentsFiche.validCode(code)||parcels.some(p=>!/^[A-Z0-9]{10,18}$/i.test(p)))
+     return send(res,400,{statut:'invalide',erreur:'Commune ou parcelles invalides'});
+    try{return send(res,200,await batimentsFiche.mutations(code,parcels))}
+    catch(e){return send(res,503,{statut:'indisponible',erreur:'Transactions DVF indisponibles : '+e.message})}
   }
   if(url.pathname==='/api/batiments-bdnb'){
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
