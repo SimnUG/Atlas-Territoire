@@ -28,7 +28,7 @@ async function available(code){
  const dep=dept(code);
  if(!allowed.has(dep)||!configured())return false;
  try{
-  const r=await db().query("SELECT 1 FROM atlas_bdnb_imports WHERE departement=$1 AND statut='complete' AND COALESCE((table_counts->>'batiment_groupe_complet')::int,0)>0 OR COALESCE((table_counts->>'batiment_groupe')::int,0)>0",[dep]);
+  const r=await db().query("SELECT 1 FROM atlas_bdnb_imports WHERE departement=$1 AND statut='complete' AND (COALESCE((table_counts->>'batiment_groupe_complet')::int,0)>0 OR COALESCE((table_counts->>'batiment_groupe')::int,0)>0)",[dep]);
   return r.rowCount>0;
  }catch(e){return false}
 }
