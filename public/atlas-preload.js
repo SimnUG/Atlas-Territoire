@@ -164,7 +164,10 @@
     const savedCount=await history.count(historyEntry.id);
     // Sans stockage local, annoncer "100 %" serait trompeur :
     // les données devraient être rechargées au prochain affichage.
-    if(!savedCount)throw Error('Aucune donnée ne peut être sauvegardée dans ce navigateur. Autorisez le stockage du site puis réessayez.');
+    const expected=1+tasks.length-problems.filter(p=>p.label!=='Identification EPCI').length;
+    if(savedCount<expected){
+     throw Error('Sauvegarde incomplète ('+savedCount+'/'+expected+' réponses attendues). Vérifiez l’espace de stockage du navigateur puis réessayez.');
+    }
     await history.markComplete(problems);
    }
    phase='complete';
