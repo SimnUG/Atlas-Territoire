@@ -15,7 +15,7 @@
     "prestart": "node scripts/check-syntax.js",
     "verify": "npm test",
     "import:bdnb": "node scripts/import-bdnb-departement.js",
-    "postinstall": "node --test tests/api-response-cache.test.js tests/atlas-history.test.js tests/server-singleflight.test.js tests/preload-new-search.test.js tests/batiments-bdnb-performance.test.js"
+    "postinstall": "node --test tests/api-response-cache.test.js tests/atlas-history.test.js tests/server-singleflight.test.js tests/preload-new-search.test.js tests/batiments-bdnb-performance.test.js tests/scope-44-85.test.js"
   },
   "engines": {
     "node": ">=20"
