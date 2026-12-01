@@ -115,6 +115,7 @@
   if(bounds.length&&!map._bdPositioned){map.fitBounds(bounds,{maxZoom:15,padding:[18,18]});map._bdPositioned=true}
  }
  let openPanel=null,activeTab='batiments',detailRequest=0,detailData=null,saleData=null;
+ const sireneCache=new Map();
  const detailValue=v=>v===null||v===undefined||v===''?'Non renseigné':String(v);
  function detailRow(parent,label,value){
   const line=make('div','bd-fiche-row');
@@ -187,7 +188,21 @@
   }else if(activeTab==='proprietaires'){
    const list=d.personnes_morales||[];
    if(!list.length)body.append(make('p','bd-info','Aucune personne morale liée à ce groupe n’est publiée dans la réponse BDNB Open. Cela ne signifie pas que le bâtiment est détenu par une personne physique.'));
-   for(const p of list)section(body,'Personne morale publiée',[['Dénomination',p.nom],['SIREN',p.siren]]);
+   for(const p of list){
+    const block=section(body,'Personne morale publiée BDNB / DGFiP',[['Dénomination',p.nom],['SIREN',p.siren]]);
+    if(!/^\\d{9}$/.test(String(p.siren||'')))continue;
+    const existing=sireneCache.get(p.siren);
+    if(existing?.statut==='disponible')detailRow(block,'SIRENE — dénomination',existing.entreprise?.denomination);
+    else if(existing?.statut==='non_trouve')detailRow(block,'SIRENE','Entreprise non trouvée');
+    else if(!existing){
+     sireneCache.set(p.siren,{statut:'chargement'});
+     fetch('/api/batiments-sirene?siren='+encodeURIComponent(p.siren))
+      .then(async r=>{const x=await r.json();if(!r.ok)throw Error(x.erreur||'SIRENE indisponible');return x})
+      .then(x=>{sireneCache.set(p.siren,x);if(openPanel&&activeTab==='proprietaires')paintPanel(content,b)})
+      .catch(()=>{sireneCache.set(p.siren,{statut:'indisponible'});if(openPanel&&activeTab==='proprietaires')paintPanel(content,b)});
+    }else if(existing.statut==='chargement')detailRow(block,'SIRENE','Vérification en cours…');
+    else detailRow(block,'SIRENE','Service indisponible');
+   }
    body.append(make('p','bd-small','Données publiques DGFiP reprises dans la BDNB. Les personnes physiques ne sont jamais identifiées nominativement.'));
   }else if(activeTab==='copro'){
    if(!d.coproprietes?.length)body.append(make('p','bd-info','Aucun numéro RNIC renseigné dans la BDNB : absence d’information, pas preuve d’absence de copropriété.'));
