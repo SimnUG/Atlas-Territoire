@@ -27,6 +27,7 @@ const files=[
   "api-response-cache.js",
   "public/atlas-history.js",
   "public/atlas-preload.js",
+  "public/synthese-donnees.js",
   "official-data.js",
   "market-data.js",
   "data-catalog.js",
