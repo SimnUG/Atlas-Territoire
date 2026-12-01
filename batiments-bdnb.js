@@ -39,42 +39,56 @@ function transform(r){
  };
 }
 async function request(code){
- // API BDNB Open : 10 objets maximum par requête (documentation CSTB).
- // La couverture est explicitement partielle dès que la limite du
- // nombre de pages est atteinte. Pour afficher toutes les emprises,
- // le client utilise en parallèle les tuiles vectorielles BDNB.
- const pageSize=10,maxPages=110,rows=[],seen=new Set();
- let truncated=false,errors=[],returned=0,stoppedByQuota=false;
- for(let page=0;page<maxPages;page++){
+ // Requêtes BDNB Open paginées : la lecture séquentielle pouvait bloquer
+ // un onglet entier pendant 110 allers-retours HTTP. Lire des lots de
+ // quatre pages en parallèle avec des délais bornés.
+ const pageSize=10,maxPages=110,concurrency=4;
+ const rows=[],seen=new Set(),errors=[];let returned=0,truncated=false;
+ let stoppedByQuota=false,lastPage=-1;
+ async function page(index){
   const u=new URL(BASE);
   u.searchParams.set('code_commune_insee','eq.'+code);
   u.searchParams.set('limit',String(pageSize));
-  u.searchParams.set('offset',String(page*pageSize));
-  let response;
-  try{response=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(25000)})}
-  catch(e){if(!rows.length)throw e;errors.push('Page '+(page+1)+' : '+e.message);truncated=true;break}
+  u.searchParams.set('offset',String(index*pageSize));
+  const response=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});
   if(!response.ok){
-   if(!rows.length)throw Error('BDNB HTTP '+response.status);
-   errors.push('BDNB HTTP '+response.status+' page '+(page+1));
-   stoppedByQuota=response.status===429;
-   truncated=true;break;
+   const err=Error('BDNB HTTP '+response.status);
+   err.status=response.status;throw err;
   }
   const payload=await response.json();
   if(!Array.isArray(payload))throw Error('BDNB : structure de réponse inattendue');
-  returned+=payload.length;
-  for(const item of payload){
-   if(String(item.code_commune_insee||'').toUpperCase()!==code)continue;
-   const val=transform(item);
-   if(val&&!seen.has(val.id)){rows.push(val);seen.add(val.id)}
-  }
-  if(payload.length<pageSize)break;
-  if(page===maxPages-1)truncated=true;
+  return payload;
  }
+ for(let offset=0;offset<maxPages;offset+=concurrency){
+  const indexes=Array.from({length:Math.min(concurrency,maxPages-offset)},(_,i)=>offset+i);
+  const pages=await Promise.allSettled(indexes.map(page));
+  let endOfData=false;
+  for(let i=0;i<pages.length;i++){
+   const index=indexes[i],outcome=pages[i];
+   if(outcome.status==='rejected'){
+    const e=outcome.reason;
+    errors.push('Page '+(index+1)+' : '+String(e?.message||e));
+    stoppedByQuota=stoppedByQuota||e?.status===429;
+    truncated=true;endOfData=true;break;
+   }
+   const payload=outcome.value;lastPage=index;returned+=payload.length;
+   for(const item of payload){
+    if(String(item.code_commune_insee||'').toUpperCase()!==code)continue;
+    const value=transform(item);
+    if(value&&!seen.has(value.id)){seen.add(value.id);rows.push(value)}
+   }
+   if(payload.length<pageSize){endOfData=true;break}
+  }
+  if(endOfData)break;
+  if(offset+concurrency>=maxPages)truncated=true;
+ }
+ if(errors.length&&!rows.length)throw Error(errors[0]);
  return {statut:'disponible',code_insee:code,batiments:rows,
   groupes_lus:rows.length,couverture:truncated?'partielle':'pages_recuperees',
   exhaustif:!truncated,avertissements:errors,
-  extraction:{taille_page:pageSize,max_pages:maxPages,retournes:returned,limitation_quota:stoppedByQuota},
-  source:SOURCE,methodologie:'Un point = un groupe de bâtiments BDNB. Pagination Open de 10 lignes. Pour les grandes communes, les tuiles vectorielles donnent la vue géométrique ; les filtres et pourcentages issus des lignes téléchargées restent partiels.'};
+  extraction:{taille_page:pageSize,max_pages:maxPages,retournes:returned,
+   derniere_page:lastPage+1,limitation_quota:stoppedByQuota,parallele:concurrency},
+  source:SOURCE,methodologie:'Points BDNB chargés par pages de 10 avec 4 requêtes simultanées maximum. L’extraction reste partielle si le plafond de pages ou une erreur empêche la couverture ; les emprises vectorielles sont affichées indépendamment.'};
 }
 async function commune(code){
  code=String(code||'').trim().toUpperCase();
