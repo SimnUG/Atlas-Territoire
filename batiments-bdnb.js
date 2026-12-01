@@ -16,7 +16,7 @@ function transform(r){
  const dpe=fields(r,'dpe_representatif_classe_bilan','etiquette_dpe_representatif_logement','classe_bilan_dpe','classe_dpe','etiquette_dpe','etiquette_dpe_representatif_logement');
  const range=fields(r,'annee_construction','annee_construction_mean','annee_construction_min','an_construction');
  const owner=fields(r,'type_propriete','type_proprietaire','nature_proprietaire');
- const usage=fields(r,'usage_principal_batiment_groupe','usage_batiment','type_usage_batiment');
+ const usage=fields(r,'usage_principal_batiment_groupe','usage_principal_bdnb_open','usage_niveau_1_txt','usage_batiment','type_usage_batiment');
  return {
   id:String(id),latitude:lat!==null&&Math.abs(lat)<=90?lat:null,
   longitude:lon!==null&&Math.abs(lon)<=180?lon:null,
@@ -26,10 +26,14 @@ function transform(r){
   dpe:typeof dpe==='string'&&/^[A-G]$/i.test(dpe.trim())?dpe.trim().toUpperCase():null,
   logements:numeric(fields(r,'nb_log','nb_log_rnc','nb_lgt')),
   usage:usage===null?null:String(usage),
+  hauteur:numeric(fields(r,'hauteur_mean')),
+  niveaux:numeric(fields(r,'nb_niveau')),
+  parcelles:Array.isArray(r.l_parcelle_id)?r.l_parcelle_id.filter(x=>typeof x==='string'):[],
+  copro_immatriculation:fields(r,'numero_immat_principal'),
   parc_prive:boolean(fields(r,'est_parc_prive','parc_prive')),
   parc_social:boolean(fields(r,'est_parc_social','parc_social')),
   proprietaire_type:owner===null?null:String(owner),
-  type_batiment:fields(r,'type_batiment','type_usage_batiment','usage_niveau_1'),
+  type_batiment:fields(r,'type_batiment','type_usage_batiment','usage_niveau_1_txt','usage_niveau_1'),
   stationnements:numeric(fields(r,'nb_lot_garpark_rnc','nb_stationnement')),
   statut_dpe:'representatif_bdnb'
  };
