@@ -50,7 +50,7 @@ test('DVF : les 4 fichiers officiels donnent des médianes à partir de cinq ven
  global.fetch=async input=>{
   const u=new URL(String(input));requests.push(u);
   assert.equal(u.hostname,'files.data.gouv.fr');
-  const year=Number(u.pathname.split('/')[3]);
+  const year=Number(u.pathname.split('/')[4]);
   const payload=[header,...Array.from({length:6},(_,i)=>
    line(String(year)+'-'+i,year,200000+i*10000))].join('\n');
   return {ok:true,status:200,headers:{get:()=>String(payload.length)},text:async()=>payload};
