@@ -151,7 +151,8 @@
   // Les cartes Leaflet ont besoin d'un DOM connecté et pourront être
   // représentées dans le document par les données/listes récupérées.
   try{
-   const success=id==='elections'&&api.renderForSummary?api.renderForSummary(host,state,sub):api.render(host,state);
+   const success=id==='elections'&&api.renderForSummary?api.renderForSummary(host,state,sub):
+    id==='batiments'?api.render(host,state,{synthese:true}):api.render(host,state);
    if(success!==true)return null;
    return host;
   }catch(error){
