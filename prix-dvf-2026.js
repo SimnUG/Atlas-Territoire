@@ -37,16 +37,33 @@ async function resource(){
  try{return await pending}finally{pending=null}
 }
 async function request(url){
- const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(22000)});
- if(!r.ok){
-  let reason='';
-  try{reason=(await r.text()).slice(0,250)}catch(_){}
-  throw Error('API tabulaire DVF 2026 HTTP '+r.status+' '+reason);
+ // Une extraction nationale peut rencontrer une limitation temporaire de débit.
+ // Réessayer uniquement les erreurs transitoires, jamais une ressource absente
+ // ou un schéma de données invalide.
+ for(let attempt=0;attempt<3;attempt++){
+  let r;
+  try{
+   r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(22000)});
+  }catch(e){
+   if(attempt===2)throw e;
+   await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+   continue;
+  }
+  if(!r.ok){
+   if([429,500,502,503,504].includes(r.status)&&attempt<2){
+    await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+    continue;
+   }
+   let reason='';
+   try{reason=(await r.text()).slice(0,250)}catch(_){}
+   throw Error('API tabulaire DVF 2026 HTTP '+r.status+' '+reason);
+  }
+  const j=await r.json();
+  if(!Array.isArray(j.data)||!j.meta||!Number.isFinite(Number(j.meta.total)))
+   throw Error('Schéma de réponse API tabulaire DVF 2026 inattendu');
+  return j;
  }
- const j=await r.json();
- if(!Array.isArray(j.data)||!j.meta||!Number.isFinite(Number(j.meta.total)))
-  throw Error('Schéma de réponse API tabulaire DVF 2026 inattendu');
- return j;
+ throw Error('API tabulaire DVF 2026 indisponible après trois tentatives');
 }
 async function load(code){
  code=String(code||'').trim().toUpperCase();
