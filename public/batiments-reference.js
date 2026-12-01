@@ -3,7 +3,7 @@
  const COLORS={A:'#168044',B:'#59bd20',C:'#a0da1a',D:'#f6dd20',E:'#f6a112',F:'#e65c16',G:'#c92320',NR:'#777e88'};
  const CATEGORIES=[
   ['dpe','DPE représentatifs',Object.keys(COLORS).map(k=>[k,k==='NR'?'Non renseigné':k])],
-  ['surface','Surfaces utiles (emprise BDNB)',[['lt250','< 250 m²'],['250-500','251 à 500 m²'],['500-1000','501 à 1 000 m²'],['1000-1500','1001 à 1500 m²'],['1500-2000','1501 à 2000 m²'],['2000-2500','2001 à 2500 m²'],['gt2500','> 2500 m²'],['unknown','Non renseigné']]],
+  ['surface','Emprise au sol (BDNB)',[['lt250','< 250 m²'],['250-500','251 à 500 m²'],['500-1000','501 à 1 000 m²'],['1000-1500','1001 à 1500 m²'],['1500-2000','1501 à 2000 m²'],['2000-2500','2001 à 2500 m²'],['gt2500','> 2500 m²'],['unknown','Non renseigné']]],
   ['parc','Nature du bâtiment',[['prive','Parc privé'],['social','Parc social'],['unknown','Non renseigné']]],
   ['owner','Type de propriétaires',[['physique','Pers. physique'],['morale','Pers. morale'],['unknown','Non renseigné']]],
   ['usage','Type de bâtiment',[['residentiel','Résidentiel'],['tertiaire','Tertiaire / autre'],['unknown','Non renseigné']]],
@@ -76,7 +76,12 @@
   const current=++draw;
   loadLeaflet().then(L=>{
    if(current!==draw||!container.isConnected)return;
-   const loc=state.loc||{},lat=Number(loc.latitude)||46.7,lon=Number(loc.longitude)||-1.3;
+   const loc=state.loc||{},first=(data?.batiments||[]).find(x=>Number.isFinite(x.latitude)&&Number.isFinite(x.longitude));
+   const lat=Number.isFinite(loc.latitude)?loc.latitude:first?.latitude;
+   const lon=Number.isFinite(loc.longitude)?loc.longitude:first?.longitude;
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)){
+    container.append(make('p','bd-error','Aucune coordonnée de localisation disponible pour cette commune.'));return;
+   }
    map=L.map(container,{preferCanvas:true,scrollWheelZoom:false}).setView([lat,lon],12);
    const ign='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png';
    const primary=L.tileLayer(ign,{maxZoom:19,attribution:'© IGN'});
@@ -85,8 +90,10 @@
    primary.addTo(map);L.control.layers({'Plan IGN':primary,'OpenStreetMap':backup}).addTo(map);
    markers=L.layerGroup().addTo(map);
    map.on('zoomend',()=>{if(map&&layers.addresses)showPoints()});
-   const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#f4007e',fillOpacity:1}).addTo(map);
-   location.bindPopup('Adresse étudiée : '+esc(loc.adresse||loc.commune||''));
+   if(Number.isFinite(loc.latitude)&&Number.isFinite(loc.longitude)){
+    const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#f4007e',fillOpacity:1}).addTo(map);
+    location.bindPopup('Adresse étudiée : '+esc(loc.adresse||loc.commune||''));
+   }
    showPoints();
   }).catch(e=>container.append(make('p','bd-error',e.message)));
  }
