@@ -6,7 +6,7 @@
  */
 (function(global){
  const DB='atlas-territoires-historique';
- const VER=1,STORE='recherches',RESP='reponses';
+ const VER=2,STORE='recherches',RESP='reponses';
  const skip=new Set(['/api/recherche','/api/analyse','/api/google-maps-config',
   '/api/health','/api/catalogue','/api/jeux-de-donnees','/api/batiments-import-status']);
  let opened=null,active=null,pending=new Set();
@@ -25,6 +25,10 @@
     if(!db.objectStoreNames.contains(RESP)){
      const responses=db.createObjectStore(RESP,{keyPath:'key'});
      responses.createIndex('by_entry','entryId');
+     responses.createIndex('by_url','url');
+    }else{
+     const responses=req.transaction.objectStore(RESP);
+     if(!responses.indexNames.contains('by_url'))responses.createIndex('by_url','url');
     }
    };
    req.onsuccess=()=>resolve(req.result);
@@ -118,8 +122,35 @@
     (!data.commune?.code||!data.epci?.code))return false;
   return true;
  }
+ // Partage entre recherches d'une même commune uniquement : jamais les
+ // diagnostics liés à une adresse, aux coordonnées ou à une parcelle.
+ const SHAREABLE=new Set([
+  '/api/profil-administratif','/api/population-insee','/api/familles-insee',
+  '/api/emploi-insee','/api/salaires-insee','/api/revenus-insee',
+  '/api/migrations-insee','/api/migrations-melodi','/api/migrations-detail-insee',
+  '/api/logements-insee-complet','/api/logements-detail','/api/etude-complements',
+  '/api/parc-social-rpls','/api/parc-social-rpls-points','/api/loi-sru',
+  '/api/zonage-abc','/api/loyers','/api/loyers-epci','/api/loyers-rendement',
+  '/api/prix-dvf','/api/prix-dvf-epci','/api/batiments-bdnb',
+  '/api/permis-sitadel','/api/elections-officielles',
+  '/api/elections-bureaux','/api/elections-persona-insee'
+ ]);
+ function shareable(urlKey){
+  try{
+   const u=new URL(urlKey,global.location.href);
+   if(!SHAREABLE.has(u.pathname))return false;
+   if(!/^(?:\\d{5}|2[AB]\\d{3})$/i.test(u.searchParams.get('code_insee')||''))return false;
+   return !['adresse','ban_id','lon','lat','latitude','longitude','parcelle','id'].some(x=>u.searchParams.has(x));
+  }catch(_){return false}
+ }
  async function savedResponse(entryId,urlKey){
-  return await transaction('readonly',RESP,s=>s.get(entryId+'|'+urlKey))||null;
+  const own=await transaction('readonly',RESP,s=>s.get(entryId+'|'+urlKey));
+  if(own)return own;
+  if(!shareable(urlKey))return null;
+  // Un ancien projet de la même commune détient déjà cette réponse :
+  // la restituer directement sans refaire l'appel INSEE/DVF/BDNB.
+  const shared=await transaction('readonly',RESP,s=>s.index('by_url').get(urlKey));
+  return shared||null;
  }
  async function saveResponse(entryId,urlKey,data){
   if(!entryId||!usableResponse(urlKey,data))return;
@@ -181,8 +212,12 @@
   try{
    const cached=await savedResponse(entryId,url);
    if(cached&&usableResponse(url,cached.data)){
+    // Conserver une copie indépendante au nom du nouveau projet afin
+    // que la suppression d'une autre recherche n'efface pas ses données.
+    if(cached.entryId!==entryId)track(saveResponse(entryId,url,cached.data));
     return new Response(JSON.stringify(cached.data),{
-     status:200,headers:{'Content-Type':'application/json; charset=utf-8','X-Atlas-Historique':'HIT'}
+     status:200,headers:{'Content-Type':'application/json; charset=utf-8',
+      'X-Atlas-Historique':cached.entryId===entryId?'HIT':'COMMUNE'}
     });
    }
   }catch(_){/* IndexedDB indisponible : retour au réseau normal */}
@@ -197,6 +232,6 @@
   list,find,remember,markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
-  keyOf,normalizeUrl
+  keyOf,normalizeUrl,shareable
  };
 })(window);
