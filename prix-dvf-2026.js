@@ -20,8 +20,15 @@ async function resource(){
    const r=await fetch(DATASET,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(14000)});
    if(!r.ok)throw Error('catalogue HTTP '+r.status);
    const j=await r.json();
-   const list=(j.resources||[]).filter(x=>x.title&&/dvf 2026/i.test(x.title)&&/csv\.gz/i.test(x.format||x.url||''));
-   let selected=list.find(x=>/2026.+semestre/i.test(x.title))||list[0];
+   const list=(j.resources||[]).filter(x=>{
+    const title=String(x.title||'');
+    const url=String(x.url||'');
+    const format=String(x.format||'').toLowerCase();
+    return /dvf[^\d]*2026/i.test(title)&&(/\.csv\.gz(?:[?#]|$)/i.test(url)||/csv\.gz/i.test(title)||format==='csv.gz'||format==='csv');
+   });
+   // En octobre, retenir la livraison du premier semestre 2026 et non une
+   // archive ou un export toutes années. Le format API vaut parfois "csv".
+   const selected=list.find(x=>/2026.*(?:semestre|s1|s01)/i.test(x.title||''))||list[0];
    if(selected?.id&&/^[0-9a-f-]{36}$/i.test(selected.id))meta={id:selected.id,until:Date.now()+86400000};
    else meta={id:FIXED,until:Date.now()+3600000};
   }catch(_){meta={id:FIXED,until:Date.now()+3600000}}
