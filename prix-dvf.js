@@ -258,6 +258,13 @@ async function epci(code){
     source_niveau:'epci_agrégation_des_communes',source_nom:historical.SOURCE.nom};
    periods[year]='agrégé';
   }
+  // Ne jamais présenter comme zéro vente un EPCI dont aucun millésime
+  // complet n'a pu être chargé. L'interface conserve alors l'erreur source.
+  if(!all.length&&!Object.keys(old).length&&!Object.values(periods).some(x=>['disponible','semestre_1','semestre_2','agrégé'].includes(x)))
+   return {statut:'indisponible',code_insee:code,epci:group,
+    communes_total:communes.length,periodes:periods,
+    raison:'Aucun millésime EPCI complet disponible pour une comparaison fiable.',
+    erreurs:[...errors.slice(0,20),...(archives.erreurs||[])]};
   return {statut:'disponible',code_insee:code,epci:group,
    communes_total:communes.length,partiel:large,
    avertissement:large?'EPCI de grande taille : les transactions détaillées sont calculées pour 2025 seulement, avec les archives agrégées 2019–2020 pour l’historique.':null,
