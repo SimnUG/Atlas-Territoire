@@ -351,4 +351,26 @@ http.createServer(async(req,res)=>{
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
   const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
   res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
-}).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
+}).listen(PORT,'0.0.0.0',()=>{
+ console.log('ATLAS Territoires — port '+PORT);
+ if(process.env.RENDER_SERVICE_ID)setTimeout(async()=>{
+  try{
+   const url='https://www.data.gouv.fr/api/1/datasets/indicateurs-immobiliers-par-commune-et-par-annee-prix-et-volumes-sur-la-periode-2014-2024/';
+   const r=await fetch(url,{signal:AbortSignal.timeout(18000)});
+   const j=await r.json();
+   console.log('[ATLAS-DVF-ARCHIVE-PROBE] metadata',JSON.stringify({status:r.status,records:(j.resources||[]).filter(x=>/2019|2020/.test(x.title||'')).map(x=>({title:x.title,id:x.id,url:x.url})),count:j.resources?.length}));
+   const item=(j.resources||[]).find(x=>/DVF_Communes_2019/.test(x.title||''))||(j.resources||[]).find(x=>/2019/.test(x.title||''));
+   if(item?.url){
+    const t=await fetch(item.url,{signal:AbortSignal.timeout(18000)});
+    const s=await t.text();
+    console.log('[ATLAS-DVF-ARCHIVE-PROBE] csv2019',JSON.stringify({status:t.status,size:s.length,first:s.slice(0,1600)}));
+   }
+  }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] err',String(e.message).slice(0,600))}
+  try{
+   const url='https://tabular-api.data.gouv.fr/api/resources/4fa87df4-ac08-447f-8460-2daed16c2cfb/data/?code_commune=85081&page_size=2';
+   const r=await fetch(url,{signal:AbortSignal.timeout(18000)});
+   const s=await r.text();
+   console.log('[ATLAS-DVF-ARCHIVE-PROBE] tabular2026',JSON.stringify({status:r.status,text:s.slice(0,1900)}));
+  }catch(e){console.log('[ATLAS-DVF-ARCHIVE-PROBE] tabular_error',String(e.message).slice(0,600))}
+ },1700);
+});
