@@ -4,6 +4,7 @@
  * Ni charges, ni fiscalité, ni vacance déduites (loyers d'annonces CC).
  */
 const rentals=require('./rental-data');
+const officialGeoDvf=require('./dvf-communes-officielles');
 const SOURCE={nom:'DVF+ open data — DGFiP / Cerema',
  url:'https://www.data.gouv.fr/datasets/dvf-open-data',
  methode:'Prix de vente médian des mutations à destination exclusivement maison (111) ou appartement (121), prix foncier divisé par surface bâtie; min. 5 ventes par année et catégorie'};
@@ -109,8 +110,9 @@ async function rendement(code){
  if(memo.has(code)&&memo.get(code).until>Date.now())return memo.get(code).promise;
  const promise=(async()=>{
   let dvf;
-  try{dvf=await getMutations(code)}
+  try{dvf=await officialGeoDvf.getMutations(code)}
   catch(e){return {statut:'indisponible',code_insee:code,raison:e.message,source:SOURCE,annees:{}}}
+  // Une panne partielle d’un millésime ne doit pas masquer les autres années.
   const rent=await rentals.rent({code,historique:true});
   const annual={};
   for(const year of [2022,2023,2024,2025]){
@@ -120,11 +122,14 @@ async function rendement(code){
     const loyer=typeof obs?.loyer==='number'&&obs.loyer>0?obs.loyer:null;
     const yieldRate=loyer&&price.prix_m2?loyer*12/price.prix_m2*100:null;
     annual[year][type]={prix_m2:price.prix_m2,ventes:price.nombre_ventes,
+     source_complete:price.source_complete!==false,erreur_source:price.erreur_source||null,
      loyer,loyer_niveau:obs?.niveau_prediction||null,rendement:yieldRate};
    }
   }
-  return {statut:'disponible',code_insee:code,annees:annual,source:SOURCE,
-   note:'Rendement brut indicatif, non corrigé des charges, du risque de vacance et de la fiscalité ; prix médians DVF sur au moins 5 mutations par type et année. Les loyers de la carte ANIL sont charges comprises.'};
+  return {statut:'disponible',code_insee:code,annees:annual,
+   source:dvf.source||officialGeoDvf.SOURCE,
+   mode:dvf.mode,erreurs_annees:dvf.erreurs_annees||[],
+   note:'Rendement brut indicatif fondé sur les ventes simples des fichiers DVF géolocalisés DGFiP / Etalab et les loyers ANIL charges comprises. Médiane annuelle des ventes uniques de maisons ou appartements (minimum 5). Hors vacance, frais, taxe foncière, autres charges et frais d’acquisition.'};
  })();
  memo.set(code,{until:Date.now()+2*3600000,promise});
  try{return await promise}catch(e){memo.delete(code);throw e}
