@@ -88,3 +88,25 @@ test('DVF : loyers T1/T2 et T3+ associés aux prix de vente des appartements par
   assert.equal(result.data[2025].grands.prix_m2,3000);
  }finally{global.fetch=original}
 });
+
+test('DVF : Paris, Lyon et Marseille sont agrégées à partir des ventes des arrondissements',async()=>{
+ const original=global.fetch;
+ const requests=[];
+ global.fetch=async input=>{
+  const u=new URL(String(input)),year=Number(u.pathname.split('/')[4]);
+  const district=u.pathname.split('/').pop().replace('.csv','');
+  requests.push(district);
+  const csv=['id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,code_commune,type_local,code_type_local,surface_reelle_bati,nombre_pieces_principales',
+   [district+'-a',year+'-06-05','000001','Vente','200000',district,'Maison','1','100','4'].join(',')].join('\n');
+  return {ok:true,status:200,headers:{get:()=>String(csv.length)},text:async()=>csv};
+ };
+ try{
+  for(const [city,count] of [['75056',20],['69123',9],['13055',16]]){
+   requests.length=0;
+   const data=await geo.fetchYear(2025,city);
+   assert.equal(data.ventes.length,count);
+   assert.equal(data.agrégation_arrondissements,count);
+   assert.equal(new Set(requests).size,count);
+  }
+ }finally{global.fetch=original}
+});
