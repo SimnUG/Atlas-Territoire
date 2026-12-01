@@ -82,34 +82,39 @@ async function melodi(dataset, code, extra={}) {
  return memo('melodi:'+u.search,()=>json(u.toString()),1800000);
 }
 async function population(code){
- const errors=[];
- const indicators=[];
- try{
+ // Trois séries Melodi indépendantes : les lancer ensemble plutôt
+ // qu'attendre trois appels successifs (anciennement jusqu'à 3×8,5 s).
+ const jobs=[
+  async()=>{
    const r=await melodi('DS_POPULATIONS_REFERENCE',code,{POPREF_MEASURE:'PMUN'});
    const observations=asObservations(r).map(o=>({valeur:value(o),millesime:year(o),mesure:cell(o,'POPREF_MEASURE'),geo:cell(o,'GEO')}))
-      .filter(x=>x.valeur!==null && x.millesime && x.mesure==='PMUN' && (x.geo===code||String(x.geo).endsWith('-'+code)));
+    .filter(x=>x.valeur!==null&&x.millesime&&x.mesure==='PMUN'&&(x.geo===code||String(x.geo).endsWith('-'+code)));
    const row=latest(observations);
-   if(row)indicators.push(indicator('Population municipale',Math.round(row.valeur),'habitants',row.millesime,SRC.insee,'commune',{dataset:'DS_POPULATIONS_REFERENCE'}));
-   else errors.push('Population municipale : aucune observation officielle exploitable');
- }catch(e){errors.push('Population municipale : '+e.message)}
- try{
+   return row?{items:[indicator('Population municipale',Math.round(row.valeur),'habitants',row.millesime,SRC.insee,'commune',{dataset:'DS_POPULATIONS_REFERENCE'})],errors:[]}:
+    {items:[],errors:['Population municipale : aucune observation officielle exploitable']};
+  },
+  async()=>{
    const r=await melodi('DS_FILOSOFI_CC',code,{FILOSOFI_MEASURE:'MED_SL'});
-   const obs=asObservations(r).map(o=>({valeur:value(o),millesime:year(o),mesure:cell(o,'FILOSOFI_MEASURE'),geo:cell(o,'GEO')}))
-     .filter(x=>x.valeur!==null&&x.millesime&&x.mesure==='MED_SL'&&(x.geo===code||String(x.geo).endsWith('-'+code)));
-   const row=latest(obs);
-   if(row)indicators.push(indicator('Niveau de vie médian',Math.round(row.valeur),'€/an par unité de consommation',row.millesime,SRC.insee,'commune',{dataset:'DS_FILOSOFI_CC'}));
-   else errors.push('Niveau de vie médian : aucune observation officielle exploitable');
- }catch(e){errors.push('Niveau de vie médian : '+e.message)}
- try{
+   const observations=asObservations(r).map(o=>({valeur:value(o),millesime:year(o),mesure:cell(o,'FILOSOFI_MEASURE'),geo:cell(o,'GEO')}))
+    .filter(x=>x.valeur!==null&&x.millesime&&x.mesure==='MED_SL'&&(x.geo===code||String(x.geo).endsWith('-'+code)));
+   const row=latest(observations);
+   return row?{items:[indicator('Niveau de vie médian',Math.round(row.valeur),'€/an par unité de consommation',row.millesime,SRC.insee,'commune',{dataset:'DS_FILOSOFI_CC'})],errors:[]}:
+    {items:[],errors:['Niveau de vie médian : aucune observation officielle exploitable']};
+  },
+  async()=>{
    const r=await melodi('DS_FILOSOFI_CC',code,{FILOSOFI_MEASURE:'PR_MD60'});
    const rows=asObservations(r).map(o=>({valeur:value(o),millesime:year(o),mesure:cell(o,'FILOSOFI_MEASURE'),geo:cell(o,'GEO')}))
     .filter(x=>x.valeur!==null&&x.millesime&&x.mesure==='PR_MD60'&&(x.geo===code||String(x.geo).endsWith('-'+code)));
    const best=latest(rows);
-   if(best&&best.valeur>=0&&best.valeur<=100)
-      indicators.push(indicator('Taux de pauvreté',Math.round(best.valeur*10)/10,'%',best.millesime,SRC.insee,'commune',{dataset:'DS_FILOSOFI_CC'}));
- }catch(e){errors.push('Taux de pauvreté : '+e.message)}
- return {indicateurs:indicators,erreurs:errors};
+   return {items:best&&best.valeur>=0&&best.valeur<=100?
+    [indicator('Taux de pauvreté',Math.round(best.valeur*10)/10,'%',best.millesime,SRC.insee,'commune',{dataset:'DS_FILOSOFI_CC'})]:[],errors:[]};
+  }
+ ];
+ const labels=['Population municipale','Niveau de vie médian','Taux de pauvreté'];
+ const parts=await Promise.all(jobs.map((job,i)=>job().catch(e=>({items:[],errors:[labels[i]+' : '+e.message]}))));
+ return {indicateurs:parts.flatMap(p=>p.items),erreurs:parts.flatMap(p=>p.errors)};
 }
+
 async function populationHistory(code){
  try{
   const r=await melodi('DS_POPULATIONS_HISTORIQUES',code,{POPREF_MEASURE:'PMUN'});
