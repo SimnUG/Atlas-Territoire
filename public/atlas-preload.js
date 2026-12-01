@@ -159,7 +159,14 @@
    update();
    phase='statistiques';
    await pool(5);
-   if(historyEntry&&history)await history.flush();
+   if(historyEntry&&history){
+    await history.flush();
+    const savedCount=await history.count(historyEntry.id);
+    // Sans stockage local, annoncer "100 %" serait trompeur :
+    // les données devraient être rechargées au prochain affichage.
+    if(!savedCount)throw Error('Aucune donnée ne peut être sauvegardée dans ce navigateur. Autorisez le stockage du site puis réessayez.');
+    await history.markComplete(problems);
+   }
    phase='complete';
    if(problems.length){
     setTitle('Recherche terminée avec des données indisponibles');
