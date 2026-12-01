@@ -36,3 +36,13 @@ test('Les paramètres INSEE/commune sont canonisés sans confondre les requêtes
  assert.equal(a,b);
  assert.notEqual(a,history.normalizeUrl('/api/population-insee?code_insee=44109'));
 });
+test('Partager uniquement les réponses communales, jamais les parcelles ou adresses',()=>{
+ const history=app();
+ assert.equal(history.shareable('/api/population-insee?code_insee=44109'),true);
+ assert.equal(history.shareable('/api/batiments-bdnb?code_insee=85081'),true);
+ assert.equal(history.shareable('/api/prix-dvf?code_insee=44109'),true);
+ assert.equal(history.shareable('/api/indicateurs?code_insee=44109&adresse=1+rue+X'),false);
+ assert.equal(history.shareable('/api/contexte-foncier?code_insee=44109&lat=47.2&lon=-1.5'),false);
+ assert.equal(history.shareable('/api/population-insee?code_insee=invalid'),false);
+ assert.equal(history.shareable('/api/batiments-fiche?code_insee=44109&id=bdnb-bg-001'),false);
+});
