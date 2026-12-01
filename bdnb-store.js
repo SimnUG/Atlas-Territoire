@@ -28,35 +28,40 @@ async function available(code){
  const dep=dept(code);
  if(!allowed.has(dep)||!configured())return false;
  try{
-  const r=await db().query("SELECT 1 FROM atlas_bdnb_imports WHERE departement=$1 AND statut='complete' AND COALESCE((table_counts->>'batiment_groupe_complet')::int,0)>0",[dep]);
+  const r=await db().query("SELECT 1 FROM atlas_bdnb_imports WHERE departement=$1 AND statut='complete' AND COALESCE((table_counts->>'batiment_groupe_complet')::int,0)>0 OR COALESCE((table_counts->>'batiment_groupe')::int,0)>0",[dep]);
   return r.rowCount>0;
  }catch(e){return false}
 }
+async function baseTable(code){
+ const r=await db().query("SELECT CASE WHEN COALESCE((table_counts->>'batiment_groupe_complet')::int,0)>0 THEN 'batiment_groupe_complet' ELSE 'batiment_groupe' END AS selected FROM atlas_bdnb_imports WHERE departement=$1 AND statut='complete'",[dept(code)]);
+ return r.rows[0]?.selected||null;
+}
 async function commune(code){
  if(!await available(code))return null;
- const client=db();
- // Une ligne par groupe. Les données de la commune sont intégrales dans la
- // table ; la réponse est limitée à 60 000 pour éviter des JSON massifs.
- const countRes=await client.query("SELECT COUNT(*)::int AS n FROM atlas_bdnb_rows WHERE table_name='batiment_groupe_complet' AND code_insee=$1",[code]);
- const total=countRes.rows[0].n,limit=60000;
- const found=await client.query("SELECT payload FROM atlas_bdnb_rows WHERE table_name='batiment_groupe_complet' AND code_insee=$1 ORDER BY building_id LIMIT $2",[code,limit]);
+ const client=db(),table=await baseTable(code);
+ const total=(await client.query("SELECT COUNT(*)::int AS n FROM atlas_bdnb_rows WHERE table_name=$1 AND code_insee=$2",[table,code])).rows[0].n,limit=60000;
+ const found=await client.query("SELECT payload FROM atlas_bdnb_rows WHERE table_name=$1 AND code_insee=$2 ORDER BY building_id LIMIT $3",[table,code,limit]);
  const rows=found.rows.map(x=>transform(x.payload)).filter(Boolean);
  return {statut:'disponible',code_insee:code,batiments:rows,
   groupes_lus:rows.length,groupes_total:total,couverture:total>limit?'partielle':'complete',
-  exhaustif:total<=limit,source_mode:'import_bdnb_departemental',
+  exhaustif:total<=limit,source_mode:'import_bdnb_departemental',table_importee:table,
   avertissements:total>limit?['Affichage limité aux 60 000 premiers groupes sur '+total+'.']:[],
-  source:SOURCE,methodologie:'BDNB Open téléchargée par département. Les groupes sont chargés depuis un export intégral local, non depuis une fenêtre de pagination API.'};
+  source:SOURCE,methodologie:'BDNB Open téléchargée par département. Bâtiments de la commune issus d’un export complet, sans fenêtre paginée de l’API ; certains attributs figurent dans des tables complémentaires.'};
 }
 async function fiche(code,id){
  if(!await available(code))return null;
  const p=db();
- const building=await p.query("SELECT payload FROM atlas_bdnb_rows WHERE table_name='batiment_groupe_complet' AND code_insee=$1 AND building_id=$2 LIMIT 2",[code,id]);
+ const table=await baseTable(code);
+ const building=await p.query('SELECT payload FROM atlas_bdnb_rows WHERE table_name=$1 AND code_insee=$2 AND building_id=$3 LIMIT 2',[table,code,id]);
  if(building.rows.length!==1)return {statut:'indisponible',raison:'Groupe de bâtiments non présent dans l’archive locale.'};
  const rel=await p.query("SELECT table_name,payload FROM atlas_bdnb_rows WHERE building_id=$1 AND departement=$2 AND table_name IN ('rel_batiment_groupe_parcelle','rel_batiment_groupe_rnc')",[id,dept(code)]);
+ const extra=await p.query("SELECT table_name,payload FROM atlas_bdnb_rows WHERE building_id=$1 AND departement=$2 AND table_name IN ('batiment_groupe_dpe_representatif_logement','batiment_groupe_risques')",[id,dept(code)]);
+ const merged={...building.rows[0].payload};
+ for(const item of extra.rows)for(const [k,v] of Object.entries(item.payload))if(k!=='batiment_groupe_id'&&v!==null&&v!==undefined)merged[k]=v;
  const {simplify}=require('./batiments-fiche');
  const par=rel.rows.filter(x=>x.table_name==='rel_batiment_groupe_parcelle').map(x=>x.payload);
  const rnc=rel.rows.filter(x=>x.table_name==='rel_batiment_groupe_rnc').map(x=>x.payload);
- return {statut:'disponible',source_mode:'import_bdnb_departemental',batiment:simplify(building.rows[0].payload,par,{rnc}),
+ return {statut:'disponible',source_mode:'import_bdnb_departemental',batiment:simplify(merged,par,{rnc}),
   fiabilite:{parcelles:'import_departemental',rnic:'import_departemental'}};
 }
 module.exports={configured,status,available,commune,fiche};
