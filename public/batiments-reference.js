@@ -140,8 +140,8 @@
    checkbox.onchange=()=>{layers[key]=checkbox.checked;showPoints()};label.append(checkbox,document.createTextNode(' '+title));toolbar.append(label);
   }
   toolbar.append(make('span','bd-summary',''));root.append(toolbar);
-  const layout=make('div','bd-layout'),sidebar=sidebar(d.batiments),mapHolder=make('div','bd-map');
-  layout.append(sidebar,mapHolder);root.append(layout);
+  const layout=make('div','bd-layout'),filterPanel=sidebar(d.batiments),mapHolder=make('div','bd-map');
+  layout.append(filterPanel,mapHolder);root.append(layout);
   const detail=make('div','bd-detail');detail.append(make('strong',null,'Cliquez sur une pastille pour afficher la fiche du bâtiment.'));root.append(detail);
   root.append(make('p','bd-small','Les pastilles grises indiquent un DPE représentatif non renseigné. La présence d’un DPE dans l’ADEME à l’adresse ne constitue pas un DPE vérifié de l’ensemble du groupe BDNB.'));
   if(!d.exhaustif)root.append(make('p','bd-error','Extraction partielle de la commune : certains groupes ne sont pas retournés. Les pourcentages reflètent uniquement les lignes récupérées.'));
