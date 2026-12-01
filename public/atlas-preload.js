@@ -106,7 +106,7 @@
     ok=true;
    }catch(e){
     lastError=e;
-    if(/HTTP 4\\d\\d/.test(String(e.message||e)))break;
+    if(/HTTP 4\d\d/.test(String(e.message||e)))break;
     // Réessayer seulement les appels courts en erreur réseau/serveur.
    }
   }
