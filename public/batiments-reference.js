@@ -303,7 +303,7 @@
  function update(){
   if(!rootEl)return;
   const shown=data.batiments.filter(visible);
-  const p=rootEl.querySelector('.bd-summary');if(p)p.textContent=format(shown.length)+' groupes affichés sur '+format(data.batiments.length)+' groupes BDNB récupérés'+(data.exhaustif?'':', extraction partielle')+'.';
+  const p=rootEl.querySelector('.bd-summary');if(p)p.textContent=format(shown.length)+' groupes affichés sur '+format(data.groupes_total??data.batiments.length)+' groupes BDNB'+(data.source_mode==='import_bdnb_departemental'?' importés localement':' récupérés par API')+(data.exhaustif?'':', extraction partielle')+'.';
   showPoints();
   if(layers.emprises)updateOutlines();
  }
@@ -349,7 +349,8 @@
    root.append(section);
   }
   root.append(make('p','bd-small','Les pastilles grises indiquent un DPE représentatif non renseigné. La présence d’un DPE dans l’ADEME à l’adresse ne constitue pas un DPE vérifié de l’ensemble du groupe BDNB.'));
-  if(!d.exhaustif)root.append(make('p','bd-error','Extraction tabulaire partielle de la commune (BDNB Open : 10 lignes par appel). Les pourcentages du panneau ne portent que sur les groupes récupérés. Les emprises vectorielles sont affichées séparément dès le zoom 14.'));
+  if(d.source_mode==='import_bdnb_departemental')root.append(make('p','bd-info','Source : archive BDNB départementale importée. '+format(d.groupes_total??d.batiments.length)+' groupes disponibles pour la commune dans le millésime importé.'));
+  if(!d.exhaustif)root.append(make('p','bd-error','Extraction tabulaire partielle : les pourcentages du panneau ne portent que sur les groupes affichés. Les emprises vectorielles sont affichées séparément dès le zoom 14.'));
   if(d.avertissements?.length)root.append(make('p','bd-error',d.avertissements.join(' ; ')));
   const source=make('p','bd-small','Sources officielles : BDNB — CSTB (bâtiments et caractéristiques), ADEME — Observatoire DPE. Licence : se référer aux licences des jeux publiés.');root.append(source);
   update();drawMap(mapHolder,state);return true;
