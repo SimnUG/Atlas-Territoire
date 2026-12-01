@@ -39,8 +39,12 @@ function transform(r){
  };
 }
 async function request(code){
- const pageSize=500,maxPages=20,rows=[],seen=new Set();
- let truncated=false,errors=[];
+ // API BDNB Open : 10 objets maximum par requête (documentation CSTB).
+ // La couverture est explicitement partielle dès que la limite du
+ // nombre de pages est atteinte. Pour afficher toutes les emprises,
+ // le client utilise en parallèle les tuiles vectorielles BDNB.
+ const pageSize=10,maxPages=110,rows=[],seen=new Set();
+ let truncated=false,errors=[],returned=0,stoppedByQuota=false;
  for(let page=0;page<maxPages;page++){
   const u=new URL(BASE);
   u.searchParams.set('code_commune_insee','eq.'+code);
@@ -51,10 +55,13 @@ async function request(code){
   catch(e){if(!rows.length)throw e;errors.push('Page '+(page+1)+' : '+e.message);truncated=true;break}
   if(!response.ok){
    if(!rows.length)throw Error('BDNB HTTP '+response.status);
-   errors.push('BDNB HTTP '+response.status+' page '+(page+1));truncated=true;break;
+   errors.push('BDNB HTTP '+response.status+' page '+(page+1));
+   stoppedByQuota=response.status===429;
+   truncated=true;break;
   }
   const payload=await response.json();
   if(!Array.isArray(payload))throw Error('BDNB : structure de réponse inattendue');
+  returned+=payload.length;
   for(const item of payload){
    if(String(item.code_commune_insee||'').toUpperCase()!==code)continue;
    const val=transform(item);
@@ -66,7 +73,8 @@ async function request(code){
  return {statut:'disponible',code_insee:code,batiments:rows,
   groupes_lus:rows.length,couverture:truncated?'partielle':'pages_recuperees',
   exhaustif:!truncated,avertissements:errors,
-  source:SOURCE,methodologie:'Un point = un groupe de bâtiments BDNB. Le DPE représentatif ne décrit pas nécessairement tous les logements du groupe. Les champs absents restent non renseignés.'};
+  extraction:{taille_page:pageSize,max_pages:maxPages,retournes:returned,limitation_quota:stoppedByQuota},
+  source:SOURCE,methodologie:'Un point = un groupe de bâtiments BDNB. Pagination Open de 10 lignes. Pour les grandes communes, les tuiles vectorielles donnent la vue géométrique ; les filtres et pourcentages issus des lignes téléchargées restent partiels.'};
 }
 async function commune(code){
  code=String(code||'').trim().toUpperCase();
