@@ -87,13 +87,15 @@ function oneSale(rows,year,code){
    if(surf===null||surf<10||surf>1200){commercial=true;break}
    const lot=[1,2,3,4,5].map(i=>String(row['lot_'+i+'_numero']||'')).join('/');
    const signature=[kind,surf,String(row.nombre_pieces_principales||''),lot].join('|');
-   types.set(signature,{type:kind==='maison'?'maisons':'appartements',surface:surf});
+   const rooms=number(row.nombre_pieces_principales);
+   types.set(signature,{type:kind==='maison'?'maisons':'appartements',surface:surf,
+    pieces:rooms!==null&&Number.isInteger(rooms)&&rooms>=1&&rooms<=20?rooms:null});
   }
   if(commercial||types.size!==1)continue;
   const [sole]=[...types.values()];
   const euro_m2=price/sole.surface;
   if(price<=0||euro_m2<400||euro_m2>25000)continue;
-  sales.push({id,year,type:sole.type,prix:euro_m2});
+  sales.push({id,year,type:sole.type,pieces:sole.pieces,prix:euro_m2});
  }
  return sales;
 }
@@ -135,10 +137,16 @@ async function getMutations(code){
   throw Error('Les 4 fichiers officiels DVF géolocalisés sont inaccessibles : '+errors.map(x=>x.erreur).join(' / '));
  const data={};
  for(const value of values){
-  const groups={maisons:[],appartements:[]};
-  for(const sale of value.ventes)groups[sale.type].push(sale.prix);
+  const groups={maisons:[],appartements:[],petits:[],grands:[]};
+  for(const sale of value.ventes){
+   groups[sale.type].push(sale.prix);
+   if(sale.type==='appartements'&&sale.pieces!==null){
+    if(sale.pieces<=2)groups.petits.push(sale.prix);
+    else groups.grands.push(sale.prix);
+   }
+  }
   data[value.annee]={};
-  for(const type of ['maisons','appartements']){
+  for(const type of ['maisons','appartements','petits','grands']){
    const count=groups[type].length;
    data[value.annee][type]={
     nombre_ventes:count,prix_m2:count>=5?median(groups[type]):null,
