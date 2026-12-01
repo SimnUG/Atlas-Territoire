@@ -55,6 +55,12 @@ async function profile(code){
  try{raw=await memo('commune-enrichie:'+key,()=>get(u.toString()))}catch(_){}
  const commune=normalize(raw,'commune')||await object('communes',key);
  if(!commune)return {source,commune:null,epci:null,departement:null,region:null,comparaisons:[]};
+ if(['44','85'].includes(key.slice(0,2))&&commune.code_departement!==key.slice(0,2)){
+  // Un rattachement erroné ne doit jamais déclencher une recherche DVF
+  // ou EPCI sur le mauvais territoire.
+  return {source,commune:null,epci:null,departement:null,region:null,comparaisons:[],
+   avertissement:'Incohérence entre code INSEE et département officiel (44/85).'};
+ }
  const linked=(kind,rawLink,expected)=>{
   const value=normalize(rawLink,kind);
   return value&&value.code===expected?value:null;
@@ -69,9 +75,9 @@ async function profile(code){
   partialDep?Promise.resolve(null):object('departements',commune.code_departement),
   partialRegion?Promise.resolve(null):object('regions',commune.code_region)
  ]);
- const epci=officialEpci||partialEpci;
- const departement=officialDep||partialDep;
- const region=officialRegion||partialRegion;
+ const epci=officialEpci?.code===commune.code_epci?officialEpci:partialEpci;
+ const departement=officialDep?.code===commune.code_departement?officialDep:partialDep;
+ const region=officialRegion?.code===commune.code_region?officialRegion:partialRegion;
  const comparaisons=[commune,epci,departement,region].filter(x=>x&&typeof x.population==='number');
  return {source,commune,epci,departement,region,comparaisons,
   population_millesime:null,
