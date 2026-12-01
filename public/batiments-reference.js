@@ -11,8 +11,8 @@
  ];
  let data=null,selected=null,map=null,markers=null,loadPromise=null,rootEl=null,draw=0;
  const enabled={};CATEGORIES.forEach(([key,,opts])=>enabled[key]=new Set(opts.map(x=>x[0])));
- const layers={points:true,addresses:false,parcelles:false};
- let parcelLayer=null;
+ const layers={points:true,emprises:false,addresses:false,parcelles:false};
+ let parcelLayer=null,outlineLayer=null,vectorGridPromise=null;
  const make=(tag,cls,label)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e};
  const format=n=>Number.isFinite(n)?new Intl.NumberFormat('fr-FR').format(n):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -72,7 +72,47 @@
    script.onerror=()=>reject(Error('Le module de carte ne se charge pas'));document.head.append(script);
   }).catch(e=>{loadPromise=null;throw e});return loadPromise;
  }
- function closeMap(){if(map){try{map.remove()}catch(_){}map=null;markers=null;parcelLayer=null}}
+ function loadVectorGrid(){
+  if(window.L?.vectorGrid?.protobuf)return Promise.resolve(window.L);
+  if(vectorGridPromise)return vectorGridPromise;
+  vectorGridPromise=loadLeaflet().then(()=>new Promise((resolve,reject)=>{
+   const script=make('script');
+   script.src='https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js';
+   script.onload=()=>window.L?.vectorGrid?.protobuf?resolve(window.L):reject(Error('Module emprises BDNB indisponible'));
+   script.onerror=()=>reject(Error('Impossible de charger le module vectoriel BDNB'));
+   document.head.append(script);
+  })).catch(e=>{vectorGridPromise=null;throw e});
+  return vectorGridPromise;
+ }
+ function updateOutlines(){
+  if(!map)return;
+  if(outlineLayer){map.removeLayer(outlineLayer);outlineLayer=null}
+  if(!layers.emprises)return;
+  const currentMap=map;
+  loadVectorGrid().then(L=>{
+   if(currentMap!==map||!layers.emprises)return;
+   outlineLayer=L.vectorGrid.protobuf('https://api.bdnb.io/v1/bdnb/tuiles/batiment_groupe/{z}/{x}/{y}.pbf',{
+    minZoom:14,maxNativeZoom:14,maxZoom:20,
+    interactive:true,
+    vectorTileLayerStyles:{
+     sql_statement:props=>{
+      const clas=String(props.classe_bilan_dpe||'').toUpperCase();
+      const code=String(props.code_commune_insee||'').toUpperCase();
+      if(code!==data?.code_insee||!enabled.dpe.has(COLORS[clas]?clas:'NR'))return {fill:false,stroke:false,weight:0};
+      return {fill:true,fillColor:COLORS[clas]||COLORS.NR,fillOpacity:.35,color:'#34384b',weight:.7};
+     }
+    },attribution:'© BDNB / CSTB'
+   });
+   outlineLayer.on('click',e=>{
+    const props=e.layer?.properties||{};
+    const id=String(props.batiment_groupe_id||'');
+    const b=(data?.batiments||[]).find(x=>x.id===id)||{id,adresse:props.l_libelle_adr?.[0]||null,dpe:props.classe_bilan_dpe||null};
+    if(id)select(b);
+   });
+   outlineLayer.addTo(map);
+  }).catch(e=>{const target=rootEl?.querySelector('.bd-summary');if(target)target.textContent+=' · Emprises non accessibles : '+e.message});
+ }
+ function closeMap(){if(map){try{map.remove()}catch(_){}map=null;markers=null;parcelLayer=null;outlineLayer=null}}
  function drawMap(container,state){
   const current=++draw;
   loadLeaflet().then(L=>{
@@ -93,12 +133,14 @@
    parcelLayer=L.tileLayer(parcelles,{maxZoom:19,opacity:.65,attribution:'© IGN / DGFiP – Parcellaire Express'});
    if(layers.parcelles)parcelLayer.addTo(map);
    markers=L.layerGroup().addTo(map);
+   map.on('zoomend',()=>{if(layers.emprises&&map.getZoom()>=14&&!outlineLayer)updateOutlines()});
    map.on('zoomend',()=>{if(map&&layers.addresses)showPoints()});
    if(Number.isFinite(loc.latitude)&&Number.isFinite(loc.longitude)){
     const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#f4007e',fillOpacity:1}).addTo(map);
     location.bindPopup('Adresse étudiée : '+esc(loc.adresse||loc.commune||''));
    }
    showPoints();
+   if(layers.emprises)updateOutlines();
   }).catch(e=>container.append(make('p','bd-error',e.message)));
  }
  function showPoints(){
@@ -261,6 +303,7 @@
   const shown=data.batiments.filter(visible);
   const p=rootEl.querySelector('.bd-summary');if(p)p.textContent=format(shown.length)+' groupes affichés sur '+format(data.batiments.length)+' groupes BDNB récupérés'+(data.exhaustif?'':', extraction partielle')+'.';
   showPoints();
+  if(layers.emprises)updateOutlines();
  }
  function render(root,state){
   if(!state?.loc?.code_insee)return false;
@@ -277,9 +320,9 @@
   }
   data=d;
   const toolbar=make('div','bd-toolbar');
-  for(const [key,title] of [['points','Pastilles BDNB'],['parcelles','Parcelles (cadastre)'],['addresses','Adresses (BAN)']]){
+  for(const [key,title] of [['points','Pastilles BDNB'],['emprises','Emprises BDNB'],['parcelles','Parcelles (cadastre)'],['addresses','Adresses (BAN)']]){
    const label=make('label');const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=layers[key];
-   checkbox.onchange=()=>{layers[key]=checkbox.checked;if(key==='parcelles'&&map&&parcelLayer){layers.parcelles?parcelLayer.addTo(map):map.removeLayer(parcelLayer)}else showPoints()};label.append(checkbox,document.createTextNode(' '+title));toolbar.append(label);
+   checkbox.onchange=()=>{layers[key]=checkbox.checked;if(key==='parcelles'&&map&&parcelLayer){layers.parcelles?parcelLayer.addTo(map):map.removeLayer(parcelLayer)}else if(key==='emprises')updateOutlines();else showPoints()};label.append(checkbox,document.createTextNode(' '+title));toolbar.append(label);
   }
   toolbar.append(make('span','bd-summary',''));root.append(toolbar);
   const layout=make('div','bd-layout'),filterPanel=sidebar(d.batiments),mapHolder=make('div','bd-map');
