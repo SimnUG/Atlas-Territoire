@@ -9,6 +9,7 @@
  const euro=v=>Number.isFinite(v)?fmt.format(Math.round(v))+' €':'—';
  const pct=v=>Number.isFinite(v)?dec.format(v)+' %':'—';
  const safe=v=>v===null||v===undefined||v===''?'—':String(v);
+ const median=values=>{const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2};
  const elt=(tag,cls,value)=>{
   const e=document.createElement(tag);if(cls)e.className=cls;
   if(value!==undefined&&value!==null)e.textContent=String(value);return e;
