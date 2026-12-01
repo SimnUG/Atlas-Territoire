@@ -126,6 +126,7 @@ async function town(code){
   if(errors.length===YEARS.length)
    throw Error('Aucun fichier DVF accessible pour cette commune : '+errors.map(x=>x.annee).join(', '));
   const files=data.filter(x=>x.status==='fulfilled').map(x=>x.value),active=files.filter(x=>x.disponible);
+  if(!active.length)throw Error('Aucun fichier DVF géolocalisé publié pour cette commune dans l’archive actuellement accessible.');
   const sales=active.flatMap(x=>x.ventes).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
   const periods=Object.fromEntries(YEARS.map((y,i)=>[y,data[i].status==='fulfilled'&&data[i].value.disponible?'disponible':data[i].status==='fulfilled'?'non_publié':'erreur']));
   return {statut:'disponible',code_insee:code,ventes:sales,annees:YEARS,
