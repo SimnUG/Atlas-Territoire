@@ -38,3 +38,6 @@
 .sy-export-button:disabled{opacity:.55;cursor:progress}
 .sy-export-button:hover:not(:disabled){background:#ba0065}
 @media(max-width:750px){.sy-real-content .atlas-pop-chart-pair,.sy-real-content .lg-history-pair{grid-template-columns:1fr}}
+
+.sy-export-pdf{background:#fff;color:#cc006d;border-color:#e20079}
+.sy-export-pdf:hover:not(:disabled){background:#fff0f8;color:#a60058}
