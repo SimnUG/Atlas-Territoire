@@ -109,13 +109,30 @@ function generate(input){
     // avant les tableaux éditables répliqués à partir des données réelles.
     for(let i=0;i<part.images.length;i+=2)imagePair(part.images.slice(i,i+2));
     for(const t of part.tables||[])table(t.rows);
-    for(const paragraph of part.paragraphs)body(safe(paragraph,36000));
+    for(const paragraph of part.paragraphs){
+     const value=safe(paragraph,36000);
+     if(/^(sources?|références?)\s*:/i.test(value)){
+      // Petite légende des sources : taille ajustée à la largeur A4.
+      // Aucun texte de source n'est supprimé.
+      let fontsize=7;
+      doc.font('Helvetica-Oblique');
+      while(fontsize>4.5&&doc.fontSize(fontsize).widthOfString(value)>INNER)fontsize-=0.5;
+      room(15);
+      doc.fillColor(MUTED).fontSize(fontsize).text(value,M,doc.y,{
+       width:INNER,lineBreak:false,ellipsis:false
+      });
+      doc.moveDown(.4);
+     }else body(value);
+    }
     if(!part.images.length&&!(part.tables||[]).length&&!part.paragraphs.length)
      body('Données officielles non disponibles pour cette sous-partie.',8,MUTED);
    }
   }
   room(30);
-  body('Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section.',8,MUTED);
+  doc.font('Helvetica-Oblique').fontSize(6).fillColor(MUTED)
+   .text('Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section.',M,doc.y,{
+    width:INNER,lineBreak:false
+   });
   pageFooter();
   doc.end();
  });
