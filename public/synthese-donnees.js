@@ -328,10 +328,11 @@
       // évolution = graphiques seulement ; âge/CSP/origines = tableaux seulement.
       // Les autres onglets conservent leur fonctionnement précédent.
       if(g.id==='population'){
+       const source='Source : INSEE — Recensement de la population (RP), millésimes indiqués sur Atlas Territoires.';
        if(item.id==='evolution'){
-        result.parts.push({id:item.id,title:item.label,paragraphs:[],tables:[],images});
+        result.parts.push({id:item.id,title:item.label,paragraphs:[source],tables:[],images});
        }else if(['ages','csp','origines'].includes(item.id)){
-        result.parts.push({id:item.id,title:item.label,paragraphs:[],tables,images:[]});
+        result.parts.push({id:item.id,title:item.label,paragraphs:[source],tables,images:[]});
        }else{
         result.parts.push({id:item.id,title:item.label,paragraphs:paragraphs.slice(0,350),tables,images});
        }
