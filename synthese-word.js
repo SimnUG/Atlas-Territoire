@@ -122,8 +122,14 @@ function docChildren(data){
    for(const paragraph of part.paragraphs){
     const value=string(paragraph,MAX_PARA);if(!value)continue;
     hasContent=true;
-    content.push(new Paragraph({children:[new TextRun({text:value,size:18,color:TEXT_COLOR})],
-     keepLines:true,spacing:{after:100}}));
+    const isSource=/^(sources?|références?)\s*:/i.test(value);
+    // Sources en légende compacte (demi-points Word), conçues pour
+    // tenir sur une seule ligne A4 pour les mentions usuelles.
+    const sourceSize=value.length>170?10:value.length>115?11:13;
+    content.push(new Paragraph({children:[new TextRun({
+     text:value,size:isSource?sourceSize:18,
+     color:isSource?'687386':TEXT_COLOR,italics:isSource
+    })],keepLines:true,spacing:{after:isSource?55:100}}));
    }
    // Les graphiques sont insérés AVANT le tableau de valeurs. Deux courbes
    // apparentées restent côte à côte dans une ligne Word non fractionnable.
@@ -143,8 +149,11 @@ function docChildren(data){
    }));
   }
  }
- content.push(new Paragraph({text:'Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section. Les valeurs sont présentées selon les millésimes et les périmètres géographiques officiellement disponibles.',
-  spacing:{before:280}}));
+ content.push(new Paragraph({
+  children:[new TextRun({text:'Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section.',
+   size:12,color:'687386',italics:true})],
+  spacing:{before:220,after:60},keepLines:true
+ }));
  return content;
 }
 async function generate(input){
