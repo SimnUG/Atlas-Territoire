@@ -80,7 +80,7 @@ h2{font-size:26px;letter-spacing:-.8px;line-height:1.2;margin:13px 0 11px}
  const address=(params.get('adresse')||'').trim();
  const code=(params.get('code_insee')||'').trim();
  // Cette page ne s'ouvre qu'après le chargement d'une adresse validée.
- if(!address||!/^(44|85)\\d{3}$/.test(code)){
+ if(!address||!/^(44|85)\d{3}$/.test(code)){
   location.replace('/');return;
  }
  const next=new URLSearchParams({adresse:address,code_insee:code});
