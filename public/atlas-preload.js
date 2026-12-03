@@ -7,7 +7,7 @@
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
  const requested=(params.get('adresse')||'').trim();
- const requestedView=params.get('vue')==='graphique'?'graphique':'marche';
+
  const selectedCode=(params.get('code_insee')||'').trim().toUpperCase();
  const selectedBan=(params.get('ban_id')||'').trim();
  const history=window.AtlasHistorique;
@@ -147,7 +147,7 @@
    code_insee:locationData?.code_insee||selectedCode});
   if(locationData?.ban_id)next.set('ban_id',locationData.ban_id);
   if(historyEntry?.id)next.set('historique',historyEntry.id);
-  location.replace((requestedView==='graphique'?'/etude-graphique.html?':'/dashboard.html?')+next);
+  location.replace('/choix-etude.html?'+next);
  }
  async function start(){
   if(!requested){location.replace('/');return}
@@ -244,7 +244,7 @@
     status(problems.length+' source(s) n’ont pas fourni toutes les données. Leur statut restera visible dans le tableau de bord.');
    }else{
     setTitle('Toutes les données accessibles sont chargées');
-    status('Données enregistrées pour cette adresse. Ouverture du tableau de bord…');
+    status('Données enregistrées pour cette adresse. Choisissez maintenant votre type d’étude…');
    }
    $('progressBar').style.width='100%';
    $('progressBar').setAttribute('aria-valuenow','100');
