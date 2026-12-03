@@ -62,37 +62,30 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <body><div class="shell">
 <header class="top">
 <a class="brand" href="/" aria-label="Retour à l'accueil d'Atlas Territoires"><span class="logo">A</span>ATLAS <span>Territoires</span></a>
-<nav class="top-nav"><a href="/">Accueil</a><a href="/etude-marche.html">Étude de marché</a></nav>
+<nav class="top-nav"><a href="/">Accueil</a><a id="marketTop" href="/etude-marche.html">Étude de marché</a></nav>
 </header>
 <main class="workspace">
 <aside class="sidebar">
 <div class="sidebar-head">
-<p class="eyebrow">ANALYSE FONCIÈRE · 44 &amp; 85</p>
+<p class="eyebrow">ÉTUDE FONCIÈRE LIÉE · 44 &amp; 85</p>
 <h1>Étude graphique</h1>
-<p class="subtitle">Recherchez un terrain, explorez sa localisation et préparez l'étude réglementaire de sa constructibilité.</p>
-<div class="commune-search">
-<label for="communeInput">1. Choisir la commune à charger (44 / 85)</label>
-<form id="communeForm" class="finder" autocomplete="off">
-<input id="communeInput" type="search" minlength="2" maxlength="120" required placeholder="Ex. Nantes, Saint-Nazaire…" aria-label="Nom de la commune">
-<button type="submit">Rechercher</button>
-</form>
-<div id="communeSuggestions" class="results" role="listbox" aria-label="Communes trouvées"></div>
-<div class="commune-selected" id="communeSelected" role="status">Aucune commune sélectionnée : cadastre non chargé</div>
+<p class="subtitle">La même adresse et la même commune alimentent votre étude de marché et votre étude graphique.</p>
+<div id="activeStudy" class="commune-search" role="status" aria-live="polite">
+<strong style="font-size:12px">Adresse étudiée</strong>
+<div id="studyAddress" style="font-weight:750;margin:9px 0 4px;line-height:1.55">Chargement de l'adresse…</div>
+<div id="studyCommune" style="font-size:11px;color:#747e91">Localisation officielle en cours</div>
 </div>
-<p class="subtitle" style="margin:3px 0 8px;font-size:11px">2. Facultatif : localiser une adresse dans la commune.</p>
-<form id="searchForm" class="finder" role="search" autocomplete="off">
-<input id="address" type="search" minlength="3" maxlength="180" required placeholder="Adresse du terrain, commune…" aria-label="Adresse ou commune du terrain">
-<button type="submit">Rechercher</button>
-</form>
-<div id="suggestions" class="results" role="listbox" aria-label="Résultats de recherche"></div>
 <div id="message" class="message" role="status" aria-live="polite"></div>
-<a id="marketDirect" class="market-direct" href="/etude-marche.html">Accéder directement à l'étude de marché <span aria-hidden="true">↗</span></a>
+<nav style="display:grid;grid-template-columns:1fr;gap:7px;margin-top:12px">
+<a id="marketDirect" class="market-direct" href="/etude-marche.html" style="margin-top:0">← Étude de marché de cette adresse</a>
+<a class="market-direct" href="/etude-marche.html" style="background:white">⌕ Nouvelle recherche commune aux deux études</a>
+</nav>
 </div>
 <div class="side-scroll">
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg>Terrain et localisation<span class="chevron">▾</span></button>
 <div class="section-body">
-<div id="emptyPosition" class="description">Sélectionnez une adresse pour positionner le terrain sur la carte.</div>
+<div id="emptyPosition" class="description">Chargement du terrain correspondant à la recherche commune aux deux études.</div>
 <div id="selectedPosition" hidden>
 <div class="field"><span>Adresse</span><span id="selectedAddress">—</span></div>
 <div class="field"><span>Commune</span><span id="selectedCommune">—</span></div>
@@ -130,17 +123,18 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <div class="map-toolbar" aria-label="Fonds cartographiques"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie</button></div>
 <div class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
 <div class="cadastre-opacity"><span>Opacité des parcelles</span><output id="cadastreOpacityValue" for="cadastreOpacity">85 %</output></div><input id="cadastreOpacity" type="range" min="20" max="100" step="5" value="85" aria-label="Opacité du cadastre">
-<p id="cadastreStatus" role="status" aria-live="polite">Choisissez une commune pour charger uniquement son cadastre.</p></div>
-<div class="map-notice"><strong>Cadastre communal IGN.</strong> Sélectionnez une commune : seules les tuiles correspondant à son territoire sont demandées, et les parcelles voisines sont masquées. Les limites sont indicatives, sans valeur de bornage ; le PLU reste à connecter.</div>
+<p id="cadastreStatus" role="status" aria-live="polite">Le cadastre de la commune de l'adresse sera chargé automatiquement.</p></div>
+<div class="map-notice"><strong>Une adresse, deux études.</strong> Le cadastre est chargé exclusivement pour la commune de l’adresse étudiée. L'étude de marché est accessible depuis le bouton à gauche, sans effectuer de nouvelle recherche.</div>
 </section>
 </main></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/atlas-history.js"></script>
 <script src="/cadastre-zone.js"></script>
 <script>
 (function(){
  const $=id=>document.getElementById(id);
- const input=$('address'),suggestions=$('suggestions'),message=$('message');
- let selected=null,marker=null,timer=null,controller=null;
+ const message=$('message');
+ let selected=null,marker=null;
  // Un fond OpenStreetMap ne constitue pas le plan cadastral ni le zonage PLU.
  const map=window.L?L.map('map',{zoomControl:true}).setView([47.2184,-1.5536],12):null;
  if(!map){$('map').textContent='Le fond de carte n’a pas pu être chargé. La recherche d’adresse reste accessible.';}
@@ -203,42 +197,42 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  // Une seule commune est autorisée : géométrie officielle et tuiles WMS
  // qui recoupent strictement son contour. Aucun chargement avant sélection.
  let cadastre=null,activeCommune=null,boundary=null,sequence=0;
- const communeForm=$('communeForm');
- const communeInput=$('communeInput');
- const communeSuggestions=$('communeSuggestions');
- const communeSelected=$('communeSelected');
  const communeStatus=$('cadastreStatus');
  const cadastreToggle=$('cadastreToggle');
  const cadastreOpacity=$('cadastreOpacity');
  const cadastreOpacityValue=$('cadastreOpacityValue');
- const communeResults=()=>{communeSuggestions.replaceChildren();communeSuggestions.style.display='none'};
- let communeController=null;
+ const params=new URLSearchParams(location.search);
+ const requested=(params.get('adresse')||'').trim();
+ const selectedCode=(params.get('code_insee')||'').trim();
+ const selectedBan=(params.get('ban_id')||'').trim();
+ const historyId=(params.get('historique')||'').trim();
+ function status(msg){message.textContent=msg||'';}
  if(map){
   map.createPane('atlasCadastre');
   map.getPane('atlasCadastre').style.zIndex='425';
   map.getPane('atlasCadastre').style.pointerEvents='none';
   cadastre=window.AtlasCadastreZone.makeLayer(L,{opacity:.85});
-  let failures=0,loaded=false;
+  let failed=0,loaded=false;
   cadastre.on('tileload',()=>{
-   loaded=true;failures=0;
+   loaded=true;failed=0;
    if(activeCommune)communeStatus.textContent='Cadastre limité à '+activeCommune.nom+' (source IGN / DGFiP).';
   });
   cadastre.on('tileerror',()=>{
-   if(!loaded&&++failures>=3)communeStatus.textContent='Service cadastral temporairement indisponible pour cette commune.';
+   if(!loaded&&++failed>=3)communeStatus.textContent='Service cadastral temporairement indisponible pour cette commune.';
   });
  }
  function updateCadastre(){
   if(!map||!cadastre)return;
-  const enabled=!!activeCommune&&cadastreToggle.checked&&map.getZoom()>=15;
-  if(enabled&&!map.hasLayer(cadastre)){
+  const visible=!!activeCommune&&cadastreToggle.checked&&map.getZoom()>=15;
+  if(visible&&!map.hasLayer(cadastre)){
    communeStatus.textContent='Chargement du cadastre de '+activeCommune.nom+'…';
    cadastre.addTo(map);
   }
-  if(!enabled&&map.hasLayer(cadastre))map.removeLayer(cadastre);
-  if(!enabled)communeStatus.textContent=!activeCommune?
-   'Choisissez une commune : aucun cadastre n’est chargé.':
+  if(!visible&&map.hasLayer(cadastre))map.removeLayer(cadastre);
+  if(!visible)communeStatus.textContent=!activeCommune?
+   'Chargement du contour de la commune…':
    !cadastreToggle.checked?'Cadastre masqué.':
-   'Zoomez au niveau 15 pour afficher les parcelles de '+activeCommune.nom+'.';
+   'Zoomez au niveau 15 pour les parcelles de '+activeCommune.nom+'.';
  }
  if(map)map.on('zoomend',updateCadastre);
  cadastreToggle.addEventListener('change',updateCadastre);
@@ -247,24 +241,17 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   cadastreOpacityValue.textContent=value+' %';
   if(cadastre)cadastre.setOpacity(value/100);
  });
- async function selectCommune(place,keepView=false){
+ async function loadCommune(place){
   const code=String(place?.code_insee||'');
   if(!/^(44|85)\d{3}$/.test(code)){
-   communeSelected.textContent='Commune invalide ou hors des départements 44 et 85.';
-   return;
+   status('La commune est hors périmètre 44/85.');return;
   }
   const token=++sequence;
-  communeResults();
-  communeInput.value=place.commune||place.adresse||code;
-  communeSelected.textContent='Chargement du contour de '+(place.commune||code)+'…';
-  // Retirer d'abord l'ancienne commune ; aucune tuile de celle-ci
-  // ne doit continuer de se charger après un changement de recherche.
   activeCommune=null;
   if(map&&boundary){map.removeLayer(boundary);boundary=null}
   if(map&&cadastre&&map.hasLayer(cadastre))map.removeLayer(cadastre);
   cadastre?.setCommune(null);
   updateCadastre();
-  if(!keepView&&marker&&map){map.removeLayer(marker);marker=null;selected=null;$('emptyPosition').hidden=false;$('selectedPosition').hidden=true}
   try{
    const response=await fetch('/api/commune-contour?code_insee='+encodeURIComponent(code));
    const feature=await response.json();
@@ -277,110 +264,74 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    cadastre?.setCommune(feature);
    if(map){
     boundary=L.geoJSON(feature,{style:{color:'#d50071',weight:2,fill:false,opacity:.8},
-      interactive:false}).addTo(map);
-    if(!keepView&&boundary.getBounds().isValid())map.fitBounds(boundary.getBounds(),{
-     padding:[22,22],maxZoom:14
-    });
+     interactive:false}).addTo(map);
    }
-   communeSelected.textContent=nom+' ('+code+') — commune chargée';
    updateCadastre();
   }catch(error){
    if(token!==sequence)return;
-   communeSelected.textContent='Contour indisponible : '+(error.message||'erreur du service');
-   communeStatus.textContent='Aucun cadastre chargé pour cette recherche.';
+   communeStatus.textContent='Impossible de charger le cadastre communal : '+(error.message||'erreur du service');
   }
  }
- async function searchCommune(query){
-  if(communeController)communeController.abort();
-  communeController=new AbortController();
-  communeSelected.textContent='Recherche communale…';
-  try{
-   const response=await fetch('/api/communes-recherche?nom='+encodeURIComponent(query),
-    {signal:communeController.signal});
-   const data=await response.json();
-   if(!response.ok)throw Error(data.erreur||'Recherche indisponible');
-   const entries=(data.resultats||[]).filter(p=>/^(44|85)\d{3}$/.test(String(p.code_insee||'')));
-   communeResults();
-   if(!entries.length){
-    communeSelected.textContent='Aucune commune trouvée en Loire-Atlantique ou en Vendée.';
-    return;
-   }
-   const normalized=text=>String(text||'').normalize('NFD')
-    .replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-   const exact=entries.find(p=>normalized(p.commune)===normalized(query));
-   if(exact){selectCommune(exact);return}
-   if(entries.length===1){selectCommune(entries[0]);return}
-   for(const place of entries){
-    const button=document.createElement('button');button.type='button';
-    button.textContent=place.commune+' ('+place.code_insee+')';
-    button.onclick=()=>selectCommune(place);
-    communeSuggestions.append(button);
-   }
-   communeSuggestions.style.display='block';
-   communeSelected.textContent=entries.length+' communes trouvées — sélectionnez la bonne.';
-  }catch(error){
-   if(error.name!=='AbortError')communeSelected.textContent=
-    'Recherche de commune indisponible : '+(error.message||'erreur du service');
-  }
- }
- communeForm.addEventListener('submit',event=>{
-  event.preventDefault();
-  const name=communeInput.value.trim();
-  if(name.length>=2)searchCommune(name);
- });
- function status(msg){message.textContent=msg||'';}
- function hide(){suggestions.replaceChildren();suggestions.style.display='none'}
- function choose(place){
+ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function displayStudy(place){
   if(!['44','85'].includes(String(place.code_insee||'').slice(0,2))){
-   status('Le périmètre d’étude actuel est limité aux départements 44 et 85.');return;
+   status('Adresse hors des départements 44 et 85.');return;
   }
-  selected=place;hide();input.value=place.adresse||place.commune||'';
+  selected=place;
+  $('studyAddress').textContent=place.adresse||requested;
+  $('studyCommune').textContent=(place.commune||'Commune non renseignée')+' · '+place.code_insee;
   $('emptyPosition').hidden=true;$('selectedPosition').hidden=false;
-  $('selectedAddress').textContent=place.adresse||'—';
+  $('selectedAddress').textContent=place.adresse||requested;
   $('selectedCommune').textContent=place.commune||'—';
   $('selectedInsee').textContent=place.code_insee||'—';
   const lat=Number(place.latitude),lng=Number(place.longitude);
-  $('selectedCoords').textContent=Number.isFinite(lat)&&Number.isFinite(lng)?lat.toFixed(5)+' ; '+lng.toFixed(5):'Non renseignées';
+  $('selectedCoords').textContent=Number.isFinite(lat)&&Number.isFinite(lng)?
+   lat.toFixed(5)+' ; '+lng.toFixed(5):'Non renseignées';
   if(map&&Number.isFinite(lat)&&Number.isFinite(lng)){
    if(marker)map.removeLayer(marker);
-   marker=L.marker([lat,lng]).addTo(map).bindPopup('<strong>'+escapeHtml(place.adresse||place.commune||'Adresse sélectionnée')+'</strong><br>Localisation indicative — pas un contour cadastral.').openPopup();
+   marker=L.marker([lat,lng]).addTo(map).bindPopup(
+    '<strong>'+escapeHtml(place.adresse||requested)+'</strong><br>Localisation indicative — pas un bornage cadastral.').openPopup();
    map.setView([lat,lng],17);
   }
-  // Une adresse sélectionnée identifie sa commune INSEE : le cadastre
-  // est alors strictement limité à cette commune, sans autre recherche.
-  if(activeCommune?.code!==String(place.code_insee))selectCommune(place,true);
-  status('Adresse localisée. Le cadastre est limité à la commune sélectionnée.');
+  // Unique identité d'étude partagée entre marché et graphique.
+  const link=new URLSearchParams({adresse:place.adresse||requested,code_insee:place.code_insee});
+  if(place.ban_id)link.set('ban_id',place.ban_id);
+  if(historyId)link.set('historique',historyId);
+  $('marketDirect').href='/dashboard.html?'+link;
+  $('marketTop').href='/dashboard.html?'+link;
+  loadCommune(place);
+  status('Étude graphique et étude de marché liées à '+(place.adresse||requested)+'.');
  }
- function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
- async function search(q){
-  if(controller)controller.abort();
-  controller=new AbortController();
-  status('Recherche dans les départements 44 et 85…');
+ async function startStudy(){
+  if(!requested){location.replace('/etude-marche.html');return;}
+  $('studyAddress').textContent=requested;
+  const query=new URLSearchParams({adresse:requested});
+  if(/^(44|85)\d{3}$/.test(selectedCode))query.set('code_insee',selectedCode);
+  if(selectedBan&&selectedCode)query.set('ban_id',selectedBan);
   try{
-   const r=await fetch('/api/recherche?adresse='+encodeURIComponent(q),{signal:controller.signal});
-   const data=await r.json();if(!r.ok)throw Error(data.erreur||'Service indisponible');
-   const entries=(data.resultats||[]).filter(x=>['44','85'].includes(String(x.code_insee||'').slice(0,2)));
-   hide();
-   if(!entries.length){status('Aucune adresse trouvée dans le 44 ou le 85.');return}
-   for(const place of entries){
-    const button=document.createElement('button');button.type='button';
-    button.textContent=place.adresse||place.commune||'Adresse';
-    const detail=document.createElement('small');detail.textContent=(place.commune||'')+' · '+(place.code_insee||'');
-    button.append(detail);button.onclick=()=>choose(place);suggestions.append(button);
+   // L'étude de marché a déjà chargé cette même adresse : réutiliser sa
+   // localisation enregistrée en priorité, sinon vérifier via l'API BAN.
+   let geo=null;
+   if(historyId&&window.AtlasHistorique){
+    try{
+     const saved=await window.AtlasHistorique.activateSaved(historyId);
+     if(saved?.localisation?.code_insee&&saved.localisation.adresse===requested)
+      geo={localisation:saved.localisation};
+    }catch(_){}
    }
-   suggestions.style.display='block';
-   status(entries.length+' résultat'+(entries.length>1?'s':'')+' disponible'+(entries.length>1?'s':'')+'.');
-  }catch(e){if(e.name!=='AbortError')status(e.message||'Recherche indisponible')}
+   if(!geo){
+    const response=await fetch('/api/analyse?'+query);
+    const data=await response.json();
+    if(!response.ok)throw Error(data.erreur||'Localisation indisponible');
+    geo=data;
+   }
+   if(!geo?.localisation)throw Error('Adresse introuvable');
+   displayStudy(geo.localisation);
+  }catch(error){
+   $('studyCommune').textContent='Localisation indisponible';
+   status('Impossible de charger cette adresse : '+(error.message||'Erreur réseau'));
+  }
  }
- input.addEventListener('input',()=>{
-  selected=null;clearTimeout(timer);if(controller)controller.abort();hide();
-  const q=input.value.trim();if(q.length<3){status('');return}
-  timer=setTimeout(()=>search(q),360);
- });
- $('searchForm').addEventListener('submit',e=>{
-  e.preventDefault();const q=input.value.trim();if(q.length<3)return;
-  if(selected&&selected.adresse===q){choose(selected);return}search(q);
- });
  document.querySelectorAll('.section-head').forEach(button=>{
   button.addEventListener('click',()=>{
    const body=button.nextElementSibling;
@@ -401,8 +352,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  }
  $('planButton').onclick=()=>setLayer('plan');
  $('satButton').onclick=()=>setLayer('satellite');
- const params=new URLSearchParams(location.search);
- if(params.get('adresse')){input.value=params.get('adresse').slice(0,180);search(input.value.trim())}
+ startStudy();
 })();
 </script>
 </body></html>
