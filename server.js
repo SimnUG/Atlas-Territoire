@@ -33,6 +33,7 @@ const fullHousingInsee = require('./logements-insee-complet');
 const fullElections = require('./elections-officielles-44-85');
 const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
+const communesContour = require('./communes-contour');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 const syntheseWord = require('./synthese-word');
@@ -477,6 +478,20 @@ http.createServer(async(req,res)=>{
       const result=await official.analyze({code_insee,adresse,code_postal,ban_id});
       return send(res,200,result);
     }catch(e){return send(res,400,{erreur:e.message||'Analyse impossible'})}
+  }
+  if(url.pathname==='/api/communes-recherche'){
+    const q=(url.searchParams.get('nom')||'').trim();
+    if(q.length<2||q.length>120)return send(res,400,{erreur:'Nom de commune de 2 à 120 caractères requis'});
+    try{
+      const data=await communesGeo.search(q,8);
+      return send(res,200,{resultats:data,source:'API Découpage administratif'});
+    }catch(error){return send(res,502,{erreur:error.message||'Recherche communale indisponible'})}
+  }
+  if(url.pathname==='/api/commune-contour'){
+    const code=(url.searchParams.get('code_insee')||'').trim();
+    if(!scope4485.supported(code))return send(res,422,{erreur:'Commune hors départements 44 et 85'});
+    try{return send(res,200,await communesContour.get(code))}
+    catch(error){return send(res,error.status||502,{erreur:error.message||'Contour communal indisponible'})}
   }
   if(url.pathname==='/api/recherche'||url.pathname==='/api/analyse'){
     const q=(url.searchParams.get('adresse')||'').trim();
