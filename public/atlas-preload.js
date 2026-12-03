@@ -7,6 +7,7 @@
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
  const requested=(params.get('adresse')||'').trim();
+ const requestedView=params.get('vue')==='graphique'?'graphique':'marche';
  const selectedCode=(params.get('code_insee')||'').trim().toUpperCase();
  const selectedBan=(params.get('ban_id')||'').trim();
  const history=window.AtlasHistorique;
@@ -146,7 +147,7 @@
    code_insee:locationData?.code_insee||selectedCode});
   if(locationData?.ban_id)next.set('ban_id',locationData.ban_id);
   if(historyEntry?.id)next.set('historique',historyEntry.id);
-  location.replace('/dashboard.html?'+next);
+  location.replace((requestedView==='graphique'?'/etude-graphique.html?':'/dashboard.html?')+next);
  }
  async function start(){
   if(!requested){location.replace('/');return}
