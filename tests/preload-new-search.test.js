@@ -37,7 +37,7 @@ test('Une source EPCI incomplète et un stockage saturé ne bloquent pas une nou
  vm.runInNewContext(script,context);
  for(let i=0;i<200&&!destinations.length;i++)await Promise.resolve();
  assert.equal(destinations.length,1);
- assert.match(destinations[0],/^\/dashboard\.html\?/);
+ assert.match(destinations[0],/^\/choix-etude\.html\?/);
  assert.match(destinations[0],/code_insee=44109/);
  assert.equal(node('progressPercent').textContent,'100 %');
  assert.equal(node('retryButton').hidden,true);
