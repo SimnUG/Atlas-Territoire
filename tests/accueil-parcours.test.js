@@ -75,7 +75,7 @@ test('Le cadastre ne charge que le contour de la commune choisie',()=>{
  assert.match(html,/cadastre\?\.setCommune\(feature\)/);
  assert.match(html,/loadCommune\(place\)/);
  assert.match(html,/getZoom\(\)>=15/);
- assert.match(html,/href="\/etude-marche\.html"/);
+ assert.match(html,/href="\/"/);
  assert.match(layer,/CADASTRALPARCELS\.PARCELLAIRE_EXPRESS/);
  assert.match(layer,/transparent:true/);
  assert.match(layer,/tileIncluded\(polygons,coords\)/);
