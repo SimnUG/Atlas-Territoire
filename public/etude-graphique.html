@@ -38,6 +38,13 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 .map-area{min-height:0;position:relative;background:#e6edf2}
 #map{position:absolute;inset:0}.map-toolbar{position:absolute;top:17px;right:17px;z-index:450;background:white;border-radius:10px;padding:5px;display:flex;align-items:center;gap:6px;box-shadow:0 7px 20px #1a28342b}
 .layer-button{border:0;background:#fff;font-size:11px;padding:9px 13px;border-radius:7px;color:#555f6f}.layer-button.active{background:#fcebf4;color:#bf0068;font-weight:750}
+.cadastre-panel{position:absolute;z-index:455;top:75px;right:17px;background:white;border-radius:10px;padding:13px 15px;box-shadow:0 7px 20px #1a28342b;width:220px;color:#354158;font-size:12px}
+.cadastre-panel label{display:flex;align-items:center;gap:8px;font-weight:730;cursor:pointer}
+.cadastre-panel input[type=checkbox],.cadastre-panel input[type=range]{accent-color:#dd006f}
+.cadastre-panel input[type=checkbox]{width:16px;height:16px}
+.cadastre-opacity{display:flex;justify-content:space-between;font-size:11px;color:#697589;margin:12px 0 5px}
+.cadastre-panel input[type=range]{width:100%}.cadastre-panel p{font-size:10px;color:#788495;line-height:1.45;margin:8px 0 0}
+@media(max-width:660px){.cadastre-panel{right:10px;top:69px;width:185px;padding:10px}}
 .map-notice{position:absolute;bottom:30px;left:20px;right:20px;max-width:520px;z-index:450;border-radius:10px;background:#fffef9eb;border:1px solid #e6e9ec;box-shadow:0 7px 20px #151e2217;padding:12px 16px;font-size:11px;color:#5d6877;line-height:1.55}
 .pill{display:inline-block;font-size:10px;color:#5d748d;background:#ecf3fa;padding:5px 7px;border-radius:5px;font-weight:750;margin:0 6px 6px 0}
 .leaflet-popup-content{font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12px}
@@ -78,7 +85,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg>Cadastre et parcelles<span class="chevron">▾</span></button>
 <div class="section-body"><span class="status">Module à connecter</span>
-<p class="description">Références cadastrales, contours des parcelles, contenance et sélection d'un foncier : prévus pour la prochaine étape.</p>
+<p class="description">Limites des parcelles du Parcellaire Express (PCI) superposées à la carte. Références cadastrales, contenances et sélection d'un terrain : à connecter dans une étape suivante.</p>
 <a class="quicklink" href="https://cadastre.data.gouv.fr/" target="_blank" rel="noopener noreferrer">Consulter le cadastre officiel ↗</a>
 </div></section>
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
@@ -102,7 +109,10 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <section class="map-area" aria-label="Carte de l'étude graphique">
 <div id="map" role="application" aria-label="Carte interactive des terrains"></div>
 <div class="map-toolbar" aria-label="Fonds cartographiques"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie</button></div>
-<div class="map-notice"><strong>Espace graphique — première version.</strong> Le fond de carte et la recherche d'adresse sont opérationnels. Les couches cadastrales, zonages PLU et règles réglementaires seront ajoutées séparément après vérification des données et sources officielles.</div>
+<div class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
+<div class="cadastre-opacity"><span>Opacité des parcelles</span><output id="cadastreOpacityValue" for="cadastreOpacity">85 %</output></div><input id="cadastreOpacity" type="range" min="20" max="100" step="5" value="85" aria-label="Opacité du cadastre">
+<p id="cadastreStatus" role="status" aria-live="polite">Limites cadastrales IGN, à partir du zoom 15.</p></div>
+<div class="map-notice"><strong>Carte et cadastre officiels IGN.</strong> Les limites du Parcellaire Express se superposent au fond Plan ou Imagerie. Ce repérage n'est pas un bornage juridique. Les zonages et règles PLU restent à connecter.</div>
 </section>
 </main></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -127,7 +137,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  let planFallback=false,satelliteFallback=false;
  const mapNotice=document.querySelector('.map-notice');
  function reportMapFailure(mode){
-  if(mapNotice)mapNotice.textContent='Le fond IGN ne répond pas pour le moment. Un fond cartographique de secours est affiché. Les limites cadastrales et les zones PLU ne sont pas encore connectées.';
+  if(mapNotice)mapNotice.textContent='Le fond IGN ne répond pas pour le moment. Un fond de secours est affiché ; la couche cadastrale indépendante reste disponible. Les zones PLU ne sont pas encore connectées.';
   console.warn('ATLAS : service IGN momentanément indisponible pour le mode',mode);
  }
  function installFallback(mode){
@@ -169,6 +179,47 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   attachFallback(plan,'plan');attachFallback(satellite,'satellite');
   plan.addTo(map);
   setTimeout(()=>map.invalidateSize(),150);
+ }
+ // Parcellaire Express (PCI) : couche WMS IGN transparente.
+ // Elle utilise la même projection EPSG:3857 que la carte Leaflet :
+ // les limites restent calées automatiquement au zoom et au déplacement.
+ let cadastre=null;
+ if(map){
+  map.createPane('atlasCadastre');
+  map.getPane('atlasCadastre').style.zIndex='425';
+  map.getPane('atlasCadastre').style.pointerEvents='none';
+  cadastre=L.tileLayer.wms('https://data.geopf.fr/wms-r/wms',{
+   layers:'CADASTRALPARCELS.PARCELLAIRE_EXPRESS',styles:'',
+   format:'image/png',transparent:true,version:'1.3.0',
+   attribution:'Parcellaire Express (PCI) © IGN / DGFiP',
+   pane:'atlasCadastre',opacity:.85,maxZoom:21,updateWhenIdle:true
+  });
+  const toggle=$('cadastreToggle'),opacity=$('cadastreOpacity');
+  const label=$('cadastreOpacityValue'),status=$('cadastreStatus');
+  let loaded=false,failures=0;
+  cadastre.on('tileload',()=>{
+   loaded=true;failures=0;status.textContent='Limites cadastrales IGN affichées (PCI).';
+  });
+  cadastre.on('tileerror',()=>{
+   if(!loaded&&++failures>=3)status.textContent='Service cadastral temporairement indisponible. Réessayez en déplaçant la carte.';
+  });
+  function updateCadastre(){
+   const visible=toggle.checked&&map.getZoom()>=15;
+   if(visible&&!map.hasLayer(cadastre)){
+    status.textContent='Chargement du cadastre IGN…';
+    cadastre.addTo(map);
+   }
+   if(!visible&&map.hasLayer(cadastre))map.removeLayer(cadastre);
+   if(!visible)status.textContent=toggle.checked?'Zoomez au niveau 15 pour afficher les parcelles.':'Couche cadastrale masquée.';
+  }
+  toggle.addEventListener('change',updateCadastre);
+  opacity.addEventListener('input',()=>{
+   const value=Number(opacity.value);
+   cadastre.setOpacity(value/100);
+   label.textContent=value+' %';
+  });
+  map.on('zoomend',updateCadastre);
+  updateCadastre();
  }
  function status(msg){message.textContent=msg||'';}
  function hide(){suggestions.replaceChildren();suggestions.style.display='none'}
