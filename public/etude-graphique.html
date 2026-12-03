@@ -21,6 +21,14 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 .finder input{min-width:0;width:100%;border:0;outline:0;padding:0 12px;color:var(--ink);font-size:12px}
 .finder button{background:var(--pink);border:0;color:#fff;padding:0 15px;font-weight:760}
 .finder:focus-within{border-color:var(--pink)}
+.commune-search{margin:0 0 15px;padding:12px;border:1px solid #ebd5e0;background:#fff9fc;border-radius:11px}
+.commune-search>label{font-weight:770;font-size:12px;display:block;margin-bottom:8px}
+.commune-search .finder{height:42px}
+.commune-search .finder button{white-space:nowrap;font-size:11px;padding:0 12px}
+.commune-selected{font-size:11px;font-weight:720;color:#aa0060;margin:7px 0 0}
+.market-direct{display:flex;align-items:center;justify-content:space-between;margin-top:18px;border:1px solid #eed1df;border-radius:10px;padding:11px 13px;background:#fff4f9;font-size:12px;font-weight:760;color:#b50062}
+.market-direct:hover,.market-direct:focus-visible{background:#ffe5f1}
+
 .results{margin-top:7px;display:none;max-height:210px;overflow-y:auto;border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 18px #22222212}
 .results button{background:#fff;border:0;border-bottom:1px solid var(--border);width:100%;text-align:left;padding:10px;font-size:12px;color:var(--ink)}
 .results button:hover{background:#fff4fa}.results button:last-child{border-bottom:0}
@@ -62,12 +70,23 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <p class="eyebrow">ANALYSE FONCIÈRE · 44 &amp; 85</p>
 <h1>Étude graphique</h1>
 <p class="subtitle">Recherchez un terrain, explorez sa localisation et préparez l'étude réglementaire de sa constructibilité.</p>
+<div class="commune-search">
+<label for="communeInput">1. Choisir la commune à charger (44 / 85)</label>
+<form id="communeForm" class="finder" autocomplete="off">
+<input id="communeInput" type="search" minlength="2" maxlength="120" required placeholder="Ex. Nantes, Saint-Nazaire…" aria-label="Nom de la commune">
+<button type="submit">Rechercher</button>
+</form>
+<div id="communeSuggestions" class="results" role="listbox" aria-label="Communes trouvées"></div>
+<div class="commune-selected" id="communeSelected" role="status">Aucune commune sélectionnée : cadastre non chargé</div>
+</div>
+<p class="subtitle" style="margin:3px 0 8px;font-size:11px">2. Facultatif : localiser une adresse dans la commune.</p>
 <form id="searchForm" class="finder" role="search" autocomplete="off">
 <input id="address" type="search" minlength="3" maxlength="180" required placeholder="Adresse du terrain, commune…" aria-label="Adresse ou commune du terrain">
 <button type="submit">Rechercher</button>
 </form>
 <div id="suggestions" class="results" role="listbox" aria-label="Résultats de recherche"></div>
 <div id="message" class="message" role="status" aria-live="polite"></div>
+<a id="marketDirect" class="market-direct" href="/etude-marche.html">Accéder directement à l'étude de marché <span aria-hidden="true">↗</span></a>
 </div>
 <div class="side-scroll">
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
@@ -111,11 +130,12 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <div class="map-toolbar" aria-label="Fonds cartographiques"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie</button></div>
 <div class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
 <div class="cadastre-opacity"><span>Opacité des parcelles</span><output id="cadastreOpacityValue" for="cadastreOpacity">85 %</output></div><input id="cadastreOpacity" type="range" min="20" max="100" step="5" value="85" aria-label="Opacité du cadastre">
-<p id="cadastreStatus" role="status" aria-live="polite">Limites cadastrales IGN, à partir du zoom 15.</p></div>
-<div class="map-notice"><strong>Carte et cadastre officiels IGN.</strong> Les limites du Parcellaire Express se superposent au fond Plan ou Imagerie. Ce repérage n'est pas un bornage juridique. Les zonages et règles PLU restent à connecter.</div>
+<p id="cadastreStatus" role="status" aria-live="polite">Choisissez une commune pour charger uniquement son cadastre.</p></div>
+<div class="map-notice"><strong>Cadastre communal IGN.</strong> Sélectionnez une commune : seules les tuiles correspondant à son territoire sont demandées, et les parcelles voisines sont masquées. Les limites sont indicatives, sans valeur de bornage ; le PLU reste à connecter.</div>
 </section>
 </main></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/cadastre-zone.js"></script>
 <script>
 (function(){
  const $=id=>document.getElementById(id);
@@ -180,47 +200,134 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   plan.addTo(map);
   setTimeout(()=>map.invalidateSize(),150);
  }
- // Parcellaire Express (PCI) : couche WMS IGN transparente.
- // Elle utilise la même projection EPSG:3857 que la carte Leaflet :
- // les limites restent calées automatiquement au zoom et au déplacement.
- let cadastre=null;
+ // Une seule commune est autorisée : géométrie officielle et tuiles WMS
+ // qui recoupent strictement son contour. Aucun chargement avant sélection.
+ let cadastre=null,activeCommune=null,boundary=null,sequence=0;
+ const communeForm=$('communeForm');
+ const communeInput=$('communeInput');
+ const communeSuggestions=$('communeSuggestions');
+ const communeSelected=$('communeSelected');
+ const communeStatus=$('cadastreStatus');
+ const cadastreToggle=$('cadastreToggle');
+ const cadastreOpacity=$('cadastreOpacity');
+ const cadastreOpacityValue=$('cadastreOpacityValue');
+ const communeResults=()=>{communeSuggestions.replaceChildren();communeSuggestions.style.display='none'};
+ let communeController=null;
  if(map){
   map.createPane('atlasCadastre');
   map.getPane('atlasCadastre').style.zIndex='425';
   map.getPane('atlasCadastre').style.pointerEvents='none';
-  cadastre=L.tileLayer.wms('https://data.geopf.fr/wms-r/wms',{
-   layers:'CADASTRALPARCELS.PARCELLAIRE_EXPRESS',styles:'',
-   format:'image/png',transparent:true,version:'1.3.0',
-   attribution:'Parcellaire Express (PCI) © IGN / DGFiP',
-   pane:'atlasCadastre',opacity:.85,maxZoom:21,updateWhenIdle:true
-  });
-  const toggle=$('cadastreToggle'),opacity=$('cadastreOpacity');
-  const label=$('cadastreOpacityValue'),status=$('cadastreStatus');
-  let loaded=false,failures=0;
+  cadastre=window.AtlasCadastreZone.makeLayer(L,{opacity:.85});
+  let failures=0,loaded=false;
   cadastre.on('tileload',()=>{
-   loaded=true;failures=0;status.textContent='Limites cadastrales IGN affichées (PCI).';
+   loaded=true;failures=0;
+   if(activeCommune)communeStatus.textContent='Cadastre limité à '+activeCommune.nom+' (source IGN / DGFiP).';
   });
   cadastre.on('tileerror',()=>{
-   if(!loaded&&++failures>=3)status.textContent='Service cadastral temporairement indisponible. Réessayez en déplaçant la carte.';
+   if(!loaded&&++failures>=3)communeStatus.textContent='Service cadastral temporairement indisponible pour cette commune.';
   });
-  function updateCadastre(){
-   const visible=toggle.checked&&map.getZoom()>=15;
-   if(visible&&!map.hasLayer(cadastre)){
-    status.textContent='Chargement du cadastre IGN…';
-    cadastre.addTo(map);
-   }
-   if(!visible&&map.hasLayer(cadastre))map.removeLayer(cadastre);
-   if(!visible)status.textContent=toggle.checked?'Zoomez au niveau 15 pour afficher les parcelles.':'Couche cadastrale masquée.';
-  }
-  toggle.addEventListener('change',updateCadastre);
-  opacity.addEventListener('input',()=>{
-   const value=Number(opacity.value);
-   cadastre.setOpacity(value/100);
-   label.textContent=value+' %';
-  });
-  map.on('zoomend',updateCadastre);
-  updateCadastre();
  }
+ function updateCadastre(){
+  if(!map||!cadastre)return;
+  const enabled=!!activeCommune&&cadastreToggle.checked&&map.getZoom()>=15;
+  if(enabled&&!map.hasLayer(cadastre)){
+   communeStatus.textContent='Chargement du cadastre de '+activeCommune.nom+'…';
+   cadastre.addTo(map);
+  }
+  if(!enabled&&map.hasLayer(cadastre))map.removeLayer(cadastre);
+  if(!enabled)communeStatus.textContent=!activeCommune?
+   'Choisissez une commune : aucun cadastre n’est chargé.':
+   !cadastreToggle.checked?'Cadastre masqué.':
+   'Zoomez au niveau 15 pour afficher les parcelles de '+activeCommune.nom+'.';
+ }
+ if(map)map.on('zoomend',updateCadastre);
+ cadastreToggle.addEventListener('change',updateCadastre);
+ cadastreOpacity.addEventListener('input',()=>{
+  const value=Number(cadastreOpacity.value);
+  cadastreOpacityValue.textContent=value+' %';
+  if(cadastre)cadastre.setOpacity(value/100);
+ });
+ async function selectCommune(place,keepView=false){
+  const code=String(place?.code_insee||'');
+  if(!/^(44|85)\d{3}$/.test(code)){
+   communeSelected.textContent='Commune invalide ou hors des départements 44 et 85.';
+   return;
+  }
+  const token=++sequence;
+  communeResults();
+  communeInput.value=place.commune||place.adresse||code;
+  communeSelected.textContent='Chargement du contour de '+(place.commune||code)+'…';
+  // Retirer d'abord l'ancienne commune ; aucune tuile de celle-ci
+  // ne doit continuer de se charger après un changement de recherche.
+  activeCommune=null;
+  if(map&&boundary){map.removeLayer(boundary);boundary=null}
+  if(map&&cadastre&&map.hasLayer(cadastre))map.removeLayer(cadastre);
+  cadastre?.setCommune(null);
+  updateCadastre();
+  if(!keepView&&marker&&map){map.removeLayer(marker);marker=null;selected=null;$('emptyPosition').hidden=false;$('selectedPosition').hidden=true}
+  try{
+   const response=await fetch('/api/commune-contour?code_insee='+encodeURIComponent(code));
+   const feature=await response.json();
+   if(!response.ok)throw Error(feature.erreur||'Contour communal indisponible');
+   if(token!==sequence)return;
+   if(feature.type!=='Feature'||!['Polygon','MultiPolygon'].includes(feature.geometry?.type))
+    throw Error('Contour communal officiel invalide');
+   const nom=String(feature.properties?.nom||place.commune||code);
+   activeCommune={code,nom,feature};
+   cadastre?.setCommune(feature);
+   if(map){
+    boundary=L.geoJSON(feature,{style:{color:'#d50071',weight:2,fill:false,opacity:.8},
+      interactive:false}).addTo(map);
+    if(!keepView&&boundary.getBounds().isValid())map.fitBounds(boundary.getBounds(),{
+     padding:[22,22],maxZoom:14
+    });
+   }
+   communeSelected.textContent=nom+' ('+code+') — commune chargée';
+   updateCadastre();
+  }catch(error){
+   if(token!==sequence)return;
+   communeSelected.textContent='Contour indisponible : '+(error.message||'erreur du service');
+   communeStatus.textContent='Aucun cadastre chargé pour cette recherche.';
+  }
+ }
+ async function searchCommune(query){
+  if(communeController)communeController.abort();
+  communeController=new AbortController();
+  communeSelected.textContent='Recherche communale…';
+  try{
+   const response=await fetch('/api/communes-recherche?nom='+encodeURIComponent(query),
+    {signal:communeController.signal});
+   const data=await response.json();
+   if(!response.ok)throw Error(data.erreur||'Recherche indisponible');
+   const entries=(data.resultats||[]).filter(p=>/^(44|85)\d{3}$/.test(String(p.code_insee||'')));
+   communeResults();
+   if(!entries.length){
+    communeSelected.textContent='Aucune commune trouvée en Loire-Atlantique ou en Vendée.';
+    return;
+   }
+   const normalized=text=>String(text||'').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+   const exact=entries.find(p=>normalized(p.commune)===normalized(query));
+   if(exact){selectCommune(exact);return}
+   if(entries.length===1){selectCommune(entries[0]);return}
+   for(const place of entries){
+    const button=document.createElement('button');button.type='button';
+    button.textContent=place.commune+' ('+place.code_insee+')';
+    button.onclick=()=>selectCommune(place);
+    communeSuggestions.append(button);
+   }
+   communeSuggestions.style.display='block';
+   communeSelected.textContent=entries.length+' communes trouvées — sélectionnez la bonne.';
+  }catch(error){
+   if(error.name!=='AbortError')communeSelected.textContent=
+    'Recherche de commune indisponible : '+(error.message||'erreur du service');
+  }
+ }
+ communeForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const name=communeInput.value.trim();
+  if(name.length>=2)searchCommune(name);
+ });
  function status(msg){message.textContent=msg||'';}
  function hide(){suggestions.replaceChildren();suggestions.style.display='none'}
  function choose(place){
@@ -239,7 +346,10 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    marker=L.marker([lat,lng]).addTo(map).bindPopup('<strong>'+escapeHtml(place.adresse||place.commune||'Adresse sélectionnée')+'</strong><br>Localisation indicative — pas un contour cadastral.').openPopup();
    map.setView([lat,lng],17);
   }
-  status('Adresse localisée. Les références cadastrales et le zonage PLU restent à identifier.');
+  // Une adresse sélectionnée identifie sa commune INSEE : le cadastre
+  // est alors strictement limité à cette commune, sans autre recherche.
+  if(activeCommune?.code!==String(place.code_insee))selectCommune(place,true);
+  status('Adresse localisée. Le cadastre est limité à la commune sélectionnée.');
  }
  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  async function search(q){
