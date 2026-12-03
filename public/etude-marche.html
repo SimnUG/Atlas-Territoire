@@ -35,6 +35,7 @@
 <main>
 <section id="home" class="hero"><div class="home-inner"><div class="center">
 <h1>Rechercher une adresse</h1>
+<p class="hint" style="margin:-22px 0 24px">Une recherche commune aux études de marché et graphique</p>
 <form id="form" class="search" autocomplete="off"><input id="address" type="search" placeholder="Votre adresse" aria-label="Adresse à analyser" minlength="3" maxlength="180" required><button class="round" aria-label="Rechercher" type="submit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></form>
 <div id="suggestions" class="suggestions" role="listbox"></div><div id="status" class="status" role="status"></div>
 <div class="hint">Recherchez une adresse en Loire-Atlantique (44) ou en Vendée (85) pour accéder à son analyse territoriale</div></div>
@@ -68,7 +69,8 @@ function historyLink(item){
   historique:item.id,adresse:item.adresse||item.commune||'',code_insee:item.code_insee
  });
  if(item.ban_id)params.set('ban_id',item.ban_id);
- return '/dashboard.html?'+params;
+ const view=new URLSearchParams(location.search).get('vue')==='graphique'?'graphique':'marche';
+ return (view==='graphique'?'/etude-graphique.html?':'/dashboard.html?')+params;
 }
 async function renderHistory(){
  if(!window.AtlasHistorique)return;
@@ -111,6 +113,7 @@ form.addEventListener('submit',async(e)=>{
  // Une nouvelle recherche passe par la progression en temps réel.
  // Les rectangles d'historique ouvrent le dashboard directement.
  const next=new URLSearchParams({adresse:q});
+ if(new URLSearchParams(location.search).get('vue')==='graphique')next.set('vue','graphique');
  if(selected?.adresse===q&&/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(selected.code_insee||'')){
   next.set('code_insee',selected.code_insee);
   if(selected.ban_id)next.set('ban_id',selected.ban_id);
