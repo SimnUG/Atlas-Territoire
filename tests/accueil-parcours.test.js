@@ -38,3 +38,14 @@ test('Le dashboard ramène à la recherche de marché, sans détour obligatoire 
  const js=read('mockup-live.js');
  assert.match(js,/homeSearch'\)\.onclick=\(\)=>location\.assign\('\/etude-marche\.html'\)/);
 });
+
+test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveurs OSM bloqués',()=>{
+ const html=read('etude-graphique.html');
+ assert.match(html,/https:\/\/data\.geopf\.fr\/wms-r/);
+ assert.match(html,/GEOGRAPHICALGRIDSYSTEMS\.PLANIGNV2/);
+ assert.match(html,/ORTHOIMAGERY\.ORTHOPHOTOS/);
+ assert.match(html,/L\.tileLayer\.wms/);
+ assert.match(html,/tileerror/);
+ assert.match(html,/World_Topo_Map/);
+ assert.doesNotMatch(html,/tile\.openstreetmap\.org/);
+});
