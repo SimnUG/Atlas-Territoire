@@ -50,15 +50,22 @@ test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveur
  assert.doesNotMatch(html,/tile\.openstreetmap\.org/);
 });
 
-test('Le plan cadastral IGN est superposé au Plan et à l’imagerie, sans calage manuel',()=>{
+test('Le cadastre ne charge que le contour de la commune choisie',()=>{
  const html=read('etude-graphique.html');
- assert.match(html,/CADASTRALPARCELS\.PARCELLAIRE_EXPRESS/);
- assert.match(html,/data\.geopf\.fr\/wms-r\/wms/);
- assert.match(html,/transparent:true/);
- assert.match(html,/pane:'atlasCadastre'/);
- assert.match(html,/map\.createPane\('atlasCadastre'\)/);
- assert.match(html,/map\.on\('zoomend',updateCadastre\)/);
- assert.match(html,/cadastre\.setOpacity\(value\/100\)/);
- assert.match(html,/id="cadastreToggle" checked/);
+ const layer=read('cadastre-zone.js');
+ assert.match(html,/id="communeInput"/);
+ assert.match(html,/id="communeForm"/);
+ assert.match(html,/id="communeSuggestions"/);
+ assert.match(html,/api\/communes-recherche\?nom=/);
+ assert.match(html,/api\/commune-contour\?code_insee=/);
+ assert.match(html,/AtlasCadastreZone\.makeLayer/);
+ assert.match(html,/cadastre\?\.setCommune\(null\)/);
+ assert.match(html,/cadastre\?\.setCommune\(feature\)/);
  assert.match(html,/getZoom\(\)>=15/);
+ assert.match(html,/href="\/etude-marche\.html"/);
+ assert.match(layer,/CADASTRALPARCELS\.PARCELLAIRE_EXPRESS/);
+ assert.match(layer,/transparent:true/);
+ assert.match(layer,/tileIncluded\(polygons,coords\)/);
+ assert.match(layer,/ctx\.clip\('evenodd'\)/);
+ assert.match(layer,/pane:'atlasCadastre'/);
 });
