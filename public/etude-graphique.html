@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATLAS Territoires — Étude graphique</title>
+<meta name="description" content="Espace d'étude foncière cartographique Atlas Territoires, recherche 44 et 85.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#273046;--muted:#758194;--pink:#dd006f;--border:#e1e6ee;--bg:#f4f6fb}
+*{box-sizing:border-box}html,body{height:100%;margin:0;font:14px Inter,"Segoe UI",Arial,sans-serif;color:var(--ink)}button,input{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+.shell{height:100%;display:grid;grid-template-rows:66px minmax(0,1fr)}
+.top{background:#fff;z-index:500;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding:0 24px;gap:15px}
+.brand{font-size:17px;font-weight:840;letter-spacing:-.7px;display:flex;align-items:center;gap:10px;white-space:nowrap}.logo{height:31px;width:31px;border-radius:9px;background:var(--pink);color:#fff;display:grid;place-items:center;font-size:19px}.brand span{color:#7c8797;font-weight:500}
+.top-nav{display:flex;gap:10px;align-items:center}.top-nav a{border:1px solid var(--border);border-radius:8px;padding:10px 13px;font-size:12px;font-weight:690}.top-nav a:hover,.top-nav a:focus-visible{border-color:var(--pink);color:var(--pink)}
+.workspace{display:grid;grid-template-columns:380px minmax(0,1fr);height:100%;min-height:0}
+.sidebar{background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;z-index:400}
+.sidebar-head{padding:25px 23px 15px;border-bottom:1px solid var(--border)}
+.eyebrow{font-size:10px;letter-spacing:1.55px;color:var(--pink);font-weight:850;margin:0 0 10px}
+h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
+.subtitle{font-size:12px;color:var(--muted);line-height:1.65;margin:0 0 17px}
+.finder{display:flex;border:1px solid #dfe4ec;border-radius:10px;overflow:hidden;height:44px;background:white}
+.finder input{min-width:0;width:100%;border:0;outline:0;padding:0 12px;color:var(--ink);font-size:12px}
+.finder button{background:var(--pink);border:0;color:#fff;padding:0 15px;font-weight:760}
+.finder:focus-within{border-color:var(--pink)}
+.results{margin-top:7px;display:none;max-height:210px;overflow-y:auto;border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 18px #22222212}
+.results button{background:#fff;border:0;border-bottom:1px solid var(--border);width:100%;text-align:left;padding:10px;font-size:12px;color:var(--ink)}
+.results button:hover{background:#fff4fa}.results button:last-child{border-bottom:0}
+.results small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.message{font-size:11px;color:#7a8595;min-height:18px;margin:8px 1px 0}
+.side-scroll{padding:17px 18px 30px;overflow-y:auto}
+.section{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden;background:#fff}
+.section-head{width:100%;border:0;background:#f9fafd;display:flex;gap:11px;align-items:center;padding:15px;text-align:left;color:var(--ink);font-size:13px;font-weight:780}
+.section-head svg{width:18px;height:18px;stroke:var(--pink);flex:none}.section-head .chevron{margin-left:auto;color:#9da6b6}
+.section-body{padding:10px 15px 15px;border-top:1px solid var(--border);line-height:1.6;font-size:12px;color:#6b7688}
+.status{background:#fff1f7;color:#b50062;border-radius:6px;font-size:10px;padding:5px 8px;display:inline-flex;font-weight:730;margin-bottom:10px}
+.description{margin:0 0 13px}
+.field{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef0f5;gap:12px}.field span:last-child{font-weight:710;color:#354158;text-align:right}
+.quicklink{display:inline-flex;font-size:11px;color:#c20066;border:1px solid #f1c7d9;border-radius:7px;padding:9px 10px;font-weight:710;margin-top:12px;max-width:100%}.quicklink:hover{background:#fff2f8}
+.map-area{min-height:0;position:relative;background:#e6edf2}
+#map{position:absolute;inset:0}.map-toolbar{position:absolute;top:17px;right:17px;z-index:450;background:white;border-radius:10px;padding:5px;display:flex;align-items:center;gap:6px;box-shadow:0 7px 20px #1a28342b}
+.layer-button{border:0;background:#fff;font-size:11px;padding:9px 13px;border-radius:7px;color:#555f6f}.layer-button.active{background:#fcebf4;color:#bf0068;font-weight:750}
+.map-notice{position:absolute;bottom:30px;left:20px;right:20px;max-width:520px;z-index:450;border-radius:10px;background:#fffef9eb;border:1px solid #e6e9ec;box-shadow:0 7px 20px #151e2217;padding:12px 16px;font-size:11px;color:#5d6877;line-height:1.55}
+.pill{display:inline-block;font-size:10px;color:#5d748d;background:#ecf3fa;padding:5px 7px;border-radius:5px;font-weight:750;margin:0 6px 6px 0}
+.leaflet-popup-content{font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12px}
+@media(max-width:850px){.workspace{grid-template-columns:320px minmax(0,1fr)}.top{padding:0 14px}.top-nav a{padding:9px}}
+@media(max-width:660px){.shell{height:auto;min-height:100vh;grid-template-rows:64px auto}.workspace{display:flex;flex-direction:column}.sidebar{max-height:520px}.side-scroll{overflow-y:auto}.map-area{height:54vh;min-height:360px}.top-nav a{font-size:11px;padding:8px}.brand{font-size:15px}.brand span{display:none}.map-notice{bottom:22px;left:10px;right:10px;font-size:10px}}
+</style></head>
+<body><div class="shell">
+<header class="top">
+<a class="brand" href="/" aria-label="Retour à l'accueil d'Atlas Territoires"><span class="logo">A</span>ATLAS <span>Territoires</span></a>
+<nav class="top-nav"><a href="/">Accueil</a><a href="/etude-marche.html">Étude de marché</a></nav>
+</header>
+<main class="workspace">
+<aside class="sidebar">
+<div class="sidebar-head">
+<p class="eyebrow">ANALYSE FONCIÈRE · 44 &amp; 85</p>
+<h1>Étude graphique</h1>
+<p class="subtitle">Recherchez un terrain, explorez sa localisation et préparez l'étude réglementaire de sa constructibilité.</p>
+<form id="searchForm" class="finder" role="search" autocomplete="off">
+<input id="address" type="search" minlength="3" maxlength="180" required placeholder="Adresse du terrain, commune…" aria-label="Adresse ou commune du terrain">
+<button type="submit">Rechercher</button>
+</form>
+<div id="suggestions" class="results" role="listbox" aria-label="Résultats de recherche"></div>
+<div id="message" class="message" role="status" aria-live="polite"></div>
+</div>
+<div class="side-scroll">
+<section class="section"><button class="section-head" type="button" aria-expanded="true">
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg>Terrain et localisation<span class="chevron">▾</span></button>
+<div class="section-body">
+<div id="emptyPosition" class="description">Sélectionnez une adresse pour positionner le terrain sur la carte.</div>
+<div id="selectedPosition" hidden>
+<div class="field"><span>Adresse</span><span id="selectedAddress">—</span></div>
+<div class="field"><span>Commune</span><span id="selectedCommune">—</span></div>
+<div class="field"><span>Code INSEE</span><span id="selectedInsee">—</span></div>
+<div class="field"><span>Position</span><span id="selectedCoords">—</span></div>
+<p class="description" style="margin-top:10px">La localisation d’une adresse ne constitue pas encore l’identification de la parcelle cadastrale.</p>
+</div>
+</div></section>
+<section class="section"><button class="section-head" type="button" aria-expanded="true">
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg>Cadastre et parcelles<span class="chevron">▾</span></button>
+<div class="section-body"><span class="status">Module à connecter</span>
+<p class="description">Références cadastrales, contours des parcelles, contenance et sélection d'un foncier : prévus pour la prochaine étape.</p>
+<a class="quicklink" href="https://cadastre.data.gouv.fr/" target="_blank" rel="noopener noreferrer">Consulter le cadastre officiel ↗</a>
+</div></section>
+<section class="section"><button class="section-head" type="button" aria-expanded="true">
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 6h18M3 12h18M3 18h18M8 3v18"/></svg>Zonage PLU / PLUi<span class="chevron">▾</span></button>
+<div class="section-body"><span class="status">Module à connecter</span>
+<p class="description">Zonage de la parcelle, documents graphiques et règlement écrit. Aucune zone n’est attribuée sans interrogation du document officiel.</p>
+<a class="quicklink" href="https://www.geoportail-urbanisme.gouv.fr/" target="_blank" rel="noopener noreferrer">Géoportail de l’urbanisme ↗</a>
+</div></section>
+<section class="section"><button class="section-head" type="button" aria-expanded="true">
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M8 4h12v16H4V8l4-4Zm0 0v4H4M8 13h8M8 17h6"/></svg>Règles de constructibilité<span class="chevron">▾</span></button>
+<div class="section-body"><span class="status">Module à connecter</span>
+<p class="description">Implantation, hauteur, emprise, pleine terre, stationnement et mixité sociale seront extraits du règlement applicable, avec articles et sources.</p>
+</div></section>
+<section class="section"><button class="section-head" type="button" aria-expanded="true">
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M12 3 2 21h20L12 3Zm0 7v5m0 3h.01"/></svg>OAP, servitudes et risques<span class="chevron">▾</span></button>
+<div class="section-body"><span class="status">Module à connecter</span>
+<p class="description">OAP, emplacements réservés, servitudes, prescriptions patrimoniales et risques : contrôles prévus avant toute conclusion de faisabilité.</p>
+</div></section>
+</div>
+</aside>
+<section class="map-area" aria-label="Carte de l'étude graphique">
+<div id="map" role="application" aria-label="Carte interactive des terrains"></div>
+<div class="map-toolbar" aria-label="Fonds cartographiques"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie</button></div>
+<div class="map-notice"><strong>Espace graphique — première version.</strong> Le fond de carte et la recherche d'adresse sont opérationnels. Les couches cadastrales, zonages PLU et règles réglementaires seront ajoutées séparément après vérification des données et sources officielles.</div>
+</section>
+</main></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const input=$('address'),suggestions=$('suggestions'),message=$('message');
+ let selected=null,marker=null,timer=null,controller=null;
+ // Un fond OpenStreetMap ne constitue pas le plan cadastral ni le zonage PLU.
+ const map=window.L?L.map('map',{zoomControl:true}).setView([47.2184,-1.5536],12):null;
+ if(!map){$('map').textContent='Le fond de carte n’a pas pu être chargé. La recherche d’adresse reste accessible.';}
+ let plan=null,satellite=null;
+ if(map){
+  plan=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+   attribution:'© contributeurs OpenStreetMap',maxZoom:19
+  }).addTo(map);
+  // Imagerie ESRI : fond de contexte, distinct des références foncières.
+  satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+   attribution:'Imagerie © Esri et fournisseurs',maxZoom:19
+  });
+  setTimeout(()=>map.invalidateSize(),150);
+ }
+ function status(msg){message.textContent=msg||'';}
+ function hide(){suggestions.replaceChildren();suggestions.style.display='none'}
+ function choose(place){
+  if(!['44','85'].includes(String(place.code_insee||'').slice(0,2))){
+   status('Le périmètre d’étude actuel est limité aux départements 44 et 85.');return;
+  }
+  selected=place;hide();input.value=place.adresse||place.commune||'';
+  $('emptyPosition').hidden=true;$('selectedPosition').hidden=false;
+  $('selectedAddress').textContent=place.adresse||'—';
+  $('selectedCommune').textContent=place.commune||'—';
+  $('selectedInsee').textContent=place.code_insee||'—';
+  const lat=Number(place.latitude),lng=Number(place.longitude);
+  $('selectedCoords').textContent=Number.isFinite(lat)&&Number.isFinite(lng)?lat.toFixed(5)+' ; '+lng.toFixed(5):'Non renseignées';
+  if(map&&Number.isFinite(lat)&&Number.isFinite(lng)){
+   if(marker)map.removeLayer(marker);
+   marker=L.marker([lat,lng]).addTo(map).bindPopup('<strong>'+escapeHtml(place.adresse||place.commune||'Adresse sélectionnée')+'</strong><br>Localisation indicative — pas un contour cadastral.').openPopup();
+   map.setView([lat,lng],17);
+  }
+  status('Adresse localisée. Les références cadastrales et le zonage PLU restent à identifier.');
+ }
+ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ async function search(q){
+  if(controller)controller.abort();
+  controller=new AbortController();
+  status('Recherche dans les départements 44 et 85…');
+  try{
+   const r=await fetch('/api/recherche?adresse='+encodeURIComponent(q),{signal:controller.signal});
+   const data=await r.json();if(!r.ok)throw Error(data.erreur||'Service indisponible');
+   const entries=(data.resultats||[]).filter(x=>['44','85'].includes(String(x.code_insee||'').slice(0,2)));
+   hide();
+   if(!entries.length){status('Aucune adresse trouvée dans le 44 ou le 85.');return}
+   for(const place of entries){
+    const button=document.createElement('button');button.type='button';
+    button.textContent=place.adresse||place.commune||'Adresse';
+    const detail=document.createElement('small');detail.textContent=(place.commune||'')+' · '+(place.code_insee||'');
+    button.append(detail);button.onclick=()=>choose(place);suggestions.append(button);
+   }
+   suggestions.style.display='block';
+   status(entries.length+' résultat'+(entries.length>1?'s':'')+' disponible'+(entries.length>1?'s':'')+'.');
+  }catch(e){if(e.name!=='AbortError')status(e.message||'Recherche indisponible')}
+ }
+ input.addEventListener('input',()=>{
+  selected=null;clearTimeout(timer);if(controller)controller.abort();hide();
+  const q=input.value.trim();if(q.length<3){status('');return}
+  timer=setTimeout(()=>search(q),360);
+ });
+ $('searchForm').addEventListener('submit',e=>{
+  e.preventDefault();const q=input.value.trim();if(q.length<3)return;
+  if(selected&&selected.adresse===q){choose(selected);return}search(q);
+ });
+ document.querySelectorAll('.section-head').forEach(button=>{
+  button.addEventListener('click',()=>{
+   const body=button.nextElementSibling;
+   const expanded=button.getAttribute('aria-expanded')!=='false';
+   body.hidden=expanded;button.setAttribute('aria-expanded',String(!expanded));
+   button.querySelector('.chevron').textContent=expanded?'▸':'▾';
+  });
+ });
+ function setLayer(name){
+  if(!map)return;
+  if(name==='satellite'){if(map.hasLayer(plan))map.removeLayer(plan);satellite.addTo(map);}
+  else{if(map.hasLayer(satellite))map.removeLayer(satellite);plan.addTo(map);}
+  for(const [id,value] of [['planButton','plan'],['satButton','satellite']]){
+   const active=value===name;
+   $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));
+  }
+ }
+ $('planButton').onclick=()=>setLayer('plan');
+ $('satButton').onclick=()=>setLayer('satellite');
+ const params=new URLSearchParams(location.search);
+ if(params.get('adresse')){input.value=params.get('adresse').slice(0,180);search(input.value.trim())}
+})();
+</script>
+</body></html>
