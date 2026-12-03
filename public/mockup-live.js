@@ -900,7 +900,7 @@ async function get(url,ms=65000){
 }
 async function load(){
  // Étape 1 : autoriser l'aperçu de Population sans recherche ni statistiques.
- if(!requested){if(!['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','prix','loyers','synthese'].includes(state.tab))location.assign('/etude-marche.html');return}
+ if(!requested){if(!['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','prix','loyers','synthese'].includes(state.tab))location.assign('/');return}
  const locationQuery=new URLSearchParams({adresse:requested});
  if(selectedCode)locationQuery.set('code_insee',selectedCode);
  if(selectedBan&&selectedCode)locationQuery.set('ban_id',selectedBan);
@@ -912,7 +912,7 @@ async function load(){
  // de géocodage lorsque la localisation officielle avait déjà été trouvée.
  const geo=savedHistory?.localisation?{localisation:savedHistory.localisation}:
   await get('/api/analyse?'+locationQuery,18000);
- if(!geo?.localisation){location.assign('/etude-marche.html');return}
+ if(!geo?.localisation){location.assign('/');return}
  state.loc=geo.localisation;
  if(window.AtlasHistorique){
   try{await window.AtlasHistorique.remember(state.loc,requested)}catch(e){
@@ -962,7 +962,7 @@ $('openGraphic').onclick=()=>{
    if(selectedBan)params.set('ban_id',selectedBan);
    if(savedHistoryId)params.set('historique',savedHistoryId);
    location.assign('/etude-graphique.html?'+params);
-  }else location.assign('/etude-marche.html?vue=graphique');
+  }else location.assign('/');
   return;
  }
  const params=new URLSearchParams({adresse:loc.adresse||requested,code_insee:loc.code_insee});
@@ -970,7 +970,7 @@ $('openGraphic').onclick=()=>{
  if(savedHistoryId)params.set('historique',savedHistoryId);
  location.assign('/etude-graphique.html?'+params);
 };
-$('homeSearch').onclick=()=>location.assign('/etude-marche.html');
+$('homeSearch').onclick=()=>location.assign('/');
 $('viewAll').onclick=()=>{compact=false;redraw()};
 $('viewCompact').onclick=()=>{compact=true;redraw()};
 redraw();
