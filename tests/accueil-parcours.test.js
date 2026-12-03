@@ -11,7 +11,7 @@ function scripts(source){
 test('Accueil : choix entre étude de marché et étude graphique',()=>{
  const html=read('index.html');
  assert.match(html,/href="\/etude-marche\.html"/);
- assert.match(html,/href="\/etude-graphique\.html"/);
+ assert.match(html,/href="\/etude-marche\.html\?vue=graphique"/);
  assert.match(html,/Étude de marché/);
  assert.match(html,/Étude graphique/);
 });
@@ -23,10 +23,15 @@ test('Ancienne étude de marché conservée avec recherche, historique et dashbo
  assert.match(html,/\/dashboard\.html\?/);
  for(const script of scripts(html))assert.doesNotThrow(()=>new Function(script));
 });
-test('Étude graphique : recherche réelle 44/85 et présentation honnête des modules PLU à venir',()=>{
+test('Étude graphique : reprend l’adresse du marché, sans deuxième barre de recherche',()=>{
  const html=read('etude-graphique.html');
  assert.match(html,/id="map"/);
- assert.match(html,/\/api\/recherche\?adresse=/);
+ assert.match(html,/\/api\/analyse\?/);
+ assert.match(html,/function startStudy\(\)/);
+ assert.match(html,/function displayStudy\(place\)/);
+ assert.doesNotMatch(html,/id="communeInput"/);
+ assert.doesNotMatch(html,/id="searchForm"/);
+ assert.match(html,/id="marketDirect"/);
  assert.match(html,/Cadastre et parcelles/);
  assert.match(html,/Zonage PLU \/ PLUi/);
  assert.match(html,/Module à connecter/);
@@ -53,14 +58,13 @@ test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveur
 test('Le cadastre ne charge que le contour de la commune choisie',()=>{
  const html=read('etude-graphique.html');
  const layer=read('cadastre-zone.js');
- assert.match(html,/id="communeInput"/);
- assert.match(html,/id="communeForm"/);
- assert.match(html,/id="communeSuggestions"/);
- assert.match(html,/api\/communes-recherche\?nom=/);
+ assert.doesNotMatch(html,/id="communeInput"/);
+ assert.doesNotMatch(html,/id="communeForm"/);
  assert.match(html,/api\/commune-contour\?code_insee=/);
  assert.match(html,/AtlasCadastreZone\.makeLayer/);
  assert.match(html,/cadastre\?\.setCommune\(null\)/);
  assert.match(html,/cadastre\?\.setCommune\(feature\)/);
+ assert.match(html,/loadCommune\(place\)/);
  assert.match(html,/getZoom\(\)>=15/);
  assert.match(html,/href="\/etude-marche\.html"/);
  assert.match(layer,/CADASTRALPARCELS\.PARCELLAIRE_EXPRESS/);
@@ -68,4 +72,23 @@ test('Le cadastre ne charge que le contour de la commune choisie',()=>{
  assert.match(layer,/tileIncluded\(polygons,coords\)/);
  assert.match(layer,/ctx\.clip\('evenodd'\)/);
  assert.match(layer,/pane:'atlasCadastre'/);
+});
+
+test('Le parcours unique conserve la même recherche, le préchargement marché et l’ouverture graphique',()=>{
+ const home=read('index.html');
+ const market=read('etude-marche.html');
+ const preload=read('atlas-preload.js');
+ const dashboard=read('dashboard.html');
+ const dashboardJs=read('mockup-live.js');
+ const graphic=read('etude-graphique.html');
+ assert.match(home,/href="\/etude-marche\.html\?vue=graphique"/);
+ assert.match(market,/id="form" class="search"/);
+ assert.match(market,/next\.set\('vue','graphique'\)/);
+ assert.match(preload,/requestedView==='graphique'\?'\/etude-graphique\.html\?'/);
+ assert.match(dashboard,/id="openGraphic"/);
+ assert.match(dashboardJs,/\$\('openGraphic'\)\.onclick=/);
+ assert.match(graphic,/const requested=\(params\.get\('adresse'\)/);
+ assert.match(graphic,/\$\('marketDirect'\)\.href='\/dashboard\.html\?'/);
+ assert.doesNotMatch(graphic,/id="searchForm"/);
+ assert.doesNotMatch(graphic,/id="communeForm"/);
 });
