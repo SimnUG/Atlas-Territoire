@@ -953,6 +953,23 @@ async function load(){
 $('mobile').onclick=()=>$('sidebar').classList.toggle('open');
 $('print').onclick=()=>window.print();
 $('reset').onclick=()=>{state.tab='programmation';redraw();window.scrollTo({top:0,behavior:'smooth'})};
+$('openGraphic').onclick=()=>{
+ const loc=state.loc;
+ if(!loc?.code_insee){
+  if(requested){
+   const params=new URLSearchParams({adresse:requested});
+   if(selectedCode)params.set('code_insee',selectedCode);
+   if(selectedBan)params.set('ban_id',selectedBan);
+   if(savedHistoryId)params.set('historique',savedHistoryId);
+   location.assign('/etude-graphique.html?'+params);
+  }else location.assign('/etude-marche.html?vue=graphique');
+  return;
+ }
+ const params=new URLSearchParams({adresse:loc.adresse||requested,code_insee:loc.code_insee});
+ if(loc.ban_id)params.set('ban_id',loc.ban_id);
+ if(savedHistoryId)params.set('historique',savedHistoryId);
+ location.assign('/etude-graphique.html?'+params);
+};
 $('homeSearch').onclick=()=>location.assign('/etude-marche.html');
 $('viewAll').onclick=()=>{compact=false;redraw()};
 $('viewCompact').onclick=()=>{compact=true;redraw()};
