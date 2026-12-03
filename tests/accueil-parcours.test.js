@@ -8,22 +8,31 @@ function read(name){return fs.readFileSync(path.join(publicFolder,name),'utf8')}
 function scripts(source){
  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 }
-test('Accueil : choix entre étude de marché et étude graphique',()=>{
- const html=read('index.html');
- assert.match(html,/href="\/etude-marche\.html"/);
- assert.match(html,/href="\/etude-marche\.html\?vue=graphique"/);
- assert.match(html,/Étude de marché/);
- assert.match(html,/Étude graphique/);
+test('Page initiale : recherche du marché, historique et chargement avant choix',()=>{
+ const home=read('index.html');
+ const market=read('etude-marche.html');
+ assert.match(home,/id="form" class="search"/);
+ assert.match(home,/id="address"/);
+ assert.match(home,/id="historyGrid"/);
+ assert.match(home,/\/chargement\.html\?/);
+ assert.match(home,/return '\/choix-etude\.html\?'\+params/);
+ assert.equal(market,home);
+ for(const script of scripts(home))assert.doesNotThrow(()=>new Function(script));
 });
-test('Ancienne étude de marché conservée avec recherche, historique et dashboard',()=>{
- const html=read('etude-marche.html');
- assert.match(html,/id="address"/);
- assert.match(html,/id="historyGrid"/);
- assert.match(html,/\/chargement\.html\?/);
- assert.match(html,/\/dashboard\.html\?/);
- for(const script of scripts(html))assert.doesNotThrow(()=>new Function(script));
+test('Après chargement : page dédiée de choix pour la même adresse',()=>{
+ const chooser=read('choix-etude.html');
+ const preload=read('atlas-preload.js');
+ assert.match(preload,/location\.replace\('\/choix-etude\.html\?'\+next\)/);
+ assert.match(chooser,/id="chosenAddress"/);
+ assert.match(chooser,/id="marketChoice"/);
+ assert.match(chooser,/id="graphicChoice"/);
+ assert.match(chooser,/\/dashboard\.html\?/);
+ assert.match(chooser,/\/etude-graphique\.html\?/);
+ assert.match(chooser,/params\.get\('adresse'\)/);
+ assert.match(chooser,/params\.get\('code_insee'\)/);
+ for(const script of scripts(chooser))assert.doesNotThrow(()=>new Function(script));
 });
-test('Étude graphique : reprend l’adresse du marché, sans deuxième barre de recherche',()=>{
+test('Graphique : utilise l’adresse partagée, sans nouvelle recherche',()=>{
  const html=read('etude-graphique.html');
  assert.match(html,/id="map"/);
  assert.match(html,/\/api\/analyse\?/);
@@ -36,14 +45,14 @@ test('Étude graphique : reprend l’adresse du marché, sans deuxième barre de
  assert.match(html,/Zonage PLU \/ PLUi/);
  assert.match(html,/Module à connecter/);
  assert.match(html,/Géoportail de l’urbanisme/);
- assert.match(html,/href="\/"/);
  for(const script of scripts(html))assert.doesNotThrow(()=>new Function(script));
 });
-test('Le dashboard ramène à la recherche de marché, sans détour obligatoire par le choix initial',()=>{
- const js=read('mockup-live.js');
- assert.match(js,/homeSearch'\)\.onclick=\(\)=>location\.assign\('\/etude-marche\.html'\)/);
+test('Nouvelle recherche depuis marché ou graphique retourne à la page d’accueil commune',()=>{
+ const js=read('mockup-live.js'),graphic=read('etude-graphique.html');
+ assert.match(js,/homeSearch'\)\.onclick=\(\)=>location\.assign\('\/'\)/);
+ assert.match(graphic,/Nouvelle recherche commune aux deux études/);
+ assert.match(graphic,/href="\/"/);
 });
-
 test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveurs OSM bloqués',()=>{
  const html=read('etude-graphique.html');
  assert.match(html,/https:\/\/data\.geopf\.fr\/wms-r/);
@@ -74,21 +83,13 @@ test('Le cadastre ne charge que le contour de la commune choisie',()=>{
  assert.match(layer,/pane:'atlasCadastre'/);
 });
 
-test('Le parcours unique conserve la même recherche, le préchargement marché et l’ouverture graphique',()=>{
- const home=read('index.html');
- const market=read('etude-marche.html');
- const preload=read('atlas-preload.js');
- const dashboard=read('dashboard.html');
- const dashboardJs=read('mockup-live.js');
+test('Navigation directe entre marché et graphique conserve l’identité de l’étude',()=>{
+ const dashboard=read('dashboard.html'),dashboardJs=read('mockup-live.js');
  const graphic=read('etude-graphique.html');
- assert.match(home,/href="\/etude-marche\.html\?vue=graphique"/);
- assert.match(market,/id="form" class="search"/);
- assert.match(market,/next\.set\('vue','graphique'\)/);
- assert.match(preload,/requestedView==='graphique'\?'\/etude-graphique\.html\?'/);
  assert.match(dashboard,/id="openGraphic"/);
  assert.match(dashboardJs,/\$\('openGraphic'\)\.onclick=/);
+ assert.match(dashboardJs,/params\.set\('historique',savedHistoryId\)/);
  assert.match(graphic,/const requested=\(params\.get\('adresse'\)/);
  assert.match(graphic,/\$\('marketDirect'\)\.href='\/dashboard\.html\?'/);
- assert.doesNotMatch(graphic,/id="searchForm"/);
  assert.doesNotMatch(graphic,/id="communeForm"/);
 });
