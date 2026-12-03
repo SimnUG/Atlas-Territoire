@@ -900,7 +900,7 @@ async function get(url,ms=65000){
 }
 async function load(){
  // Étape 1 : autoriser l'aperçu de Population sans recherche ni statistiques.
- if(!requested){if(!['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','prix','loyers','synthese'].includes(state.tab))location.assign('/');return}
+ if(!requested){if(!['population','familles','emploi','salaires','revenus','migrations','elections','logements','social','sru','zonage','permis','prix','loyers','synthese'].includes(state.tab))location.assign('/etude-marche.html');return}
  const locationQuery=new URLSearchParams({adresse:requested});
  if(selectedCode)locationQuery.set('code_insee',selectedCode);
  if(selectedBan&&selectedCode)locationQuery.set('ban_id',selectedBan);
@@ -912,7 +912,7 @@ async function load(){
  // de géocodage lorsque la localisation officielle avait déjà été trouvée.
  const geo=savedHistory?.localisation?{localisation:savedHistory.localisation}:
   await get('/api/analyse?'+locationQuery,18000);
- if(!geo?.localisation){location.assign('/');return}
+ if(!geo?.localisation){location.assign('/etude-marche.html');return}
  state.loc=geo.localisation;
  if(window.AtlasHistorique){
   try{await window.AtlasHistorique.remember(state.loc,requested)}catch(e){
@@ -953,7 +953,7 @@ async function load(){
 $('mobile').onclick=()=>$('sidebar').classList.toggle('open');
 $('print').onclick=()=>window.print();
 $('reset').onclick=()=>{state.tab='programmation';redraw();window.scrollTo({top:0,behavior:'smooth'})};
-$('homeSearch').onclick=()=>location.assign('/');
+$('homeSearch').onclick=()=>location.assign('/etude-marche.html');
 $('viewAll').onclick=()=>{compact=false;redraw()};
 $('viewCompact').onclick=()=>{compact=true;redraw()};
 redraw();
