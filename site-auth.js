@@ -2,15 +2,15 @@
 /**
  * ATLAS Territoires — Accès privé par HTTP Basic Auth.
  *
- * Le mot de passe aléatoire fort a été communiqué uniquement au propriétaire.
+ * Identifiants invités distincts du site de production. Lecture seule : aucune route de modification du code ou des données persistantes.
  * Aucun mot de passe en clair dans GitHub.
  * Le dépôt ne contient que l'empreinte SHA-256 salée d'un secret à haute entropie.
  * L'authentification s'applique à toutes les routes, assets et API.
  */
 const crypto=require('node:crypto');
-const USER='atlas-prive';
-const SALT='be0bdee6c3168d903fdce5b29a92eedc';
-const PASSWORD_DIGEST='470d3c7878d1ebb6199de807b270bf5c5128c88ead9e4a50c18a9032812fd61d';
+const USER='atlas-lecture';
+const SALT='a295db126dfc9536a67901f826d67bbf';
+const PASSWORD_DIGEST='45fd60a528f15d9cda3edf6d310120d5a5172f6d33e25113c87c2ed37cffe2b8';
 function digest(user,password,salt=SALT){
  return crypto.createHash('sha256')
   .update(salt+'\0'+user+'\0'+password,'utf8').digest('hex');
@@ -50,7 +50,7 @@ function allow(req,res){
  if(authenticated)return true;
  res.writeHead(401,{
   ...common,
-  'WWW-Authenticate':'Basic realm="ATLAS Territoires prive", charset="UTF-8"',
+  'WWW-Authenticate':'Basic realm="ATLAS Territoires copie consultation", charset="UTF-8"',
   'Content-Type':'text/plain; charset=utf-8'
  });
  res.end('Acces prive : identifiant et mot de passe requis.');
