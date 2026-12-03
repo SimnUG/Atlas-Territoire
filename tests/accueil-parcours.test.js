@@ -49,3 +49,16 @@ test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveur
  assert.match(html,/World_Topo_Map/);
  assert.doesNotMatch(html,/tile\.openstreetmap\.org/);
 });
+
+test('Le plan cadastral IGN est superposé au Plan et à l’imagerie, sans calage manuel',()=>{
+ const html=read('etude-graphique.html');
+ assert.match(html,/CADASTRALPARCELS\.PARCELLAIRE_EXPRESS/);
+ assert.match(html,/data\.geopf\.fr\/wms-r\/wms/);
+ assert.match(html,/transparent:true/);
+ assert.match(html,/pane:'atlasCadastre'/);
+ assert.match(html,/map\.createPane\('atlasCadastre'\)/);
+ assert.match(html,/map\.on\('zoomend',updateCadastre\)/);
+ assert.match(html,/cadastre\.setOpacity\(value\/100\)/);
+ assert.match(html,/id="cadastreToggle" checked/);
+ assert.match(html,/getZoom\(\)>=15/);
+});
