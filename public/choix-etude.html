@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATLAS Territoires — Choisir une étude pour votre adresse</title>
+<meta name="description" content="ATLAS Territoires : étude de marché immobilier et étude graphique foncière, Loire-Atlantique et Vendée.">
+<style>
+:root{color-scheme:light;--text:#20253a;--sub:#737d8d;--line:#e4e9f1;--pink:#e40078;--blue:#254b74;--bg:#f7f9fd}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Inter,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.header{height:88px;border-bottom:1px solid #e8ebf2;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,6vw,92px)}
+.brand{display:flex;align-items:center;gap:12px}.brand-icon{width:37px;height:37px;background:var(--pink);border-radius:11px;color:#fff;display:grid;place-items:center;font-size:23px;font-weight:800;box-shadow:0 6px 12px #e4007821}
+.brand-title{font-size:19px;font-weight:820;letter-spacing:-.7px}.brand-title span{font-weight:480;color:#626d7a}.header-note{font-size:12px;color:#8790a0;font-weight:560}
+main{width:min(1160px,calc(100% - 44px));margin:0 auto;padding:clamp(48px,8vh,105px) 0 70px}
+.top{max-width:760px;margin:0 auto 52px;text-align:center}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;color:#b50062;font-size:11px;letter-spacing:1.75px;font-weight:800;text-transform:uppercase;margin-bottom:19px}
+.dot{width:7px;height:7px;background:var(--pink);border-radius:100%}
+h1{font-size:clamp(32px,4.7vw,52px);font-weight:830;letter-spacing:-2.1px;line-height:1.13;margin:0 0 20px}
+.description{font-size:16px;line-height:1.7;color:var(--sub);margin:0}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.choice{display:flex;flex-direction:column;position:relative;background:#fff;border:1px solid #e0e5ee;border-radius:20px;overflow:hidden;min-height:470px;box-shadow:0 12px 32px #1c31530c;transition:transform .18s,box-shadow .18s,border-color .18s}
+.choice:hover,.choice:focus-visible{transform:translateY(-4px);border-color:#c5d0df;box-shadow:0 18px 48px #24364e1a;outline:0}
+.illustration{height:204px;margin:0;position:relative;overflow:hidden}
+.market .illustration{background:linear-gradient(140deg,#eef3fb,#e9e9fc)}
+.graphics .illustration{background:linear-gradient(140deg,#e5f3f6,#ebedf8)}
+.paper{position:absolute;background:#fff;border:1px solid #dfe5f1;border-radius:10px;box-shadow:0 12px 22px #172b4e14;padding:15px}
+.market .paper{width:260px;left:calc(50% - 135px);top:35px;height:185px;transform:rotate(-4deg)}
+.paper .bar{height:8px;background:#d8e1f0;border-radius:3px;margin:8px 0}
+.paper .bar.pink{background:#e40078;width:42%}
+.bar-columns{display:flex;align-items:end;gap:9px;height:74px;padding:12px 0 2px;border-bottom:1px solid #cdd8e7}
+.bar-columns span{background:#6f92ba;flex:1;border-radius:3px 3px 0 0}
+.bar-columns span:nth-child(2){background:#e40078}
+.map-grid{position:absolute;inset:0;background-image:linear-gradient(#fff9 1px,transparent 1px),linear-gradient(90deg,#fff9 1px,transparent 1px);background-size:35px 35px;transform:rotate(-18deg) scale(1.6)}
+.road{position:absolute;height:34px;background:#fff;box-shadow:0 0 0 2px #cdd8e4;transform:rotate(-24deg);width:130%;top:80px;left:-15%}.road.vertical{top:0;left:46%;height:130%;width:30px;transform:rotate(32deg)}
+.parcel{position:absolute;left:38%;top:52px;width:115px;height:116px;transform:rotate(-17deg);background:#e4007822;border:3px solid #dd0076;border-radius:3px}
+.pin{position:absolute;left:calc(50% - 15px);top:85px;width:30px;height:30px;background:var(--pink);border:6px solid #fff;box-shadow:0 4px 14px #3a476044;border-radius:50%}
+.card-body{padding:30px 34px 34px;display:flex;flex:1;flex-direction:column}
+.num{font-size:11px;color:#a6afbd;font-weight:780;letter-spacing:1.3px}
+h2{font-size:26px;letter-spacing:-.8px;line-height:1.2;margin:13px 0 11px}
+.copy{font-size:14px;line-height:1.7;color:#788393;margin:0 0 23px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;margin-bottom:28px}
+.tags span{font-size:11px;background:#f3f6fa;color:#5a6679;padding:7px 10px;border-radius:7px;font-weight:620}
+.action{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:760;color:#c8006b}
+.action .circle{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffedf5;color:#c8006b;font-size:21px}
+.footer{margin:38px auto 0;text-align:center;color:#9da6b6;font-size:12px;line-height:1.6}
+@media(max-width:780px){.header{height:75px}.header-note{display:none}.choices{grid-template-columns:1fr}.choice{min-height:0}.illustration{height:165px}.card-body{padding:24px}.top{margin-bottom:32px}.top .description{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.choice{transition:none}}
+</style>
+</head>
+<body>
+<header class="header"><div class="brand"><div class="brand-icon" aria-hidden="true">A</div><div class="brand-title">ATLAS <span>Territoires</span></div></div><div class="header-note">INTELLIGENCE IMMOBILIÈRE · 44 &amp; 85</div></header>
+<main>
+<section class="top">
+<div class="eyebrow"><span class="dot"></span>Votre espace d'analyse territoriale</div>
+<h1>Choisissez votre étude</h1>
+<p class="description" id="chosenAddress">Chargement de l’adresse étudiée…</p>
+</section>
+<nav class="choices" aria-label="Choisir le type d'étude">
+<a class="choice market" href="/" id="marketChoice" aria-label="Ouvrir l’étude de marché de l’adresse sélectionnée">
+<div class="illustration" aria-hidden="true"><div class="paper"><div class="bar pink"></div><div class="bar" style="width:72%"></div><div class="bar-columns"><span style="height:51%"></span><span style="height:71%"></span><span style="height:63%"></span><span style="height:89%"></span><span style="height:79%"></span><span style="height:98%"></span></div><div class="bar" style="width:91%"></div><div class="bar" style="width:63%"></div></div></div>
+<div class="card-body"><div class="num">01 / ANALYSE TERRITORIALE</div><h2>Étude de marché</h2>
+<p class="copy">Explorez les données démographiques, socio-économiques et immobilières d'une adresse. Retrouvez les tableaux de bord, les historiques et les exports Word et PDF existants.</p>
+<div class="tags"><span>Population et ménages</span><span>Immobilier et DVF</span><span>Rapports Word / PDF</span></div>
+<div class="action"><span>Accéder à l'étude de marché</span><span class="circle" aria-hidden="true">↗</span></div></div>
+</a>
+<a class="choice graphics" href="/" id="graphicChoice" aria-label="Ouvrir l’étude graphique de l’adresse sélectionnée">
+<div class="illustration" aria-hidden="true"><div class="map-grid"></div><div class="road"></div><div class="road vertical"></div><div class="parcel"></div><div class="pin"></div></div>
+<div class="card-body"><div class="num">02 / ANALYSE FONCIÈRE</div><h2>Étude graphique</h2>
+<p class="copy">Retrouvez l’adresse étudiée sur la carte et son cadastre communal. Le volet réglementaire sera complété progressivement.</p>
+<div class="tags"><span>Carte interactive</span><span>Parcelles</span><span>PLU / PLUi</span><span>Faisabilité</span></div>
+<div class="action"><span>Accéder à l'étude graphique</span><span class="circle" aria-hidden="true">↗</span></div></div>
+</a>
+</nav>
+<p class="footer"><a href="/" style="text-decoration:underline">Effectuer une nouvelle recherche</a><br>Données publiques et référentiels officiels · Loire-Atlantique (44) et Vendée (85)<br>L'étude graphique sera enrichie progressivement ; aucune règle de PLU n'est déduite automatiquement sans vérification de sa source.</p>
+</main>
+<script>
+(function(){
+ const params=new URLSearchParams(location.search);
+ const address=(params.get('adresse')||'').trim();
+ const code=(params.get('code_insee')||'').trim();
+ // Cette page ne s'ouvre qu'après le chargement d'une adresse validée.
+ if(!address||!/^(44|85)\\d{3}$/.test(code)){
+  location.replace('/');return;
+ }
+ const next=new URLSearchParams({adresse:address,code_insee:code});
+ for(const key of ['ban_id','historique']){
+  const value=(params.get(key)||'').trim();
+  if(value)next.set(key,value);
+ }
+ document.getElementById('chosenAddress').textContent='Étude préparée pour : '+address+' · Commune INSEE '+code;
+ document.getElementById('marketChoice').href='/dashboard.html?'+next.toString();
+ document.getElementById('graphicChoice').href='/etude-graphique.html?'+next.toString();
+})();
+</script>
+</body>
+</html>
