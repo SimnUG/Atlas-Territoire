@@ -43,3 +43,42 @@ test('Une source EPCI incomplète et un stockage saturé ne bloquent pas une nou
  assert.equal(node('retryButton').hidden,true);
  assert.ok(requests.length>15);
 });
+
+test('Le passage à 100 % ouvre le choix des études sans attendre les grosses sauvegardes',async()=>{
+ const nodes=new Map(),destinations=[];
+ const node=id=>{
+  if(!nodes.has(id))nodes.set(id,{textContent:'',hidden:true,style:{},setAttribute(){},prepend(){}});
+  return nodes.get(id);
+ };
+ const loc={adresse:'2 rue Exemple, 44600 Saint-Nazaire',code_insee:'44184',
+  commune:'Saint-Nazaire',longitude:-2.2,latitude:47.27};
+ let flushed=false,completed=false;
+ const history={
+  remember:async()=>({id:'recherche-test'}),
+  requestPersistence:async()=>true,
+  markComplete:async()=>{completed=true},
+  flush:async()=>{flushed=true;return new Promise(()=>{})},
+  count:async()=>1
+ };
+ const ctx={
+  document:{getElementById:node,createElement:()=>({textContent:'',className:''})},
+  window:{AtlasHistorique:history},
+  location:{search:'?adresse=2%20rue%20Exemple&code_insee=44184',
+   replace:target=>destinations.push(target)},
+  fetch:async url=>{
+   if(String(url).includes('/api/analyse?'))
+    return {ok:true,json:async()=>({localisation:loc})};
+   if(String(url).includes('/api/profil-administratif?'))
+    return {ok:true,json:async()=>({commune:{code:'44184'},epci:{code:'244400644'}})};
+   return {ok:true,json:async()=>({statut:'disponible'})};
+  },
+  URLSearchParams,AbortController,performance:{now:()=>1},
+  setTimeout:()=>1,clearTimeout:()=>{},console:{warn(){},info(){}},encodeURIComponent
+ };
+ vm.runInNewContext(script,ctx);
+ for(let i=0;i<300&&!destinations.length;i++)await Promise.resolve();
+ assert.equal(completed,true);
+ assert.equal(flushed,false,'Une sauvegarde volumineuse ne doit pas bloquer');
+ assert.match(destinations[0]||'',/^\/choix-etude\.html\?/);
+ assert.equal(node('progressPercent').textContent,'100 %');
+});
