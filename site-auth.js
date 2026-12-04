@@ -8,9 +8,9 @@
  * L'authentification s'applique à toutes les routes, assets et API.
  */
 const crypto=require('node:crypto');
-const USER='atlas-prive';
-const SALT='be0bdee6c3168d903fdce5b29a92eedc';
-const PASSWORD_DIGEST='470d3c7878d1ebb6199de807b270bf5c5128c88ead9e4a50c18a9032812fd61d';
+const USER='atlas-consultation';
+const SALT='0211cf0024e5d7cdd52be980891395ad';
+const PASSWORD_DIGEST='ef86256f37ab7b193118715355d25ef2a568ddb41d697ede2ad36788a8d90824';
 function digest(user,password,salt=SALT){
  return crypto.createHash('sha256')
   .update(salt+'\0'+user+'\0'+password,'utf8').digest('hex');
@@ -50,7 +50,7 @@ function allow(req,res){
  if(authenticated)return true;
  res.writeHead(401,{
   ...common,
-  'WWW-Authenticate':'Basic realm="ATLAS Territoires prive", charset="UTF-8"',
+  'WWW-Authenticate':'Basic realm="ATLAS Territoires - Copie du 4 decembre 2026", charset="UTF-8"',
   'Content-Type':'text/plain; charset=utf-8'
  });
  res.end('Acces prive : identifiant et mot de passe requis.');
