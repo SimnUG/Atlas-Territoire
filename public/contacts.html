@@ -1,99 +1,23 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ATLAS Contacts</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATLAS Contacts — Recherche par commune</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#20232b;font:15px Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.top{background:white;border-bottom:1px solid #e8eaf0;padding:19px max(25px,calc((100vw - 1100px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px}.logo{font-size:20px;font-weight:800;letter-spacing:-.7px}.logo span{font-weight:450;color:#777}.home{color:#354052;text-decoration:none;font-size:13px;border:1px solid #e0e3e9;border-radius:9px;padding:10px 14px}.main{max-width:1100px;margin:42px auto;padding:0 22px}.eyebrow{font-size:12px;color:#6b7280;font-weight:750;letter-spacing:1px}.heading{display:flex;justify-content:space-between;align-items:center;gap:15px}.heading h1{font-size:34px;letter-spacing:-1px;margin:8px 0}.subtitle{color:#737884;line-height:1.55}.primary{background:#16191f;color:#fff;border:0;border-radius:11px;padding:13px 18px;font-weight:700}.secondary{background:white;border:1px solid #dfe3eb;border-radius:10px;padding:10px 15px}.tabs{display:flex;gap:12px;margin:26px 0 20px;border-bottom:1px solid #e0e4eb}.tab{border:0;border-bottom:3px solid transparent;background:transparent;padding:12px 15px;color:#767b85;font-weight:650}.tab.active{border-color:#15171d;color:#15171d}.filters{display:grid;grid-template-columns:1fr 250px;gap:12px;margin-bottom:20px}input,select,textarea{width:100%;border:1px solid #dfe3ea;background:white;border-radius:11px;padding:13px;color:#232730;outline-color:#aab1bf}textarea{min-height:110px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.card{background:white;border:1px solid #e5e8ed;border-radius:16px;padding:21px;min-width:0}.card h3{margin:0 0 7px;font-size:18px}.card p{margin:6px 0;color:#646b79;overflow-wrap:anywhere}.meta{font-size:12px;color:#808895}.actions{display:flex;gap:8px;margin-top:18px}.actions button{background:#f5f6f9;border:1px solid #e4e6ed;border-radius:8px;padding:8px 11px}.actions .danger{color:#a52d35}.empty{grid-column:1/-1;text-align:center;padding:65px 20px;border:1px dashed #d6dae1;border-radius:16px;color:#858b95;background:#fff}.communes{display:flex;flex-wrap:wrap;gap:10px}.communes button{background:white;border:1px solid #dde1e9;padding:12px 18px;border-radius:10px}.communes small{color:#89909b;margin-left:10px}.note{font-size:12px;color:#707887;margin-top:24px;line-height:1.7}.modal{position:fixed;inset:0;background:#1c2335a8;display:none;place-items:center;padding:20px;z-index:10}.modal.open{display:grid}.dialog{width:min(580px,100%);max-height:92vh;overflow:auto;background:white;border-radius:18px;padding:26px;box-shadow:0 15px 50px #0003}.dialog h2{margin:0 0 20px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:12px;color:#616977;font-weight:650}.full{grid-column:1/-1}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.map-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.map-frame{background:#eceef1;border:1px solid #e0e3e7;border-radius:17px;overflow:hidden;padding:15px;position:relative}.map-frame svg{width:100%;height:auto;display:block;max-height:68vh}.commune{fill:#c4c6ce;stroke:#fff;stroke-width:1.15;vector-effect:non-scaling-stroke;transition:fill .16s}.commune.has-contacts{fill:#65758a;cursor:pointer}.commune.has-contacts:hover,.commune.has-contacts:focus{fill:#263d5a;stroke:#fff;stroke-width:2.2;outline:none}.commune.no-contacts{cursor:default}.map-panel{background:white;border:1px solid #e5e8ed;padding:20px;border-radius:15px}.map-legend{display:flex;gap:8px;align-items:center;font-size:12px;color:#666c76;margin:14px 0}.map-dot{width:15px;height:15px;background:#65758a;border-radius:3px}.map-dot.inactive{background:#c4c6ce}.map-tip{position:absolute;left:20px;bottom:15px;background:#fff;padding:9px 13px;border:1px solid #dae0e8;box-shadow:0 3px 12px #0001;border-radius:9px;font-size:12px}.map-status{font-size:13px;color:#717884;line-height:1.5}.map-count{font-weight:750;color:#20242e}.map-source{color:#8b919b;font-size:11px;margin-top:12px}.city-selection{font-weight:750;margin:0 0 12px;font-size:18px}.hide{display:none!important}@media(max-width:850px){.map-layout{grid-template-columns:1fr}}@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.top{padding:16px}.heading{align-items:flex-start;flex-direction:column}.grid,.filters,.fields{grid-template-columns:1fr}.main{margin:26px auto}.heading h1{font-size:28px}}
-
-/* Atlas Contacts — carte immersive : fond proche DVF, palette Atlas conservée */
-body:has(#cartePanel:not(.hide)){height:100dvh;overflow:hidden}
-body:has(#cartePanel:not(.hide)) .top{height:60px;position:relative;z-index:1100;padding:12px 26px}
-body:has(#cartePanel:not(.hide)) .main{width:100%;max-width:none;margin:0;padding:0}
-body:has(#cartePanel:not(.hide)) .eyebrow,body:has(#cartePanel:not(.hide)) .heading,
-body:has(#cartePanel:not(.hide)) .note{display:none}
-body:has(#cartePanel:not(.hide)) .tabs{position:absolute;z-index:1050;left:22px;top:76px;
- background:#fff;border:1px solid #e3e7ed;border-radius:12px;padding:4px;
- box-shadow:0 6px 26px #1b25341f;display:flex;flex-wrap:wrap;gap:2px;margin:0;max-width:calc(100vw - 90px)}
-body:has(#cartePanel:not(.hide)) .tab{padding:10px 12px;font-size:12px;border-radius:8px;border:0}
-body:has(#cartePanel:not(.hide)) .tab.active{background:#edf1f7;color:#233249}
-body:has(#cartePanel:not(.hide)) #cartePanel{position:fixed;inset:60px 0 0;z-index:100}
-body:has(#cartePanel:not(.hide)) .map-layout{display:block;width:100%;height:100%}
-body:has(#cartePanel:not(.hide)) .map-frame{position:absolute;inset:0;border:0;border-radius:0;padding:0;
- background:#b9daef}
-#contactsMap{height:100%;width:100%;background:#afd3eb}
-#contactsMap .leaflet-pane.leaflet-outside-pane{filter:blur(3.2px) saturate(.8);opacity:.86;pointer-events:none}
-#contactsMap .leaflet-container{background:#aed1e8}
-#contactsMap .leaflet-control-attribution{font-size:10px}
-#contactsMap .leaflet-control-zoom{margin-top:22px;margin-right:22px}
-body:has(#cartePanel:not(.hide)) .map-panel{position:absolute;z-index:1040;left:22px;top:92px;
- width:265px;max-width:calc(100vw - 44px);max-height:calc(100dvh - 190px);overflow:auto;
- background:#fffffff4;border:1px solid #e2e5eb;box-shadow:0 10px 35px #192f471a;
- border-radius:14px;padding:18px}
-body:has(#cartePanel:not(.hide)) .map-panel h3{margin:0 0 10px}
-body:has(#cartePanel:not(.hide)) .map-panel .subtitle{font-size:13px;margin:0 0 12px}
-body:has(#cartePanel:not(.hide)) .map-legend{margin:9px 0}
-body:has(#cartePanel:not(.hide)) .map-source{font-size:10px}
-@media(max-width:700px){body:has(#cartePanel:not(.hide)) .tabs{left:10px;top:68px}
- body:has(#cartePanel:not(.hide)) .tab{font-size:11px;padding:8px 7px}
- body:has(#cartePanel:not(.hide)) .map-panel{left:10px;top:76px;width:210px;padding:13px;font-size:12px}
- body:has(#cartePanel:not(.hide)) .map-panel .subtitle{font-size:11px}}
-
-/* Vue cartographique Atlas Contacts : panneau de résultat permanent à droite */
-body:has(#cartePanel:not(.hide)) .map-panel{
- right:0;left:auto;top:0;width:clamp(310px,33vw,475px);max-width:100%;
- height:100%;max-height:none;overflow:hidden;padding:0;
- border:0;border-left:1px solid #ffffff99;border-radius:0;
- background:rgba(251,252,254,.91);
- backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
- box-shadow:-12px 0 35px #0e22321c;
- display:flex;flex-direction:column;z-index:1020;
-}
-.city-detail-head{padding:27px 25px 22px;border-bottom:1px solid #ccd3de99;flex:none}
-.city-detail-kicker{font-size:10px;font-weight:750;letter-spacing:1.5px;color:#778395;margin-bottom:12px}
-#mapCityName{font-size:clamp(25px,2.4vw,36px);line-height:1.18;color:#171c25;
- letter-spacing:-.7px;overflow-wrap:anywhere;margin:0 0 10px}
-#mapCityCount{font-size:13px;color:#687484;line-height:1.5;margin:0}
-.city-detail-content{overflow-y:auto;flex:1;min-height:80px}
-.city-empty{font-size:14px;color:#727b89;line-height:1.75;padding:19px 25px}
-.city-contact{padding:20px 25px 19px;border-bottom:1px solid #cad0da9c}
-.city-contact-name{font-size:17px;font-weight:700;line-height:1.3;color:#20242d;margin:0 0 6px}
-.city-contact-organization{font-size:13px;color:#6b7482;margin:0 0 8px}
-.city-contact-info{font-size:12px;color:#616b79;margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.city-contact-info a{color:#354e6e;text-decoration:underline}
-.city-contact-edit{background:transparent;color:#4b617b;border:0;padding:7px 0;font-size:12px;text-decoration:underline}
-.city-detail-footer{padding:13px 25px 18px;border-top:1px solid #ccd3de88;flex:none;background:#ffffff75}
-.city-detail-footer .map-count{margin:0 0 5px;font-size:12px}
-.city-detail-footer .map-status{font-size:11px;margin:0 0 10px}
-.city-detail-footer .secondary{font-size:12px;padding:9px 11px;margin:0 6px 6px 0}
-.city-detail-footer .map-source{font-size:10px;margin:5px 0 0}
-#contactsMap .leaflet-control-zoom{margin-right:calc(clamp(310px,33vw,475px) + 18px)}
-@media(max-width:700px){
- body:has(#cartePanel:not(.hide)) .map-panel{
-  top:auto;bottom:0;left:0;right:0;width:100%;height:43%;max-height:43%;
-  border-radius:17px 17px 0 0;border-top:1px solid #dde4ee;
- }
- .city-detail-head{padding:12px 17px 10px}
- .city-detail-kicker{margin-bottom:5px}
- #mapCityName{font-size:22px;margin-bottom:3px}
- .city-contact{padding:12px 17px}
- .city-detail-footer{padding:9px 17px}
- #contactsMap .leaflet-control-zoom{margin-right:12px}
-}
+*{box-sizing:border-box}html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20242c;background:#f7f8fb}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #536a88;outline-offset:3px}
+.top{height:74px;padding:0 clamp(20px,4vw,70px);display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #e8ebf0}.logo{font-size:20px;letter-spacing:-.7px;font-weight:800}.logo span{font-weight:450;color:#777}.home{border:1px solid #e3e7ed;color:#3b4351;border-radius:10px;text-decoration:none;padding:11px 15px;font-size:13px}
+.main{max-width:1120px;padding:0 24px 70px;margin:0 auto}.hero{text-align:center;padding:clamp(55px,10vh,115px) 0 42px}.eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:750;color:#788396}.hero h1{font-size:clamp(31px,4vw,47px);letter-spacing:-1.6px;margin:13px 0 11px}.subtitle{color:#7b8290;font-size:14px;line-height:1.7;margin:0}.search-wrap{max-width:730px;margin:34px auto 0;position:relative}.search-box{display:flex;align-items:center;gap:12px;padding:9px 10px 9px 20px;height:68px;border:1px solid #e1e5eb;border-radius:40px;background:#fff;box-shadow:0 13px 45px #192a441b}.search-icon{font-size:21px;color:#8590a0}.search-box input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;color:#232b37}.search-box input::placeholder{color:#a1a8b2}.clear{height:40px;border:0;background:transparent;color:#818a98;padding:0 9px}.search-action{height:47px;border:0;background:#252d3b;color:white;border-radius:25px;padding:0 24px;font-weight:650;font-size:14px}
+.suggestions{position:absolute;z-index:20;left:15px;right:15px;top:calc(100% + 6px);background:#fff;border:1px solid #e0e5ec;border-radius:13px;box-shadow:0 15px 35px #0f24451c;overflow:hidden;text-align:left}.suggestions button{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #eff0f2;padding:13px 18px;font-size:14px;color:#303844}.suggestions button:hover{background:#f2f5f9}.suggestions small{float:right;color:#7a8798}.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0 20px;margin-top:8px}.results-title{font-size:20px;font-weight:750;letter-spacing:-.45px;margin:0}.count{color:#7f8794;font-size:13px;margin:7px 0 0}.primary{background:#222a36;color:white;border:0;padding:12px 17px;border-radius:10px;font-weight:650}.secondary{background:#fff;border:1px solid #e2e5eb;padding:10px 13px;border-radius:9px;color:#344357}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.card{background:#fff;border:1px solid #e5e9ef;border-radius:15px;padding:23px;min-width:0;box-shadow:0 4px 15px #101e3310}.card h3{margin:0;font-size:19px;letter-spacing:-.35px}.org{color:#687588;font-size:13px;margin:8px 0 15px}.line{color:#414c5b;font-size:13px;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.line a{color:#3b5579}.card-actions{display:flex;gap:14px;margin-top:17px;border-top:1px solid #eef0f4;padding-top:13px}.card-actions button{background:transparent;border:0;padding:5px 0;font-size:12px;color:#556b86;text-decoration:underline}.card-actions button.danger{color:#ac545b}.empty{grid-column:1/-1;background:white;border:1px dashed #dbe0e9;border-radius:14px;padding:50px 20px;text-align:center;color:#8b929e;font-size:14px;line-height:1.7}.privacy{color:#89919d;font-size:11px;margin:23px 0;line-height:1.7}.modal{position:fixed;inset:0;background:#111b2b9c;display:none;place-items:center;padding:20px;z-index:30}.modal.open{display:grid}.dialog{width:min(580px,100%);background:#fff;border-radius:17px;padding:26px;max-height:92vh;overflow-y:auto}.dialog h2{margin:0 0 20px;font-size:23px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:flex;flex-direction:column;gap:7px}.field label{font-size:12px;font-weight:700;color:#5a6371}.field input,.field select,.field textarea{width:100%;border:1px solid #dfe4eb;border-radius:9px;padding:12px;outline-color:#8290a1;color:#202632;background:#fff}.field textarea{min-height:110px;resize:vertical}.full{grid-column:1/-1}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+@media(max-width:680px){.top{height:65px}.main{padding:0 16px 40px}.hero{padding:57px 0 28px}.hero h1{font-size:34px}.search-box{height:60px}.search-box input{font-size:14px}.search-action{padding:0 14px}.cards{grid-template-columns:1fr}.controls{align-items:flex-start;flex-direction:column}.fields{grid-template-columns:1fr}}
 </style></head>
-<body><header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
-<main class="main"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><div class="heading"><div><h1>Atlas Contacts</h1><p class="subtitle">Consultez et organisez vos contacts par commune, indépendamment de toute recherche d'adresse.</p></div><button id="add" class="primary">+ Ajouter un contact</button></div>
-<nav class="tabs" aria-label="Rubriques contacts"><button class="tab active" data-tab="carte">Carte des communes</button><button class="tab" data-tab="contacts">Mes contacts</button><button class="tab" data-tab="communes">Communes</button><button class="tab" data-tab="information">Information</button></nav>
-<section id="cartePanel"><div class="map-layout"><div class="map-frame"><div id="contactsMap" role="application" aria-label="Carte interactive des communes de Loire-Atlantique et Vendée"></div></div>
-<aside class="map-panel" id="cityDetailPanel" aria-label="Contacts de la commune sélectionnée">
-<div class="city-detail-head"><div class="city-detail-kicker">ATLAS CONTACTS</div><h2 id="mapCityName">Sélectionnez une commune</h2><p id="mapCityCount">Les communes ayant des contacts apparaissent en bleu-gris foncé.</p></div>
-<div class="city-detail-content" id="mapContactList"><p class="city-empty">Cliquez sur une commune de Loire-Atlantique ou de Vendée pour consulter ses contacts ici, sans quitter la carte.</p></div>
-<div class="city-detail-footer"><p id="mapCount" class="map-count">0 commune avec contacts</p><p id="mapState" class="map-status" role="status">Chargement de la carte…</p>
-<button class="secondary" type="button" id="mapAddContact">+ Ajouter un contact</button>
-<button class="secondary" type="button" id="openAllContacts">Voir tous les contacts</button>
-<p class="map-source">Contours officiels : API Découpage administratif (data.gouv.fr).</p></div></aside></div></section>
-<section id="contactsPanel"><h2 id="selectedCityTitle" class="city-selection"></h2><div class="filters"><input id="query" type="search" placeholder="Rechercher un nom, une organisation ou une information" aria-label="Rechercher un contact"><input id="city" type="search" placeholder="Filtrer par commune (44 / 85)" aria-label="Filtrer par commune"></div><div id="cards" class="grid"></div></section>
-<section id="communesPanel" class="hide"><p class="subtitle">Sélectionnez une commune pour retrouver ses contacts.</p><div id="communesList" class="communes"></div></section>
-<section id="informationPanel" class="hide"><div class="card"><h3>Informations sur l'annuaire</h3><p>Les contacts sont distincts des analyses d'adresses d'Atlas Territoires.</p><p>Cette première interface permet l'ajout, la modification et la suppression de fiches, avec un champ « Information » libre.</p><p><strong>Stockage actuel :</strong> les fiches sont enregistrées uniquement dans ce navigateur. Elles ne sont pas encore partagées entre collaborateurs : une base centrale et un système de comptes seront nécessaires pour rendre Atlas Contacts collaboratif.</p></div></section>
-<p class="note">Atlas Contacts — Cette page est indépendante de la recherche d'adresse. Les données enregistrées dans ce navigateur ne sont pas synchronisées entre appareils.</p></main>
+<body>
+<header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
+<main class="main">
+<section class="hero"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><h1>Rechercher une commune</h1><p class="subtitle">Retrouvez tous les contacts enregistrés dans une commune de Loire-Atlantique ou de Vendée.</p>
+<div class="search-wrap"><form class="search-box" id="searchForm" autocomplete="off"><span class="search-icon" aria-hidden="true">⌕</span><input id="citySearch" type="search" aria-label="Rechercher une commune" placeholder="Ex. Saint-Nazaire, Nantes, Pornic…" maxlength="120"><button id="clearSearch" class="clear" type="button" aria-label="Effacer la recherche">✕</button><button class="search-action" type="submit">Rechercher</button></form><div class="suggestions" id="suggestions" hidden></div></div>
+</section>
+<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><button class="primary" type="button" id="add">+ Ajouter un contact</button></div><div class="cards" id="cards"></div>
+<p class="privacy">Les contacts sont actuellement enregistrés dans ce navigateur uniquement. Ils ne sont pas synchronisés entre utilisateurs ou appareils.</p></section>
+</main>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><form class="dialog" id="editForm"><h2 id="modalTitle">Ajouter un contact</h2><div class="fields">
 <div class="field"><label for="nom">Nom du contact *</label><input id="nom" maxlength="160" required></div>
 <div class="field"><label for="organisation">Organisation</label><input id="organisation" maxlength="160"></div>
@@ -106,37 +30,55 @@ body:has(#cartePanel:not(.hide)) .map-panel{
 <script>
 'use strict';
 const KEY='atlas-contacts-local-v1';
-const read=()=>{try{let v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
-let contacts=read(),editing=null,active='carte';
+const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
+let contacts=read(),editing=null,chosenCity='';
 const el=id=>document.getElementById(id);
-function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));window.AtlasContactsMap?.refresh();return true}catch{alert('Enregistrement impossible sur cet appareil.');return false}}
-function textNode(tag,text,cls){const node=document.createElement(tag);node.textContent=text||'';if(cls)node.className=cls;return node}
-function render(){
- const q=el('query').value.toLocaleLowerCase('fr').trim(),city=el('city').value.toLocaleLowerCase('fr').trim();
- const items=contacts.filter(c=>([c.nom,c.organisation,c.commune,c.email,c.telephone,c.information].join(' ').toLocaleLowerCase('fr').includes(q))&&c.commune.toLocaleLowerCase('fr').includes(city));
- const list=el('cards');list.replaceChildren();
- if(!items.length){list.append(textNode('div',contacts.length?'Aucun contact ne correspond à la recherche.':'Aucun contact enregistré. Cliquez sur « Ajouter un contact » pour commencer.','empty'));}
- for(const c of items){const card=document.createElement('article');card.className='card';card.append(textNode('h3',c.nom),textNode('p',[c.organisation,c.commune+' ('+c.departement+')'].filter(Boolean).join(' · ')));
- for(const field of ['email','telephone','information'])if(c[field])card.append(textNode('p',c[field],field==='information'?'meta':''));
- const buttons=textNode('div','','actions');
- const edit=textNode('button','Modifier');edit.type='button';edit.onclick=()=>openForm(c.id);
- const del=textNode('button','Supprimer','danger');del.type='button';del.onclick=()=>{if(confirm('Supprimer ce contact ?')){contacts=contacts.filter(x=>x.id!==c.id);save();render()}};
- buttons.append(edit,del);card.append(buttons);list.append(card)}
- const map=new Map();for(const c of contacts){const key=c.commune+' ('+c.departement+')';map.set(key,(map.get(key)||0)+1)}
- window.AtlasContactsMap?.refresh();
- const cities=el('communesList');cities.replaceChildren();
- if(!map.size)cities.append(textNode('p','Aucune commune enregistrée.'));
- for(const [name,count] of [...map].sort((a,b)=>a[0].localeCompare(b[0],'fr'))){const b=document.createElement('button');b.type='button';b.append(textNode('span',name),textNode('small',String(count)));b.onclick=()=>{el('city').value=name.replace(/ \((44|85)\)$/,'');switchTab('contacts');render()};cities.append(b)}
+const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));return true}catch{alert('L’enregistrement a échoué dans ce navigateur.');return false}}
+function matches(c,query){return normalize(c.commune)===normalize(query)}
+function cityNames(){const byCity=new Map();for(const c of contacts){const city=String(c.commune||'').trim();if(city){const k=normalize(city)+'|'+String(c.departement||'');if(!byCity.has(k))byCity.set(k,{name:city,dep:c.departement,n:0});byCity.get(k).n++}}return [...byCity.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr'))}
+function suggestions(){const menu=el('suggestions'),q=normalize(el('citySearch').value);menu.replaceChildren();if(!q){menu.hidden=true;return}
+ const options=cityNames().filter(x=>normalize(x.name).includes(q)).slice(0,8);
+ for(const item of options){const btn=node('button','',item.name+' ('+item.dep+')');btn.type='button';btn.addEventListener('click',()=>{el('citySearch').value=item.name;chosenCity=item.name;menu.hidden=true;render()});menu.append(btn)}
+ menu.hidden=!options.length;
 }
-function switchTab(tab){active=tab;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('active',b.dataset.tab===tab);for(const n of ['carte','contacts','communes','information'])el(n+'Panel').classList.toggle('hide',n!==tab)}
-function openForm(id){const c=contacts.find(c=>c.id===id);editing=c?.id||null;el('modalTitle').textContent=c?'Modifier le contact':'Ajouter un contact';for(const field of ['nom','organisation','commune','email','telephone','information'])el(field).value=c?.[field]||'';el('departement').value=c?.departement||'44';el('modal').classList.add('open');el('nom').focus()}
+function render(){
+ const q=el('citySearch').value.trim();const norm=normalize(q);
+ // Recherches partielles : "saint naz" affiche bien Saint-Nazaire, tout en conservant
+ // les correspondances exactes pour une saisie complète.
+ const items=contacts.filter(c=>!norm||normalize(c.commune).includes(norm));
+ const exact=cityNames().find(c=>normalize(c.name)===norm);
+ el('resultsTitle').textContent=!q?'Tous les contacts':exact?exact.name:'Résultats pour « '+q+' »';
+ el('resultsCount').textContent=items.length+' contact'+(items.length>1?'s':'')+' trouvé'+(items.length>1?'s':'');
+ const grid=el('cards');grid.replaceChildren();
+ if(!items.length){grid.append(node('p','empty',contacts.length?'Aucun contact enregistré pour cette commune.':'Aucun contact enregistré. Cliquez sur « Ajouter un contact » pour commencer.'));return}
+ for(const c of items){const card=node('article','card');card.append(node('h3','',c.nom||'Contact sans nom'));
+  card.append(node('p','org',[c.organisation,c.commune+' ('+c.departement+')'].filter(Boolean).join(' · ')));
+  if(c.telephone){const p=node('p','line');const a=node('a','',c.telephone);a.href='tel:'+String(c.telephone).replace(/[^+0-9]/g,'');p.append(a);card.append(p)}
+  if(c.email){const p=node('p','line');const a=node('a','',c.email);a.href='mailto:'+c.email;p.append(a);card.append(p)}
+  if(c.information)card.append(node('p','line',c.information));
+  const controls=node('div','card-actions');const edit=node('button','','Modifier');edit.type='button';edit.addEventListener('click',()=>openForm(c.id));
+  const remove=node('button','danger','Supprimer');remove.type='button';remove.addEventListener('click',()=>{if(confirm('Supprimer ce contact ?')){contacts=contacts.filter(x=>x.id!==c.id);if(save())render()}});
+  controls.append(edit,remove);card.append(controls);grid.append(card)
+ }
+}
+function openForm(id){const c=contacts.find(x=>x.id===id);editing=c?.id||null;el('modalTitle').textContent=c?'Modifier le contact':'Ajouter un contact';
+ for(const key of ['nom','organisation','commune','email','telephone','information'])el(key).value=c?.[key]||'';
+ if(!c&&el('citySearch').value.trim())el('commune').value=el('citySearch').value.trim();
+ el('departement').value=c?.departement||'44';el('modal').classList.add('open');el('nom').focus()}
 function closeForm(){el('modal').classList.remove('open');editing=null}
-window.AtlasContactsUI={edit:id=>openForm(id),remove:id=>{if(!confirm('Supprimer ce contact ?'))return;contacts=contacts.filter(c=>c.id!==id);save();render()},add:(name,dep)=>{openForm(null);if(name)el('commune').value=name;if(dep)el('departement').value=dep}};
-el('mapAddContact').onclick=()=>window.AtlasContactsUI.add(window.AtlasContactsMap?.selectedCity?.()?.name,window.AtlasContactsMap?.selectedCity?.()?.dep);
-el('add').onclick=()=>openForm(null);el('cancel').onclick=closeForm;el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeForm()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm()});
-for(const b of document.querySelectorAll('.tab'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
-el('openAllContacts').addEventListener('click',()=>{el('city').value='';el('selectedCityTitle').textContent='Tous les contacts';switchTab('contacts');render()});
-el('query').addEventListener('input',render);el('city').addEventListener('input',render);
-el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:editing||('c-'+Date.now()+'-'+Math.random().toString(36).slice(2)),nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim()};if(!c.nom||!c.commune)return;if(editing)contacts=contacts.map(x=>x.id===editing?c:x);else contacts.unshift(c);save();closeForm();switchTab('contacts');render()});
+el('add').addEventListener('click',()=>openForm(null));
+el('clearSearch').addEventListener('click',()=>{el('citySearch').value='';chosenCity='';el('suggestions').hidden=true;render();el('citySearch').focus()});
+el('citySearch').addEventListener('input',()=>{chosenCity='';render();suggestions()});
+el('searchForm').addEventListener('submit',e=>{e.preventDefault();el('suggestions').hidden=true;render()});
+el('cancel').addEventListener('click',closeForm);
+el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeForm()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeForm();el('suggestions').hidden=true}});
+document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))el('suggestions').hidden=true});
+el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:editing||('c-'+Date.now()+'-'+Math.random().toString(36).slice(2)),nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim()};if(!c.nom||!c.commune)return;
+ const prev=contacts;if(editing)contacts=contacts.map(x=>x.id===editing?c:x);else contacts.unshift(c);
+ if(!save()){contacts=prev;return}closeForm();render();
+});
 render();
-</script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/contacts-map.js"></script></body></html>
+</script></body></html>
