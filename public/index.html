@@ -28,12 +28,14 @@
 .history-note{color:#8f929d;font-size:11px;margin:15px auto 0;max-width:730px;line-height:1.6}
 @media(max-width:850px){.history-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.hero{padding-top:90px}}
 @media(max-width:480px){.history-grid{grid-template-columns:1fr;gap:12px}.history-card{min-height:85px}.history-delete{opacity:1}.history-title{margin-bottom:20px}.hero{padding-top:60px}}
+.home-shortcuts{display:flex;justify-content:center;margin:-34px 0 42px}.contact-shortcut{display:inline-flex;align-items:center;gap:12px;padding:13px 22px;border:1px solid #dfe2e9;border-radius:12px;text-decoration:none;background:#fff;color:#252830;font-weight:700;font-size:15px;box-shadow:0 6px 24px #10141e0c;transition:box-shadow .15s,transform .15s}.contact-shortcut:hover,.contact-shortcut:focus-visible{box-shadow:0 10px 24px #10141e1d;transform:translateY(-1px)}.contact-shortcut-icon{font-size:20px;line-height:1}.contact-shortcut-arrow{color:#777e8d;font-size:16px}@media(max-width:480px){.home-shortcuts{margin:-12px 0 29px}}
 </style>
 </head>
 <body>
 <header class="header"><div class="brand">ATLAS <span>Territoires</span></div><small>Explorer les territoires, comprendre les adresses.</small></header>
 <main>
 <section id="home" class="hero"><div class="home-inner"><div class="center">
+<nav class="home-shortcuts" aria-label="Applications Atlas"><a class="contact-shortcut" href="/contacts.html"><span class="contact-shortcut-icon" aria-hidden="true">♙</span><span>Contacts</span><span class="contact-shortcut-arrow" aria-hidden="true">↗</span></a></nav>
 <h1>Rechercher une adresse</h1>
 <p class="hint" style="margin:-22px 0 24px">Saisissez une adresse pour préparer l’étude de marché et l’étude graphique</p>
 <form id="form" class="search" autocomplete="off"><input id="address" type="search" placeholder="Votre adresse" aria-label="Adresse à analyser" minlength="3" maxlength="180" required><button class="round" aria-label="Rechercher" type="submit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></form>
