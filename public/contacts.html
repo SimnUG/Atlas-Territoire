@@ -36,11 +36,60 @@ body:has(#cartePanel:not(.hide)) .map-source{font-size:10px}
  body:has(#cartePanel:not(.hide)) .tab{font-size:11px;padding:8px 7px}
  body:has(#cartePanel:not(.hide)) .map-panel{left:10px;top:76px;width:210px;padding:13px;font-size:12px}
  body:has(#cartePanel:not(.hide)) .map-panel .subtitle{font-size:11px}}
+
+/* Vue cartographique Atlas Contacts : panneau de résultat permanent à droite */
+body:has(#cartePanel:not(.hide)) .map-panel{
+ right:0;left:auto;top:0;width:clamp(310px,33vw,475px);max-width:100%;
+ height:100%;max-height:none;overflow:hidden;padding:0;
+ border:0;border-left:1px solid #ffffff99;border-radius:0;
+ background:rgba(251,252,254,.91);
+ backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
+ box-shadow:-12px 0 35px #0e22321c;
+ display:flex;flex-direction:column;z-index:1020;
+}
+.city-detail-head{padding:27px 25px 22px;border-bottom:1px solid #ccd3de99;flex:none}
+.city-detail-kicker{font-size:10px;font-weight:750;letter-spacing:1.5px;color:#778395;margin-bottom:12px}
+#mapCityName{font-size:clamp(25px,2.4vw,36px);line-height:1.18;color:#171c25;
+ letter-spacing:-.7px;overflow-wrap:anywhere;margin:0 0 10px}
+#mapCityCount{font-size:13px;color:#687484;line-height:1.5;margin:0}
+.city-detail-content{overflow-y:auto;flex:1;min-height:80px}
+.city-empty{font-size:14px;color:#727b89;line-height:1.75;padding:19px 25px}
+.city-contact{padding:20px 25px 19px;border-bottom:1px solid #cad0da9c}
+.city-contact-name{font-size:17px;font-weight:700;line-height:1.3;color:#20242d;margin:0 0 6px}
+.city-contact-organization{font-size:13px;color:#6b7482;margin:0 0 8px}
+.city-contact-info{font-size:12px;color:#616b79;margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.city-contact-info a{color:#354e6e;text-decoration:underline}
+.city-contact-edit{background:transparent;color:#4b617b;border:0;padding:7px 0;font-size:12px;text-decoration:underline}
+.city-detail-footer{padding:13px 25px 18px;border-top:1px solid #ccd3de88;flex:none;background:#ffffff75}
+.city-detail-footer .map-count{margin:0 0 5px;font-size:12px}
+.city-detail-footer .map-status{font-size:11px;margin:0 0 10px}
+.city-detail-footer .secondary{font-size:12px;padding:9px 11px;margin:0 6px 6px 0}
+.city-detail-footer .map-source{font-size:10px;margin:5px 0 0}
+#contactsMap .leaflet-control-zoom{margin-right:calc(clamp(310px,33vw,475px) + 18px)}
+@media(max-width:700px){
+ body:has(#cartePanel:not(.hide)) .map-panel{
+  top:auto;bottom:0;left:0;right:0;width:100%;height:43%;max-height:43%;
+  border-radius:17px 17px 0 0;border-top:1px solid #dde4ee;
+ }
+ .city-detail-head{padding:12px 17px 10px}
+ .city-detail-kicker{margin-bottom:5px}
+ #mapCityName{font-size:22px;margin-bottom:3px}
+ .city-contact{padding:12px 17px}
+ .city-detail-footer{padding:9px 17px}
+ #contactsMap .leaflet-control-zoom{margin-right:12px}
+}
 </style></head>
 <body><header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
 <main class="main"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><div class="heading"><div><h1>Atlas Contacts</h1><p class="subtitle">Consultez et organisez vos contacts par commune, indépendamment de toute recherche d'adresse.</p></div><button id="add" class="primary">+ Ajouter un contact</button></div>
 <nav class="tabs" aria-label="Rubriques contacts"><button class="tab active" data-tab="carte">Carte des communes</button><button class="tab" data-tab="contacts">Mes contacts</button><button class="tab" data-tab="communes">Communes</button><button class="tab" data-tab="information">Information</button></nav>
-<section id="cartePanel"><div class="map-layout"><div class="map-frame"><div id="contactsMap" role="application" aria-label="Carte des communes de Loire-Atlantique et Vendée"></div></div><aside class="map-panel"><h3>Carte des contacts</h3><p class="subtitle">Sélectionnez une commune foncée pour consulter les contacts enregistrés.</p><div class="map-legend"><span class="map-dot"></span> Commune avec contacts</div><div class="map-legend"><span class="map-dot inactive"></span> Commune sans contact</div><p id="mapCount" class="map-count">0 commune avec contacts</p><p id="mapState" class="map-status" role="status">Chargement de la carte…</p><button class="secondary" type="button" id="openAllContacts">Voir tous les contacts</button><p class="map-source">Contours officiels : API Découpage administratif (data.gouv.fr).</p></aside></div></section>
+<section id="cartePanel"><div class="map-layout"><div class="map-frame"><div id="contactsMap" role="application" aria-label="Carte interactive des communes de Loire-Atlantique et Vendée"></div></div>
+<aside class="map-panel" id="cityDetailPanel" aria-label="Contacts de la commune sélectionnée">
+<div class="city-detail-head"><div class="city-detail-kicker">ATLAS CONTACTS</div><h2 id="mapCityName">Sélectionnez une commune</h2><p id="mapCityCount">Les communes ayant des contacts apparaissent en bleu-gris foncé.</p></div>
+<div class="city-detail-content" id="mapContactList"><p class="city-empty">Cliquez sur une commune de Loire-Atlantique ou de Vendée pour consulter ses contacts ici, sans quitter la carte.</p></div>
+<div class="city-detail-footer"><p id="mapCount" class="map-count">0 commune avec contacts</p><p id="mapState" class="map-status" role="status">Chargement de la carte…</p>
+<button class="secondary" type="button" id="mapAddContact">+ Ajouter un contact</button>
+<button class="secondary" type="button" id="openAllContacts">Voir tous les contacts</button>
+<p class="map-source">Contours officiels : API Découpage administratif (data.gouv.fr).</p></div></aside></div></section>
 <section id="contactsPanel"><h2 id="selectedCityTitle" class="city-selection"></h2><div class="filters"><input id="query" type="search" placeholder="Rechercher un nom, une organisation ou une information" aria-label="Rechercher un contact"><input id="city" type="search" placeholder="Filtrer par commune (44 / 85)" aria-label="Filtrer par commune"></div><div id="cards" class="grid"></div></section>
 <section id="communesPanel" class="hide"><p class="subtitle">Sélectionnez une commune pour retrouver ses contacts.</p><div id="communesList" class="communes"></div></section>
 <section id="informationPanel" class="hide"><div class="card"><h3>Informations sur l'annuaire</h3><p>Les contacts sont distincts des analyses d'adresses d'Atlas Territoires.</p><p>Cette première interface permet l'ajout, la modification et la suppression de fiches, avec un champ « Information » libre.</p><p><strong>Stockage actuel :</strong> les fiches sont enregistrées uniquement dans ce navigateur. Elles ne sont pas encore partagées entre collaborateurs : une base centrale et un système de comptes seront nécessaires pour rendre Atlas Contacts collaboratif.</p></div></section>
@@ -60,7 +109,7 @@ const KEY='atlas-contacts-local-v1';
 const read=()=>{try{let v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
 let contacts=read(),editing=null,active='carte';
 const el=id=>document.getElementById(id);
-function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));return true}catch{alert('Enregistrement impossible sur cet appareil.');return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));window.AtlasContactsMap?.refresh();return true}catch{alert('Enregistrement impossible sur cet appareil.');return false}}
 function textNode(tag,text,cls){const node=document.createElement(tag);node.textContent=text||'';if(cls)node.className=cls;return node}
 function render(){
  const q=el('query').value.toLocaleLowerCase('fr').trim(),city=el('city').value.toLocaleLowerCase('fr').trim();
@@ -82,6 +131,8 @@ function render(){
 function switchTab(tab){active=tab;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('active',b.dataset.tab===tab);for(const n of ['carte','contacts','communes','information'])el(n+'Panel').classList.toggle('hide',n!==tab)}
 function openForm(id){const c=contacts.find(c=>c.id===id);editing=c?.id||null;el('modalTitle').textContent=c?'Modifier le contact':'Ajouter un contact';for(const field of ['nom','organisation','commune','email','telephone','information'])el(field).value=c?.[field]||'';el('departement').value=c?.departement||'44';el('modal').classList.add('open');el('nom').focus()}
 function closeForm(){el('modal').classList.remove('open');editing=null}
+window.AtlasContactsUI={edit:id=>openForm(id),remove:id=>{if(!confirm('Supprimer ce contact ?'))return;contacts=contacts.filter(c=>c.id!==id);save();render()},add:(name,dep)=>{openForm(null);if(name)el('commune').value=name;if(dep)el('departement').value=dep}};
+el('mapAddContact').onclick=()=>window.AtlasContactsUI.add(window.AtlasContactsMap?.selectedCity?.()?.name,window.AtlasContactsMap?.selectedCity?.()?.dep);
 el('add').onclick=()=>openForm(null);el('cancel').onclick=closeForm;el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeForm()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm()});
 for(const b of document.querySelectorAll('.tab'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
 el('openAllContacts').addEventListener('click',()=>{el('city').value='';el('selectedCityTitle').textContent='Tous les contacts';switchTab('contacts');render()});
