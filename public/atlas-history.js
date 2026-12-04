@@ -226,8 +226,38 @@
   }catch(_){/* IndexedDB indisponible : retour au réseau normal */}
   const response=await nativeFetch(input,init);
   if(response.ok){
-   const cloned=response.clone();
-   track(cloned.json().then(data=>saveResponse(entryId,url,data)).catch(()=>{}));
+   // Sauvegarder seulement les petites réponses : les grands jeux DVF,
+   // BDNB, RPLS et migrations ne doivent jamais saturer IndexedDB/RAM.
+   // Le flux cloné est interrompu dès 1 Mo, sans assembler de JSON géant.
+   const MAX_CACHE_BYTES=1024*1024;
+   const contentLength=Number(response.headers.get('content-length')||0);
+   if(!contentLength||contentLength<=MAX_CACHE_BYTES){
+    const cloned=response.clone();
+    track((async()=>{
+     if(!cloned.body?.getReader)return;
+     const reader=cloned.body.getReader();
+     let length=0,chunks=[],oversized=false;
+     try{
+      while(true){
+       const part=await reader.read();
+       if(part.done)break;
+       length+=part.value.byteLength;
+       if(length>MAX_CACHE_BYTES){oversized=true;break}
+       chunks.push(part.value);
+      }
+     }finally{
+      if(oversized)await reader.cancel().catch(()=>{});
+      reader.releaseLock();
+     }
+     if(oversized)return;
+     const bytes=new Uint8Array(length);
+     let offset=0;
+     for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+     chunks=[];
+     const data=JSON.parse(new TextDecoder().decode(bytes));
+     await saveResponse(entryId,url,data);
+    })().catch(()=>{}));
+   }
   }
   return response;
  };
