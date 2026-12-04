@@ -24,6 +24,14 @@ function verify(user,password,expected=PASSWORD_DIGEST,salt=SALT,expectedUser=US
   &&crypto.timingSafeEqual(candidate,known)
   &&user===expectedUser;
 }
+function collaboratorAccess(username,password){
+ const expectedUser=process.env.ATLAS_COLLAB_USER||'';
+ const expectedPassword=process.env.ATLAS_COLLAB_PASSWORD||'';
+ if(!expectedUser||!expectedPassword||username.length>128||password.length>512)return false;
+ const a=crypto.createHash('sha256').update(username+'\\0'+password).digest();
+ const b=crypto.createHash('sha256').update(expectedUser+'\\0'+expectedPassword).digest();
+ return crypto.timingSafeEqual(a,b);
+}
 function allow(req,res){
  const common={
   'Cache-Control':'private, no-store, max-age=0',
@@ -36,18 +44,21 @@ function allow(req,res){
  };
  for(const [key,val] of Object.entries(common))res.setHeader(key,val);
  const raw=req.headers?.authorization;
- let authenticated=false;
+ let authenticated=false;let role=null;
  if(typeof raw==='string' && raw.length<=2048
   &&/^Basic [A-Za-z0-9+/]+={0,2}$/.test(raw)){
   try{
    const decoded=Buffer.from(raw.slice(6),'base64').toString('utf8');
    const colon=decoded.indexOf(':');
    if(colon>0){
-    authenticated=verify(decoded.slice(0,colon),decoded.slice(colon+1));
+    const username=decoded.slice(0,colon),password=decoded.slice(colon+1);
+    if(verify(username,password))role='admin';
+    else if(collaboratorAccess(username,password))role='collaborateur';
+    authenticated=Boolean(role);
    }
   }catch(_){ authenticated=false }
  }
- if(authenticated)return true;
+ if(authenticated){req.atlasRole=role;return true;}
  res.writeHead(401,{
   ...common,
   'WWW-Authenticate':'Basic realm="ATLAS Territoires prive", charset="UTF-8"',
