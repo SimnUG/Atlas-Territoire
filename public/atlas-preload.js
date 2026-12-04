@@ -29,12 +29,35 @@
   if(tasks.some(x=>x.id===id))return;
   tasks.push({id,label,url,timeout,validate});
  }
- async function request(url,timeout=90000){
+ async function request(url,timeout=90000,preloadOnly=false){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeout);
   try{
    const response=await fetch(url,{headers:{Accept:'application/json'},signal:controller.signal});
    if(!response.ok)throw Error('HTTP '+response.status);
+   // Les tableaux DVF, BDNB et les migrations peuvent dépasser plusieurs Mo.
+   // Le préchargement n'utilise pas leurs objets JavaScript : lire le flux
+   // progressivement évite de doubler la mémoire à chaque requête.
+   if(preloadOnly&&response.body?.getReader){
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let preview='',bytes=0,tooLarge=false;
+    try{
+     while(true){
+      const chunk=await reader.read();
+      if(chunk.done)break;
+      bytes+=chunk.value.byteLength;
+      if(!tooLarge&&bytes<=128*1024)preview+=decoder.decode(chunk.value,{stream:true});
+      else{tooLarge=true;preview=''}
+     }
+    }finally{reader.releaseLock()}
+    if(!tooLarge){
+     const payload=JSON.parse(preview+decoder.decode());
+     if(!payload||payload.statut==='indisponible'||payload.statut==='invalide'||payload.erreur)
+      throw Error(payload?.erreur||payload?.raison||'Données officielles indisponibles');
+     return payload;
+    }
+    return {preloaded:true};
+   }
    const payload=await response.json();
    if(!payload||payload.statut==='indisponible'||payload.statut==='invalide'||payload.erreur)
     throw Error(payload?.erreur||payload?.raison||'Données officielles indisponibles');
@@ -102,7 +125,7 @@
   let ok=false,lastError=null;
   for(let attempt=0;attempt<(task.timeout>=45000?1:2)&&!ok;attempt++){
    try{
-    const data=await request(task.url,task.timeout);
+    const data=await request(task.url,task.timeout,true);
     if(task.validate&&!task.validate(data))throw Error('Réponse incomplète');
     ok=true;
    }catch(e){
@@ -140,7 +163,7 @@
     }
    }));
   }
-  await Promise.all([lane(heavy,2),lane(ordinary,5)]);
+  await Promise.all([lane(heavy,1),lane(ordinary,2)]);
  }
  function goDashboard(){
   const next=new URLSearchParams({adresse:locationData?.adresse||requested,
@@ -221,21 +244,12 @@
    await pool(5);
    if(historyEntry&&history){
     try{
-     await history.flush();
-     const savedCount=await history.count(historyEntry.id);
-     // Vérifier qu'au moins une réponse officielle a été réellement sauvée.
-     // Les données incomplètes peuvent être relues plus tard : leur
-     // indisponibilité n'est pas une défaillance globale de l'analyse.
-     if(savedCount>0){
-      await history.markComplete(problems,timings);
-     }else{
-      historyEntry=null;
-      problems.push({label:'Sauvegarde locale',reason:'Aucune réponse enregistrée : les données devront être relues.'});
-     }
+     // Ne jamais attendre la copie intégrale des réponses avant l'ouverture
+     // des études : les grandes réponses restent lisibles depuis le serveur.
+     // Une opération IndexedDB légère suffit à marquer cette recherche.
+     await history.markComplete(problems,timings);
     }catch(e){
-     historyEntry=null;
-     problems.push({label:'Sauvegarde locale',reason:String(e.message||e)});
-     console.warn('[Atlas] Sauvegarde incomplète :',e);
+     console.warn('[Atlas] Historique non finalisé (navigation maintenue) :',e);
     }
    }
    phase='complete';
