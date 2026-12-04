@@ -1,66 +1,83 @@
 'use strict';
-/* Atlas Contacts — carte communale officielle (44/85). Aucune adresse requise. */
+/* Carte Atlas Contacts : fond IGN/Géoplateforme, 44/85 nets,
+   régions voisines floutées et non interactives. */
 (()=>{
- const svgNS='http://www.w3.org/2000/svg';
- const map=document.getElementById('contactsMap'),tip=document.getElementById('mapTip'),state=document.getElementById('mapState');
- if(!map)return;
- const normal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
- let features=[],paths=[],selectedCode='',currentDept='44';
- const fromStorage=()=>{try{const val=JSON.parse(localStorage.getItem('atlas-contacts-local-v1')||'[]');return Array.isArray(val)?val:[]}catch{return[]}};
- const contactKeys=()=>{const keys=new Map();for(const c of fromStorage()){const key=String(c.departement||'')+'|'+normal(c.commune);keys.set(key,(keys.get(key)||0)+1)}return keys};
- const M={w:1050,h:700,p:28},project=coord=>[(coord[0]+2.75)*205,(48.05-coord[1])*290];
- function ringsOf(geometry){if(!geometry)return[];if(geometry.type==='Polygon')return geometry.coordinates;if(geometry.type==='MultiPolygon')return geometry.coordinates.flatMap(poly=>poly);return[]}
- function shapeOf(geometry){return ringsOf(geometry).map(ring=>ring.length?'M'+ring.map(([lon,lat])=>{const [x,y]=project([lon,lat]);return x.toFixed(1)+','+y.toFixed(1)}).join('L')+'Z':'').join('')}
- function node(tag,attrs){const n=document.createElementNS(svgNS,tag);for(const [k,v]of Object.entries(attrs||{}))n.setAttribute(k,String(v));return n}
- function showCity(f,count){selectedCode=f.properties.code||'';currentDept=selectedCode.slice(0,2);
-  document.getElementById('city').value=f.properties.nom;document.getElementById('query').value='';
-  const subtitle=document.getElementById('selectedCityTitle');subtitle.textContent=f.properties.nom+' — '+count+' contact'+(count>1?'s':'');
+ const element=document.getElementById('contactsMap');
+ const status=document.getElementById('mapState');
+ if(!element||!window.L){if(status)status.textContent='Bibliothèque cartographique indisponible.';return}
+ const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+ const loadContacts=()=>{try{const v=JSON.parse(localStorage.getItem('atlas-contacts-local-v1')||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
+ const counts=()=>{const map=new Map();for(const c of loadContacts()){const k=String(c.departement||'')+'|'+normalize(c.commune);map.set(k,(map.get(k)||0)+1)}return map};
+ const map=L.map(element,{zoomControl:false,preferCanvas:true,attributionControl:true,minZoom:6,maxZoom:15,scrollWheelZoom:true}).setView([47.05,-1.52],8);
+ L.control.zoom({position:'topright'}).addTo(map);
+ map.createPane('outside');map.getPane('outside').style.zIndex='200';map.getPane('outside').style.pointerEvents='none';
+ map.createPane('territory');map.getPane('territory').style.zIndex='410';
+ const outside=L.tileLayer.wms('https://data.geopf.fr/wms-r',{
+  layers:'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2',styles:'',format:'image/png',transparent:false,
+  version:'1.3.0',attribution:'© IGN — Géoplateforme',maxZoom:17,pane:'outside'
+ }).addTo(map);
+ let errors=0,loaded=0;
+ outside.on('tileload',()=>loaded++);
+ outside.on('tileerror',()=>{if(++errors>=3&&!loaded){map.removeLayer(outside);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+   attribution:'© Esri',maxZoom:17,pane:'outside'
+  }).addTo(map);
+ }});
+ let regions=null;
+ const layers=[];
+ function openCity(f,n){
+  const city=document.getElementById('city'),q=document.getElementById('query');
+  city.value=f.properties.nom;q.value='';
+  document.getElementById('selectedCityTitle').textContent=f.properties.nom+' — '+n+' contact'+(n>1?'s':'');
   if(typeof switchTab==='function')switchTab('contacts');
   if(typeof render==='function')render();
   window.scrollTo({top:0,behavior:'smooth'});
  }
  function refresh(){
-  const keys=contactKeys();
-  for(const item of paths){const f=item.f,p=item.p;
-   const dep=(f.properties.code||'').slice(0,2);
-   const count=keys.get(dep+'|'+normal(f.properties.nom))||0;
-   p.classList.toggle('has-contacts',count>0);p.classList.toggle('no-contacts',count===0);
-   p.dataset.count=String(count);
-   p.setAttribute('aria-label',f.properties.nom+(count?' : '+count+' contacts':' : aucun contact'));
-   p.setAttribute('tabindex',count?'0':'-1');p.setAttribute('role',count?'button':'img');
+  const index=counts();let active=0;
+  for(const entry of layers){
+   const f=entry.feature;
+   const n=index.get(f.properties.code.slice(0,2)+'|'+normalize(f.properties.nom))||0;
+   entry.count=n;if(n)active++;
+   entry.layer.setStyle({color:'#fff',weight:n?1.6:0.85,opacity:1,
+    fillColor:n?'#677c97':'#c3c6d0',fillOpacity:n?0.93:0.89});
+   const label=f.properties.nom+(n?' · '+n+' contact'+(n>1?'s':''):' · aucun contact');
+   entry.layer.bindTooltip(label,{sticky:true,direction:'auto'});
+   if(n){entry.layer.options.interactive=true;}else{entry.layer.options.interactive=false;}
+   const paths=entry.layer.getElement?.();
+   if(paths){paths.style.cursor=n?'pointer':'default';paths.style.pointerEvents=n?'auto':'none'}
   }
-  const total=fromStorage().length,active=paths.filter(o=>Number(o.p.dataset.count)>0).length;
+  const total=loadContacts().length;
   document.getElementById('mapCount').textContent=active+' commune'+(active>1?'s':'')+' avec contacts · '+total+' contact'+(total>1?'s':'');
  }
- function draw(){
-  map.replaceChildren();
-  const g=node('g');map.append(g);
-  paths=[];
-  for(const f of features){if(!f.geometry||!f.properties?.nom||!f.properties?.code)continue;
-   const p=node('path',{d:shapeOf(f.geometry),class:'commune no-contacts','data-code':f.properties.code});
-   const title=node('title');title.textContent=f.properties.nom;p.append(title);
-   p.addEventListener('mouseenter',e=>{const c=Number(p.dataset.count)||0;tip.textContent=f.properties.nom+(c?' · '+c+' contact'+(c>1?'s':''):' · aucun contact');tip.hidden=false});
-   p.addEventListener('mouseleave',()=>{tip.hidden=true});
-   p.addEventListener('click',()=>{const c=Number(p.dataset.count)||0;if(c)showCity(f,c)});
-   p.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&Number(p.dataset.count)>0){e.preventDefault();showCity(f,Number(p.dataset.count))}});
-   g.append(p);paths.push({f,p});
-  }
-  refresh();
-  state.textContent='Cliquez sur les communes foncées pour afficher leurs contacts.';
- }
- async function start(){
-  state.textContent='Chargement des contours communaux officiels…';
+ function resize(){setTimeout(()=>map.invalidateSize(),80)}
+ window.AtlasContactsMap={refresh,resize};
+ const tabs=document.querySelectorAll('.tab');
+ for(const tab of tabs)tab.addEventListener('click',()=>{if(tab.dataset.tab==='carte')resize()});
+ async function init(){
+  status.textContent='Chargement des contours communaux…';
   try{
-   const data=await Promise.all(['44','85'].map(async dep=>{
+   const all=await Promise.all(['44','85'].map(async dep=>{
     const url='https://geo.api.gouv.fr/departements/'+dep+'/communes?fields=nom,code&format=geojson&geometry=contour';
-    const response=await fetch(url);if(!response.ok)throw Error('Erreur '+response.status);
-    const json=await response.json();if(json.type!=='FeatureCollection'||!Array.isArray(json.features))throw Error('Format géographique invalide');
-    return json.features.map(f=>({...f,properties:{...f.properties,code:String(f.properties?.code||'')}}));
+    const resp=await fetch(url);if(!resp.ok)throw Error('HTTP '+resp.status);
+    const data=await resp.json();if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Format non reconnu');
+    return data.features.filter(f=>f.geometry&&f.properties?.code&&f.properties?.nom);
    }));
-   features=data.flat();if(!features.length)throw Error('Aucun contour communal');
-   draw();
-  }catch(error){state.textContent='La carte officielle est momentanément indisponible. Utilisez l’onglet « Mes contacts » pour accéder aux fiches.';map.replaceChildren();}
+   const featureCollection={type:'FeatureCollection',features:all.flat()};
+   regions=L.geoJSON(featureCollection,{pane:'territory',style:{color:'#fff',weight:.9,fillColor:'#c3c6d0',fillOpacity:.9},
+    onEachFeature(f,layer){
+     const entry={feature:f,layer,count:0};layers.push(entry);
+     layer.on('click',()=>{if(entry.count>0)openCity(f,entry.count)});
+     layer.on('mouseover',()=>{if(entry.count>0)layer.setStyle({fillColor:'#3e5877',weight:2.2})});
+     layer.on('mouseout',()=>refresh());
+    }}).addTo(map);
+   refresh();
+   const bbox=regions.getBounds();
+   if(bbox.isValid())map.fitBounds(bbox.pad(.22),{paddingTopLeft:[280,35],paddingBottomRight:[20,20],maxZoom:9});
+   status.textContent='Cliquez sur une commune foncée pour consulter les contacts.';
+   resize();
+  }catch(e){status.textContent='Contours indisponibles pour le moment. Les fiches restent accessibles dans « Mes contacts ».'}
  }
- window.AtlasContactsMap={refresh};
- start();
+ init();
+ window.addEventListener('resize',resize);
 })();
