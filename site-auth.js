@@ -8,9 +8,9 @@
  * L'authentification s'applique à toutes les routes, assets et API.
  */
 const crypto=require('node:crypto');
-const USER='atlas-consultation';
-const SALT='0211cf0024e5d7cdd52be980891395ad';
-const PASSWORD_DIGEST='ef86256f37ab7b193118715355d25ef2a568ddb41d697ede2ad36788a8d90824';
+const USER='atlas-lecture-0412';
+const SALT='5a5fd343a3f38248d987c2c9a4a260ad';
+const PASSWORD_DIGEST='e50ce4402e4087c478ab1d25756df3fd1f9213f0ba799bc1fd856d02de757a24';
 function digest(user,password,salt=SALT){
  return crypto.createHash('sha256')
   .update(salt+'\0'+user+'\0'+password,'utf8').digest('hex');
