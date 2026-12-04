@@ -16,7 +16,7 @@
 <div class="search-wrap"><form class="search-box" id="searchForm" autocomplete="off"><span class="search-icon" aria-hidden="true">⌕</span><input id="citySearch" type="search" aria-label="Rechercher une commune" placeholder="Ex. Saint-Nazaire, Nantes, Pornic…" maxlength="120"><button id="clearSearch" class="clear" type="button" aria-label="Effacer la recherche">✕</button><button class="search-action" type="submit">Rechercher</button></form><div class="suggestions" id="suggestions" hidden></div></div>
 </section>
 <section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><button class="primary" type="button" id="add">+ Ajouter un contact</button></div><div class="cards" id="cards"></div>
-<p class="privacy">Les contacts sont actuellement enregistrés dans ce navigateur uniquement. Ils ne sont pas synchronisés entre utilisateurs ou appareils.</p></section>
+<p id="contactsStatus" class="privacy" role="status">Connexion à l'annuaire partagé…</p><button id="importLocal" class="secondary" type="button" hidden>Importer les anciens contacts de ce navigateur dans l'annuaire partagé</button></section>
 </main>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><form class="dialog" id="editForm"><h2 id="modalTitle">Ajouter un contact</h2><div class="fields">
 <div class="field"><label for="nom">Nom du contact *</label><input id="nom" maxlength="160" required></div>
@@ -30,28 +30,42 @@
 <script>
 'use strict';
 const KEY='atlas-contacts-local-v1';
-const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
-let contacts=read(),editing=null,chosenCity='';
+const readLocal=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
+let contacts=[],editing=null,ready=false;
 const el=id=>document.getElementById(id);
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
 function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));return true}catch{alert('L’enregistrement a échoué dans ce navigateur.');return false}}
-function matches(c,query){return normalize(c.commune)===normalize(query)}
+function errorMessage(e){el('contactsStatus').textContent=e.message||'La base Contacts est momentanément indisponible.'}
+async function request(method,path,body){
+ const opts={method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}};
+ if(body){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
+ const r=await fetch('/api/contacts'+(path||''),opts);
+ let json;try{json=await r.json()}catch{throw Error('Réponse serveur invalide')}
+ if(!r.ok)throw Error(json.erreur||'Service Contacts indisponible');
+ return json;
+}
+async function load(){
+ try{const data=await request('GET','');contacts=data.contacts||[];ready=true;
+  el('contactsStatus').textContent='Annuaire partagé : modifications disponibles pour les collaborateurs autorisés, même lorsque le propriétaire est absent.';
+  el('add').disabled=false;
+  el('importLocal').hidden=readLocal().length===0;
+  render();
+ }catch(e){ready=false;el('add').disabled=true;errorMessage(e);render()}
+}
 function cityNames(){const byCity=new Map();for(const c of contacts){const city=String(c.commune||'').trim();if(city){const k=normalize(city)+'|'+String(c.departement||'');if(!byCity.has(k))byCity.set(k,{name:city,dep:c.departement,n:0});byCity.get(k).n++}}return [...byCity.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr'))}
 function suggestions(){const menu=el('suggestions'),q=normalize(el('citySearch').value);menu.replaceChildren();if(!q){menu.hidden=true;return}
  const options=cityNames().filter(x=>normalize(x.name).includes(q)).slice(0,8);
- for(const item of options){const btn=node('button','',item.name+' ('+item.dep+')');btn.type='button';btn.addEventListener('click',()=>{el('citySearch').value=item.name;chosenCity=item.name;menu.hidden=true;render()});menu.append(btn)}
+ for(const item of options){const btn=node('button','',item.name+' ('+item.dep+')');btn.type='button';btn.addEventListener('click',()=>{el('citySearch').value=item.name;menu.hidden=true;render()});menu.append(btn)}
  menu.hidden=!options.length;
 }
 function render(){
- const q=el('citySearch').value.trim();const norm=normalize(q);
- // Recherches partielles : "saint naz" affiche bien Saint-Nazaire, tout en conservant
- // les correspondances exactes pour une saisie complète.
+ const q=el('citySearch').value.trim(),norm=normalize(q);
  const items=contacts.filter(c=>!norm||normalize(c.commune).includes(norm));
  const exact=cityNames().find(c=>normalize(c.name)===norm);
  el('resultsTitle').textContent=!q?'Tous les contacts':exact?exact.name:'Résultats pour « '+q+' »';
  el('resultsCount').textContent=items.length+' contact'+(items.length>1?'s':'')+' trouvé'+(items.length>1?'s':'');
  const grid=el('cards');grid.replaceChildren();
+ if(!ready){grid.append(node('p','empty','Annuaire partagé indisponible : les modifications sont désactivées pour protéger les données.'));return}
  if(!items.length){grid.append(node('p','empty',contacts.length?'Aucun contact enregistré pour cette commune.':'Aucun contact enregistré. Cliquez sur « Ajouter un contact » pour commencer.'));return}
  for(const c of items){const card=node('article','card');card.append(node('h3','',c.nom||'Contact sans nom'));
   card.append(node('p','org',[c.organisation,c.commune+' ('+c.departement+')'].filter(Boolean).join(' · ')));
@@ -59,26 +73,35 @@ function render(){
   if(c.email){const p=node('p','line');const a=node('a','',c.email);a.href='mailto:'+c.email;p.append(a);card.append(p)}
   if(c.information)card.append(node('p','line',c.information));
   const controls=node('div','card-actions');const edit=node('button','','Modifier');edit.type='button';edit.addEventListener('click',()=>openForm(c.id));
-  const remove=node('button','danger','Supprimer');remove.type='button';remove.addEventListener('click',()=>{if(confirm('Supprimer ce contact ?')){contacts=contacts.filter(x=>x.id!==c.id);if(save())render()}});
+  const remove=node('button','danger','Supprimer');remove.type='button';remove.addEventListener('click',async()=>{if(!confirm('Supprimer ce contact ?'))return;
+    remove.disabled=true;try{await request('DELETE','?id='+encodeURIComponent(c.id));await load()}catch(e){errorMessage(e);remove.disabled=false}});
   controls.append(edit,remove);card.append(controls);grid.append(card)
  }
 }
-function openForm(id){const c=contacts.find(x=>x.id===id);editing=c?.id||null;el('modalTitle').textContent=c?'Modifier le contact':'Ajouter un contact';
+function openForm(id){if(!ready)return;const c=contacts.find(x=>x.id===id);editing=c?.id||null;el('modalTitle').textContent=c?'Modifier le contact':'Ajouter un contact';
  for(const key of ['nom','organisation','commune','email','telephone','information'])el(key).value=c?.[key]||'';
  if(!c&&el('citySearch').value.trim())el('commune').value=el('citySearch').value.trim();
  el('departement').value=c?.departement||'44';el('modal').classList.add('open');el('nom').focus()}
 function closeForm(){el('modal').classList.remove('open');editing=null}
 el('add').addEventListener('click',()=>openForm(null));
-el('clearSearch').addEventListener('click',()=>{el('citySearch').value='';chosenCity='';el('suggestions').hidden=true;render();el('citySearch').focus()});
-el('citySearch').addEventListener('input',()=>{chosenCity='';render();suggestions()});
+el('clearSearch').addEventListener('click',()=>{el('citySearch').value='';el('suggestions').hidden=true;render();el('citySearch').focus()});
+el('citySearch').addEventListener('input',()=>{render();suggestions()});
 el('searchForm').addEventListener('submit',e=>{e.preventDefault();el('suggestions').hidden=true;render()});
 el('cancel').addEventListener('click',closeForm);
 el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeForm()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeForm();el('suggestions').hidden=true}});
 document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))el('suggestions').hidden=true});
-el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:editing||('c-'+Date.now()+'-'+Math.random().toString(36).slice(2)),nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim()};if(!c.nom||!c.commune)return;
- const prev=contacts;if(editing)contacts=contacts.map(x=>x.id===editing?c:x);else contacts.unshift(c);
- if(!save()){contacts=prev;return}closeForm();render();
+el('editForm').addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const c={nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim()};
+ if(!c.nom||!c.commune)return;
+ const submit=el('editForm').querySelector('[type=submit]');submit.disabled=true;
+ try{await request(editing?'PUT':'POST',editing?'?id='+encodeURIComponent(editing):'',c);closeForm();await load()}catch(e){alert(e.message)}finally{submit.disabled=false}
 });
-render();
+el('importLocal').addEventListener('click',async()=>{
+ const old=readLocal();if(!old.length||!ready)return;
+ if(!confirm('Importer '+old.length+' ancien(s) contact(s) locaux dans la base partagée ? Les fiches locales seront conservées sur cet appareil.'))return;
+ el('importLocal').disabled=true;let done=0;
+ for(const c of old){try{await request('POST','',{nom:c.nom,organisation:c.organisation,commune:c.commune,departement:c.departement,email:c.email,telephone:c.telephone,information:c.information});done++}catch(e){errorMessage(e);break}}
+ await load();el('contactsStatus').textContent=done+' contact(s) importé(s) sur '+old.length+'. Les copies locales n’ont pas été effacées.';
+});
+el('add').disabled=true;load();
 </script></body></html>
