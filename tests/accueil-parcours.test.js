@@ -17,7 +17,7 @@ test('Page initiale : recherche du marché, historique et chargement avant choix
  assert.match(home,/\/chargement\.html\?/);
  assert.match(home,/return '\/choix-etude\.html\?'\+params/);
  assert.match(market,/id="form" class="search"/);
- assert.match(home,/href="\\/contacts\\.html"/);
+ assert.ok(home.includes('href="/contacts.html"'));
  for(const script of scripts(home))assert.doesNotThrow(()=>new Function(script));
 });
 test('Après chargement : page dédiée de choix pour la même adresse',()=>{
