@@ -38,6 +38,7 @@ const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 const syntheseWord = require('./synthese-word');
 const synthesePdf = require('./synthese-pdf');
+const contactsStore=require('./contacts-store');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
@@ -167,6 +168,7 @@ http.createServer(async(req,res)=>{
     return send(res,e.status||400,{erreur:String(e?.message||e)});
    }
   }
+  if(url.pathname==='/api/contacts')return contactsStore.handle(req,res,url,send);
   if(req.method!=='GET')return send(res,405,{erreur:'Méthode non autorisée'});
   // Cache uniquement les statistiques publiques par code INSEE.
   // L'authentification est exécutée plus haut pour chaque requête.
