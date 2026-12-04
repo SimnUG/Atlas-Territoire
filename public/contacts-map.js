@@ -25,13 +25,41 @@
  }});
  let regions=null;
  const layers=[];
+ let selected=null;
+ const make=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e};
+ function showPanel(){
+  const title=document.getElementById('mapCityName');
+  const subtitle=document.getElementById('mapCityCount');
+  const list=document.getElementById('mapContactList');
+  if(!title||!subtitle||!list)return;
+  list.replaceChildren();
+  if(!selected){
+   title.textContent='Sélectionnez une commune';
+   subtitle.textContent='Les communes avec contacts apparaissent en bleu-gris foncé.';
+   list.append(make('p','city-empty','Cliquez sur une commune de Loire-Atlantique ou de Vendée pour consulter ses contacts ici, sans quitter la carte.'));
+   return;
+  }
+  const people=loadContacts().filter(c=>String(c.departement||'')===selected.dep&&normalize(c.commune)===normalize(selected.name));
+  title.textContent=selected.name;
+  subtitle.textContent=people.length+' contact'+(people.length>1?'s':'')+' enregistré'+(people.length>1?'s':'');
+  if(!people.length){list.append(make('p','city-empty','Aucun contact enregistré dans cette commune.'));return}
+  for(const person of people){
+   const item=make('article','city-contact');
+   item.append(make('h3','city-contact-name',person.nom||'Contact sans nom'));
+   if(person.organisation)item.append(make('p','city-contact-organization',person.organisation));
+   if(person.telephone){const p=make('p','city-contact-info');const a=make('a','',person.telephone);a.href='tel:'+String(person.telephone).replace(/[^+0-9]/g,'');p.append(a);item.append(p)}
+   if(person.email){const p=make('p','city-contact-info');const a=make('a','',person.email);a.href='mailto:'+person.email;p.append(a);item.append(p)}
+   if(person.information)item.append(make('p','city-contact-info',person.information));
+   const b=make('button','city-contact-edit','Modifier ce contact');b.type='button';
+   b.addEventListener('click',()=>window.AtlasContactsUI?.edit(person.id));
+   item.append(b);list.append(item);
+  }
+ }
  function openCity(f,n){
-  const city=document.getElementById('city'),q=document.getElementById('query');
-  city.value=f.properties.nom;q.value='';
-  document.getElementById('selectedCityTitle').textContent=f.properties.nom+' — '+n+' contact'+(n>1?'s':'');
-  if(typeof switchTab==='function')switchTab('contacts');
-  if(typeof render==='function')render();
-  window.scrollTo({top:0,behavior:'smooth'});
+  if(!n)return;
+  selected={name:f.properties.nom,dep:String(f.properties.code).slice(0,2),code:f.properties.code};
+  showPanel();
+  // La carte reste visible à gauche : aucun changement d'onglet ni redirection.
  }
  function refresh(){
   const index=counts();let active=0;
@@ -47,11 +75,12 @@
    const paths=entry.layer.getElement?.();
    if(paths){paths.style.cursor=n?'pointer':'default';paths.style.pointerEvents=n?'auto':'none'}
   }
+  showPanel();
   const total=loadContacts().length;
   document.getElementById('mapCount').textContent=active+' commune'+(active>1?'s':'')+' avec contacts · '+total+' contact'+(total>1?'s':'');
  }
  function resize(){setTimeout(()=>map.invalidateSize(),80)}
- window.AtlasContactsMap={refresh,resize};
+ window.AtlasContactsMap={refresh,resize,selectedCity:()=>selected};
  const tabs=document.querySelectorAll('.tab');
  for(const tab of tabs)tab.addEventListener('click',()=>{if(tab.dataset.tab==='carte')resize()});
  async function init(){
@@ -73,7 +102,16 @@
     }}).addTo(map);
    refresh();
    const bbox=regions.getBounds();
-   if(bbox.isValid())map.fitBounds(bbox.pad(.22),{paddingTopLeft:[280,35],paddingBottomRight:[20,20],maxZoom:9});
+   if(bbox.isValid()){
+    const width=element.clientWidth||window.innerWidth;
+    const mobile=window.innerWidth<=700;
+    const panelWidth=mobile?0:Math.min(475,Math.max(310,width*.33));
+    map.fitBounds(bbox.pad(.06),{
+     paddingTopLeft:mobile?[20,50]:[40,50],
+     paddingBottomRight:mobile?[20,Math.round((element.clientHeight||600)*.43)+20]:[panelWidth+34,50],
+     maxZoom:9
+    });
+   }
    status.textContent='Cliquez sur une commune foncée pour consulter les contacts.';
    resize();
   }catch(e){status.textContent='Contours indisponibles pour le moment. Les fiches restent accessibles dans « Mes contacts ».'}
