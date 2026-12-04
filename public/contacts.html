@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ATLAS Contacts</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#20232b;font:15px Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.top{background:white;border-bottom:1px solid #e8eaf0;padding:19px max(25px,calc((100vw - 1100px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px}.logo{font-size:20px;font-weight:800;letter-spacing:-.7px}.logo span{font-weight:450;color:#777}.home{color:#354052;text-decoration:none;font-size:13px;border:1px solid #e0e3e9;border-radius:9px;padding:10px 14px}.main{max-width:1100px;margin:42px auto;padding:0 22px}.eyebrow{font-size:12px;color:#6b7280;font-weight:750;letter-spacing:1px}.heading{display:flex;justify-content:space-between;align-items:center;gap:15px}.heading h1{font-size:34px;letter-spacing:-1px;margin:8px 0}.subtitle{color:#737884;line-height:1.55}.primary{background:#16191f;color:#fff;border:0;border-radius:11px;padding:13px 18px;font-weight:700}.secondary{background:white;border:1px solid #dfe3eb;border-radius:10px;padding:10px 15px}.tabs{display:flex;gap:12px;margin:26px 0 20px;border-bottom:1px solid #e0e4eb}.tab{border:0;border-bottom:3px solid transparent;background:transparent;padding:12px 15px;color:#767b85;font-weight:650}.tab.active{border-color:#15171d;color:#15171d}.filters{display:grid;grid-template-columns:1fr 250px;gap:12px;margin-bottom:20px}input,select,textarea{width:100%;border:1px solid #dfe3ea;background:white;border-radius:11px;padding:13px;color:#232730;outline-color:#aab1bf}textarea{min-height:110px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.card{background:white;border:1px solid #e5e8ed;border-radius:16px;padding:21px;min-width:0}.card h3{margin:0 0 7px;font-size:18px}.card p{margin:6px 0;color:#646b79;overflow-wrap:anywhere}.meta{font-size:12px;color:#808895}.actions{display:flex;gap:8px;margin-top:18px}.actions button{background:#f5f6f9;border:1px solid #e4e6ed;border-radius:8px;padding:8px 11px}.actions .danger{color:#a52d35}.empty{grid-column:1/-1;text-align:center;padding:65px 20px;border:1px dashed #d6dae1;border-radius:16px;color:#858b95;background:#fff}.communes{display:flex;flex-wrap:wrap;gap:10px}.communes button{background:white;border:1px solid #dde1e9;padding:12px 18px;border-radius:10px}.communes small{color:#89909b;margin-left:10px}.note{font-size:12px;color:#707887;margin-top:24px;line-height:1.7}.modal{position:fixed;inset:0;background:#1c2335a8;display:none;place-items:center;padding:20px;z-index:10}.modal.open{display:grid}.dialog{width:min(580px,100%);max-height:92vh;overflow:auto;background:white;border-radius:18px;padding:26px;box-shadow:0 15px 50px #0003}.dialog h2{margin:0 0 20px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:12px;color:#616977;font-weight:650}.full{grid-column:1/-1}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.hide{display:none!important}@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.top{padding:16px}.heading{align-items:flex-start;flex-direction:column}.grid,.filters,.fields{grid-template-columns:1fr}.main{margin:26px auto}.heading h1{font-size:28px}}
+</style></head>
+<body><header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
+<main class="main"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><div class="heading"><div><h1>Atlas Contacts</h1><p class="subtitle">Consultez et organisez vos contacts par commune, indépendamment de toute recherche d'adresse.</p></div><button id="add" class="primary">+ Ajouter un contact</button></div>
+<nav class="tabs" aria-label="Rubriques contacts"><button class="tab active" data-tab="contacts">Mes contacts</button><button class="tab" data-tab="communes">Communes</button><button class="tab" data-tab="information">Information</button></nav>
+<section id="contactsPanel"><div class="filters"><input id="query" type="search" placeholder="Rechercher un nom, une organisation ou une information" aria-label="Rechercher un contact"><input id="city" type="search" placeholder="Filtrer par commune (44 / 85)" aria-label="Filtrer par commune"></div><div id="cards" class="grid"></div></section>
+<section id="communesPanel" class="hide"><p class="subtitle">Sélectionnez une commune pour retrouver ses contacts.</p><div id="communesList" class="communes"></div></section>
+<section id="informationPanel" class="hide"><div class="card"><h3>Informations sur l'annuaire</h3><p>Les contacts sont distincts des analyses d'adresses d'Atlas Territoires.</p><p>Cette première interface permet l'ajout, la modification et la suppression de fiches, avec un champ « Information » libre.</p><p><strong>Stockage actuel :</strong> les fiches sont enregistrées uniquement dans ce navigateur. Elles ne sont pas encore partagées entre collaborateurs : une base centrale et un système de comptes seront nécessaires pour rendre Atlas Contacts collaboratif.</p></div></section>
+<p class="note">Atlas Contacts — Cette page est indépendante de la recherche d'adresse. Les données enregistrées dans ce navigateur ne sont pas synchronisées entre appareils.</p></main>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><form class="dialog" id="editForm"><h2 id="modalTitle">Ajouter un contact</h2><div class="fields">
+<div class="field"><label for="nom">Nom du contact *</label><input id="nom" maxlength="160" required></div>
+<div class="field"><label for="organisation">Organisation</label><input id="organisation" maxlength="160"></div>
+<div class="field"><label for="commune">Commune *</label><input id="commune" maxlength="100" required></div>
+<div class="field"><label for="departement">Département *</label><select id="departement"><option value="44">Loire-Atlantique (44)</option><option value="85">Vendée (85)</option></select></div>
+<div class="field"><label for="email">E-mail</label><input id="email" type="email" maxlength="254"></div>
+<div class="field"><label for="telephone">Téléphone</label><input id="telephone" type="tel" maxlength="40"></div>
+<div class="field full"><label for="information">Information</label><textarea id="information" maxlength="5000"></textarea></div></div>
+<div class="dialog-actions"><button type="button" class="secondary" id="cancel">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form></div>
+<script>
+'use strict';
+const KEY='atlas-contacts-local-v1';
+const read=()=>{try{let v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
+let contacts=read(),editing=null,active='contacts';
+const el=id=>document.getElementById(id);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));return true}catch{alert('Enregistrement impossible sur cet appareil.');return false}}
+function textNode(tag,text,cls){const node=document.createElement(tag);node.textContent=text||'';if(cls)node.className=cls;return node}
+function render(){
+ const q=el('query').value.toLocaleLowerCase('fr').trim(),city=el('city').value.toLocaleLowerCase('fr').trim();
+ const items=contacts.filter(c=>([c.nom,c.organisation,c.commune,c.email,c.telephone,c.information].join(' ').toLocaleLowerCase('fr').includes(q))&&c.commune.toLocaleLowerCase('fr').includes(city));
+ const list=el('cards');list.replaceChildren();
+ if(!items.length){list.append(textNode('div',contacts.length?'Aucun contact ne correspond à la recherche.':'Aucun contact enregistré. Cliquez sur « Ajouter un contact » pour commencer.','empty'));}
+ for(const c of items){const card=document.createElement('article');card.className='card';card.append(textNode('h3',c.nom),textNode('p',[c.organisation,c.commune+' ('+c.departement+')'].filter(Boolean).join(' · ')));
+ for(const field of ['email','telephone','information'])if(c[field])card.append(textNode('p',c[field],field==='information'?'meta':''));
+ const buttons=textNode('div','','actions');
+ const edit=textNode('button','Modifier');edit.type='button';edit.onclick=()=>openForm(c.id);
+ const del=textNode('button','Supprimer','danger');del.type='button';del.onclick=()=>{if(confirm('Supprimer ce contact ?')){contacts=contacts.filter(x=>x.id!==c.id);save();render()}};
+ buttons.append(edit,del);card.append(buttons);list.append(card)}
+ const map=new Map();for(const c of contacts){const key=c.commune+' ('+c.departement+')';map.set(key,(map.get(key)||0)+1)}
+ const cities=el('communesList');cities.replaceChildren();
+ if(!map.size)cities.append(textNode('p','Aucune commune enregistrée.'));
+ for(const [name,count] of [...map].sort((a,b)=>a[0].localeCompare(b[0],'fr'))){const b=document.createElement('button');b.type='button';b.append(textNode('span',name),textNode('small',String(count)));b.onclick=()=>{el('city').value=name.replace(/ \((44|85)\)$/,'');switchTab('contacts');render()};cities.append(b)}
+}
+function switchTab(tab){active=tab;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('active',b.dataset.tab===tab);for(const n of ['contacts','communes','information'])el(n+'Panel').classList.toggle('hide',n!==tab)}
+function openForm(id){const c=contacts.find(c=>c.id===id);editing=c?.id||null;el('modalTitle').textContent=c?'Modifier le contact':'Ajouter un contact';for(const field of ['nom','organisation','commune','email','telephone','information'])el(field).value=c?.[field]||'';el('departement').value=c?.departement||'44';el('modal').classList.add('open');el('nom').focus()}
+function closeForm(){el('modal').classList.remove('open');editing=null}
+el('add').onclick=()=>openForm(null);el('cancel').onclick=closeForm;el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeForm()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm()});
+for(const b of document.querySelectorAll('.tab'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
+el('query').addEventListener('input',render);el('city').addEventListener('input',render);
+el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:editing||('c-'+Date.now()+'-'+Math.random().toString(36).slice(2)),nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim()};if(!c.nom||!c.commune)return;if(editing)contacts=contacts.map(x=>x.id===editing?c:x);else contacts.unshift(c);save();closeForm();switchTab('contacts');render()});
+render();
+</script></body></html>
