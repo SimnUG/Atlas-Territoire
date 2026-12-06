@@ -55,6 +55,126 @@
 @media(max-width:800px){.main{padding:0 22px 45px}.card{grid-template-columns:80px minmax(0,1fr);gap:14px;padding:15px;min-height:110px}
 .card-communications{grid-column:2}.avatar{width:77px;height:77px}.card h3{font-size:19px;margin-bottom:3px}.org,.card-communications .line{font-size:13px;margin:3px 0}}
 @media(max-width:480px){.detail-drawer{padding:17px 21px}.avatar-large{width:110px;height:110px}.detail-info{margin-top:25px}}
+
+/* ATLAS Contacts — finition graphique, structure HTML et parcours inchangés */
+:root{
+ --atlas-ink:#202834;--atlas-slate:#526279;--atlas-muted:#768295;
+ --atlas-line:#e4e9ef;--atlas-accent:#3b536f;
+ --atlas-paper:#fff;--atlas-background:#f7f8fb;
+}
+html{color:var(--atlas-ink);background:var(--atlas-background);
+ -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 67%,#f9fafb 100%);min-height:100vh}
+.top{background:rgba(255,255,255,.96);border-bottom:1px solid #e7ebf1;
+ box-shadow:0 2px 20px rgba(27,42,63,.035);height:78px}
+.logo{color:#202631;letter-spacing:-.9px;font-weight:840}
+.logo span{color:#838991;font-weight:420;letter-spacing:-.65px}
+.home{background:#fff;border:1px solid #e4e8ee;border-radius:12px;padding:11px 16px;
+ color:#47566a;font-weight:550;transition:background .2s,border-color .2s,transform .2s,box-shadow .2s}
+.home:hover{background:#f4f7fa;border-color:#cdd7e3;transform:translateY(-1px);
+ box-shadow:0 4px 12px rgba(19,31,50,.06)}
+.hero{padding-top:48px;padding-bottom:30px}
+.eyebrow{color:#7b899b;font-size:10px;font-weight:800;letter-spacing:2.1px}
+.hero h1{color:#1f2935;font-weight:740;letter-spacing:-1.25px;margin-top:12px}
+.subtitle{color:#7a8797;letter-spacing:.02px;font-size:14px}
+.search-wrap{max-width:760px;margin-top:26px}
+.search-box{border:1px solid #dfe5ec;box-shadow:0 10px 24px rgba(31,50,73,.07),0 2px 7px rgba(31,50,73,.02);
+ height:66px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.search-box:focus-within{border-color:#9bb0c6;box-shadow:0 11px 34px rgba(38,70,111,.11),0 0 0 4px rgba(65,99,141,.06)}
+.search-icon{color:#6b7b91;font-size:23px}
+.search-box input{font-size:16px;letter-spacing:-.1px;color:#253345}
+.search-box input::placeholder{color:#a1aab8}
+.clear{border-radius:50%;transition:background .2s,color .2s}
+.clear:hover{background:#f0f3f6;color:#394b62}
+.search-action,.primary{background:#283749;border:1px solid #283749;color:#fff;
+ box-shadow:0 4px 12px rgba(26,44,67,.12);transition:background .2s,transform .2s,box-shadow .2s}
+.search-action:hover,.primary:hover{background:#3a506b;box-shadow:0 7px 17px rgba(26,44,67,.16);transform:translateY(-1px)}
+.search-action:active,.primary:active{transform:translateY(0)}
+.suggestions{border-color:#e1e7ef;box-shadow:0 17px 45px rgba(24,44,65,.14)}
+.suggestions button:hover{background:#f3f6fa}
+.controls{margin-top:12px;padding-bottom:18px}
+.results-title{font-size:clamp(25px,2.55vw,34px);font-weight:690;color:#222d3b;letter-spacing:-.9px}
+.count{font-size:12px;color:#8290a1;margin-top:6px;letter-spacing:.1px}
+.primary{border-radius:12px;padding:13px 18px;font-size:13px}
+.cards{gap:17px}
+.card{
+ background:linear-gradient(115deg,#f3f5f8 0%,#f0f3f7 100%);
+ border:1px solid #e5e9ef;border-radius:19px;
+ padding:19px 30px;min-height:145px;box-shadow:0 5px 16px rgba(30,48,74,.045);
+ transition:background .2s,border-color .2s,box-shadow .2s,transform .2s;
+}
+.card:hover,.card:focus-visible{
+ background:linear-gradient(115deg,#edf2f7,#e9eff6);
+ border-color:#cbd6e3;box-shadow:0 12px 26px rgba(30,48,74,.11);
+ transform:translateY(-2px);
+}
+.card:focus-visible{outline:2px solid #8099b6;outline-offset:3px}
+.card h3{color:#202a38;letter-spacing:-.6px;font-size:clamp(20px,1.9vw,28px);font-weight:740;
+ line-height:1.15;margin-bottom:8px}
+.org{font-size:clamp(13px,1.3vw,17px);font-weight:450;color:#657185;line-height:1.4}
+.card-communications{border-left:1px solid #dbe2eb;padding-left:28px}
+.card-communications .line{font-size:clamp(13px,1.25vw,16px);line-height:1.55;color:#425066;margin:6px 0}
+.card-communications .line a{color:#34445a;text-decoration:none}
+.card-communications .line a:hover{color:#1b3655;text-decoration:underline;text-underline-offset:3px}
+.avatar{background:#e8ecf1;border:2px solid #c8d1dc;box-shadow:0 3px 11px #2c3c4d15}
+.avatar-icon{filter:opacity(.82)}
+.avatar-large{background:#e8ecf1;border:2px solid #b9c5d3;box-shadow:0 7px 21px rgba(31,47,63,.08)}
+.privacy{color:#929ba7;font-size:11px;line-height:1.7}
+.empty{border:1px dashed #d1dbe6;background:#fff;border-radius:17px;color:#7e8997}
+.detail-overlay{background:rgba(21,36,55,.30);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.detail-drawer{background:#f3f5f8;padding:26px 34px 32px;
+ box-shadow:-18px 0 55px rgba(18,34,53,.17);border-left:1px solid #e2e8ef}
+.detail-close{background:#fff;color:#536176;border:1px solid #e2e7ee;
+ font-size:23px;box-shadow:0 2px 8px #1c344b0d;transition:background .15s,transform .15s}
+.detail-close:hover{background:#e9eef4;transform:scale(1.05)}
+.detail-top{gap:14px;margin-top:6px}
+.detail-name{color:#202a39;font-weight:760;letter-spacing:-.8px;font-size:clamp(26px,2.35vw,36px)}
+.detail-org{font-size:18px;font-weight:450;color:#68778a}
+.detail-contact{font-size:16px;margin-top:22px;line-height:1.6;border-bottom:1px solid #e0e5ec;
+ padding-bottom:14px;color:#455369;overflow-wrap:anywhere}
+.detail-contact a{color:#374d66;text-decoration:none}
+.detail-contact a:hover{text-decoration:underline;text-underline-offset:3px}
+.detail-info{background:#fff;border:1px solid #e4e9f0;box-shadow:0 7px 22px #1c32480a;
+ border-radius:17px;margin-top:33px;padding:24px 24px;min-height:220px}
+.detail-info h3{font-size:19px;font-weight:650;color:#293545;margin:0 0 18px}
+.detail-info p{color:#637084;font-size:14px;line-height:1.7}
+.detail-actions{margin-top:22px}
+.detail-actions button{background:#fff;border:1px solid #dce4ec;border-radius:11px;
+ padding:12px 17px;font-size:13px;color:#344a63;transition:background .16s,border-color .16s}
+.detail-actions button:hover{background:#edf2f7;border-color:#b9c9d8}
+#detailRemove{color:#a54a54}
+#detailRemove:hover{background:#fff0f1;border-color:#e5b7bc}
+.modal{background:rgba(16,28,44,.53);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dialog{background:#fff;border:1px solid #e9edf2;border-radius:20px;
+ box-shadow:0 25px 80px rgba(18,34,54,.22);padding:30px}
+.dialog h2{color:#253246;font-weight:720;letter-spacing:-.6px}
+.field label{color:#5d6a7c;font-weight:660}
+.field input,.field select,.field textarea{border:1px solid #d9e2ec;background:#fcfdff;border-radius:11px;
+ transition:border-color .15s,box-shadow .15s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#849fb9;box-shadow:0 0 0 3px #8aa8c221}
+.secondary{border-radius:11px;color:#4b617a;border:1px solid #dbe3ec;transition:background .15s,border-color .15s}
+.secondary:hover{background:#f2f5f9;border-color:#bccbda}
+.photo-help{color:#7f8b9b}
+@media(max-width:800px){
+ .card{padding:16px 18px;gap:15px;min-height:123px}
+ .card-communications{border:0;padding-left:0}
+ .org{font-size:13px}
+ .card-communications .line{font-size:13px}
+}
+@media(max-width:480px){
+ .top{height:65px}
+ .hero{padding-top:35px}
+ .card{border-radius:16px;padding:14px}
+ .detail-drawer{padding:18px 21px 28px}
+ .detail-info{margin-top:22px;padding:19px}
+ .detail-contact{margin-top:14px}
+ .dialog{padding:21px}
+}
+@media(prefers-reduced-motion:reduce){
+ .card,.detail-drawer,.detail-overlay,.primary,.search-action,.home{transition:none!important}
+ .card:hover,.primary:hover,.search-action:hover,.home:hover{transform:none}
+}
+
 </style></head>
 <body>
 <header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
