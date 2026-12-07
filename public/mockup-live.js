@@ -1024,22 +1024,41 @@ async function get(url,ms=65000){
  const priority=/\/api\/(analyse|profil-administratif|population-insee|familles-insee)/.test(url)?3:
   /\/api\/(migrations-detail-insee|elections-bureaux|batiments-bdnb|prix-dvf)/.test(url)?-1:0;
  const task=atlasSchedule(async()=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
-  try{
-   const response=await fetch(url,{signal:controller.signal});
-   if(!response.ok){atlasMark(url,'indisponible');return null;}
-   const data=await response.json();
-   const valid=!!data&&typeof data==='object'&&data.statut!=='indisponible'&&
-     data.statut!=='erreur'&&!data.erreur&&data.exhaustif!==false;
-   atlasMark(url,valid?'disponible':'indisponible');
-   if(valid&&!/migrations-detail-insee|batiments-bdnb|parc-social-rpls-points/.test(url)){
-    atlasAnswers.delete(url);
-    atlasAnswers.set(url,{data,until:Date.now()+15*60*1000});
-    while(atlasAnswers.size>24)atlasAnswers.delete(atlasAnswers.keys().next().value);
-   }
-   return data;
-  }catch(_){atlasMark(url,'indisponible');return null}
-  finally{clearTimeout(timer)}
+  // Un échec transitoire du serveur ne doit pas obliger à recharger l’étude.
+  // Une unique seconde tentative est réservée aux appels de données légers ;
+  // les archives nationales volumineuses ne sont pas relancées ici.
+  const retryable=/^\/api\/(indicateurs|profil-administratif|population-insee|familles-insee|emploi-insee|revenus-insee)(?:\?|$)/.test(url);
+  const maxAttempts=retryable?2:1;
+  for(let attempt=0;attempt<maxAttempts;attempt++){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+   try{
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok){
+     if(attempt===0&&retryable&&[429,502,503,504].includes(response.status)){
+      await new Promise(resolve=>setTimeout(resolve,650));continue;
+     }
+     atlasMark(url,'indisponible');return null;
+    }
+    const data=await response.json();
+    const valid=!!data&&typeof data==='object'&&data.statut!=='indisponible'&&
+      data.statut!=='erreur'&&!data.erreur&&data.exhaustif!==false;
+    atlasMark(url,valid?'disponible':'indisponible');
+    if(valid&&!/migrations-detail-insee|batiments-bdnb|parc-social-rpls-points/.test(url)){
+     atlasAnswers.delete(url);
+     atlasAnswers.set(url,{data,until:Date.now()+15*60*1000});
+     while(atlasAnswers.size>24)atlasAnswers.delete(atlasAnswers.keys().next().value);
+    }
+    return data;
+   }catch(error){
+    if(attempt+1<maxAttempts){
+     await new Promise(resolve=>setTimeout(resolve,650));continue;
+    }
+    atlasMark(url,'indisponible');
+    console.warn('[Atlas] Source momentanément indisponible :',url,error?.message||error);
+    return null;
+   }finally{clearTimeout(timer)}
+  }
+  atlasMark(url,'indisponible');return null;
  },priority);
  atlasRequests.set(url,task);
  try{return await task}finally{atlasRequests.delete(url);refreshSummaryAfterFetch()}
