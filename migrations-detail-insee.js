@@ -15,6 +15,8 @@ const URL='https://www.insee.fr/fr/statistiques/fichier/9004805/RP2023_migcom.zi
 const SOURCE={nom:'INSEE — RP2023, fichier détail MIGCOM',url:'https://www.insee.fr/fr/statistiques/9004805',millesime:2023,ponderation:'IPONDI',geographie:'2025'};
 const CACHE=new Map();
 const DATA_DIR=path.join(__dirname,'public','data');
+const RUNTIME_CACHE_DIR=path.join(os.tmpdir(),'atlas-insee-migcom-agregats-2023');
+function runtimeCacheFile(code){return path.join(RUNTIME_CACHE_DIR,'migration-'+code+'.json')}
 // La source INSEE MIGCOM est nationale. Télécharger l'archive UNE fois
 // par instance et la réutiliser pour les communes successives, sans
 // conserver les lignes individuelles dans la base du site.
@@ -47,10 +49,22 @@ async function sharedZip(){
  return sharedZipPromise;
 }
 function precomputed(code){
- const file=path.join(DATA_DIR,'migrations-'+code+'.json');
- try{const obj=JSON.parse(fs.readFileSync(file,'utf8'));
-  return obj?.code_insee===code&&obj.statut==='disponible'&&obj.source?.millesime===2023?obj:null;
- }catch(_){return null}
+ for(const file of [
+  path.join(DATA_DIR,'migrations-'+code+'.json'),runtimeCacheFile(code)]){
+  try{
+   const obj=JSON.parse(fs.readFileSync(file,'utf8'));
+   if(obj?.code_insee===code&&obj.statut==='disponible'&&obj.source?.millesime===2023)return obj;
+  }catch(_){}
+ }
+ return null;
+}
+async function rememberAggregate(code,aggregate){
+ try{
+  await fs.promises.mkdir(RUNTIME_CACHE_DIR,{recursive:true});
+  const filename=runtimeCacheFile(code),temp=filename+'.'+process.pid+'.tmp';
+  await fs.promises.writeFile(temp,JSON.stringify(aggregate),'utf8');
+  await fs.promises.rename(temp,filename);
+ }catch(_){/* Cache facultatif : le calcul renvoie quand même les valeurs officielles */ }
 }
 const GROUPS={
  csp:[['6','Ouvriers'],['4','Professions intermédiaires'],['5','Employés'],['12','Chômeurs'],['21','Retraités'],['3','Cadres et professions intellectuelles supérieures'],['2','Artisans, commerçants, chefs d’entreprise'],['1','Agriculteurs exploitants'],['autres','Autres personnes']],
@@ -116,7 +130,15 @@ async function compileZip(filename,code){
     }continue;
    }
    checked++;
-   if(!line.startsWith(code+';'))continue;
+   // MIGCOM est officiellement trié par COMMUNE puis DCRAN. Dès que la
+   // commune suivante est atteinte, poursuivre les 17,5 millions de
+   // lignes serait inutile. Comparaison purement lexicographique sur
+   // des codes INSEE de 5 caractères (préserver les 2A / 2B).
+   const firstSep=line.indexOf(';');
+   if(firstSep!==5)continue;
+   const current=line.slice(0,5);
+   if(kept>0&&current>code)break;
+   if(current!==code)continue;
    const f=parseRow(line,columns);
    if(f.COMMUNE!==code||!validCode.test(f.COMMUNE))continue;
    const w=Number(f.IPONDI.replace(',','.'));
@@ -158,6 +180,7 @@ async function detail(code){
  try{
   const result=await promise;
   CACHE.set(code,{value:result,until:Date.now()+12*3600000});
+  await rememberAggregate(code,result);
   if(CACHE.size>10)CACHE.delete(CACHE.keys().next().value);
   return result;
  }catch(e){CACHE.delete(code);throw e}
