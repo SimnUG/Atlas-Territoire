@@ -62,6 +62,7 @@ function extractText(text){
  ],20,200000);
  out.surface_habitable_m2=metric(value,[
   /(?:surface\s+habitable|surface\s+loi\s+carrez|habitable)\s*(?::|de|d['’])?\s*([\d\s.,]+)\s*m(?:²|2)/i,
+  /(?:maison|appartement|studio)\s+\d{1,2}\s*pièces?\s+([\d\s.,]+)\s*m(?:²|2)/i,
   /(?:maison|appartement|studio)\s*(?:de|d['’])?\s*([\d\s.,]+)\s*m(?:²|2)/i
  ],8,2500);
  out.pieces=metric(value,[
