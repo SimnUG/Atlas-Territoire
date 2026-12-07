@@ -117,6 +117,11 @@
  function moveCenter(lat,lon,invalidate=true){
   if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon)))return;
   center={lat:Number(lat),lon:Number(lon)};
+  const link=$('openGoogleMap');
+  if(link){
+   link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(center.lat+','+center.lon);
+   link.hidden=false;
+  }
   if(!map)return;
   const L=window.L;
   if(marker)marker.setLatLng([center.lat,center.lon]);
