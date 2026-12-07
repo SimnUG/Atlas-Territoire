@@ -17,9 +17,9 @@
     "prestart": "node scripts/check-syntax.js",
     "verify": "npm test",
     "import:bdnb": "node scripts/import-bdnb-departement.js",
-    "postinstall": "node --test tests/api-response-cache.test.js tests/atlas-history.test.js tests/server-singleflight.test.js tests/preload-new-search.test.js tests/batiments-bdnb-performance.test.js tests/scope-44-85.test.js tests/admin-profile-4485.test.js tests/synthese-donnees.test.js tests/synthese-word.test.js tests/synthese-mapping.test.js tests/synthese-pdf.test.js tests/synthese-population-export.test.js tests/accueil-parcours.test.js tests/cadastre-communal.test.js tests/note-synthese.test.js tests/equipements-transports.test.js"
+    "postinstall": "npm test"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22 <23"
   }
 }
