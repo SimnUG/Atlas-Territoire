@@ -60,15 +60,17 @@ test('Nouvelle recherche depuis marché ou graphique retourne à la page d’acc
  assert.match(graphic,/Nouvelle recherche commune aux deux études/);
  assert.match(graphic,/href="\/recherche-adresse\.html"/);
 });
-test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveurs OSM bloqués',()=>{
+test('Les fonds graphiques utilisent IGN WMTS, secours de carte et Google Maps exclusivement optionnel',()=>{
  const html=read('etude-graphique.html');
- assert.match(html,/https:\/\/data\.geopf\.fr\/wms-r/);
- assert.match(html,/GEOGRAPHICALGRIDSYSTEMS\.PLANIGNV2/);
- assert.match(html,/ORTHOIMAGERY\.ORTHOPHOTOS/);
- assert.match(html,/L\.tileLayer\.wms/);
- assert.match(html,/tileerror/);
- assert.match(html,/World_Topo_Map/);
- assert.doesNotMatch(html,/tile\.openstreetmap\.org/);
+ const provider=read('atlas-map-provider.js');
+ assert.match(html,/\/atlas-map-provider\.js/);
+ assert.match(html,/AtlasMaps\.create/);
+ assert.match(provider,/https:\/\/data\.geopf\.fr\/wmts/);
+ assert.match(provider,/GEOGRAPHICALGRIDSYSTEMS\.PLANIGNV2/);
+ assert.match(provider,/ORTHOIMAGERY\.ORTHOPHOTOS/);
+ assert.match(provider,/World_Topo_Map/);
+ assert.match(provider,/googleMapsEnabled/);
+ assert.doesNotMatch(provider,/tile\.openstreetmap\.org/);
 });
 
 test('Le cadastre ne charge que le contour de la commune choisie',()=>{
