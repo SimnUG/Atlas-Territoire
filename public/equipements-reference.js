@@ -146,10 +146,12 @@
   if(map&&mapData?.statut==='disponible'){
    const L=window.L;
    for(const stop of (mapData.stops||[]).slice(0,400)){
-    const selected=(SETTINGS.train&&stop.train)||(SETTINGS.bus&&stop.bus);
+    const modeUnknown=!stop.train&&!stop.bus;
+    const selected=(SETTINGS.train&&stop.train)||(SETTINGS.bus&&stop.bus)||
+      (modeUnknown&&(SETTINGS.train||SETTINGS.bus));
     if(!selected)continue;
-    const type=stop.train?'Train':'Bus';
-    const color=stop.train?'#1e2c62':'#8c52da';
+    const type=stop.train?'Train':stop.bus?'Bus':'Transport en commun (mode non précisé)';
+    const color=stop.train?'#1e2c62':stop.bus?'#8c52da':'#7f8e9f';
     L.circleMarker([stop.lat,stop.lon],{radius:5,weight:1,color:'#fff',fillColor:color,fillOpacity:.9})
      .bindPopup('<strong>'+escapeHtml(stop.name)+'</strong><br>'+type+
       (stop.routes?.length?'<br>Lignes : '+stop.routes.map(escapeHtml).join(', '):''))
