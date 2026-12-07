@@ -9,7 +9,7 @@
   population:'AtlasPopulationPage',familles:'AtlasFamiliesPage',
   emploi:'AtlasEmploymentPage',salaires:'AtlasSalariesPage',
   revenus:'AtlasRevenusPage',migrations:'AtlasMigrationsPage',
-  elections:'AtlasElectionsPage',logements:'AtlasLogementsPage',
+  elections:'AtlasElectionsPage',equipements:'AtlasEquipementsPage',logements:'AtlasLogementsPage',
   social:'AtlasSocialPage',sru:'AtlasSruPage',zonage:'AtlasZonagePage',
   permis:'AtlasPermisPage',prix:'AtlasPrixPage',
   loyers:'AtlasLoyersPage',batiments:'AtlasBatimentsPage'
@@ -51,6 +51,11 @@
    portrait:['.el-persona-section'],
    details:['.el-layout','.el-card'],
    typologies:['.el-layout','.el-card']},
+  equipements:{
+   repartition:['.eq-domains-card'],
+   structurants:['.eq-structural-card'],
+   accessibilite:['.eq-source-note']
+  },
   logements:{
    evolution:['.lg-history-pair'],
    type:['.lg-comparison-card'],
@@ -114,6 +119,7 @@
    revenus:!!state.revenusData,
    migrations:!!(state.migrationsData||state.migrationsDetail||state.migrationsMelodi),
    elections:!!state.electionsData,
+   equipements:!!state.equipementsBpeData?.domains?.length,
    logements:!!state.logementsReference,
    social:!!state.socialData,
    sru:!!state.sruData,
@@ -313,7 +319,7 @@
   if(!state?.loc)return fallback(id,sub,state);
   if(!dataReady(id,state))return fallback(id,sub,state);
   if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
-  if(id==='equipements')return fallback(id,sub,state);
+  // Les histogrammes BPE sont récupérés depuis le même rendu que l'onglet.
   // Une carte interactive Leaflet ne peut pas toujours être copiée
   // dans un fichier Word. Les lignes officielles restent disponibles.
   const geographic=geographicDetails(id,sub,state);
