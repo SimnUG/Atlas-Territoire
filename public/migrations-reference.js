@@ -179,6 +179,17 @@ function render(root,state){
   else for(const label of defaults)meter(profile,label,null,null,1);
  };
  fillMainProfile();right.append(profile);
+ if(!detail){
+  const progress=mk('p','mr-muted',
+   state.migrationsDetailRequest?'Profil détaillé en cours de calcul à partir du fichier INSEE MIGCOM 2023…':
+   state.migrationsDetail?.statut==='indisponible'?
+    (state.migrationsDetail.raison||'Profils détaillés momentanément indisponibles.'):
+   'Les indicateurs synthétiques s’affichent d’abord ; les profils détaillés arrivent ensuite.');
+  right.append(progress);
+  if(state.migrationsDetail?.statut==='indisponible')
+   right.append(button('↻ Réessayer les profils détaillés','mr-see-more',
+    ()=>window.atlasReloadMigrationDetail?.()));
+ }
  right.append(add(mk('div','mr-profile-total'),mk('strong',null,'Total personnes mobiles : '+num(moved))));
  first.append(left,right);root.append(first);
  const movements=panel(root,'Quels sont les mouvements résidentiels et quel est leur profil ?',
@@ -195,6 +206,12 @@ function render(root,state){
  for(const [value,label] of cspOptions){const o=mk('option',null,label);o.value=value;select.append(o)}
  select.disabled=true;selected.append(select,mk('p','mr-muted','Profil pondéré par IPONDI — données du recensement 2023.'));
  const selectedGrid=mk('div');selected.append(selectedGrid);
+ if(!detail)selected.append(mk('p','mr-muted',
+  state.migrationsDetailRequest?
+   'Le profil par commune d’origine sera disponible lorsque le calcul MIGCOM sera terminé.':
+   state.migrationsDetail?.statut==='indisponible'?
+    'Le profil détaillé de ce mouvement est indisponible : utilisez « Réessayer les profils détaillés » ci-dessus.':
+    'Calcul des profils par mouvement à partir des données INSEE vérifiées.'));
  selected.append(mk('p','mr-muted','Dénominateur : personnes concernées par le mouvement sélectionné.'));
  const selectMovement=(o,d)=>{
   heading.textContent='Mouvement sélectionné : '+o.nom;
