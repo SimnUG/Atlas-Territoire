@@ -64,52 +64,27 @@
    return payload;
   }finally{clearTimeout(timer)}
  }
- function createTasks(loc,admin){
-  const c=loc.code_insee,e=admin?.epci?.code||admin?.commune?.code_epci||'';
-  const d=admin?.departement?.code||admin?.commune?.code_departement||'';
-  const query=new URLSearchParams({code_insee:c,adresse:loc.adresse||requested,
-   code_postal:loc.code_postal||'',ban_id:loc.ban_id||''});
-  const base='code_insee='+encodeURIComponent(c);
-  const adminQuery=new URLSearchParams({code_insee:c});
-  if(/^\d{9}$/.test(e))adminQuery.set('code_epci',e);
-  const salaryQuery=new URLSearchParams(adminQuery);
-  if(/^(?:\d{2,3}|2[AB])$/i.test(d))salaryQuery.set('code_departement',d);
-  add('indicateurs','Indicateurs territoriaux et DVF à l’adresse','/api/indicateurs?'+query,100000);
-  add('complements','Compléments territoriaux','/api/etude-complements?'+base,45000);
-  add('logements-detail','Structure du parc de logements','/api/logements-detail?'+base,80000);
-  add('loyers-commune','Loyers du parc privé','/api/loyers?'+base,75000);
-  if(Number.isFinite(loc.longitude)&&Number.isFinite(loc.latitude))
-   add('contexte','Risques et contexte foncier localisés','/api/contexte-foncier?'+base+
-    '&lon='+loc.longitude+'&lat='+loc.latitude,35000);
-  add('population','Population commune et intercommunalité','/api/population-insee?'+adminQuery,90000);
-  add('familles','Familles et ménages','/api/familles-insee?'+adminQuery,90000);
-  add('emploi','Emploi et activité','/api/emploi-insee?'+adminQuery,95000);
-  add('salaires','Salaires nets','/api/salaires-insee?'+salaryQuery,115000);
-  add('revenus','Revenus et niveau de vie','/api/revenus-insee?'+base,115000);
-  add('migrations','Migrations résidentielles INSEE','/api/migrations-insee?'+base,110000);
-  add('migrations-melodi','Migrations détaillées Melodi','/api/migrations-melodi?'+base,45000);
-  add('migrations-detail','Origines et destinations des migrations','/api/migrations-detail-insee?'+base,255000);
-  add('elections','Résultats électoraux officiels','/api/elections-officielles?'+base,110000);
-  add('elections-persona','Profils électoraux','/api/elections-persona-insee?'+base,55000);
-  add('elections-bureaux','Bureaux de vote','/api/elections-bureaux?'+base,95000);
-  const h=new URLSearchParams({code_insee:c,nom_commune:loc.commune||''});
-  if(/^\d{9}$/.test(e)){
-   h.set('code_epci',e);
-   if(admin?.epci?.nom)h.set('nom_epci',admin.epci.nom);
-  }
-  add('logements-insee','Logements historiques INSEE','/api/logements-insee-complet?'+h,85000);
-  add('social','Parc locatif social','/api/parc-social-rpls?'+base,55000);
-  add('social-points','Localisation du parc locatif social','/api/parc-social-rpls-points?'+base,100000);
-  add('sru','Obligations loi SRU','/api/loi-sru?'+base,55000);
-  add('zonage','Zonage ABC','/api/zonage-abc?'+base,60000);
-  add('permis','Permis de construire Sitadel','/api/permis-sitadel?'+base,130000);
-  add('prix','Prix immobiliers DVF','/api/prix-dvf?'+base,145000);
-  add('prix-epci','Prix DVF dans l’EPCI','/api/prix-dvf-epci?'+base,205000);
-  add('loyers-historiques','Historique des loyers','/api/loyers?historique=1&'+base,130000);
-  add('loyers-epci','Loyers intercommunaux','/api/loyers-epci?'+base,110000);
-  add('loyers-epci-historiques','Historique des loyers intercommunaux','/api/loyers-epci?historique=1&'+base,135000);
-  add('rentabilite','Rendement locatif brut','/api/loyers-rendement?'+base,130000);
-  add('batiments','Bâtiments et DPE BDNB','/api/batiments-bdnb?'+base,160000);
+ // Le chargement initial ne déclenche plus les traitements volumineux
+ // (DVF, BDNB, MIGCOM, Sitadel, élections, etc.) : ils sont chargés
+ // à la demande dans les onglets et la synthèse. Deux contrôles réels
+ // suffisent à ouvrir le choix des études sans épuiser la mémoire.
+ function createTasks(){
+  tasks=[
+   {id:'localisation',label:'Adresse et code INSEE identifiés'},
+   {id:'administratif',label:'Commune et intercommunalité vérifiées'}
+  ];
+  completed=0;update();
+ }
+ function completeLightTask(id){
+  if(done.has(id))return;
+  const item=tasks.find(t=>t.id===id);if(!item)return;
+  done.add(id);completed++;
+  const element=document.createElement('li');
+  element.textContent='Terminé — '+item.label;
+  element.className='step-ok';
+  $('progressSteps').prepend(element);
+  timings.push({id,label:item.label,secondes:0,statut:'disponible'});
+  update();
  }
  async function run(task){
   if(stopped)return;
@@ -175,7 +150,8 @@
  async function start(){
   if(!requested){location.replace('/');return}
   $('progressAddress').textContent=requested;
-  setTitle('Recherche des données officielles');
+  createTasks();
+  setTitle('Identification du territoire');
   try{
    phase='localisation';
    status('Identification de l’adresse et de la commune…');
@@ -205,12 +181,13 @@
    }
    if(!locationData?.code_insee)throw Error('Code INSEE introuvable pour cette adresse');
    $('progressAddress').textContent=locationData.adresse||requested;
+   completeLightTask('localisation');
    // La sauvegarde est souhaitable, mais le refus d'IndexedDB ne doit
    // jamais rendre la recherche territoriale inaccessible.
    if(history){
     try{
      historyEntry=await history.remember(locationData,requested);
-     await history.requestPersistence();
+     Promise.resolve(history.requestPersistence()).catch(()=>{});
     }catch(e){
      historyEntry=null;
      problems.push({label:'Sauvegarde locale',reason:String(e.message||e)});
@@ -238,16 +215,16 @@
     problems.push({label:'Intercommunalité',
      reason:'Code EPCI non obtenu. Les rubriques communales restent consultables.'});
    }
-   createTasks(locationData,admin);
-   update();
+   completeLightTask('administratif');
    phase='statistiques';
-   await pool(5);
+   // Aucun préchargement massif avant l'ouverture de l'étude.
+   // Chaque rubrique récupérera ses propres données dans le dashboard.
    if(historyEntry&&history){
     try{
      // Ne jamais attendre la copie intégrale des réponses avant l'ouverture
      // des études : les grandes réponses restent lisibles depuis le serveur.
      // Une opération IndexedDB légère suffit à marquer cette recherche.
-     await history.markComplete(problems,timings);
+     Promise.resolve(history.markComplete(problems,timings)).catch(e=>console.warn('[Atlas] Historique non finalisé',e));
     }catch(e){
      console.warn('[Atlas] Historique non finalisé (navigation maintenue) :',e);
     }
@@ -257,8 +234,8 @@
     setTitle('Recherche terminée avec des données indisponibles');
     status(problems.length+' source(s) n’ont pas fourni toutes les données. Leur statut restera visible dans le tableau de bord.');
    }else{
-    setTitle('Toutes les données accessibles sont chargées');
-    status('Données enregistrées pour cette adresse. Choisissez maintenant votre type d’étude…');
+    setTitle('Territoire prêt pour l’étude');
+    status('Commune identifiée. Les données détaillées se chargeront à l’ouverture des rubriques.');
    }
    $('progressBar').style.width='100%';
    $('progressBar').setAttribute('aria-valuenow','100');
