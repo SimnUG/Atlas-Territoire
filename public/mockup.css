@@ -75,3 +75,10 @@
 .source-line a{color:#667ca8;text-decoration:underline;text-underline-offset:2px}
 @media(min-width:851px){.panel-grid>.card{min-height:252px}}
 @media print{.map-sketch.live-map iframe{display:none}}
+
+
+/* Statut global : une erreur de source ne doit pas ressembler à un zéro. */
+.atlas-source-health{font-size:11px;background:#eef5f8;color:#496177;
+ border:1px solid #dfe9ef;border-radius:10px;padding:10px 14px;margin:9px 0 12px;
+ line-height:1.55}
+.atlas-source-health.has-errors{background:#fff7eb;border-color:#f0d7b1;color:#855e2b}
