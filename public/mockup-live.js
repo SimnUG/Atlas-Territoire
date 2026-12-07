@@ -652,6 +652,11 @@ function ensureElections(force=false){
 window.addEventListener('atlas:elections-bureaux-updated',()=>{
  if(state.tab==='elections')redraw();
 });
+window.addEventListener('atlas:elections-retry',()=>{
+ electionsFailures=0;state.electionsData=null;
+ if(electionsRetryTimer)clearTimeout(electionsRetryTimer);
+ electionsRetryTimer=null;ensureElections(true);
+});
 function ensureLogementsReference(){
  if(state.logementsReference||state.logementsReferenceRequest)return;
  if(!state.loc?.code_insee){
