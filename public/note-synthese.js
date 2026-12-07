@@ -7,6 +7,7 @@
  const clean=(v,n=170)=>String(v||'').trim().slice(0,n);
  const item=(rows,name)=>Array.isArray(rows)?rows.find(x=>x.label===name):null;
  const dataValue=(table,name,field='part')=>num(item(table?.lignes,name)?.commune?.[field]);
+ const year=(...values)=>values.map(Number).find(n=>Number.isInteger(n)&&n>=2000&&n<=new Date().getFullYear())||null;
  const median=arr=>{const s=arr.filter(Number.isFinite).sort((a,b)=>a-b);if(!s.length)return null;
   const i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2};
  function payload(state){
@@ -18,24 +19,28 @@
     .map(x=>({year:x.year,value:x.value})).slice(-40):[];
   // Un permis autorisé n'est pas nécessairement commencé ou livré.
   const finalYear=new Date().getFullYear()-1;
-  const years=[finalYear-2,finalYear-1,finalYear];
   const dossiers=permits?.statut==='disponible'&&permits?.tous_dossiers===true&&Array.isArray(permits.dossiers)?
    permits.dossiers:null;
+  const years=dossiers?[...new Set(dossiers.map(x=>Number(x.annee)).filter(y=>
+    Number.isInteger(y)&&y>=2010&&y<=finalYear))].sort((a,b)=>a-b).slice(-3):[];
   const permitYears=dossiers?years.map(year=>({year,
    count:dossiers.filter(x=>x.annee===year&&num(x.nombre)!==null&&x.nombre>=0)
     .reduce((sum,x)=>sum+x.nombre,0)})):[];
-  // Choix de 4 années pleines, excluant 2021 (seulement S2) et 2026 (provisoire).
-  const availableVentes=prix?.statut==='disponible'&&Array.isArray(prix.ventes)?
-   prix.ventes.filter(x=>x.annee>=2022&&x.annee<=2025
-     &&prix?.periodes?.[x.annee]==='disponible'):null;
+  const availableYears=Object.entries(prix?.periodes||{})
+   .filter(([y,status])=>/^20[0-9]{2}$/.test(y)&&Number(y)>=2022&&Number(y)<=finalYear&&status==='disponible')
+   .map(([y])=>Number(y)).sort((a,b)=>a-b).slice(-4);
+  const completeYears=availableYears.length===4;
+  const availableVentes=prix?.statut==='disponible'&&Array.isArray(prix.ventes)&&completeYears?
+   prix.ventes.filter(x=>availableYears.includes(x.annee)):null;
   const segment=type=>{
    if(!availableVentes)return {median:null,count:null};
    const vals=availableVentes.filter(x=>x.type===type&&num(x.prix_m2)!==null
     &&x.prix_m2>=400&&x.prix_m2<=25000).map(x=>x.prix_m2);
    return {median:vals.length>=5?median(vals):null,count:vals.length};
   };
-  const rentRow=rent?.types?.find(x=>x.id==='appartements')?.serie?.find(x=>x.annee===2025);
-  const completeYears=[2022,2023,2024,2025].every(year=>prix?.periodes?.[year]==='disponible');
+  const rentRow=rent?.types?.find(x=>x.id==='appartements')?.serie?.filter(x=>
+    Number.isInteger(x.annee)&&x.annee<=finalYear&&x.annee>=2022&&num(x.loyer)>0)
+    .sort((a,b)=>b.annee-a.annee)[0];
   return {
    code_insee:clean(state.loc?.code_insee,5),
    address:clean(state.loc?.adresse||'',180),
@@ -45,12 +50,15 @@
    metrics:{
     population:{commune:city(pop?.series?.commune),epci:city(pop?.series?.epci)},
     households:{
+     year:year(hh?.annee,state.familiesData?.millesime,state.familiesData?.source?.millesime),
      total:num(hh?.commune?.denominator),
      onePersonShare:num(hh?.commune?.rows?.[1]?.share),
      familyShare:num(hh?.commune?.rows?.[0]?.share)
     },
-    income:{medianAnnual:num(revenus?.median?.annual)},
+    income:{medianAnnual:num(revenus?.median?.annual),
+     year:year(revenus?.median?.annee,revenus?.millesime,revenus?.source?.millesime)},
     housing:{
+     year:year(log?.millesime,log?.source?.millesime),
      total:num(log?.commune?.total),
      apartmentShare:dataValue(logement('type'),'Appartements'),
      vacancyShare:dataValue(logement('categorie'),'Logements vacants'),
@@ -61,10 +69,11 @@
     dvf:{
      apartments:completeYears?segment('appartements'):{median:null,count:null},
      houses:completeYears?segment('maisons'):{median:null,count:null},
-     period:'2022–2025'
+     period:completeYears?availableYears[0]+'–'+availableYears[availableYears.length-1]:'Période DVF incomplète'
     },
     rents:{
      apartments:num(rentRow?.loyer),
+     year:rentRow?.annee||null,
      level:clean(rentRow?.niveau_prediction||'',90)
     },
     equipements:{
