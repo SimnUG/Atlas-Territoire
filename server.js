@@ -23,6 +23,7 @@ const inseeRevenus = require('./revenus-insee');
 const inseeMigrations = require('./migrations-insee');
 const bpeEquipements = require('./equipements-bpe-2025');
 const ignEquipementsIsochrone = require('./equipements-isochrone');
+const gtfsEquipements=require('./equipements-gtfs');
 const inseeMigrationsDetail = require('./migrations-detail-insee');
 const inseeMigrationsMelodi = require('./migrations-melodi');
 const electionsPersona = require('./elections-persona-insee');
@@ -402,6 +403,11 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await bpeEquipements.get(code))}
     catch(error){return send(res,error.status||503,{statut:'indisponible',code_insee:code,
       erreur:'BPE 2025 momentanément inaccessible : '+error.message})}
+  }
+  if(url.pathname==='/api/equipements-gtfs'){
+    try{return send(res,200,await gtfsEquipements.get(url.searchParams.get('lon'),url.searchParams.get('lat')))}
+    catch(e){return send(res,e.status||503,{statut:'indisponible',stops:[],
+      erreur:'Arrêts GTFS temporairement indisponibles : '+e.message})}
   }
   if(url.pathname==='/api/equipements-isochrone'){
     try{
