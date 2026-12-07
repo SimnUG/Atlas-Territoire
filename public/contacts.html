@@ -175,6 +175,26 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
  .card:hover,.primary:hover,.search-action:hover,.home:hover{transform:none}
 }
 
+
+/* Atlas Contacts — catégorisation professionnelle : palette cohérente et pastilles accessibles */
+.category-legend{display:flex;flex-wrap:wrap;gap:7px 10px;margin:0 0 21px;align-items:center}
+.category-legend-label{font-size:11px;color:#8591a0;font-weight:650;margin-right:2px;letter-spacing:.15px}
+.category-legend-item,.category-badge{display:inline-flex;align-items:center;gap:7px;color:#43546a;font-size:11px;font-weight:600;line-height:1.35;white-space:normal}
+.category-legend-item{padding:5px 9px;border:1px solid #e3e8ef;background:#fff;border-radius:20px}
+.category-dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:#a4aebb;box-shadow:0 0 0 2px #ffffffbb,0 1px 3px #1a2a3c18}
+.category-badge{align-self:flex-start;border-radius:20px;background:#ffffffa8;border:1px solid #e4e9f1;padding:5px 10px;margin-top:10px}
+.detail-category{margin:2px 0 0}
+.detail-category .category-badge{font-size:12px;padding:7px 12px;border-color:#dbe3eb}
+.category-picker{display:flex;align-items:center;gap:10px}
+.category-picker select{flex:1;min-width:0}
+.category-picker .category-dot{width:13px;height:13px;box-shadow:0 0 0 3px #f0f3f7}
+@media(max-width:680px){
+ .category-legend{gap:7px;margin-bottom:15px}
+ .category-legend-label{width:100%;margin-bottom:2px}
+ .category-legend-item{font-size:10px;padding:5px 8px}
+ .category-badge{font-size:10px;margin-top:8px}
+}
+
 </style></head>
 <body>
 <header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
@@ -182,13 +202,13 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 <section class="hero"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><h1>Rechercher une commune</h1><p class="subtitle">Retrouvez tous les contacts enregistrés dans une commune de Loire-Atlantique ou de Vendée.</p>
 <div class="search-wrap"><form class="search-box" id="searchForm" autocomplete="off"><span class="search-icon" aria-hidden="true">⌕</span><input id="citySearch" type="search" aria-label="Rechercher une commune" placeholder="Ex. Saint-Nazaire, Nantes, Pornic…" maxlength="120"><button id="clearSearch" class="clear" type="button" aria-label="Effacer la recherche">✕</button><button class="search-action" type="submit">Rechercher</button></form><div class="suggestions" id="suggestions" hidden></div></div>
 </section>
-<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><button class="primary" type="button" id="add">+ Ajouter un contact</button></div><div class="cards" id="cards"></div>
+<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><button class="primary" type="button" id="add">+ Ajouter un contact</button></div><div id="categoryLegend" class="category-legend" aria-label="Légende des catégories professionnelles"></div><div class="cards" id="cards"></div>
 <p class="privacy">Les contacts sont actuellement enregistrés dans ce navigateur uniquement. Ils ne sont pas synchronisés entre utilisateurs ou appareils.</p></section>
 </main>
 <div class="detail-overlay" id="detailOverlay" aria-hidden="true"></div>
 <aside class="detail-drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="detailName" aria-hidden="true">
 <button class="detail-close" id="detailClose" type="button" aria-label="Fermer la fiche">×</button>
-<div class="detail-top"><div id="detailAvatar"></div><h2 class="detail-name" id="detailName"></h2><p class="detail-org" id="detailOrg"></p></div>
+<div class="detail-top"><div id="detailAvatar"></div><h2 class="detail-name" id="detailName"></h2><p class="detail-org" id="detailOrg"></p><div id="detailCategory" class="detail-category"></div></div>
 <p class="detail-contact" id="detailPhone"></p><p class="detail-contact" id="detailEmail"></p>
 <div class="detail-info"><h3>Information</h3><p id="detailInformation"></p></div>
 <div class="detail-actions"><button type="button" id="detailEdit">Modifier</button><button type="button" id="detailRemove">Supprimer</button></div>
@@ -198,6 +218,7 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 <div class="field"><label for="organisation">Organisation</label><input id="organisation" maxlength="160"></div>
 <div class="field"><label for="commune">Commune *</label><input id="commune" maxlength="100" required></div>
 <div class="field"><label for="departement">Département *</label><select id="departement"><option value="44">Loire-Atlantique (44)</option><option value="85">Vendée (85)</option></select></div>
+<div class="field full"><label for="categorie">Catégorie professionnelle *</label><div class="category-picker"><span id="categoryPreview" class="category-dot" aria-hidden="true"></span><select id="categorie" required><option value="">Choisir une catégorie</option></select></div></div>
 <div class="field"><label for="email">E-mail</label><input id="email" type="email" maxlength="254"></div>
 <div class="field"><label for="telephone">Téléphone</label><input id="telephone" type="tel" maxlength="40"></div>
 <div class="avatar-edit-row"><div id="photoPreview" class="avatar" aria-hidden="true"></div><div class="field"><label for="photo">Photo du contact (facultative)</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="photo-help">Photo ronde, enregistrée dans ce navigateur.</p><button id="removePhoto" class="secondary" type="button">Retirer la photo</button></div></div>
@@ -213,6 +234,37 @@ const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));return true}catch{alert('L’enregistrement a échoué dans ce navigateur.');return false}}
 function matches(c,query){return normalize(c.commune)===normalize(query)}
+
+const CATEGORIES=[
+ {id:'mairies-elus',label:'Mairies et élus',color:'#4767A8'},
+ {id:'services-urbanisme',label:'Services urbanisme',color:'#188D83'},
+ {id:'agences-immobilieres',label:'Agences immobilières',color:'#CE8239'},
+ {id:'notaires',label:'Notaires',color:'#8965B0'},
+ {id:'proprietaires-fonciers',label:'Propriétaires fonciers',color:'#BE5963'},
+ {id:'apporteurs-affaires',label:'Apporteurs d’affaires',color:'#BB922E'},
+ {id:'architectes-geometres',label:'Architectes et géomètres',color:'#4E9067'},
+ {id:'bailleurs-sociaux',label:'Bailleurs sociaux',color:'#398FB4'},
+ {id:'amenageurs-promoteurs',label:'Aménageurs et promoteurs',color:'#6868B0'}
+];
+function categoryFor(value){return CATEGORIES.find(cat=>cat.id===value||cat.label===value)||null}
+function categoryDot(value){
+ const dot=node('span','category-dot');const cat=categoryFor(value);
+ if(cat)dot.style.backgroundColor=cat.color;
+ return dot;
+}
+function categoryBadge(value){
+ const cat=categoryFor(value),badge=node('span','category-badge');
+ badge.append(categoryDot(value),document.createTextNode(cat?cat.label:'Catégorie non renseignée'));
+ return badge;
+}
+function initCategories(){
+ const select=el('categorie');
+ for(const cat of CATEGORIES){const option=document.createElement('option');option.value=cat.id;option.textContent=cat.label;select.append(option)}
+ const legend=el('categoryLegend');legend.append(node('span','category-legend-label','Catégories :'));
+ for(const cat of CATEGORIES){const item=node('span','category-legend-item');item.append(categoryDot(cat.id),document.createTextNode(cat.label));legend.append(item)}
+ select.addEventListener('change',()=>{el('categoryPreview').style.backgroundColor=categoryFor(select.value)?.color||'#a4aebb'});
+}
+
 function cityNames(){const byCity=new Map();for(const c of contacts){const city=String(c.commune||'').trim();if(city){const k=normalize(city)+'|'+String(c.departement||'');if(!byCity.has(k))byCity.set(k,{name:city,dep:c.departement,n:0});byCity.get(k).n++}}return [...byCity.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr'))}
 function suggestions(){const menu=el('suggestions'),q=normalize(el('citySearch').value);menu.replaceChildren();if(!q){menu.hidden=true;return}
  const options=cityNames().filter(x=>normalize(x.name).includes(q)).slice(0,8);
@@ -240,7 +292,7 @@ function render(){
   const card=node('article','card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Afficher la fiche de '+(c.nom||'ce contact'));
   card.append(avatar(c));
   const main=node('div','card-main');main.append(node('h3','',c.nom||'Contact sans nom'));
-  main.append(node('p','org',[c.organisation,c.commune].filter(Boolean).join(' - ')));card.append(main);
+  main.append(node('p','org',[c.organisation,c.commune].filter(Boolean).join(' - ')));main.append(categoryBadge(c.categorie));card.append(main);
   const links=node('div','card-communications');
   if(c.email){const p=node('p','line');const a=node('a','',c.email);a.href='mailto:'+c.email;a.addEventListener('click',e=>e.stopPropagation());p.append(a);links.append(p)}
   if(c.telephone){const p=node('p','line');const a=node('a','',c.telephone);a.href='tel:'+String(c.telephone).replace(/[^+0-9]/g,'');a.addEventListener('click',e=>e.stopPropagation());p.append(a);links.append(p)}
@@ -259,6 +311,7 @@ function showDetail(id){
  selectedDetail=id;el('detailAvatar').replaceChildren(avatar(c,true));
  el('detailName').textContent=c.nom||'Contact sans nom';
  el('detailOrg').textContent=[c.organisation,c.commune].filter(Boolean).join(' - ');
+ el('detailCategory').replaceChildren(categoryBadge(c.categorie));
  detailLink(el('detailPhone'),c.telephone,'tel:');
  detailLink(el('detailEmail'),c.email,'mailto:');
  el('detailInformation').textContent=c.information||'Aucune information renseignée.';
@@ -274,6 +327,8 @@ function openForm(id){const c=contacts.find(x=>x.id===id);editing=c?.id||null;el
  for(const key of ['nom','organisation','commune','email','telephone','information'])el(key).value=c?.[key]||'';
  if(!c&&el('citySearch').value.trim())el('commune').value=el('citySearch').value.trim();
  el('departement').value=c?.departement||'44';
+ el('categorie').value=categoryFor(c?.categorie)?.id||'';
+ el('categoryPreview').style.backgroundColor=categoryFor(el('categorie').value)?.color||'#a4aebb';
  photoValue=c?.photo||'';el('photo').value='';el('photoPreview').replaceChildren(avatar({photo:photoValue}));el('modal').classList.add('open');el('nom').focus()}
 function closeForm(){el('modal').classList.remove('open');editing=null}
 el('add').addEventListener('click',()=>openForm(null));
@@ -301,9 +356,10 @@ el('cancel').addEventListener('click',closeForm);
 el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeForm()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetail();closeForm();el('suggestions').hidden=true}});
 document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))el('suggestions').hidden=true});
-el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:editing||('c-'+Date.now()+'-'+Math.random().toString(36).slice(2)),nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim(),photo:photoValue};if(!c.nom||!c.commune)return;
+el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:editing||('c-'+Date.now()+'-'+Math.random().toString(36).slice(2)),nom:el('nom').value.trim(),organisation:el('organisation').value.trim(),commune:el('commune').value.trim(),departement:el('departement').value,email:el('email').value.trim(),telephone:el('telephone').value.trim(),information:el('information').value.trim(),photo:photoValue,categorie:el('categorie').value};if(!c.nom||!c.commune)return;
  const prev=contacts;if(editing)contacts=contacts.map(x=>x.id===editing?c:x);else contacts.unshift(c);
  if(!save()){contacts=prev;return}closeForm();render();
 });
+initCategories();
 render();
 </script></body></html>
