@@ -8,17 +8,23 @@ function read(name){return fs.readFileSync(path.join(publicFolder,name),'utf8')}
 function scripts(source){
  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 }
-test('Page initiale : recherche du marché, historique et chargement avant choix',()=>{
- const home=read('index.html');
+test('Accueil : choisir entre les trois outils sans perdre la recherche d’adresse',()=>{
+ const portal=read('index.html');
+ const search=read('recherche-adresse.html');
  const market=read('etude-marche.html');
- assert.match(home,/id="form" class="search"/);
- assert.match(home,/id="address"/);
- assert.match(home,/id="historyGrid"/);
- assert.match(home,/\/chargement\.html\?/);
- assert.match(home,/return '\/choix-etude\.html\?'\+params/);
+ assert.match(portal,/id="toolEtudes"/);
+ assert.match(portal,/id="toolContacts"/);
+ assert.match(portal,/id="toolParcelleRadar"/);
+ assert.match(portal,/href="\/recherche-adresse\.html"/);
+ assert.match(portal,/href="\/contacts\.html"/);
+ assert.match(portal,/href="\/parcelle-radar\.html"/);
+ assert.match(search,/id="form" class="search"/);
+ assert.match(search,/id="address"/);
+ assert.match(search,/id="historyGrid"/);
+ assert.match(search,/\/chargement\.html\?/);
+ assert.match(search,/return '\/choix-etude\.html\?'\+params/);
  assert.match(market,/id="form" class="search"/);
- assert.ok(home.includes('href="/contacts.html"'));
- for(const script of scripts(home))assert.doesNotThrow(()=>new Function(script));
+ for(const script of scripts(search))assert.doesNotThrow(()=>new Function(script));
 });
 test('Après chargement : page dédiée de choix pour la même adresse',()=>{
  const chooser=read('choix-etude.html');
@@ -50,9 +56,9 @@ test('Graphique : utilise l’adresse partagée, sans nouvelle recherche',()=>{
 });
 test('Nouvelle recherche depuis marché ou graphique retourne à la page d’accueil commune',()=>{
  const js=read('mockup-live.js'),graphic=read('etude-graphique.html');
- assert.match(js,/homeSearch'\)\.onclick=\(\)=>location\.assign\('\/'\)/);
+ assert.match(js,/homeSearch'\)\.onclick=\(\)=>location\.assign\('\/recherche-adresse\.html'\)/);
  assert.match(graphic,/Nouvelle recherche commune aux deux études/);
- assert.match(graphic,/href="\/"/);
+ assert.match(graphic,/href="\/recherche-adresse\.html"/);
 });
 test('Le fond graphique utilise l’IGN et se replie sans solliciter les serveurs OSM bloqués',()=>{
  const html=read('etude-graphique.html');
