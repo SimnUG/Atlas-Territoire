@@ -56,8 +56,8 @@ h1{font-size:clamp(29px,3vw,40px);font-weight:840;letter-spacing:-1.55px;margin:
 .map-top h2{font-size:15px;letter-spacing:-.3px;margin:0 0 5px}
 .map-top p{color:#8993a3;font-size:11px;margin:0}
 .map-tools{display:flex;gap:8px}
-.map-tools button{border:1px solid #dce3eb;border-radius:8px;background:#fff;color:#566984;font-size:11px;font-weight:730;padding:9px 10px}
-.map-tools button:hover{background:#f6f8fb}
+.map-tools button,.map-tools a{border:1px solid #dce3eb;border-radius:8px;background:#fff;color:#566984;font-size:11px;font-weight:730;padding:9px 10px;text-decoration:none}.map-tools a[hidden]{display:none}
+.map-tools button:hover,.map-tools a:hover{background:#f6f8fb}
 #map{height:515px;background:#e8ecf1;z-index:1}
 .map-footer{padding:12px 18px;font-size:10px;line-height:1.6;border-top:1px solid #eef0f4;color:#8492a1}
 .map-footer strong{color:#536982}
@@ -125,7 +125,7 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
   <div class="workright">
    <section class="map-card">
     <div class="map-top"><div><h2>Carte des parcelles candidates</h2><p id="sectorLabel">Sélectionnez une commune pour positionner la carte.</p></div>
-     <div class="map-tools"><button type="button" id="resetCenter">Recentrer</button><button type="button" id="clearResults">Effacer les résultats</button></div></div>
+     <div class="map-tools"><a id="openGoogleMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>↗ Google Maps</a><button type="button" id="resetCenter">Recentrer</button><button type="button" id="clearResults">Effacer les résultats</button></div></div>
     <div id="map" aria-label="Carte interactive pour localiser les parcelles"></div>
     <div class="legend"><span class="legend-item"><i class="legend-key"></i> Parcelles compatibles</span><span class="legend-item"><i class="legend-key search"></i> Périmètre exploré</span></div>
     <div class="map-footer">Carte et cadastre : <strong>IGN — Géoplateforme / API Carto</strong>. Cliquez sur la carte pour déplacer le centre de recherche. Les surfaces graphiques sont approximatives et les contours ne constituent pas un bornage.</div>
