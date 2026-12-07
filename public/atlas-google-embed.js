@@ -51,6 +51,7 @@
    container.replaceChildren();
    const el=document.createElement('div');
    el.className='atlas-google-placeholder';
+   el.style.cssText='display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;height:100%;line-height:1.55;color:#566b83;font-size:12px;background:#f3f7fc;';
    el.textContent=msg;
    container.append(el);
   }
@@ -60,6 +61,7 @@
    if(!iframe){
     iframe=document.createElement('iframe');
     iframe.className='atlas-google-iframe';
+    iframe.style.cssText='display:block;width:100%;height:100%;border:0;';
     iframe.title='Google '+(requestedMode==='streetview'?'Street View':'Maps');
     iframe.loading='lazy';
     iframe.allowFullscreen=true;
@@ -105,5 +107,65 @@
   }
   return {show,hide,setPosition,getPosition:()=>position,get mode(){return mode}};
  }
- root.AtlasGoogleEmbed={create,config,embedUrl,safePosition};
+
+ // Vue Google par défaut sur les cartes dynamiques du tableau de bord.
+ // Les isochrones, marqueurs et polygones officiels restent consultables
+ // avec le bouton Données : une iframe Google ne supporte pas ces surcouches.
+ function mountOnMap({host,lat,lon,analysisLabel='Données de l’étude',onAnalysis,onStatus}){
+  if(!host)throw Error('Carte Atlas absente');
+  const overlay=document.createElement('div');
+  overlay.className='atlas-google-map-overlay';
+  overlay.style.cssText='position:absolute;inset:0;z-index:2000;background:#f4f7fb;';
+  const frame=document.createElement('div');
+  frame.style.cssText='width:100%;height:100%;min-height:200px;';
+  overlay.append(frame);
+  const control=document.createElement('div');
+  control.className='atlas-google-map-controls';
+  control.style.cssText='position:absolute;top:10px;right:10px;z-index:2200;display:flex;flex-wrap:wrap;gap:5px;padding:5px;border:1px solid #e4e9f1;border-radius:11px;background:#fff;box-shadow:0 6px 18px #25344d20;max-width:calc(100% - 20px)';
+  const view=create({container:frame,onStatus});
+  view.setPosition(lat,lon);
+  const buttons={};
+  for(const [name,title] of [['place','Google Maps'],['streetview','Street View'],['analysis',analysisLabel]]){
+   const b=document.createElement('button');
+   b.type='button';b.textContent=title;
+   b.style.cssText='border:0;border-radius:7px;background:#fff;color:#425875;font-size:10px;font-weight:730;padding:8px 10px;cursor:pointer;';
+   b.addEventListener('click',()=>{void select(name)});
+   control.append(b);buttons[name]=b;
+  }
+  host.append(overlay,control);
+  let mode='analysis',sequence=0;
+  function active(name){
+   mode=name;
+   for(const [k,btn] of Object.entries(buttons)){
+    btn.style.background=k===name?'#fff0f8':'#fff';
+    btn.style.color=k===name?'#b00065':'#425875';
+    btn.setAttribute('aria-pressed',String(k===name));
+   }
+  }
+  async function select(name){
+   const current=++sequence;
+   if(name==='analysis'){
+    view.hide();overlay.hidden=true;active(name);
+    if(typeof onAnalysis==='function')onAnalysis();
+    return true;
+   }
+   overlay.hidden=false;active(name);
+   const ok=await view.show(name);
+   if(current!==sequence)return false;
+   if(!ok){
+    select('analysis');
+    return false;
+   }
+   return true;
+  }
+  void select('place');
+  return {
+   select,
+   setPosition(a,b){view.setPosition(a,b)},
+   get mode(){return mode},
+   remove(){view.hide();overlay.remove();control.remove()}
+  };
+ }
+
+ root.AtlasGoogleEmbed={create,config,embedUrl,safePosition,mountOnMap};
 })(window);
