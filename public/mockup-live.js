@@ -975,6 +975,46 @@ function atlasPump(){
  }
 }
 
+// Une recherche à 100 % valide l'adresse, pas toutes les statistiques.
+// Montrer le second chargement et permettre de récupérer les données de base
+// si les sources sont temporairement indisponibles.
+let overviewInFlight=false,overviewAttempted=false;
+function refreshOverviewStatus(){
+ const box=$('atlasBootStatus'),label=$('atlasBootMessage'),retry=$('atlasRetryLoading');
+ if(!box||!label||!retry)return;
+ box.classList.remove('ready','failed');
+ retry.hidden=true;
+ if(!state.loc){
+  label.textContent='Identification de la commune avant la récupération des données de marché…';
+ }else if(state.analysis?.categories){
+  box.classList.add('ready');
+  const remaining=Array.isArray(state.analysis.erreurs)?state.analysis.erreurs.length:0;
+  label.textContent='Indicateurs généraux récupérés pour '+(state.loc.commune||'la commune')+
+   (remaining?' · '+remaining+' source(s) partiellement indisponible(s).':' · Consulte les onglets pour charger les données détaillées.');
+ }else if(overviewInFlight||!overviewAttempted){
+  label.textContent='Adresse identifiée : chargement des premiers indicateurs officiels pour '+
+   (state.loc.commune||'la commune')+'…';
+ }else{
+  box.classList.add('failed');
+  label.textContent='Les indicateurs généraux n’ont pas pu être récupérés. Les autres rubriques restent accessibles.';
+  retry.hidden=false;
+ }
+}
+async function loadOverviewData(query){
+ if(overviewInFlight||!state.loc?.code_insee)return;
+ overviewInFlight=true;overviewAttempted=false;
+ refreshOverviewStatus();
+ try{
+  const path='/api/indicateurs?'+query;
+  const response=await get(path,55000);
+  if(response?.categories)state.analysis=response;
+  else console.warn('[Atlas] Indicateurs généraux absents pour '+state.loc.code_insee);
+ }finally{
+  overviewInFlight=false;overviewAttempted=true;
+  refreshOverviewStatus();redraw();
+ }
+}
+
 async function get(url,ms=65000){
  const saved=atlasAnswers.get(url);
  if(saved&&saved.until>Date.now())return saved.data;
@@ -984,22 +1024,41 @@ async function get(url,ms=65000){
  const priority=/\/api\/(analyse|profil-administratif|population-insee|familles-insee)/.test(url)?3:
   /\/api\/(migrations-detail-insee|elections-bureaux|batiments-bdnb|prix-dvf)/.test(url)?-1:0;
  const task=atlasSchedule(async()=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
-  try{
-   const response=await fetch(url,{signal:controller.signal});
-   if(!response.ok){atlasMark(url,'indisponible');return null;}
-   const data=await response.json();
-   const valid=!!data&&typeof data==='object'&&data.statut!=='indisponible'&&
-     data.statut!=='erreur'&&!data.erreur&&data.exhaustif!==false;
-   atlasMark(url,valid?'disponible':'indisponible');
-   if(valid&&!/migrations-detail-insee|batiments-bdnb|parc-social-rpls-points/.test(url)){
-    atlasAnswers.delete(url);
-    atlasAnswers.set(url,{data,until:Date.now()+15*60*1000});
-    while(atlasAnswers.size>24)atlasAnswers.delete(atlasAnswers.keys().next().value);
-   }
-   return data;
-  }catch(_){atlasMark(url,'indisponible');return null}
-  finally{clearTimeout(timer)}
+  // Un échec transitoire du serveur ne doit pas obliger à recharger l’étude.
+  // Une unique seconde tentative est réservée aux appels de données légers ;
+  // les archives nationales volumineuses ne sont pas relancées ici.
+  const retryable=/^\/api\/(indicateurs|profil-administratif|population-insee|familles-insee|emploi-insee|revenus-insee)(?:\?|$)/.test(url);
+  const maxAttempts=retryable?2:1;
+  for(let attempt=0;attempt<maxAttempts;attempt++){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+   try{
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok){
+     if(attempt===0&&retryable&&[429,502,503,504].includes(response.status)){
+      await new Promise(resolve=>setTimeout(resolve,650));continue;
+     }
+     atlasMark(url,'indisponible');return null;
+    }
+    const data=await response.json();
+    const valid=!!data&&typeof data==='object'&&data.statut!=='indisponible'&&
+      data.statut!=='erreur'&&!data.erreur&&data.exhaustif!==false;
+    atlasMark(url,valid?'disponible':'indisponible');
+    if(valid&&!/migrations-detail-insee|batiments-bdnb|parc-social-rpls-points/.test(url)){
+     atlasAnswers.delete(url);
+     atlasAnswers.set(url,{data,until:Date.now()+15*60*1000});
+     while(atlasAnswers.size>24)atlasAnswers.delete(atlasAnswers.keys().next().value);
+    }
+    return data;
+   }catch(error){
+    if(attempt+1<maxAttempts){
+     await new Promise(resolve=>setTimeout(resolve,650));continue;
+    }
+    atlasMark(url,'indisponible');
+    console.warn('[Atlas] Source momentanément indisponible :',url,error?.message||error);
+    return null;
+   }finally{clearTimeout(timer)}
+  }
+  atlasMark(url,'indisponible');return null;
  },priority);
  atlasRequests.set(url,task);
  try{return await task}finally{atlasRequests.delete(url);refreshSummaryAfterFetch()}
@@ -1020,6 +1079,7 @@ async function load(){
   await get('/api/analyse?'+locationQuery,18000);
  if(!geo?.localisation){location.assign('/');return}
  state.loc=geo.localisation;
+ refreshOverviewStatus();
  if(window.AtlasHistorique){
   try{await window.AtlasHistorique.remember(state.loc,requested)}catch(e){
    console.warn('Historique local indisponible :',e.message);
@@ -1030,7 +1090,7 @@ async function load(){
  redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='social')ensureSocialRpls();if(state.tab==='sru')ensureSru();if(state.tab==='zonage')ensureZonageABC();if(state.tab==='permis')ensurePermisSitadel();if(state.tab==='prix'){ensurePrixDvf();ensurePrixEpci()}if(state.tab==='loyers')ensureLoyersReference();if(state.tab==='batiments')ensureBatiments();if(state.tab==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment()}if(state.tab==='equipements')ensureEquipements();
  const l=state.loc,q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,code_postal:l.code_postal||'',ban_id:l.ban_id||''});
  await Promise.all([
-  (async()=>{state.analysis=await get('/api/indicateurs?'+q,93000);redraw()})(),
+  (async()=>{await loadOverviewData(q)})(),
   (async()=>{
     // La commune INSEE de l'adresse est la source de vérité pour toutes
     // les statistiques commune/EPCI, même si la recherche porte sur une maison.
@@ -1044,6 +1104,11 @@ async function load(){
       if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
     }
     if(!state.admin)state.admin={};
+    if(state.tab==='synthese'){
+      const selected=window.AtlasSynthesePage?.selectedGroups?.(state)?.map(group=>group.id)||[];
+      window.AtlasSummaryEnsure?.(selected);
+    }
+    refreshOverviewStatus();
     redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='population')ensurePopulation();if(state.tab==='familles')ensureFamilies();if(state.tab==='emploi')ensureEmployment();if(state.tab==='salaires')ensureSalaries();if(state.tab==='revenus')ensureRevenus();if(state.tab==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(state.tab==='elections'){ensureElections();ensurePopulation();ensureEmployment()}})(),
   (async()=>{state.extras=await get('/api/etude-complements?code_insee='+encodeURIComponent(l.code_insee),33000);redraw()})(),
   (async()=>{state.housing=await get('/api/logements-detail?code_insee='+encodeURIComponent(l.code_insee),65000);redraw()})(),
@@ -1056,6 +1121,13 @@ async function load(){
  ]);
  if(state.tab==='loyers'&&!state.rentHistoryLoaded)ensureLoyersReference();
 }
+$('atlasRetryLoading').onclick=()=>{
+ if(!state.loc?.code_insee)return;
+ const l=state.loc;
+ const q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,
+  code_postal:l.code_postal||'',ban_id:l.ban_id||''});
+ loadOverviewData(q);
+};
 $('mobile').onclick=()=>$('sidebar').classList.toggle('open');
 $('print').onclick=()=>window.print();
 $('reset').onclick=()=>{state.tab='programmation';redraw();window.scrollTo({top:0,behavior:'smooth'})};
@@ -1079,5 +1151,10 @@ $('openGraphic').onclick=()=>{
 $('homeSearch').onclick=()=>location.assign('/');
 $('viewAll').onclick=()=>{compact=false;redraw()};
 $('viewCompact').onclick=()=>{compact=true;redraw()};
+refreshOverviewStatus();
 redraw();
-load();
+load().catch(error=>{
+ overviewAttempted=true;overviewInFlight=false;
+ console.error('[Atlas] Initialisation de l’étude interrompue',error);
+ refreshOverviewStatus();
+});
