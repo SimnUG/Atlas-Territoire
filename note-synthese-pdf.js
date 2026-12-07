@@ -125,7 +125,7 @@ function generate(input){
    let x=M;const w=INNER;
    for(const p of valid){const width=w*p.value/total;if(width>0.4)doc.rect(x,y,width,14).fill(p.color);x+=width}
   }
-  function sourceFoot(textValue,y){text('SOURCE  '+textValue,M,y,INNER,{size:7,color:P.muted,height:25})}
+  function sourceFoot(textValue,y){text('SOURCE  '+textValue,M,y,INNER,{size:7,color:P.muted,height:17})}
   function lineChart(curves,y,h){
    const series=curves.filter(c=>c.values&&c.values.length>1);
    if(!series.length){box(M,y,INNER,h,'#F5F7FA');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
@@ -210,14 +210,14 @@ function generate(input){
     const bw=Math.min(75,w/(permitItems.length*2.7));
     const xx=x0+(i+.5)*(w/permitItems.length)-bw/2;
     const barHeight=(entry.count/max)*100;
-    doc.roundedRect(xx,base-barHeight,bw,barHeight,4).fill(P.blue);
+    if(barHeight>=1)doc.roundedRect(xx,base-barHeight,bw,barHeight,4).fill(P.blue);
     text(number(entry.count),xx-8,base-barHeight-21,bw+16,{size:9,bold:true,align:'center'});
     text(String(entry.year),xx-10,base+9,bw+20,{size:9,align:'center'});
    });
   }else{box(M,528,INNER,118);para('Série Sitadel indisponible ou en cours de chargement.',552,M+17,INNER-34,35);}
   para(permitItems.length===3?'Moyenne des trois années affichées : '+number(Math.round(permitsAvg))+
    ' logements autorisés par an.':'Une moyenne sur trois années complètes ne peut être calculée.',684,M,INNER,30,{bold:true});
-  para('Permis autorisés ≠ logements commencés ou livrés. Vérifier le rythme des mises en chantier et l’offre neuve concurrente avant toute programmation.',717,M,INNER,42,{size:8.8});
+  para('Les permis autorisés ne sont pas les logements commencés ou livrés. Vérifier le rythme des mises en chantier et l’offre neuve concurrente avant toute programmation.',717,M,INNER,42,{size:8.8});
   sourceFoot('INSEE RP 2023 ; SDES Sitadel - dossiers de permis de construire non annulés.',769);footer(3);
   // PAGE 4 / prix et recommandations
   doc.addPage();header(4,'Prix, location et points de décision','L’ancien n’est pas un prix de sortie de l’immobilier neuf');
