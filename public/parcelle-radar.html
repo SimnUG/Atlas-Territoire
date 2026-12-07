@@ -92,6 +92,17 @@ h1{font-size:clamp(29px,3vw,40px);font-weight:840;letter-spacing:-1.55px;margin:
 footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
 @media(max-width:1050px){.workspace{grid-template-columns:320px minmax(0,1fr)}.panel{padding:19px}.candidates{grid-template-columns:1fr}}
 @media(max-width:740px){.header{padding:0 15px;height:65px}.nav a{font-size:10px;padding:8px}.nav a:nth-child(2){display:none}main{width:calc(100% - 26px);padding-top:24px}.workspace{grid-template-columns:1fr}.headline{margin-bottom:19px}.panel{padding:19px}.map-top{padding:15px}.results{padding:17px}#map{height:365px}.candidates{grid-template-columns:1fr}}
+.analyse-button{background:#fff;border:1px solid #d6e0ed;color:#36577d;padding:10px 12px;border-radius:9px;font-size:11px;font-weight:780;align-self:start}
+.analyse-button:hover{background:#f5f8fc}
+.analyse-button:disabled{opacity:.55;cursor:progress}
+.listing-paste{resize:vertical;min-height:77px;line-height:1.55}
+.choice-group{display:flex;flex-wrap:wrap;gap:7px}
+.choice-group label{display:flex;align-items:center;gap:5px;border:1px solid #e1e6ef;background:#f8fafd;border-radius:7px;padding:8px;font-size:11px;cursor:pointer}
+.choice-group input{accent-color:#d60072}
+#listingImportStatus{margin:-5px 0 16px}
+.candidate-checks{margin-top:9px;border-top:1px solid #edf0f5;padding-top:8px;font-size:10px;line-height:1.6;color:#576c82}
+.candidate-checks .missing{display:block;color:#a4775b}
+.candidate-score{display:inline-flex;font-size:10px;font-weight:780;color:#455d79}
 </style>
 </head>
 <body>
@@ -113,7 +124,14 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
    <form id="radarForm" autocomplete="off">
     <div class="field"><label for="listingUrl">Lien de l’annonce <span style="font-weight:500;color:#9aa3b0">(facultatif)</span></label>
      <input id="listingUrl" class="input" type="url" maxlength="1600" placeholder="https://www.exemple.fr/annonce/...">
-     <small>L’annonce est conservée comme référence. Son contenu n’est pas encore extrait automatiquement.</small></div>
+     <small>Le lien est lu uniquement si la page est accessible publiquement. Si Leboncoin bloque l’accès, collez son texte ci-dessous.</small>
+     <button id="analyzeListingUrl" type="button" class="analyse-button">↗ Lire les caractéristiques de l’annonce</button></div>
+    <div class="field"><label for="listingText">Texte ou description de l’annonce <span style="font-weight:500;color:#9aa3b0">(solution si lecture bloquée)</span></label>
+     <textarea id="listingText" class="input listing-paste" rows="3" maxlength="40000" placeholder="Copiez-collez ici le titre, la commune, les surfaces, la description et les informations DPE de Leboncoin."></textarea>
+     <button id="analyzeListingText" class="analyse-button" type="button">↗ Analyser le texte collé</button>
+     <small>Le texte n’est pas enregistré sur le serveur et n’est pas transmis à un service d’IA externe.</small>
+    </div>
+    <div id="listingImportStatus" class="banner" role="status" aria-live="polite">Commencez par analyser le lien Leboncoin ou collez le texte de la fiche.</div>
     <div class="field"><label for="communeInput">Commune *</label>
      <div class="autocomplete"><input id="communeInput" class="input" type="search" placeholder="Ex. Saint-Nazaire" required minlength="2" maxlength="100" aria-label="Rechercher une commune" aria-autocomplete="list" aria-controls="communeSuggestions">
       <div id="communeSuggestions" class="suggest" hidden></div></div>
@@ -121,14 +139,37 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
     <div class="field"><label for="sectorInput">Adresse ou secteur proche <span style="font-weight:500;color:#9aa3b0">(facultatif)</span></label>
      <input id="sectorInput" class="input" type="text" maxlength="180" placeholder="Ex. quartier ou rue approximative">
      <small>Plus ce repère est précis, plus la recherche est pertinente. Vous pouvez aussi déplacer le point sur la carte.</small></div>
+    <div class="field"><label>Type de bien</label>
+      <div class="choice-group" id="typeGroup">
+       <label><input type="radio" name="typeBien" value="maison" checked> Maison</label>
+       <label><input type="radio" name="typeBien" value="appartement"> Appartement</label>
+       <label><input type="radio" name="typeBien" value="terrain"> Terrain</label>
+      </div>
+    </div>
     <div class="inline">
-     <div class="field"><label for="terrainInput">Terrain annoncé *</label><input id="terrainInput" class="input" type="number" step="1" min="50" max="100000" required placeholder="Ex. 950"><small>Surface en m²</small></div>
-     <div class="field"><label for="radiusInput">Rayon de recherche</label><select id="radiusInput" class="select"><option value="150">150 mètres</option><option value="250" selected>250 mètres</option><option value="350">350 mètres</option></select><small>Autour du point choisi</small></div>
+     <div class="field"><label for="terrainInput">Terrain annoncé *</label><input id="terrainInput" class="input" type="number" step="1" min="50" max="100000" required placeholder="Ex. 950"><small>Surface en m² · nécessaire pour ce moteur</small></div>
+     <div class="field"><label for="habitableInput">Surface habitable</label><input id="habitableInput" class="input" type="number" step="1" min="8" max="2500" placeholder="Ex. 110"><small>m² · en attente de rapprochement bâtiments</small></div>
+    </div>
+    <div class="inline">
+     <div class="field"><label for="piecesInput">Nombre de pièces</label><input id="piecesInput" class="input" type="number" step="1" min="1" max="40" placeholder="Ex. 5"></div>
+     <div class="field"><label for="anneeInput">Construction</label><input id="anneeInput" class="input" type="number" step="1" min="1800" max="2035" placeholder="Ex. 1987"></div>
+    </div>
+    <div class="inline">
+     <div class="field"><label for="dpeInput">Classe énergie</label><select id="dpeInput" class="select"><option value="">Non renseignée</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+     <div class="field"><label for="gesInput">Classe GES</label><select id="gesInput" class="select"><option value="">Non renseignée</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+    </div>
+    <div class="inline">
+     <div class="field"><label for="consoInput">Consommation énergie</label><input id="consoInput" class="input" type="number" min="1" max="1600" step="1" placeholder="kWh/m²/an"></div>
+     <div class="field"><label for="emissionsInput">Émissions de GES</label><input id="emissionsInput" class="input" type="number" min="0" max="600" step="1" placeholder="kgCO₂/m²/an"></div>
+    </div>
+    <div class="inline">
+     <div class="field"><label for="piscineInput">Piscine</label><select id="piscineInput" class="select"><option value="">Inconnue</option><option value="oui">Oui</option><option value="non">Non</option></select></div>
+     <div class="field"><label for="radiusInput">Rayon de recherche</label><select id="radiusInput" class="select"><option value="150">150 mètres</option><option value="250" selected>250 mètres</option><option value="350">350 mètres</option></select><small>Autour du point choisi · ce n’est pas encore toute la commune</small></div>
     </div>
     <button id="submitRadar" class="form-button" type="submit">Rechercher les parcelles compatibles ↗</button>
    </form>
    <div id="formStatus" class="banner" role="status">Indiquez une commune et une surface. La carte permettra ensuite d’ajuster le secteur de recherche.</div>
-   <div class="advice"><strong>Méthode actuelle :</strong> classement par écart de surface cadastrale et proximité dans un secteur restreint. Le lien de l’annonce, les photographies et les DPE ne sont pas encore analysés par le moteur. Les résultats restent des hypothèses à vérifier.</div>
+   <div class="advice"><strong>Méthode actuelle :</strong> classement par écart de surface cadastrale et proximité dans un secteur restreint. Les caractéristiques de l’annonce sont enregistrées comme indices, mais ce classement interroge actuellement uniquement les <strong>surfaces cadastrales</strong> et la proximité du point de recherche. DPE, pièces et images sont affichés, <strong>sans être annoncés comme vérifiés</strong>. Dix références réelles au maximum, jamais inventées.</div>
   </aside>
   <div class="workright">
    <section class="map-card">
