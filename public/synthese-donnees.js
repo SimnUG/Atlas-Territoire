@@ -127,6 +127,21 @@
   header.append(node('h2','sy-title','Composer la synthèse des données'),
     node('p','sy-description','Choisissez les rubriques et sous-rubriques à inclure dans la future synthèse Word. La sélection est enregistrée pour cette adresse.'),
     node('p','sy-note','Les valeurs et graphiques proviennent des onglets Atlas. Les données indisponibles restent signalées.'));
+  // Export préconfiguré, indépendant des cases de la synthèse personnalisable.
+  const quickNote=node('section','sy-auto-note');
+  const quickText=node('div','sy-auto-note-text');
+  quickText.append(node('span','sy-auto-note-kicker','DOCUMENT PRÊT À L’EMPLOI'),
+   node('h3','sy-auto-note-title','Note de synthèse du marché immobilier'),
+   node('p','sy-auto-note-description',
+    '4 pages A4 : chiffres clés, demande et revenus, offre et construction, prix DVF et points de vigilance. Les valeurs sont extraites automatiquement des sources disponibles pour cette commune.'));
+  const quickControls=node('div','sy-auto-note-actions');
+  const quickButton=node('button','sy-auto-note-button','↓ Télécharger la note (PDF)');
+  quickButton.type='button';
+  const quickStatus=node('p','sy-auto-note-status','Aucune sélection de rubrique nécessaire. Les données manquantes sont indiquées N/D.');
+  quickStatus.setAttribute('role','status');
+  quickButton.onclick=()=>window.AtlasNoteSynthese?.download?.(state,quickButton,quickStatus);
+  quickControls.append(quickButton,quickStatus);
+  quickNote.append(quickText,quickControls);
   const layout=node('div','sy-layout');
   const preview=node('section','sy-preview');
   const editor=node('section','sy-editor');
@@ -486,7 +501,7 @@
    }
   }
   function commit(){save(storageKey,selected);paintTree();paintPreview();ensureSelection()}
-  layout.append(preview,editor);root.append(header,layout);
+  layout.append(preview,editor);root.append(header,quickNote,layout);
   paintTree();paintPreview();
   queueMicrotask(ensureSelection);
   return true;
