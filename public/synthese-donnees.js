@@ -136,7 +136,7 @@
   quickText.append(node('span','sy-auto-note-kicker','DOCUMENT PRÊT À L’EMPLOI'),
    node('h3','sy-auto-note-title','Note de synthèse du marché immobilier'),
    node('p','sy-auto-note-description',
-    '4 pages A4 : chiffres clés, demande et revenus, offre et construction, prix DVF et points de vigilance. Les valeurs sont extraites automatiquement des sources disponibles pour cette commune.'));
+    '5 pages A4 : chiffres clés, demande et revenus, logements et construction, prix DVF, équipements et accessibilité. Les valeurs sont extraites des sources officielles disponibles ; les absences sont signalées.'));
   const quickControls=node('div','sy-auto-note-actions');
   const quickButton=node('button','sy-auto-note-button','↓ Télécharger la note (PDF)');
   quickButton.type='button';
