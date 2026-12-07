@@ -152,7 +152,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <div id="googleEmbedPanel" class="google-embed-overlay" hidden>
  <div id="googleEmbedContent" class="google-embed-content" role="region" aria-label="Vue Google Maps ou Street View"></div>
 </div>
-<div class="map-toolbar" aria-label="Fonds cartographiques et vues Google"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan / cadastre</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie IGN</button><button class="layer-button" id="googleMapButton" type="button" aria-pressed="false">Google Maps</button><button class="layer-button" id="streetViewButton" type="button" aria-pressed="false">Street View</button></div>
+<div class="map-toolbar" aria-label="Cartes et outils fonciers"><button class="layer-button active" id="googleMapButton" type="button" aria-pressed="true">Google Maps</button><button class="layer-button" id="streetViewButton" type="button" aria-pressed="false">Street View</button><button class="layer-button" id="planButton" type="button" aria-pressed="false">Cadastre interactif</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie aérienne</button></div>
 <div id="cadastreTools" class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
 <div class="cadastre-opacity"><span>Opacité des parcelles</span><output id="cadastreOpacityValue" for="cadastreOpacity">85 %</output></div><input id="cadastreOpacity" type="range" min="20" max="100" step="5" value="85" aria-label="Opacité du cadastre">
 <p id="cadastreStatus" role="status" aria-live="polite">Le cadastre de la commune de l'adresse sera chargé automatiquement.</p>
@@ -179,13 +179,20 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  // Fond mutualisé : Google Maps via API officielle si activé explicitement,
  // sinon Plan IGN WMTS documenté, avec bascule Esri si les tuiles échouent.
  const mapNotice=document.querySelector('.map-notice');
- const base=map&&window.AtlasMaps?window.AtlasMaps.create(map,{
-  onNotice:msg=>{if(mapNotice)mapNotice.textContent=msg;}
- }):null;
- if(map&&!base){
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
-   attribution:'Fond de secours © Esri et fournisseurs',maxZoom:19
-  }).addTo(map);
+ let base=null;
+ // Ne charger aucun fond IGN en arrière-plan tant que la vue Google est active.
+ // La carte technique est initialisée à la demande du mode cadastre.
+ function ensureTechnicalMap(){
+  if(!map)return;
+  if(window.AtlasMaps){
+   if(!base)base=window.AtlasMaps.create(map,{
+    onNotice:msg=>{if(mapNotice)mapNotice.textContent=msg;}
+   });
+  }else if(!base){
+   base=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+    attribution:'Fond de secours © Esri et fournisseurs',maxZoom:19
+   }).addTo(map);
+  }
  }
  if(map)setTimeout(()=>map.invalidateSize(),150);
  // Une seule commune est autorisée : géométrie officielle et tuiles WMS
@@ -259,7 +266,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  }
  function updateCadastre(){
   if(!map||!cadastre)return;
-  const visible=!!activeCommune&&cadastreToggle.checked&&map.getZoom()>=15;
+  const visible=googlePanel.hidden&&!!activeCommune&&cadastreToggle.checked&&map.getZoom()>=15;
   if(visible&&!map.hasLayer(cadastre)){
    communeStatus.textContent='Chargement du cadastre de '+activeCommune.nom+'…';
    cadastre.addTo(map);
@@ -370,6 +377,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    marker=L.marker([lat,lng]).addTo(map).bindPopup(
     '<strong>'+escapeHtml(place.adresse||requested)+'</strong><br>Localisation indicative — pas un bornage cadastral.').openPopup();
    map.setView([lat,lng],17);
+   void showGoogle('place'); // Google Maps est la première carte affichée.
   }
   // Unique identité d'étude partagée entre marché et graphique.
   const link=new URLSearchParams({adresse:place.adresse||requested,code_insee:place.code_insee});
@@ -432,18 +440,25 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   googlePanel.hidden=true;
   $('cadastreTools').hidden=false;
   if(mapNotice)mapNotice.hidden=false;
-  base?.setMode(name);
+  ensureTechnicalMap();
+  base?.setMode?.(name);
   highlightView(name);
+  updateCadastre();
   setTimeout(()=>map.invalidateSize(),120);
  }
  async function showGoogle(mode){
   if(!googleEmbed){status('Le composant Google Maps n’a pas pu être chargé.');return}
   if(!selected){status('La localisation de l’adresse est nécessaire pour Google Maps.');return}
   googlePanel.hidden=false;
+  updateCadastre(); // Ne pas récupérer de tuiles cadastrales cachées.
   $('cadastreTools').hidden=true;
   if(mapNotice)mapNotice.hidden=true;
   highlightView(mode);
-  await googleEmbed.show(mode);
+  const ok=await googleEmbed.show(mode);
+  if(!ok){
+   setLayer('plan');
+   status('Google Maps indisponible : affichage du cadastre en secours.');
+  }
  }
  $('planButton').onclick=()=>setLayer('plan');
  $('satButton').onclick=()=>setLayer('satellite');
