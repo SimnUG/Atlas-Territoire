@@ -269,21 +269,34 @@ function render(root,state){
  let active=selectedTab;
  const area=el('div');
  function loadBureaux(){
-  if(!state.loc?.code_insee||state.electionsBureauxData||state.electionsBureauxRequest)return;
+  if(!state.loc?.code_insee||state.electionsBureauxRequest||
+     state.electionsBureauxData?.statut==='disponible')return;
   const code=state.loc.code_insee;
-  state.electionsBureauxRequest=fetch('/api/elections-bureaux?code_insee='+encodeURIComponent(code),{
-   signal:AbortSignal.timeout(105000),headers:{Accept:'application/json'}
-  }).then(async r=>{
-   const d=await r.json().catch(()=>({statut:'indisponible',tours:[],erreur:'Réponse du serveur invalide'}));
-   return d;
-  }).catch(e=>({statut:'indisponible',tours:[],erreur:String(e?.message||e)}))
-  .then(d=>{
-   state.electionsBureauxData=d;
-   for(const entry of d?.tours||[]){
+  state.electionsBureauxRequest=(async()=>{
+   let last=null;
+   // Relance réseau automatique : les archives ministérielles peuvent
+   // échouer momentanément lors de leur premier téléchargement.
+   for(let attempt=0;attempt<2;attempt++){
+    try{
+     const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),68000);
+     let response;
+     try{response=await fetch('/api/elections-bureaux?code_insee='+encodeURIComponent(code),
+      {signal:ctrl.signal,headers:{Accept:'application/json'}})}
+     finally{clearTimeout(timeout)}
+     const data=await response.json();
+     if(!response.ok||data?.statut==='indisponible')throw Error(data?.erreur||'Bureaux non disponibles');
+     return data;
+    }catch(error){last=error;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,1200))}
+   }
+   return {statut:'indisponible',tours:[],erreur:String(last?.message||'Bureaux indisponibles')};
+  })().then(data=>{
+   if(state.loc?.code_insee!==code)return;
+   state.electionsBureauxData=data;
+   for(const entry of data?.tours||[]){
     const round=rs.find(r=>r.annee===entry.annee&&r.tour===entry.tour);
     if(round&&Array.isArray(entry.bureaux)&&entry.bureaux.length)round.bureaux=entry.bureaux;
    }
-   if(root.isConnected)draw();
+   window.dispatchEvent(new Event('atlas:elections-bureaux-updated'));
   }).finally(()=>{state.electionsBureauxRequest=null});
  }
  function draw(){
@@ -294,7 +307,8 @@ function render(root,state){
      ?(data.raison||data.erreur||'Les résultats officiels ne sont pas disponibles pour cette commune.')
      :'Récupération des résultats municipaux du ministère de l’Intérieur en cours…';
    p.append(el('p','el-muted',message));
-   if(data?.statut==='indisponible')p.append(makeBtn('Réessayer le chargement','el-choice',()=>window.location.reload()));
+   if(data?.statut==='indisponible')p.append(makeBtn('Réessayer les résultats','el-choice',
+    ()=>window.dispatchEvent(new Event('atlas:elections-retry'))));
    return;
   }
   if(active!=='commune'&&!rs.some(r=>r.annee===2026&&Array.isArray(r.bureaux)&&r.bureaux.length)){
@@ -304,6 +318,9 @@ function render(root,state){
      (state.electionsBureauxData?.erreur||'Aucune donnée vérifiée par bureau disponible pour cette commune.'):
      'Chargement des bureaux de vote officiels du ministère de l’Intérieur (2026)…'));
    if(!state.electionsBureauxData&&!state.electionsBureauxRequest)loadBureaux();
+   if(unavailable)p.append(makeBtn('Réessayer les bureaux','el-choice',()=>{
+    state.electionsBureauxData=null;loadBureaux();draw();
+   }));
    return;
   }
   if(active==='commune')commune(area,state,rs);
