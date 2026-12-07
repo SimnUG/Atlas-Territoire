@@ -38,6 +38,7 @@ const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 const syntheseWord = require('./synthese-word');
 const synthesePdf = require('./synthese-pdf');
+const noteSynthesePdf = require('./note-synthese-pdf');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
@@ -166,6 +167,34 @@ http.createServer(async(req,res)=>{
     console.error('Erreur génération synthèse Word',e?.message||e);
     return send(res,e.status||400,{erreur:String(e?.message||e)});
    }
+  }
+  if(req.method==='POST'&&url.pathname==='/api/note-synthese'){
+    res._atlasStarted=Date.now();res._atlasRoute='/api/note-synthese';
+    if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))
+      return send(res,415,{erreur:'Contenu JSON requis'});
+    const origin=req.headers.origin;
+    if(origin){let same=false;try{same=new URL(origin).host===req.headers.host}catch(_){}
+      if(!same)return send(res,403,{erreur:'Origine non autorisée'})}
+    try{
+      const chunks=[];let total=0;const limit=128*1024;
+      for await(const part of req){
+        total+=part.length;if(total>limit)throw Object.assign(Error('Requête trop volumineuse'),{status:413});
+        chunks.push(part);
+      }
+      let input;
+      try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'))}
+      catch(_){throw Object.assign(Error('JSON invalide'),{status:400})}
+      if(!scope4485.supported(input?.code_insee))
+        return send(res,422,{erreur:'La note concerne uniquement les communes 44 et 85'});
+      const pdf=await noteSynthesePdf.generate(input);
+      res.writeHead(200,{'Content-Type':'application/pdf',
+        'Content-Disposition':'attachment; filename="Atlas-Note-de-synthese.pdf"',
+        'Content-Length':pdf.length,'Cache-Control':'private, no-store',
+        'X-Content-Type-Options':'nosniff'});
+      return res.end(pdf);
+    }catch(error){
+      return send(res,error.status||500,{erreur:error.status?error.message:'La note PDF ne peut pas être générée actuellement.'});
+    }
   }
   if(req.method!=='GET')return send(res,405,{erreur:'Méthode non autorisée'});
   // Cache uniquement les statistiques publiques par code INSEE.
