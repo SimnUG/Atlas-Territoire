@@ -37,6 +37,91 @@
  $('radarAtlasView').onclick=atlasView;
  $('radarGoogleMap').onclick=()=>showGoogle('place');
  $('radarStreetView').onclick=()=>showGoogle('streetview');
+
+ // Une annonce bloquée ne doit jamais provoquer une recherche cadastrale
+ // à partir de valeurs imaginées ou d’une commune devinée.
+ const importBox=$('listingImportStatus');
+ function importMessage(value,error=false){
+  importBox.textContent=value;
+  importBox.classList.toggle('error',error);
+  importBox.classList.toggle('success',!error);
+ }
+ function applyExtracted(fields,sourceLabel){
+  const c=fields||{},applied=[];
+  const set=(id,k)=>{
+   const val=c[k];
+   if(val===null||val===undefined||val==='')return;
+   const control=$(id);
+   if(!control)return;
+   control.value=String(val);
+   applied.push(k);
+  };
+  if(c.commune){
+   // La commune doit être confirmée par l’API officielle : aucun géocodage
+   // fondé sur la carte de présentation Leboncoin n'est considéré exact.
+   cityInput.value=String(c.commune).trim();
+   selectedCity=null;
+   applied.push('commune');
+  }
+  set('terrainInput','surface_terrain_m2');
+  set('habitableInput','surface_habitable_m2');
+  set('piecesInput','pieces');
+  set('anneeInput','annee_construction');
+  set('dpeInput','classe_dpe');
+  set('gesInput','classe_ges');
+  set('consoInput','consommation_kwh_m2_an');
+  set('emissionsInput','emissions_kgco2_m2_an');
+  if(typeof c.piscine==='boolean'){
+   $('piscineInput').value=c.piscine?'oui':'non';
+   applied.push('piscine');
+  }
+  if(['maison','appartement','terrain'].includes(c.type_bien)){
+   const radio=document.querySelector('input[name="typeBien"][value="'+c.type_bien+'"]');
+   if(radio){radio.checked=true;applied.push('type_bien')}
+  }
+  const msg=applied.length?applied.length+' champ(s) reconnus : '+applied.join(', ')+'.':
+   'Aucune caractéristique vérifiable détectée.';
+  importMessage(sourceLabel+' — '+msg+' Vérifiez les valeurs avant toute recherche.',!applied.length);
+  return applied;
+ }
+ async function analyzeUrl(){
+  const url=$('listingUrl').value.trim(),button=$('analyzeListingUrl');
+  if(!url){importMessage('Collez d’abord un lien Leboncoin.',true);return}
+  button.disabled=true;button.textContent='Lecture publique de l’annonce…';
+  importMessage('Tentative de lecture de la page publique sans contournement de restriction.');
+  try{
+   const data=await request('/api/radar-annonce?url='+encodeURIComponent(url),16000);
+   if(data.statut==='lecture_partielle'){
+    applyExtracted(data.champs,'Annonce '+(data.identifiant||''));
+    importMessage('Annonce '+data.identifiant+' : '+data.message+
+     ' Vérifiez la commune et la surface du terrain.');
+   }else{
+    importMessage(data.message||'La lecture automatique n’a pas donné de caractéristiques. Collez le texte de l’annonce.',true);
+   }
+  }catch(error){importMessage(
+   'Lecture impossible : '+error.message+'. Copiez-collez le texte de l’annonce ci-dessous.',true);
+  }finally{button.disabled=false;button.textContent='↗ Lire les caractéristiques de l’annonce'}
+ }
+ async function analyzeText(){
+  const text=$('listingText').value.trim(),button=$('analyzeListingText');
+  if(text.length<15){importMessage('Collez au moins quinze caractères de la fiche du bien.',true);return}
+  button.disabled=true;button.textContent='Analyse du texte…';
+  try{
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),16000);
+   let response;
+   try{response=await fetch('/api/radar-analyse-texte',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({texte:text}),signal:ctrl.signal});
+   }finally{clearTimeout(timer)}
+   const data=await response.json();
+   if(!response.ok)throw Error(data.erreur||'Lecture du texte impossible');
+   applyExtracted(data.champs,'Texte copié');
+  }catch(error){importMessage('Texte non analysé : '+error.message,true)}
+  finally{button.disabled=false;button.textContent='↗ Analyser le texte collé'}
+ }
+ $('analyzeListingUrl').addEventListener('click',analyzeUrl);
+ $('analyzeListingText').addEventListener('click',analyzeText);
+
  const maxSaved=8,storageKey='atlas-parcelle-radar-session-v1';
  const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  let selectedCity=null,cityCenter=null,center=null,map=null,marker=null,radiusLayer=null,parcelsLayer=null;
@@ -225,7 +310,7 @@
   $('exportCandidates').disabled=!listings.length;
   if(!listings.length){
    const p=document.createElement('p');p.className='empty';
-   p.textContent='Aucune parcelle avec un écart de surface inférieur ou égal à 80 % dans ce secteur. Essayez un autre point ou ajustez la surface de terrain.';
+   p.textContent='Aucune parcelle compatible retournée par l’IGN dans ce périmètre. Déplacez le point de recherche ou sélectionnez un autre secteur de la commune.';
    cards.append(p);
   }
   for(const [i,c] of listings.entries()){
@@ -237,6 +322,8 @@
    const delta=document.createElement('span');delta.className='delta';
    delta.textContent='Écart '+c.ecart_surface_pourcent.toFixed(1)+' %';
    head.append(name,delta);
+   const score=document.createElement('div');score.className='candidate-score';
+   score.textContent='Indice surface et position : '+(c.indice_surface_et_position??'—')+'/100 · non assimilable à une probabilité';
    const detail=document.createElement('div');detail.className='candidate-metrics';
    const area=document.createElement('b');
    area.textContent=pad(c.surface_comparee_m2)+' m²';
@@ -245,7 +332,14 @@
    const bottom=document.createElement('span');bottom.style.display='block';
    bottom.style.marginTop='9px';bottom.textContent='Réf. '+c.id+
     (c.contenance_officielle_m2?' · Contenance cadastrale':' · Surface graphique indicative');
-   button.append(head,detail,bottom);
+   const checks=document.createElement('div');checks.className='candidate-checks';
+   for(const crit of (c.criteres_verifies||[]).slice(0,3)){
+    const row=document.createElement('div');row.textContent='✓ '+crit;checks.append(row);
+   }
+   const missing=document.createElement('span');missing.className='missing';
+   missing.textContent='Non vérifié : bâtiment, DPE, photographies et correspondance réelle avec l’annonce.';
+   checks.append(missing);
+   button.append(head,score,detail,bottom,checks);
    button.addEventListener('click',()=>activateCandidate(i));
    cards.append(button);
    if(map&&window.L&&c.geometry){
@@ -273,7 +367,12 @@
    if(!selectedCity||!center)return;
    const item={city:selectedCity,center,sector:$('sectorInput').value.trim(),
     terrain:$('terrainInput').value,rayon:$('radiusInput').value,
-    url:$('listingUrl').value.trim(),savedAt:Date.now()};
+    url:$('listingUrl').value.trim(),habitable:$('habitableInput').value,pieces:$('piecesInput').value,
+    annee:$('anneeInput').value,dpe:$('dpeInput').value,ges:$('gesInput').value,
+    conso:$('consoInput').value,emissions:$('emissionsInput').value,
+    piscine:$('piscineInput').value,
+    type:document.querySelector('input[name="typeBien"]:checked')?.value||'maison',
+    savedAt:Date.now()};
    localStorage.setItem(storageKey,JSON.stringify(item));
   }catch(_){}
  }
@@ -284,6 +383,12 @@
    selectedCity=data.city;center=data.center;
    $('listingUrl').value=data.url||'';$('sectorInput').value=data.sector||'';
    $('terrainInput').value=data.terrain||'';$('radiusInput').value=data.rayon||'250';
+   $('habitableInput').value=data.habitable||'';$('piecesInput').value=data.pieces||'';
+   $('anneeInput').value=data.annee||'';$('dpeInput').value=data.dpe||'';
+   $('gesInput').value=data.ges||'';$('consoInput').value=data.conso||'';
+   $('emissionsInput').value=data.emissions||'';$('piscineInput').value=data.piscine||'';
+   const radio=document.querySelector('input[name="typeBien"][value="'+(data.type||'maison')+'"]');
+   if(radio)radio.checked=true;
    setCity(data.city,true);
    message('Dernière recherche retrouvée sur cet appareil. Vérifiez le secteur et relancez les résultats.');
   }catch(_){}
@@ -319,8 +424,9 @@
    if(data.statut!=='disponible')throw Error(data.erreur||'Cadastre non disponible');
    renderCandidates(data);
    saveForm();
-   message('Recherche terminée. '+pad(data.nombre_parcelles_compatibles)+
-    ' parcelle(s) compatible(s) en surface dans le secteur ; vérifiez chacune sur la carte.','success');
+   message('Recherche terminée : '+pad(data.nombre_affiches??listings.length)+
+    ' référence(s) cadastrale(s) réelle(s) proposée(s) parmi '+pad(data.nombre_parcelles_compatibles)+
+    ' compatibles. La commune entière n’est pas encore examinée.','success');
   }catch(error){
    message(error.message||'La recherche a échoué. Vérifiez le secteur puis réessayez.','error');
   }finally{
@@ -352,6 +458,11 @@
  }
  $('exportCandidates').addEventListener('click',exportCsv);
  setupMap();restoreForm();
+ const announceParam=new URLSearchParams(location.search).get('annonce');
+ if(announceParam&&/^https:\/\/www\.leboncoin\.fr\/ad\/ventes_immobilieres\/\d{8,12}$/.test(announceParam)){
+  $('listingUrl').value=announceParam;
+  void analyzeUrl();
+ }
  // Afficher Google Maps à l’ouverture, même avant le choix de la commune.
  // L'aperçu initial est centré sur Nantes ; il se repositionne après recherche.
  if(googleEmbed){
