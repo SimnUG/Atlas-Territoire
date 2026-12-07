@@ -15,14 +15,23 @@ function normalize(raw,lon,lat){
  const stops=[];
  for(const item of array.slice(0,1000)){
   const p=item.properties||item,coords=item.geometry?.coordinates;
-  const x=Number(p.lon??p.longitude??coords?.[0]),y=Number(p.lat??p.latitude??coords?.[1]);
+  // La réponse GTFS du PAN utilise [latitude, longitude] dans son champ
+  // geometry.coordinates (contrairement à la convention GeoJSON habituelle).
+  const a=Number(coords?.[0]),b=Number(coords?.[1]);
+  const reversed=Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-lat)<.4&&Math.abs(b-lon)<.4;
+  const x=Number(p.lon??p.longitude??p.stop_lon??(reversed?b:a));
+  const y=Number(p.lat??p.latitude??p.stop_lat??(reversed?a:b));
   if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x-lon)>.30||Math.abs(y-lat)>.22)continue;
   const name=String(p.name||p.stop_name||p.nom||'Arrêt').slice(0,150);
   const routes=Array.isArray(p.routes)?p.routes:Array.isArray(p.lines)?p.lines:[];
   let modes=routes.map(r=>String(r.route_type??r.mode??r.type??'')).join('|')+'|'+
    String(p.route_type??p.mode??p.type??'');
   modes=modes.toLowerCase();
-  const train=/train|rail|ter|sncf|tram|^2$/.test(modes),bus=/bus|autocar|coach|^3$/.test(modes);
+  const title=String(p.dataset_title||p.d_title||'').toLowerCase();
+  // La classe des arrêts n'est pas systématiquement donnée par ce flux.
+  // Une mention spécifique peut justifier une catégorisation, sinon "inconnu".
+  const train=/train|rail|ferroviaire|\bsncf\b|\bter\b|\btgv\b|tram/.test(modes+' '+title);
+  const bus=/\bbus\b|autocar|coach|car scolaire/.test(modes+' '+title);
   stops.push({name,lon:x,lat:y,train,bus,
    routes:routes.slice(0,10).map(r=>String(r.short_name||r.name||r.route_short_name||'').slice(0,40)).filter(Boolean)});
  }
@@ -30,10 +39,12 @@ function normalize(raw,lon,lat){
 }
 async function load(lon,lat){
  // API nationale expérimentale : son chemin et sa structure peuvent évoluer.
- const bbox=[lon-.14,lat-.11,lon+.14,lat+.11].map(x=>x.toFixed(5)).join(',');
  const base=new URL('https://transport.data.gouv.fr/api/gtfs-stops');
- base.searchParams.set('bbox',bbox);
- base.searchParams.set('limit','1000');
+ // Quatre paramètres documentés par le contrôleur GTFSStops du PAN.
+ // Zone restreinte pour éviter l'erreur >20 000 arrêts.
+ for(const [key,value] of Object.entries({
+  south:lat-.055,north:lat+.055,west:lon-.075,east:lon+.075
+ }))base.searchParams.set(key,value.toFixed(5));
  const r=await fetch(base,{signal:AbortSignal.timeout(10500),headers:{Accept:'application/json'}});
  if(!r.ok)throw Error('PAN GTFS HTTP '+r.status);
  const payload=await r.json();
