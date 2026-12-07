@@ -26,6 +26,8 @@ test('API Géo : recherche nom de ville et code INSEE, les résultats exacts en 
   assert.equal(q.length,1);
   assert.equal(q[0].code_insee,'85081');
   assert.ok(urls[0].searchParams.get('nom')==='Dompierre-sur-Yon');
-  assert.ok(urls[1].pathname.endsWith('/communes/85081'));
+  assert.ok(urls.some(u=>u.pathname.endsWith('/communes/85081')),'La recherche directe par code INSEE doit être appelée');
+  assert.ok(urls.some(u=>u.searchParams.get('codeDepartement')==='44'));
+  assert.ok(urls.some(u=>u.searchParams.get('codeDepartement')==='85'));
  }finally{global.fetch=original}
 });
