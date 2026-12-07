@@ -55,10 +55,18 @@ h1{font-size:clamp(29px,3vw,40px);font-weight:840;letter-spacing:-1.55px;margin:
 .map-top{padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
 .map-top h2{font-size:15px;letter-spacing:-.3px;margin:0 0 5px}
 .map-top p{color:#8993a3;font-size:11px;margin:0}
-.map-tools{display:flex;gap:8px}
+.map-tools{display:flex;gap:8px;flex-wrap:wrap}
 .map-tools button,.map-tools a{border:1px solid #dce3eb;border-radius:8px;background:#fff;color:#566984;font-size:11px;font-weight:730;padding:9px 10px;text-decoration:none}.map-tools a[hidden]{display:none}
 .map-tools button:hover,.map-tools a:hover{background:#f6f8fb}
 #map{height:515px;background:#e8ecf1;z-index:1}
+.radar-map-stage{position:relative}
+.radar-google-overlay{position:absolute;inset:0;z-index:2000;background:#f2f5fa}
+.radar-google-overlay[hidden]{display:none!important}
+#googleEmbedContent{height:100%;width:100%;min-height:200px}
+.atlas-google-iframe{height:100%;width:100%;display:block;border:0}
+.atlas-google-placeholder{display:flex;align-items:center;justify-content:center;text-align:center;
+ padding:22px;height:100%;line-height:1.75;color:#61718b;font-size:12px;background:#f5f8fc}
+.map-tools .active-view{background:#fff0f8;border-color:#dea1c3;color:#b50062}
 .map-footer{padding:12px 18px;font-size:10px;line-height:1.6;border-top:1px solid #eef0f4;color:#8492a1}
 .map-footer strong{color:#536982}
 .legend{display:flex;gap:14px;flex-wrap:wrap;padding:9px 18px 14px;font-size:10px;color:#728198}
@@ -125,8 +133,17 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
   <div class="workright">
    <section class="map-card">
     <div class="map-top"><div><h2>Carte des parcelles candidates</h2><p id="sectorLabel">Sélectionnez une commune pour positionner la carte.</p></div>
-     <div class="map-tools"><a id="openGoogleMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>↗ Google Maps</a><button type="button" id="resetCenter">Recentrer</button><button type="button" id="clearResults">Effacer les résultats</button></div></div>
-    <div id="map" aria-label="Carte interactive pour localiser les parcelles"></div>
+     <div class="map-tools"><button type="button" id="radarAtlasView" class="active-view">Plan cadastral</button>
+     <button type="button" id="radarGoogleMap">Google Maps</button>
+     <button type="button" id="radarStreetView">Street View</button>
+     <a id="openGoogleMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>↗ Ouvrir dans Maps</a>
+     <button type="button" id="resetCenter">Recentrer</button><button type="button" id="clearResults">Effacer les résultats</button></div></div>
+    <div class="radar-map-stage">
+      <div id="map" aria-label="Carte interactive pour localiser les parcelles"></div>
+      <div id="radarGooglePanel" class="radar-google-overlay" hidden>
+        <div id="googleEmbedContent" role="region" aria-label="Google Maps ou Google Street View"></div>
+      </div>
+    </div>
     <div class="legend"><span class="legend-item"><i class="legend-key"></i> Parcelles compatibles</span><span class="legend-item"><i class="legend-key search"></i> Périmètre exploré</span></div>
     <div class="map-footer">Carte et cadastre : <strong>IGN — Géoplateforme / API Carto</strong>. Cliquez sur la carte pour déplacer le centre de recherche. Les surfaces graphiques sont approximatives et les contours ne constituent pas un bornage.</div>
    </section>
@@ -142,5 +159,6 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
 <footer>ATLAS Territoires · Outil de présélection cadastrale · Source IGN / API Carto · 44 &amp; 85</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/atlas-map-provider.js"></script>
+<script src="/atlas-google-embed.js"></script>
 <script src="/parcelle-radar.js"></script>
 </body></html>

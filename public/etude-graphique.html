@@ -74,6 +74,16 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 .parcel-entry span{display:block;color:#657389;font-size:10px}
 .parcel-entry button{border:0;background:#fbe9ef;color:#a52562;border-radius:7px;
  font-size:11px;cursor:pointer;padding:7px}
+
+/* Vue Google en consultation indépendante : les parcelles restent dans Atlas. */
+.google-embed-overlay{position:absolute;inset:0;z-index:430;background:#f4f6fb;padding-top:67px}
+.google-embed-overlay[hidden],.cadastre-panel[hidden],.map-notice[hidden]{display:none!important}
+.google-embed-content{height:100%;min-height:200px;width:100%}
+.atlas-google-iframe{display:block;width:100%;height:100%;border:0}
+.atlas-google-placeholder{display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
+ height:100%;line-height:1.75;color:#516581;background:#f3f7fc;font-size:13px}
+.map-toolbar{max-width:calc(100% - 24px);flex-wrap:wrap}
+@media(max-width:660px){.google-embed-overlay{padding-top:96px}.layer-button{padding:7px 9px}}
 </style></head>
 <body><div class="shell">
 <header class="top">
@@ -139,8 +149,11 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 </aside>
 <section class="map-area" aria-label="Carte de l'étude graphique">
 <div id="map" role="application" aria-label="Carte interactive des terrains"></div>
-<div class="map-toolbar" aria-label="Fonds cartographiques"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie</button></div>
-<div class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
+<div id="googleEmbedPanel" class="google-embed-overlay" hidden>
+ <div id="googleEmbedContent" class="google-embed-content" role="region" aria-label="Vue Google Maps ou Street View"></div>
+</div>
+<div class="map-toolbar" aria-label="Fonds cartographiques et vues Google"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan / cadastre</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie IGN</button><button class="layer-button" id="googleMapButton" type="button" aria-pressed="false">Google Maps</button><button class="layer-button" id="streetViewButton" type="button" aria-pressed="false">Street View</button></div>
+<div id="cadastreTools" class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
 <div class="cadastre-opacity"><span>Opacité des parcelles</span><output id="cadastreOpacityValue" for="cadastreOpacity">85 %</output></div><input id="cadastreOpacity" type="range" min="20" max="100" step="5" value="85" aria-label="Opacité du cadastre">
 <p id="cadastreStatus" role="status" aria-live="polite">Le cadastre de la commune de l'adresse sera chargé automatiquement.</p>
 <button type="button" id="selectParcels" class="parcel-button" aria-pressed="false">◉ Sélectionner des parcelles</button>
@@ -151,11 +164,14 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/atlas-history.js"></script>
 <script src="/atlas-map-provider.js"></script>
+<script src="/atlas-google-embed.js"></script>
 <script src="/cadastre-zone.js"></script>
 <script>
 (function(){
  const $=id=>document.getElementById(id);
  const message=$('message');
+ const googlePanel=$('googleEmbedPanel');
+ const googleEmbed=window.AtlasGoogleEmbed?.create({container:$('googleEmbedContent'),onStatus:msg=>status(msg)})||null;
  let selected=null,marker=null;
  // Un fond OpenStreetMap ne constitue pas le plan cadastral ni le zonage PLU.
  const map=window.L?L.map('map',{zoomControl:true}).setView([47.2184,-1.5536],12):null;
@@ -341,6 +357,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   $('selectedCommune').textContent=place.commune||'—';
   $('selectedInsee').textContent=place.code_insee||'—';
   const lat=Number(place.latitude),lng=Number(place.longitude);
+  if(Number.isFinite(lat)&&Number.isFinite(lng))googleEmbed?.setPosition(lat,lng);
   const googleLink=$('externalGoogleMap');
   if(googleLink&&Number.isFinite(lat)&&Number.isFinite(lng)){
    googleLink.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);
@@ -401,16 +418,37 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    button.querySelector('.chevron').textContent=expanded?'▸':'▾';
   });
  });
+ function highlightView(mode){
+  for(const [id,value] of [['planButton','plan'],['satButton','satellite'],
+    ['googleMapButton','place'],['streetViewButton','streetview']]){
+   const active=value===mode;
+   $(id).classList.toggle('active',active);
+   $(id).setAttribute('aria-pressed',String(active));
+  }
+ }
  function setLayer(name){
   if(!map)return;
+  googleEmbed?.hide();
+  googlePanel.hidden=true;
+  $('cadastreTools').hidden=false;
+  if(mapNotice)mapNotice.hidden=false;
   base?.setMode(name);
-  for(const [id,value] of [['planButton','plan'],['satButton','satellite']]){
-   const active=value===name;
-   $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));
-  }
+  highlightView(name);
+  setTimeout(()=>map.invalidateSize(),120);
+ }
+ async function showGoogle(mode){
+  if(!googleEmbed){status('Le composant Google Maps n’a pas pu être chargé.');return}
+  if(!selected){status('La localisation de l’adresse est nécessaire pour Google Maps.');return}
+  googlePanel.hidden=false;
+  $('cadastreTools').hidden=true;
+  if(mapNotice)mapNotice.hidden=true;
+  highlightView(mode);
+  await googleEmbed.show(mode);
  }
  $('planButton').onclick=()=>setLayer('plan');
  $('satButton').onclick=()=>setLayer('satellite');
+ $('googleMapButton').onclick=()=>showGoogle('place');
+ $('streetViewButton').onclick=()=>showGoogle('streetview');
  startStudy();
 })();
 </script>
