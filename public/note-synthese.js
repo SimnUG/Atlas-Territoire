@@ -12,7 +12,7 @@
  function payload(state){
   const pop=state.populationData,hh=state.familiesData?.sections?.menages,
    log=state.logementsReference,revenus=state.revenusData,permits=state.permisData,
-   prix=state.prixData,rent=state.rent;
+   prix=state.prixData,rent=state.rent,equip=state.equipementsBpeData;
   const logement=(id)=>log?.tableaux?.find(t=>t.id===id);
   const city=(arr)=>Array.isArray(arr)?arr.filter(x=>Number.isInteger(x.year)&&num(x.value)!==null)
     .map(x=>({year:x.year,value:x.value})).slice(-40):[];
@@ -66,13 +66,23 @@
     rents:{
      apartments:num(rentRow?.loyer),
      level:clean(rentRow?.niveau_prediction||'',90)
+    },
+    equipements:{
+     available:equip?.statut==='disponible',
+     year:2025,
+     total:equip?.statut==='disponible'?num(equip.total):null,
+     domains:equip?.statut==='disponible'&&Array.isArray(equip.domains)?
+      equip.domains.slice(0,7).map(d=>({id:clean(d.id,1),label:clean(d.label,75),count:num(d.count)})):[],
+     essentials:equip?.statut==='disponible'&&Array.isArray(equip.types)?
+      equip.types.filter(t=>t.essential&&num(t.count)>0).sort((a,b)=>b.count-a.count).slice(0,5)
+       .map(t=>({label:clean(t.label,100),count:num(t.count)})):[]
     }
    }
   };
  }
  function ready(state){
   return [state.populationData,state.familiesData,state.logementsReference,
-   state.revenusData,state.permisData,state.prixData,state.rent]
+   state.revenusData,state.permisData,state.prixData,state.rent,state.equipementsBpeData]
    .filter(Boolean).length;
  }
  async function download(state,button,status){
@@ -85,7 +95,7 @@
   try{
    // Lancement des mêmes appels INSEE, Sitadel, DVF que les onglets ;
    // ne pas déclencher les modules sans localité administrative prête.
-   const keys=['population','familles','revenus','logements','permis','prix','loyers'];
+   const keys=['population','familles','revenus','logements','permis','prix','loyers','equipements'];
    let waited=0;
    while(!state.admin?.epci?.code&&waited<5000){
     await new Promise(resolve=>setTimeout(resolve,250));waited+=250;
@@ -94,9 +104,9 @@
    // Les modules DVF / Sitadel peuvent être longs ; une note partielle
    // mentionne N/D au lieu de créer un faux résultat si la source tarde.
    const limit=Date.now()+28000;
-   while(ready(state)<7&&Date.now()<limit){
+   while(ready(state)<8&&Date.now()<limit){
     await new Promise(resolve=>setTimeout(resolve,500));
-    if(status)status.textContent='Récupération des données vérifiées : '+ready(state)+'/7 rubriques chargées…';
+    if(status)status.textContent='Récupération des données vérifiées : '+ready(state)+'/8 rubriques chargées…';
    }
    const response=await fetch('/api/note-synthese',{method:'POST',
     headers:{'Content-Type':'application/json','Accept':'application/pdf'},
