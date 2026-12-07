@@ -3,24 +3,23 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const epci=require('../loyers-epci');
 const yieldService=require('../loyers-rendement');
+const dvf=require('../dvf-communes-officielles');
 const rental=require('../rental-data');
 const administrative=require('../administrative-profile');
 
 test('Rendements : codes de communes françaises acceptés (35, 75, Corse, outre-mer)',async()=>{
- const originalFetch=global.fetch;
+ const originalDvf=dvf.getMutations;
  const originalRent=rental.rent;
  const requests=[];
- global.fetch=async input=>{
-  const u=new URL(String(input));
-  requests.push(u);
-  const city=global.__testCommune,year=Number(u.pathname.split('/')[4]);
-  assert.ok(u.hostname==='files.data.gouv.fr',u.hostname);
-  assert.ok(u.pathname.endsWith('/'+city+'.csv'),u.pathname);
-  const head='id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,code_commune,type_local,code_type_local,surface_reelle_bati,nombre_pieces_principales';
-  const lines=year===2025?Array.from({length:5},(_,i)=>
-    ['vente-'+i,'2025-06-05','000001','Vente','200000',city,'Maison','1','100','4'].join(',')):[];
-  const csv=[head,...lines].join('\n');
-  return {ok:true,status:200,headers:{get:()=>String(csv.length)},text:async()=>csv};
+ dvf.getMutations=async code=>{
+  requests.push(code);
+  const data={};
+  for(const year of [2022,2023,2024,2025]){
+   data[year]={maisons:year===2025?
+     {prix_m2:2000,nombre_ventes:5,source_complete:true}:
+     {prix_m2:null,nombre_ventes:0,source_complete:true}};
+  }
+  return {statut:'disponible',mode:'official',data,erreurs_annees:[]};
  };
  rental.rent=async({code,historique})=>{
   assert.equal(code,global.__testCommune);
@@ -36,10 +35,10 @@ test('Rendements : codes de communes françaises acceptés (35, 75, Corse, outre
    assert.equal(data.annees[2025].maisons.ventes,5);
    assert.equal(data.annees[2025].maisons.rendement,6);
   }
-  assert.equal(requests.length,16);
+  assert.deepEqual(requests,['35238','75056','2A004','97411']);
  }finally{
   delete global.__testCommune;
-  global.fetch=originalFetch;
+  dvf.getMutations=originalDvf;
   rental.rent=originalRent;
  }
 });
