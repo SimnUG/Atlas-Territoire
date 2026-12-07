@@ -607,15 +607,22 @@ function ensureMigrationsMelodi(){
  .then(data=>{state.migrationsMelodi=data?.statut==='disponible'?data:{statut:'indisponible'};if(state.tab==='migrations')redraw()})
  .finally(()=>{state.migrationsMelodiRequest=null});
 }
-function ensureMigrationsDetail(){
- if(!state.loc?.code_insee||state.migrationsDetail||state.migrationsDetailRequest)return;
- const code=encodeURIComponent(state.loc.code_insee);
- state.migrationsDetailRequest=get('/api/migrations-detail-insee?code_insee='+code,245000)
+function ensureMigrationsDetail(force=false){
+ if(!state.loc?.code_insee||state.migrationsDetailRequest)return;
+ if(!force&&state.migrationsDetail)return;
+ const code=state.loc.code_insee;
+ if(force)state.migrationsDetail=null;
+ state.migrationsDetailRequest=get('/api/migrations-detail-insee?code_insee='+encodeURIComponent(code),210000)
   .then(data=>{
-   state.migrationsDetail=data?.statut==='disponible'?data:{statut:'indisponible',raison:data?.erreur||'L’INSEE ne répond pas pour le moment'};
+   if(state.loc?.code_insee!==code)return;
+   state.migrationsDetail=data?.statut==='disponible'?data:{
+    statut:'indisponible',
+    raison:data?.raison||data?.erreur||'Fichier de migrations détaillées momentanément indisponible'
+   };
    if(state.tab==='migrations')redraw();
   }).finally(()=>{state.migrationsDetailRequest=null});
 }
+window.atlasReloadMigrationDetail=()=>ensureMigrationsDetail(true);
 function ensureElectionsPersona(){
  if(!state.loc?.code_insee||state.electionsPersona||state.electionsPersonaRequest)return;
  state.electionsPersonaRequest=get('/api/elections-persona-insee?code_insee='+encodeURIComponent(state.loc.code_insee),39000)
