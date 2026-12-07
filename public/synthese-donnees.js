@@ -46,7 +46,10 @@
    ['portrait','Portrait sociodémographique de la commune'],
    ['details','Résultats détaillés par bureau de vote'],
    ['typologies','Typologies de scores et répartition territoriale des votes']]},
-  {id:'equipements',label:'Équipements et transports',group:'Socio / Démographie',items:[]},
+  {id:'equipements',label:'Équipements et transports',group:'Socio / Démographie',items:[
+   ['repartition','Répartition des équipements par domaine BPE 2025'],
+   ['structurants','Équipements structurants de la commune'],
+   ['accessibilite','Cartographie et accessibilité par le réseau IGN (méthodologie)']]},
   {id:'logements',label:'Logements',group:'Immobilier',items:[
    ['evolution','Logements : évolution en séries longues (total, résidences principales, résidences secondaires, logements vacants)'],
    ['type','Logements par type de biens'],['residences','Logements par type de résidences'],
@@ -267,6 +270,7 @@
        revenus:'INSEE — FiLoSoFi, revenu disponible et niveau de vie.',
        migrations:'INSEE — Recensement et fichiers de migrations résidentielles.',
        elections:'Ministère de l’Intérieur — Résultats municipaux officiels.',
+       equipements:'INSEE — Base permanente des équipements (BPE 2025) ; IGN Géoplateforme pour les isochrones ; transport.data.gouv.fr pour les arrêts GTFS.',
        logements:'INSEE — Recensement de la population, parc de logements.',
        social:'SDES — Répertoire du Parc Locatif Social (RPLS).',
        sru:'Ministère chargé du Logement — Inventaire SRU.',
