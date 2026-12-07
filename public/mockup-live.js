@@ -932,26 +932,75 @@ window.AtlasSummaryEnsure=(ids=[])=>{
  if(chosen.has('loyers'))ensureLoyersReference();
  if(chosen.has('batiments'))ensureBatiments();
 };
+// File d'attente bornée : éviter que 15 API saturent simultanément
+// le service gratuit et le navigateur. Les requêtes d'adresse/EPCI restent prioritaires.
+let atlasInFlight=0,atlasPending=[],atlasSeq=0;
+const atlasSources=new Map();
+function updateAtlasStatus(){
+ const el=document.getElementById('atlasSourceStatus');if(!el)return;
+ const items=[...atlasSources.values()];
+ const pending=items.filter(x=>x==='chargement').length;
+ const errors=items.filter(x=>x==='indisponible').length;
+ const ok=items.filter(x=>x==='disponible').length;
+ el.textContent=pending?ok+' source(s) prête(s) · '+pending+' en cours'+
+  (errors?' · '+errors+' indisponible(s)':''):
+  errors?ok+' source(s) prête(s) · '+errors+' indisponible(s) (vérifier les rubriques concernées)':
+  ok?ok+' source(s) disponible(s) · Données territoriales actualisées':'Sources officielles en attente de chargement';
+ el.classList.toggle('has-errors',errors>0);
+}
+function atlasMark(url,status){
+ try{atlasSources.set(new URL(url,location.origin).pathname,status)}catch(_){}
+ updateAtlasStatus();
+}
+function atlasSchedule(work,priority=0){
+ return new Promise(resolve=>{
+  atlasPending.push({work,priority,seq:atlasSeq++,resolve});
+  atlasPending.sort((a,b)=>b.priority-a.priority||a.seq-b.seq);
+  while(atlasInFlight<3&&atlasPending.length){
+   const next=atlasPending.shift();atlasInFlight++;
+   Promise.resolve().then(next.work).then(next.resolve,()=>next.resolve(null))
+   .finally(()=>{atlasInFlight--;const pending=atlasPending.splice(0);for(const q of pending)atlasPending.push(q);
+     atlasPending.sort((a,b)=>b.priority-a.priority||a.seq-b.seq);
+     // Alimenter la file dès la libération d'un créneau.
+     atlasPump();
+   });
+  }
+ });
+}
+function atlasPump(){
+ while(atlasInFlight<3&&atlasPending.length){
+  const next=atlasPending.shift();atlasInFlight++;
+  Promise.resolve().then(next.work).then(next.resolve,()=>next.resolve(null))
+   .finally(()=>{atlasInFlight--;atlasPump()});
+ }
+}
+
 async function get(url,ms=65000){
  const saved=atlasAnswers.get(url);
  if(saved&&saved.until>Date.now())return saved.data;
  if(saved)atlasAnswers.delete(url);
  if(atlasRequests.has(url))return atlasRequests.get(url);
- const task=(async()=>{
+ atlasMark(url,'chargement');
+ const priority=/\/api\/(analyse|profil-administratif|population-insee|familles-insee)/.test(url)?3:
+  /\/api\/(migrations-detail-insee|elections-bureaux|batiments-bdnb|prix-dvf)/.test(url)?-1:0;
+ const task=atlasSchedule(async()=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
   try{
    const response=await fetch(url,{signal:controller.signal});
-   if(!response.ok)return null;
+   if(!response.ok){atlasMark(url,'indisponible');return null;}
    const data=await response.json();
-   if(data&&typeof data==='object'&&data.statut!=='indisponible'&&!data.erreur&&data.exhaustif!==false){
+   const valid=!!data&&typeof data==='object'&&data.statut!=='indisponible'&&
+     data.statut!=='erreur'&&!data.erreur&&data.exhaustif!==false;
+   atlasMark(url,valid?'disponible':'indisponible');
+   if(valid&&!/migrations-detail-insee|batiments-bdnb|parc-social-rpls-points/.test(url)){
     atlasAnswers.delete(url);
     atlasAnswers.set(url,{data,until:Date.now()+15*60*1000});
-    while(atlasAnswers.size>70)atlasAnswers.delete(atlasAnswers.keys().next().value);
+    while(atlasAnswers.size>24)atlasAnswers.delete(atlasAnswers.keys().next().value);
    }
    return data;
-  }catch(_){return null}
+  }catch(_){atlasMark(url,'indisponible');return null}
   finally{clearTimeout(timer)}
- })();
+ },priority);
  atlasRequests.set(url,task);
  try{return await task}finally{atlasRequests.delete(url);refreshSummaryAfterFetch()}
 }
