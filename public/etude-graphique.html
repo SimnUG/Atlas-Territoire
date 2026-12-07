@@ -160,62 +160,18 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  // Un fond OpenStreetMap ne constitue pas le plan cadastral ni le zonage PLU.
  const map=window.L?L.map('map',{zoomControl:true}).setView([47.2184,-1.5536],12):null;
  if(!map){$('map').textContent='Le fond de carte n’a pas pu être chargé. La recherche d’adresse reste accessible.';}
- let plan=null,satellite=null;
- // Service public IGN (Géoplateforme), plan et photographies aériennes
- // sans facturation Google Maps et sans usage interdit des tuiles OSM.
- // Source officielle : https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/diffusion/wms-raster/
- const ignWms='https://data.geopf.fr/wms-r';
- const ignOptions={version:'1.3.0',format:'image/png',transparent:false,
-  attribution:'© IGN — Géoplateforme',maxZoom:19,updateWhenIdle:true};
- const fallbackPlanUrl='https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
- const fallbackSatelliteUrl='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
- let layerSelection='plan';
- let planFallback=false,satelliteFallback=false;
+ // Fond mutualisé : Google Maps via API officielle si activé explicitement,
+ // sinon Plan IGN WMTS documenté, avec bascule Esri si les tuiles échouent.
  const mapNotice=document.querySelector('.map-notice');
- function reportMapFailure(mode){
-  if(mapNotice)mapNotice.textContent='Le fond IGN ne répond pas pour le moment. Un fond de secours est affiché ; la couche cadastrale indépendante reste disponible. Les zones PLU ne sont pas encore connectées.';
-  console.warn('ATLAS : service IGN momentanément indisponible pour le mode',mode);
+ const base=map&&window.AtlasMaps?window.AtlasMaps.create(map,{
+  onNotice:msg=>{if(mapNotice)mapNotice.textContent=msg;}
+ }):null;
+ if(map&&!base){
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+   attribution:'Fond de secours © Esri et fournisseurs',maxZoom:19
+  }).addTo(map);
  }
- function installFallback(mode){
-  if(!map)return;
-  if(mode==='plan'){
-   if(planFallback)return;
-   planFallback=true;
-   const replacement=L.tileLayer(fallbackPlanUrl,{
-    attribution:'Fond de secours © Esri, HERE, Garmin, OpenStreetMap et contributeurs',maxZoom:19});
-   if(layerSelection==='plan'&&plan&&map.hasLayer(plan)){
-    map.removeLayer(plan);plan=replacement;plan.addTo(map);
-   }else plan=replacement;
-  }else{
-   if(satelliteFallback)return;
-   satelliteFallback=true;
-   const replacement=L.tileLayer(fallbackSatelliteUrl,{
-    attribution:'Imagerie de secours © Esri et fournisseurs',maxZoom:19});
-   if(layerSelection==='satellite'&&satellite&&map.hasLayer(satellite)){
-    map.removeLayer(satellite);satellite=replacement;satellite.addTo(map);
-   }else satellite=replacement;
-  }
-  reportMapFailure(mode);
- }
- function attachFallback(layer,mode){
-  let failures=0,successes=0;
-  layer.on('tileload',()=>{successes++});
-  layer.on('tileerror',()=>{
-   // Une erreur isolée de réseau ne suffit pas pour changer de fond.
-   if(++failures>=3&&successes===0)installFallback(mode);
-  });
- }
- if(map){
-  plan=L.tileLayer.wms(ignWms,{
-   ...ignOptions,layers:'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2',styles:''
-  });
-  satellite=L.tileLayer.wms(ignWms,{
-   ...ignOptions,layers:'ORTHOIMAGERY.ORTHOPHOTOS',styles:'',format:'image/jpeg'
-  });
-  attachFallback(plan,'plan');attachFallback(satellite,'satellite');
-  plan.addTo(map);
-  setTimeout(()=>map.invalidateSize(),150);
- }
+ if(map)setTimeout(()=>map.invalidateSize(),150);
  // Une seule commune est autorisée : géométrie officielle et tuiles WMS
  // qui recoupent strictement son contour. Aucun chargement avant sélection.
  let cadastre=null,activeCommune=null,boundary=null,sequence=0;
@@ -442,9 +398,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  });
  function setLayer(name){
   if(!map)return;
-  layerSelection=name;
-  if(name==='satellite'){if(map.hasLayer(plan))map.removeLayer(plan);satellite.addTo(map);}
-  else{if(map.hasLayer(satellite))map.removeLayer(satellite);plan.addTo(map);}
+  base?.setMode(name);
   for(const [id,value] of [['planButton','plan'],['satButton','satellite']]){
    const active=value===name;
    $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));
