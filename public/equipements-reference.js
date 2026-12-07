@@ -35,9 +35,11 @@
   if(data?.statut!=='disponible'){
    card.append(ui('p','eq-empty',data?.erreur||'Récupération des dénombrements BPE 2025 en cours…'));root.append(card);return;
   }
-  const max=Math.max(1,...data.domains.map(d=>d.count));
+  const active=data.domains.filter(d=>SETTINGS.domains.has(d.id));
+  const max=Math.max(1,...active.map(d=>d.count));
   const rows=ui('div','eq-domain-list');
-  for(const d of data.domains){
+  if(!active.length)rows.append(ui('p','eq-empty','Sélectionnez un ou plusieurs domaines dans les filtres.'));
+  for(const d of active){
    const item=ui('div','eq-domain-row'),title=ui('span','eq-row-label',d.label),bar=ui('div','eq-bar-track'),
     fill=ui('div','eq-bar-fill'),value=ui('span','eq-row-number',n(d.count));
    fill.style.width=(100*d.count/max)+'%';fill.style.background=COLORS[d.id];bar.append(fill);
@@ -53,7 +55,7 @@
   top.append(title,ui('span','eq-pill','BPE 2025'));card.append(top);
   if(data?.statut!=='disponible'){card.append(ui('p','eq-empty','Les équipements détaillés seront affichés après chargement de la BPE.'));root.append(card);return}
   card.append(ui('div','eq-eyebrow',(data.commune||'COMMUNE').toUpperCase()));
-  const visible=data.domains.filter(d=>d.count>0);
+  const visible=data.domains.filter(d=>d.count>0&&SETTINGS.domains.has(d.id));
   for(const domain of visible){
    const group=ui('div','eq-group-title'),dot=ui('span');dot.style.background=COLORS[domain.id];
    group.append(dot,document.createTextNode(domain.label));card.append(group);
@@ -77,6 +79,20 @@
   });card.append(more);
   card.append(ui('p','eq-scope-note','Source : INSEE, BPE 2025. Les libellés sans correspondance affichent le code de la nomenclature à vérifier. Les données ne sont pas simulées.'));
   root.append(card);
+ }
+ function updateCharts(){
+  if(!lastRoot?.isConnected)return;
+  const data=window.AtlasEquipementsPage?._bpeData;
+  if(!data)return;
+  const oldDomain=lastRoot.querySelector('.eq-domains-card');
+  const oldTypes=lastRoot.querySelector('.eq-structural-card');
+  if(!oldDomain||!oldTypes)return;
+  const holder=document.createElement('div');
+  summaryBars(holder,data);detailBars(holder,data);
+  if(holder.children.length===2){
+   oldDomain.replaceWith(holder.children[0]);
+   oldTypes.replaceWith(holder.children[0]);
+  }
  }
  const seg=(items,value,change,extra='')=>{
   const box=ui('div','eq-segments '+extra);
@@ -109,10 +125,11 @@
    const row=ui('label','eq-checkrow'),check=document.createElement('input');
    check.type='checkbox';check.checked=SETTINGS.domains.has(id);
    check.addEventListener('change',()=>{if(check.checked)SETTINGS.domains.add(id);else SETTINGS.domains.delete(id);
-    updateMapCount()});
+    updateCharts();updateMapCount()});
    const dot=ui('span','');dot.style.background=COLORS[id];dot.style.width='7px';dot.style.height='7px';dot.style.borderRadius='50%';dot.style.flex='0 0 7px';
    row.append(check,dot,ui('span',null,label));container.append(row);
   }
+  container.append(ui('p','eq-scope-note','Filtres de domaines : application aux graphiques communaux. Les équipements BPE ne sont pas géolocalisés par cette API.'));
   container.append(ui('div','eq-smallhead','Transports en commun'));
   for(const [key,label] of [['train','Train'],['bus','Bus']]){
    const row=ui('label','eq-checkrow'),check=document.createElement('input');
@@ -256,9 +273,10 @@
  function render(root,state,opts={}){
   if(!root)return false;
   root.classList.add('eq-page');
-  lastRoot=root;
+  if(!opts.synthese)lastRoot=root;
   if(map&&!map.getContainer().isConnected){map.remove();map=null}
   const data=state.equipementsBpeData;
+  if(!opts.synthese)window.AtlasEquipementsPage._bpeData=data?{...data,commune:state.loc?.commune}:null;
   const intro=ui('div','eq-intro');
   intro.append(ui('p','eq-credit-line','INSEE — Licence Ouverte 2.0 · BPE 2025 · IGN Géoplateforme · PAN GTFS'),
    ui('h2',null,'Équipements et transports'),
