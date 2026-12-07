@@ -1,0 +1,73 @@
+/* Atlas Territoires — Équipements et transports / fac-similé des captures */
+.eq-page{--eq-navy:#1e2c62;--eq-pink:#db006f;--eq-blue:#5068f6;--eq-green:#117d51;--eq-amber:#c17c19;
+ color:#17243a;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:12px}
+.eq-page *{box-sizing:border-box}
+.eq-credit-line{font-size:10px;color:#7e899a;margin:0 0 16px}
+.eq-credit-line a,.eq-source-note a{color:var(--eq-pink);text-decoration:underline;text-underline-offset:2px}
+.eq-intro{margin:0 0 18px}.eq-intro h2{font-size:25px;letter-spacing:-.7px;line-height:1.2;margin:0 0 5px}
+.eq-intro p{color:#7b8795;font-size:12px;margin:0 0 5px}
+.eq-intro .eq-tip{font-size:11px;color:#687589}
+.eq-link{color:var(--eq-pink);font-weight:750;border:0;background:transparent;cursor:pointer}
+.eq-card{background:#fff;border:1px solid #e1e6ed;border-radius:13px;
+ box-shadow:0 3px 7px rgba(20,35,60,.045);margin:16px 0;padding:19px 21px}
+.eq-card h3{margin:0 0 5px;font-size:15px;letter-spacing:-.2px;font-weight:750}
+.eq-subtitle{color:#8590a0;font-size:11px;margin:0 0 20px;line-height:1.5}
+.eq-map-shell{display:grid;grid-template-columns:230px minmax(0,1fr);height:420px;min-height:360px;
+ border:1px solid #e4e9ef;border-radius:12px;overflow:hidden}
+.eq-map-controls{padding:15px 14px;min-width:0;background:#fbfcfe;
+ border-right:1px solid #e3e7ed;overflow-y:auto;scrollbar-width:thin}
+.eq-smallhead{font-size:10px;letter-spacing:.5px;color:#7b8998;text-transform:uppercase;
+ font-weight:800;margin:3px 0 9px}
+.eq-location{border-left:3px solid var(--eq-pink);padding-left:9px;margin:0 0 15px;line-height:1.45}
+.eq-location strong{font-size:11px;color:var(--eq-navy);display:block}
+.eq-location span{font-size:10px;color:#697b91;overflow-wrap:anywhere;display:block}
+.eq-segments{display:flex;background:#f1f3f6;border:1px solid #e4e9ef;border-radius:10px;
+ overflow:hidden;margin-bottom:12px}
+.eq-segments button{flex:1;background:transparent;border:0;padding:9px 5px;
+ color:#717e90;font-size:10px;font-weight:650;cursor:pointer}
+.eq-segments button.selected{background:#fff;color:var(--eq-navy);box-shadow:0 1px 5px #15273d18}
+.eq-time button{padding:9px 2px}
+.eq-checkrow{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:11px;color:#596779;cursor:pointer}
+.eq-checkrow input{accent-color:#795cff}
+.eq-checkrow span{flex:1}
+.eq-checkrow em{font-size:9px;font-style:normal;color:#acb4c0}
+.eq-map-stage{position:relative;min-width:0;background:#eef0f3}
+.eq-map{position:absolute;inset:0;z-index:1}
+.eq-map-count{position:absolute;top:10px;right:47px;z-index:550;background:#fff;
+ color:var(--eq-navy);padding:7px 10px;border:1px solid #e2e7ee;border-radius:12px;
+ box-shadow:0 2px 6px #24364e1a;font-size:10px;font-weight:750}
+.eq-map-warning{position:absolute;left:11px;bottom:11px;z-index:550;background:#fffffff0;
+ max-width:min(460px,calc(100% - 22px));border-radius:8px;padding:8px 10px;
+ box-shadow:0 1px 8px #17314b16;color:#53657a;font-size:10px;line-height:1.45}
+.eq-map-stage .leaflet-container{font-family:inherit}
+.eq-legend{display:flex;flex-wrap:wrap;gap:16px;border-top:1px solid #e6eaf0;margin:13px 0 0;
+ padding-top:11px;color:#57677b;font-size:10px;align-items:center}
+.eq-key{display:inline-block;width:17px;border-top:2px solid var(--eq-navy);vertical-align:middle;margin-right:4px}
+.eq-key.iso{border-color:#795cff}.eq-key.bus{border-color:#b15cff;border-top-style:dashed}
+.eq-source-note{font-size:10px;color:#8290a1;padding:13px 5px 0;line-height:1.6}
+.eq-status{font-size:11px;color:#657589;line-height:1.55}.eq-status.error{color:#ad5656}
+.eq-retry{border:1px solid #d5dbe5;background:#fff;border-radius:8px;padding:8px 11px;
+ cursor:pointer;font-size:10px;font-weight:700;color:#4e6178}
+.eq-eyebrow{font-size:10px;font-weight:850;letter-spacing:.35px;color:#8794a3;margin:0 0 8px}
+.eq-domain-list,.eq-type-list{display:flex;flex-direction:column;gap:12px}
+.eq-domain-row,.eq-type-row{display:grid;grid-template-columns:210px minmax(0,1fr) 44px;gap:14px;align-items:center;
+ min-height:16px}
+.eq-row-label{font-size:11px;line-height:1.35;color:#344154;overflow-wrap:anywhere}
+.eq-bar-track{height:8px;background:#f0f1f3;border-radius:12px;overflow:hidden;position:relative}
+.eq-bar-fill{height:100%;border-radius:12px;min-width:0;transition:width .25s ease}
+.eq-row-number{text-align:right;font-size:11px;color:#45526b;font-variant-numeric:tabular-nums;font-weight:680}
+.eq-group-title{font-size:10px;letter-spacing:.2px;text-transform:uppercase;color:#7d889a;
+ font-weight:850;margin:27px 0 14px;display:flex;align-items:center;gap:7px}
+.eq-group-title span{width:7px;height:7px;border-radius:100%}
+.eq-empty{color:#8592a0;font-size:12px;font-style:italic;padding:15px 0}
+.eq-pill{background:#fff0f8;color:#d90070;border-radius:30px;font-weight:800;
+ font-size:9px;padding:5px 9px}
+.eq-card-head{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.eq-scope-note{font-size:11px;color:#8190a3;margin-top:12px}
+@media(max-width:950px){.eq-map-shell{grid-template-columns:185px minmax(0,1fr)}
+ .eq-map-controls{padding:13px 10px}.eq-domain-row,.eq-type-row{grid-template-columns:160px minmax(0,1fr) 38px;gap:9px}}
+@media(max-width:650px){.eq-map-shell{grid-template-columns:1fr;height:auto}
+ .eq-map-controls{border-right:0;border-bottom:1px solid #e3e7ed;max-height:300px}
+ .eq-map-stage{height:330px}.eq-card{padding:15px 12px}.eq-map-count{right:12px}
+ .eq-domain-row,.eq-type-row{grid-template-columns:125px minmax(0,1fr) 30px;gap:7px}
+ .eq-row-label{font-size:10px}}
