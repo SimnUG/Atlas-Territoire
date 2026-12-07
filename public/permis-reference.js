@@ -310,11 +310,14 @@
     const L=await loadLeaflet();
     if(!pointBox.isConnected)return;
     map=L.map(pointBox,{zoomControl:true,attributionControl:true}).setView([loc.latitude,loc.longitude],13);
-    const ign='https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png';
-    const tiles=L.tileLayer(ign,{maxZoom:19,attribution:'© IGN — Plan IGN'});
-    const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
-    tiles.on('tileerror',()=>{if(map?.hasLayer(tiles)){map.removeLayer(tiles);osm.addTo(map)}});
-    tiles.addTo(map);L.control.layers({'Plan IGN':tiles,'Plan OpenStreetMap':osm},null,{collapsed:true}).addTo(map);
+    if(window.AtlasMaps){
+     window.AtlasMaps.create(map,{onNotice:msg=>{
+      if(pointBox.isConnected)foot.textContent=msg;
+     }});
+    }else{
+     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      {attribution:'© Esri et fournisseurs',maxZoom:19}).addTo(map);
+    }
     markers=L.featureGroup().addTo(map);
     // Dessiner la limite communale vérifiée par l'API Géo, comme sur les captures.
     fetch('/api/permis-contour?code_insee='+encodeURIComponent(code),{
