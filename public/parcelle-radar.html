@@ -133,9 +133,9 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
   <div class="workright">
    <section class="map-card">
     <div class="map-top"><div><h2>Carte des parcelles candidates</h2><p id="sectorLabel">Sélectionnez une commune pour positionner la carte.</p></div>
-     <div class="map-tools"><button type="button" id="radarAtlasView" class="active-view">Plan cadastral</button>
-     <button type="button" id="radarGoogleMap">Google Maps</button>
+     <div class="map-tools"><button type="button" id="radarGoogleMap" class="active-view">Google Maps</button>
      <button type="button" id="radarStreetView">Street View</button>
+     <button type="button" id="radarAtlasView">Plan cadastral</button>
      <a id="openGoogleMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>↗ Ouvrir dans Maps</a>
      <button type="button" id="resetCenter">Recentrer</button><button type="button" id="clearResults">Effacer les résultats</button></div></div>
     <div class="radar-map-stage">
@@ -145,7 +145,7 @@ footer{padding:16px 0 30px;color:#97a2b0;font-size:10px;text-align:center}
       </div>
     </div>
     <div class="legend"><span class="legend-item"><i class="legend-key"></i> Parcelles compatibles</span><span class="legend-item"><i class="legend-key search"></i> Périmètre exploré</span></div>
-    <div class="map-footer">Carte et cadastre : <strong>IGN — Géoplateforme / API Carto</strong>. Cliquez sur la carte pour déplacer le centre de recherche. Les surfaces graphiques sont approximatives et les contours ne constituent pas un bornage.</div>
+    <div class="map-footer">Fond principal : <strong>Google Maps</strong> (Maps Embed API). Pour déplacer le centre sur la carte et consulter les parcelles candidates, cliquez sur <strong>« Plan cadastral »</strong>. Les contours officiels IGN sont indicatifs et ne constituent pas un bornage.</div>
    </section>
    <section id="results" class="results" aria-live="polite">
     <div class="results-head"><div><h2 id="resultsTitle">Parcelles candidates</h2><p id="resultsMeta">Les résultats apparaîtront ici.</p></div>

@@ -71,3 +71,7 @@
  .eq-map-stage{height:330px}.eq-card{padding:15px 12px}.eq-map-count{right:12px}
  .eq-domain-row,.eq-type-row{grid-template-columns:125px minmax(0,1fr) 30px;gap:7px}
  .eq-row-label{font-size:10px}}
+
+/* Les compteurs restent lisibles sous les boutons de bascule Google / isochrones. */
+.eq-map-count{top:58px;right:11px}
+@media(max-width:650px){.eq-map-count{top:57px;right:9px}}

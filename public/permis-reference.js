@@ -310,14 +310,26 @@
     const L=await loadLeaflet();
     if(!pointBox.isConnected)return;
     map=L.map(pointBox,{zoomControl:true,attributionControl:true}).setView([loc.latitude,loc.longitude],13);
-    if(window.AtlasMaps){
-     window.AtlasMaps.create(map,{onNotice:msg=>{
-      if(pointBox.isConnected)foot.textContent=msg;
-     }});
-    }else{
-     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-      {attribution:'© Esri et fournisseurs',maxZoom:19}).addTo(map);
+    // Vue Google Maps par défaut pour les permis. Les opérations géocodées
+    // et le contour officiel restent disponibles avec le bouton Opérations.
+    let technicalBase=null;
+    function showTechnicalBase(){
+     if(technicalBase||!map)return;
+     technicalBase=window.AtlasMaps?
+      window.AtlasMaps.create(map,{onNotice:msg=>{
+       if(pointBox.isConnected)foot.textContent=msg;
+      }}):
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+       attribution:'© Esri et fournisseurs',maxZoom:19
+      }).addTo(map);
     }
+    const googleSwitcher=window.AtlasGoogleEmbed?.mountOnMap({
+     host:pointBox,lat:loc.latitude,lon:loc.longitude,
+     analysisLabel:'Opérations / contours',
+     onAnalysis:()=>{showTechnicalBase();if(pointBox.isConnected)map?.invalidateSize()},
+     onStatus:msg=>{if(pointBox.isConnected)foot.textContent=msg}
+    });
+    if(!googleSwitcher)showTechnicalBase();
     markers=L.featureGroup().addTo(map);
     // Dessiner la limite communale vérifiée par l'API Géo, comme sur les captures.
     fetch('/api/permis-contour?code_insee='+encodeURIComponent(code),{

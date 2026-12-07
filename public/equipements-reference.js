@@ -209,18 +209,31 @@
   if(!validPoint(lon,lat)){status('Coordonnées de l’adresse indisponibles pour la carte.');return}
   localPoint={lon,lat};
   map.setView([lat,lon],12);
-  if(window.AtlasMaps){
-   window.AtlasMaps.create(map,{maxZoom:18,onNotice:msg=>status(msg)});
-  }else{
-   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-    {maxZoom:18,attribution:'© Esri et fournisseurs'}).addTo(map);
+  // Google Maps est visible en premier. Le fond cadastral technique n'est
+  // chargé qu'après sélection explicite du mode isochrones / arrêts.
+  let technicalBase=null;
+  function showTechnicalBase(){
+   if(technicalBase||!map)return;
+   technicalBase=window.AtlasMaps?
+    window.AtlasMaps.create(map,{maxZoom:18,onNotice:msg=>status(msg)}):
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+     maxZoom:18,attribution:'© Esri et fournisseurs'
+    }).addTo(map);
   }
+  const googleSwitcher=window.AtlasGoogleEmbed?.mountOnMap({
+   host:stage.parentElement,lat,lon,
+   analysisLabel:'Isochrones / arrêts',
+   onAnalysis:()=>{showTechnicalBase();if(stage.isConnected)map?.invalidateSize()},
+   onStatus:msg=>status(msg)
+  });
+  if(!googleSwitcher)showTechnicalBase();
   pointMarker=L.circleMarker([lat,lon],{radius:8,color:'#d70077',weight:2,fillColor:'#ffdf44',fillOpacity:1})
     .bindTooltip('Adresse étudiée').addTo(map);
   stopsLayer=L.layerGroup().addTo(map);
   map.on('click',ev=>{
    if(!ev?.latlng||!validPoint(ev.latlng.lng,ev.latlng.lat))return;
    localPoint={lon:Number(ev.latlng.lng.toFixed(5)),lat:Number(ev.latlng.lat.toFixed(5))};
+   googleSwitcher?.setPosition(localPoint.lat,localPoint.lon);
    pointMarker.setLatLng(ev.latlng);
    if(markerText)text(markerText,'Point personnalisé sur la carte : '+localPoint.lat.toFixed(5)+', '+localPoint.lon.toFixed(5));
    updateIsochrone(state);updateTransport(state);
@@ -242,8 +255,8 @@
  }
  function buildMap(root,state,data,opts={}){
   const card=ui('section','eq-card eq-map-card');
-  card.append(ui('h3',null,'Carte isochrone'),ui('p','eq-subtitle',
-   'Équipements et arrêts accessibles depuis l’adresse étudiée à pied ou en voiture'));
+  card.append(ui('h3',null,'Carte des équipements et de l’accessibilité'),ui('p','eq-subtitle',
+   'Google Maps par défaut. Cliquez sur « Isochrones / arrêts » pour consulter les contours et les transports issus des données officielles.'));
   const shell=ui('div','eq-map-shell'),controls=ui('aside','eq-map-controls'),stage=ui('div','eq-map-stage'),
    mapElement=ui('div','eq-map'),count=ui('div','eq-map-count','0 arrêt affiché');
   const warning=ui('div','eq-map-warning');
