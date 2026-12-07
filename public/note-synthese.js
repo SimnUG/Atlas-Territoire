@@ -1,0 +1,122 @@
+'use strict';
+/* Les indicateurs proviennent uniquement des jeux déjà chargés par les onglets.
+ * La note ne requiert aucune sélection et n'ajoute pas d'estimation inventée.
+ */
+(function(){
+ const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
+ const clean=(v,n=170)=>String(v||'').trim().slice(0,n);
+ const item=(rows,name)=>Array.isArray(rows)?rows.find(x=>x.label===name):null;
+ const dataValue=(table,name,field='part')=>num(item(table?.lignes,name)?.commune?.[field]);
+ const median=arr=>{const s=arr.filter(Number.isFinite).sort((a,b)=>a-b);if(!s.length)return null;
+  const i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2};
+ function payload(state){
+  const pop=state.populationData,hh=state.familiesData?.sections?.menages,
+   log=state.logementsReference,revenus=state.revenusData,permits=state.permisData,
+   prix=state.prixData,rent=state.rent;
+  const logement=(id)=>log?.tableaux?.find(t=>t.id===id);
+  const city=(arr)=>Array.isArray(arr)?arr.filter(x=>Number.isInteger(x.year)&&num(x.value)!==null)
+    .map(x=>({year:x.year,value:x.value})).slice(-40):[];
+  // Un permis autorisé n'est pas nécessairement commencé ou livré.
+  const finalYear=new Date().getFullYear()-1;
+  const years=[finalYear-2,finalYear-1,finalYear];
+  const dossiers=permits?.statut==='disponible'&&permits?.tous_dossiers===true&&Array.isArray(permits.dossiers)?
+   permits.dossiers:null;
+  const permitYears=dossiers?years.map(year=>({year,
+   count:dossiers.filter(x=>x.annee===year&&num(x.nombre)!==null&&x.nombre>=0)
+    .reduce((sum,x)=>sum+x.nombre,0)})):[];
+  // Choix de 4 années pleines, excluant 2021 (seulement S2) et 2026 (provisoire).
+  const availableVentes=prix?.statut==='disponible'&&Array.isArray(prix.ventes)?
+   prix.ventes.filter(x=>x.annee>=2022&&x.annee<=2025
+     &&prix?.periodes?.[x.annee]==='disponible'):null;
+  const segment=type=>{
+   if(!availableVentes)return {median:null,count:null};
+   const vals=availableVentes.filter(x=>x.type===type&&num(x.prix_m2)!==null
+    &&x.prix_m2>=400&&x.prix_m2<=25000).map(x=>x.prix_m2);
+   return {median:vals.length>=5?median(vals):null,count:vals.length};
+  };
+  const rentRow=rent?.types?.find(x=>x.id==='appartements')?.serie?.find(x=>x.annee===2025);
+  const completeYears=years.every(year=>prix?.periodes?.[year]==='disponible');
+  return {
+   code_insee:clean(state.loc?.code_insee,5),
+   address:clean(state.loc?.adresse||'',180),
+   commune:clean(state.loc?.commune||'',100),
+   epci:clean(state.admin?.epci?.nom||'',100),
+   date:new Date().toISOString().slice(0,10),
+   metrics:{
+    population:{commune:city(pop?.series?.commune),epci:city(pop?.series?.epci)},
+    households:{
+     total:num(hh?.commune?.denominator),
+     onePersonShare:num(hh?.commune?.rows?.[1]?.share),
+     familyShare:num(hh?.commune?.rows?.[0]?.share)
+    },
+    income:{medianAnnual:num(revenus?.median?.annual)},
+    housing:{
+     total:num(log?.commune?.total),
+     apartmentShare:dataValue(logement('type'),'Appartements'),
+     vacancyShare:dataValue(logement('categorie'),'Logements vacants'),
+     secondaryShare:dataValue(logement('categorie'),'Résidences secondaires et logements occasionnels'),
+     ownerShare:dataValue(logement('occupation'),'Propriétaires')
+    },
+    permits:{years:permitYears},
+    dvf:{
+     apartments:completeYears?segment('appartements'):{median:null,count:null},
+     houses:completeYears?segment('maisons'):{median:null,count:null},
+     period:'2022–2025'
+    },
+    rents:{
+     apartments:num(rentRow?.loyer),
+     level:clean(rentRow?.niveau_prediction||'',90)
+    }
+   }
+  };
+ }
+ function ready(state){
+  return [state.populationData,state.familiesData,state.logementsReference,
+   state.revenusData,state.permisData,state.prixData,state.rent]
+   .filter(Boolean).length;
+ }
+ async function download(state,button,status){
+  if(!state?.loc?.code_insee){window.alert('Sélectionnez une adresse avant de générer la note.');return}
+  if(button.disabled)return;
+  const before=button.textContent;
+  button.disabled=true;
+  button.textContent='Préparation de la note…';
+  if(status)status.textContent='Chargement des indicateurs officiels nécessaires à la note…';
+  try{
+   // Lancement des mêmes appels INSEE, Sitadel, DVF que les onglets ;
+   // ne pas déclencher les modules sans localité administrative prête.
+   const keys=['population','familles','revenus','logements','permis','prix','loyers'];
+   let waited=0;
+   while(!state.admin?.epci?.code&&waited<5000){
+    await new Promise(resolve=>setTimeout(resolve,250));waited+=250;
+   }
+   window.AtlasSummaryEnsure?.(keys);
+   // Les modules DVF / Sitadel peuvent être longs ; une note partielle
+   // mentionne N/D au lieu de créer un faux résultat si la source tarde.
+   const limit=Date.now()+28000;
+   while(ready(state)<7&&Date.now()<limit){
+    await new Promise(resolve=>setTimeout(resolve,500));
+    if(status)status.textContent='Récupération des données vérifiées : '+ready(state)+'/7 rubriques chargées…';
+   }
+   const response=await fetch('/api/note-synthese',{method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/pdf'},
+    body:JSON.stringify(payload(state))});
+   if(!response.ok){
+    let error='Génération impossible';
+    try{const data=await response.json();error=data?.erreur||error}catch{}
+    throw Error(error);
+   }
+   const file=await response.blob();
+   if(file.size<5000||file.type&&!file.type.includes('pdf'))throw Error('Document PDF invalide');
+   const url=URL.createObjectURL(file),link=document.createElement('a');
+   const slug=clean(state.loc?.commune||state.loc?.code_insee||'Commune',80)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-');
+   link.href=url;link.download='ATLAS-Note-de-synthese-'+slug+'.pdf';document.body.append(link);
+   link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+   if(status)status.textContent='PDF généré. Les valeurs non disponibles sont signalées N/D dans le document.';
+  }catch(e){if(status)status.textContent='Erreur : '+(e.message||'Génération indisponible');
+   window.alert('Note de synthèse : '+(e.message||'Service momentanément indisponible'));
+  }finally{button.disabled=false;button.textContent=before}
+ }
+ window.AtlasNoteSynthese={download,payload};
+})();
