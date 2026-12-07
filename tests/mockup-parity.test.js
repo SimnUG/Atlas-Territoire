@@ -43,8 +43,11 @@ test('Les données de démonstration ne sont pas dans le site',()=>{
  assert.match(js,/\/api\/indicateurs/);
  assert.match(js,/\/api\/analyse/);
 });
-test('La recherche d’adresse reste sur la page d’accueil distincte',()=>{
+test('La recherche d’adresse reste disponible dans un outil distinct du nouveau portail',()=>{
  const home=fs.readFileSync('public/index.html','utf8');
- assert.match(home,/Rechercher une adresse/);
- assert.match(home,/id="address"/);
+ const search=fs.readFileSync('public/recherche-adresse.html','utf8');
+ assert.match(home,/id="toolEtudes"/);
+ assert.match(home,/href="\/recherche-adresse\.html"/);
+ assert.match(search,/Rechercher une adresse/);
+ assert.match(search,/id="address"/);
 });
