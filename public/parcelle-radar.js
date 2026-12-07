@@ -17,6 +17,7 @@
   }
  }
  function atlasView(){
+  ensureTechnicalMap();
   googleEmbed?.hide();
   googlePanel.hidden=true;
   highlightView('atlas');
@@ -27,7 +28,11 @@
   if(!googleEmbed){message('Google Maps Embed n’est pas disponible sur ce navigateur.','error');return}
   googlePanel.hidden=false;
   highlightView(mode);
-  await googleEmbed.show(mode);
+  const ok=await googleEmbed.show(mode);
+  if(!ok){
+   atlasView();
+   message('Google Maps indisponible : affichage de la carte technique en secours.','error');
+  }
  }
  $('radarAtlasView').onclick=atlasView;
  $('radarGoogleMap').onclick=()=>showGoogle('place');
@@ -36,6 +41,24 @@
  const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  let selectedCity=null,cityCenter=null,center=null,map=null,marker=null,radiusLayer=null,parcelsLayer=null;
  let listings=[],polygonMap=new Map(),history=[],debounce=null,queryId=0,ongoing=null,selectedIndex=-1;
+ let technicalBase=null;
+ function ensureTechnicalMap(){
+  if(!map||technicalBase)return;
+  if(window.AtlasMaps){
+   technicalBase=window.AtlasMaps.create(map,{onNotice:notice=>{
+    if(!document.getElementById('radarMapWarning')){
+     const p=document.createElement('p');p.id='radarMapWarning';
+     p.style.cssText='padding:7px 12px;color:#8a6030;font-size:10px;margin:0;';
+     $('map').parentElement.append(p);
+    }
+    document.getElementById('radarMapWarning').textContent=notice;
+   }});
+  }else{
+   technicalBase=window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+    maxZoom:19,attribution:'Fond de secours © Esri et fournisseurs'
+   }).addTo(map);
+  }
+ }
  const cityValid=loc=>/^(44|85)\d{3}$/.test(loc?.code_insee||'')&&
   Number.isFinite(loc.longitude)&&Number.isFinite(loc.latitude);
  function message(value,type=''){
@@ -114,20 +137,8 @@
   const L=window.L;
   map=L.map('map',{zoomControl:true,preferCanvas:true,minZoom:6,maxZoom:19})
    .setView([47.22,-1.56],10);
-  if(window.AtlasMaps){
-   window.AtlasMaps.create(map,{onNotice:notice=>{
-    if(!document.getElementById('radarMapWarning')){
-     const p=document.createElement('p');p.id='radarMapWarning';
-     p.style.cssText='padding:7px 12px;color:#8a6030;font-size:10px;margin:0;';
-     $('map').parentElement.append(p);
-    }
-    document.getElementById('radarMapWarning').textContent=notice;
-   }});
-  }else{
-   // Même en cas d'échec du script optionnel, un fond cartographique s'affiche.
-   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-    {maxZoom:19,attribution:'© Esri et fournisseurs'}).addTo(map);
-  }
+  // Le fond cadastral n’est demandé qu'en ouvrant « Plan cadastral » :
+  // Google Maps est visible en premier, sans téléchargements IGN superflus.
   parcelsLayer=L.featureGroup().addTo(map);
   map.on('click',event=>{
    if(!selectedCity){
@@ -207,6 +218,7 @@
   clearCandidates();
   listings=Array.isArray(data.candidats)?data.candidats:[];
   results.classList.add('visible');
+  if(listings.length)atlasView(); // Les polygones sélectionnables exigent le mode cadastral.
   $('resultsTitle').textContent=listings.length+' parcelle'+(listings.length>1?'s':'')+' candidate'+(listings.length>1?'s':'');
   $('resultsMeta').textContent=pad(data.nombre_parcelles_analysees||0)+
    ' parcelles examinées autour du point • rayon '+pad(data.rayon_m)+' m • surface annonce '+pad(data.surface_annonce_m2)+' m².';
@@ -340,4 +352,17 @@
  }
  $('exportCandidates').addEventListener('click',exportCsv);
  setupMap();restoreForm();
+ // Afficher Google Maps à l’ouverture, même avant le choix de la commune.
+ // L'aperçu initial est centré sur Nantes ; il se repositionne après recherche.
+ if(googleEmbed){
+  if(!center)googleEmbed.setPosition(47.22,-1.56);
+  googlePanel.hidden=false;
+  highlightView('place');
+  void googleEmbed.show('place').then(ok=>{
+   if(!ok){
+    atlasView();
+    message('Google Maps non disponible : fond technique affiché à la place.','error');
+   }
+  });
+ }else atlasView();
 })();
