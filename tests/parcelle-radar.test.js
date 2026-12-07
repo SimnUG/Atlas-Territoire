@@ -61,5 +61,7 @@ test('Accueil Atlas : trois liens fonctionnels, ancien moteur préservé et Rada
  assert.match(client,/\/api\/communes-recherche/);
  assert.match(client,/\/api\/radar-parcelles/);
  assert.match(server,/\/api\/radar-parcelles/);
- assert.match(page,/Son contenu n’est pas encore extrait automatiquement/);
+ assert.match(page,/Si Leboncoin bloque l’accès, collez son texte/);
+ assert.match(page,/id="analyzeListingUrl"/);
+ assert.match(page,/id="analyzeListingText"/);
 });
