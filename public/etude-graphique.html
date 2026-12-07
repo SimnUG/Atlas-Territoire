@@ -58,6 +58,22 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 .leaflet-popup-content{font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12px}
 @media(max-width:850px){.workspace{grid-template-columns:320px minmax(0,1fr)}.top{padding:0 14px}.top-nav a{padding:9px}}
 @media(max-width:660px){.shell{height:auto;min-height:100vh;grid-template-rows:64px auto}.workspace{display:flex;flex-direction:column}.sidebar{max-height:520px}.side-scroll{overflow-y:auto}.map-area{height:54vh;min-height:360px}.top-nav a{font-size:11px;padding:8px}.brand{font-size:15px}.brand span{display:none}.map-notice{bottom:22px;left:10px;right:10px;font-size:10px}}
+
+.selected-parcels{margin:12px 0;padding:10px;border:1px solid #e6eaf1;border-radius:9px;
+ background:#f7f9fc;color:#49586d;font-size:11px;line-height:1.55}
+.parcel-button{width:100%;margin-top:8px;border:1px solid #e4b7ce;border-radius:9px;
+ background:#fff;color:#b50062;padding:11px 9px;font-size:12px;font-weight:790;cursor:pointer}
+.parcel-button.active,.parcel-button:hover{background:#d50071;color:#fff;border-color:#d50071}
+.parcel-status{margin:10px 0 0;color:#6b7b90;font-size:10px;line-height:1.5}
+.parcel-clear{font-size:11px;cursor:pointer;background:#fff;margin-top:3px}
+.parcel-clear:disabled{opacity:.5;cursor:default}
+.parcel-entry{padding:10px 0;border-bottom:1px solid #e6e9ed;display:flex;gap:8px;
+ align-items:start;justify-content:space-between}
+.parcel-entry:last-child{border-bottom:0}
+.parcel-entry strong{font-size:12px;color:#25344a}
+.parcel-entry span{display:block;color:#657389;font-size:10px}
+.parcel-entry button{border:0;background:#fbe9ef;color:#a52562;border-radius:7px;
+ font-size:11px;cursor:pointer;padding:7px}
 </style></head>
 <body><div class="shell">
 <header class="top">
@@ -97,13 +113,16 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg>Cadastre et parcelles<span class="chevron">▾</span></button>
 <div class="section-body"><span class="status">Limites cadastrales disponibles</span>
-<p class="description">Limites des parcelles du Parcellaire Express (PCI) superposées à la carte. Références cadastrales, contenances et sélection d'un terrain : à connecter dans une étape suivante.</p>
+<p class="description">Zoome à l’échelle des parcelles, puis active « Sélectionner des parcelles » pour cliquer sur un ou plusieurs terrains. Références et géométries proviennent de l’API officielle IGN.</p>
+<div id="selectedParcels" class="selected-parcels" role="status">Aucune parcelle sélectionnée.</div>
+<button class="quicklink parcel-clear" id="clearParcels" type="button" disabled>Effacer la sélection</button>
 <a class="quicklink" href="https://cadastre.data.gouv.fr/" target="_blank" rel="noopener noreferrer">Consulter le cadastre officiel ↗</a>
 </div></section>
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 6h18M3 12h18M3 18h18M8 3v18"/></svg>Zonage PLU / PLUi<span class="chevron">▾</span></button>
-<div class="section-body"><span class="status">Module à connecter</span>
-<p class="description">Zonage de la parcelle, documents graphiques et règlement écrit. Aucune zone n’est attribuée sans interrogation du document officiel.</p>
+<div class="section-body"><span class="status" id="pluStatus">Zonage au point à vérifier</span>
+<p class="description">Les zonages publiés sur le Géoportail de l’urbanisme sont consultés au point cliqué lorsqu'une parcelle est sélectionnée. Une zone ne vaut pas règlement de constructibilité.</p>
+<div id="pluZones" class="selected-parcels">Sélectionne une parcelle pour consulter les zonages disponibles.</div>
 <a class="quicklink" href="https://www.geoportail-urbanisme.gouv.fr/" target="_blank" rel="noopener noreferrer">Géoportail de l’urbanisme ↗</a>
 </div></section>
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
@@ -123,7 +142,9 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <div class="map-toolbar" aria-label="Fonds cartographiques"><button class="layer-button active" id="planButton" type="button" aria-pressed="true">Plan</button><button class="layer-button" id="satButton" type="button" aria-pressed="false">Imagerie</button></div>
 <div class="cadastre-panel" aria-label="Couche cadastrale"><label for="cadastreToggle"><input type="checkbox" id="cadastreToggle" checked>Afficher le cadastre</label>
 <div class="cadastre-opacity"><span>Opacité des parcelles</span><output id="cadastreOpacityValue" for="cadastreOpacity">85 %</output></div><input id="cadastreOpacity" type="range" min="20" max="100" step="5" value="85" aria-label="Opacité du cadastre">
-<p id="cadastreStatus" role="status" aria-live="polite">Le cadastre de la commune de l'adresse sera chargé automatiquement.</p></div>
+<p id="cadastreStatus" role="status" aria-live="polite">Le cadastre de la commune de l'adresse sera chargé automatiquement.</p>
+<button type="button" id="selectParcels" class="parcel-button" aria-pressed="false">◉ Sélectionner des parcelles</button>
+<p id="selectionStatus" class="parcel-status" role="status">Active la sélection, puis clique dans une parcelle.</p></div>
 <div class="map-notice"><strong>Une adresse, deux études.</strong> Le cadastre est chargé exclusivement pour la commune de l’adresse étudiée. L'étude de marché est accessible depuis le bouton à gauche, sans effectuer de nouvelle recherche.</div>
 </section>
 </main></div>
@@ -197,6 +218,48 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  // Une seule commune est autorisée : géométrie officielle et tuiles WMS
  // qui recoupent strictement son contour. Aucun chargement avant sélection.
  let cadastre=null,activeCommune=null,boundary=null,sequence=0;
+ let selectionMode=false,parcelLayer=null,parcelToken=0;
+ const parcels=new Map();
+ function showParcels(){
+  const target=$('selectedParcels');target.replaceChildren();
+  $('clearParcels').disabled=!parcels.size;
+  if(!parcels.size){target.textContent='Aucune parcelle sélectionnée.';return}
+  let total=0;let known=true;
+  for(const [key,item] of parcels){
+   const p=item.parcelle,area=p.contenance_officielle_m2||p.surface_graphique_m2;
+   if(area)total+=area;else known=false;
+   const line=document.createElement('div');line.className='parcel-entry';
+   const label=document.createElement('div'),strong=document.createElement('strong');
+   strong.textContent=[p.section||'Section inconnue',p.numero||p.id||'Référence inconnue'].join(' · ');
+   const sub=document.createElement('span');
+   sub.textContent=(area?new Intl.NumberFormat('fr-FR').format(area)+' m²':'Surface non disponible')+
+    (p.contenance_officielle_m2?' (contenance source)':' (graphique approximative)');
+   label.append(strong,sub);
+   const rm=document.createElement('button');rm.type='button';rm.textContent='Retirer';
+   rm.onclick=()=>{parcels.get(key)?.layer?.remove();parcels.delete(key);showParcels();showPlu()};
+   line.append(label,rm);target.append(line);
+  }
+  const summary=document.createElement('div');summary.style.marginTop='8px';summary.style.fontWeight='800';
+  summary.textContent=parcels.size+' parcelle(s)'+(known?' · Surface cumulée indicative '+new Intl.NumberFormat('fr-FR').format(Math.round(total))+' m²':'');
+  target.prepend(summary);
+ }
+ function showPlu(){
+  const target=$('pluZones');target.replaceChildren();
+  const values=[...new Set([...parcels.values()].flatMap(x=>(x.zonages||[]).map(z=>z.libelle)))];
+  if(!parcels.size){target.textContent='Sélectionne une parcelle pour consulter les zonages disponibles.';return}
+  if(!values.length){
+   target.textContent='Aucun zonage GPU disponible au point sélectionné ou service temporairement indisponible.';
+   $('pluStatus').textContent='Source à vérifier';return;
+  }
+  $('pluStatus').textContent='Zonages trouvés au point cliqué';
+  for(const z of values){const row=document.createElement('div');row.textContent='• '+z;target.append(row)}
+  const note=document.createElement('small');note.textContent='Zonage informatif au point : vérifier le PLU opposable, les servitudes et toutes les prescriptions.';
+  target.append(note);
+ }
+ function clearParcels(){
+  parcelToken++;for(const item of parcels.values())item.layer?.remove();
+  parcels.clear();showParcels();showPlu();
+ }
  const communeStatus=$('cadastreStatus');
  const cadastreToggle=$('cadastreToggle');
  const cadastreOpacity=$('cadastreOpacity');
@@ -247,7 +310,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    status('La commune est hors périmètre 44/85.');return;
   }
   const token=++sequence;
-  activeCommune=null;
+  activeCommune=null;clearParcels();
   if(map&&boundary){map.removeLayer(boundary);boundary=null}
   if(map&&cadastre&&map.hasLayer(cadastre))map.removeLayer(cadastre);
   cadastre?.setCommune(null);
@@ -272,6 +335,42 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    communeStatus.textContent='Impossible de charger le cadastre communal : '+(error.message||'erreur du service');
   }
  }
+
+ async function selectParcel(latlng){
+  if(!selectionMode||!activeCommune||!map)return;
+  if(map.getZoom()<15){$('selectionStatus').textContent='Zoome au niveau 15 pour sélectionner précisément une parcelle.';return}
+  const code=activeCommune.code,token=++parcelToken;
+  $('selectionStatus').textContent='Recherche de la parcelle et du zonage IGN…';
+  try{
+   const q=new URLSearchParams({code_insee:code,lon:String(latlng.lng),lat:String(latlng.lat)});
+   const r=await fetch('/api/parcelle-cadastre?'+q,{headers:{Accept:'application/json'}});
+   const result=await r.json();
+   if(token!==parcelToken||activeCommune?.code!==code)return;
+   if(!r.ok||result.statut!=='disponible'||!result.parcelle){
+    $('selectionStatus').textContent=result.avertissement||result.erreur||'Aucune parcelle trouvée au point choisi.';
+    return;
+   }
+   const p=result.parcelle;
+   const key=p.id||[p.section,p.numero,p.surface_graphique_m2].join(':');
+   if(parcels.has(key)){$('selectionStatus').textContent='Cette parcelle est déjà sélectionnée.';return}
+   if(parcels.size>=30){$('selectionStatus').textContent='Limite de 30 parcelles sélectionnées.';return}
+   const layer=L.geoJSON(p.geometry,{style:{color:'#d50071',weight:3,fillColor:'#f56eae',fillOpacity:.25}}).addTo(map);
+   parcels.set(key,{parcelle:p,zonages:result.zonages||[],layer});
+   showParcels();showPlu();
+   $('selectionStatus').textContent='Parcelle identifiée officiellement. Les surfaces sont indicatives ; aucun bornage ni certificat d’urbanisme n’est établi.';
+  }catch(error){if(token!==parcelToken)return;
+   $('selectionStatus').textContent='Source cadastrale indisponible : '+(error.message||'erreur du service');}
+ }
+ $('selectParcels').addEventListener('click',()=>{
+  selectionMode=!selectionMode;
+  $('selectParcels').classList.toggle('active',selectionMode);
+  $('selectParcels').setAttribute('aria-pressed',String(selectionMode));
+  $('selectionStatus').textContent=selectionMode?
+   'Clique dans une parcelle (zoom 15 minimum) : référence et contour seront recherchés.':
+   'Sélection suspendue. Les parcelles déjà sélectionnées sont conservées.';
+ });
+ $('clearParcels').onclick=clearParcels;
+ if(map)map.on('click',event=>selectParcel(event.latlng));
  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function displayStudy(place){
   if(!['44','85'].includes(String(place.code_insee||'').slice(0,2))){

@@ -37,6 +37,7 @@ const fullElections = require('./elections-officielles-44-85');
 const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
 const communesContour = require('./communes-contour');
+const parcelleCarto = require('./cadastre-parcelle-ign');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 const syntheseWord = require('./synthese-word');
@@ -540,6 +541,17 @@ http.createServer(async(req,res)=>{
       const data=await communesGeo.search(q,8);
       return send(res,200,{resultats:data,source:'API Découpage administratif'});
     }catch(error){return send(res,502,{erreur:error.message||'Recherche communale indisponible'})}
+  }
+  if(url.pathname==='/api/parcelle-cadastre'){
+    const code=(url.searchParams.get('code_insee')||'').trim();
+    if(!scope4485.supported(code))return send(res,422,{statut:'invalide',erreur:'Commune hors 44/85'});
+    try{
+      return send(res,200,await parcelleCarto.get(code,
+        url.searchParams.get('lon'),url.searchParams.get('lat')));
+    }catch(error){
+      return send(res,error.status||503,{statut:'indisponible',
+        erreur:'Parcelle ou zonage IGN indisponible : '+(error.message||'erreur officielle')});
+    }
   }
   if(url.pathname==='/api/commune-contour'){
     const code=(url.searchParams.get('code_insee')||'').trim();

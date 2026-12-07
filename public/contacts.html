@@ -185,6 +185,11 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 .privacy{border-top:1px solid #e6eaf0;margin-top:27px;padding-top:14px;max-width:970px}
 @media(max-width:680px){.controls-actions{width:100%;justify-content:flex-start}.export-button{min-height:42px;padding:10px 13px}}
 
+
+#backupContacts,#importContacts{min-height:44px;background:#fff}
+#backupContacts:hover,#importContacts:hover{background:#edf3fa}
+#storageNotice{line-height:1.75}
+@media(max-width:680px){.controls-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.controls-actions button{min-width:0;font-size:12px;padding:11px 6px}}
 </style></head>
 <body>
 <header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
@@ -192,8 +197,8 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 <section class="hero"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><h1>Rechercher une commune</h1><p class="subtitle">Retrouvez tous les contacts enregistrés dans une commune de Loire-Atlantique ou de Vendée.</p>
 <div class="search-wrap"><form class="search-box" id="searchForm" autocomplete="off"><span class="search-icon" aria-hidden="true">⌕</span><input id="citySearch" type="search" aria-label="Rechercher une commune" placeholder="Ex. Saint-Nazaire, Nantes, Pornic…" maxlength="120"><button id="clearSearch" class="clear" type="button" aria-label="Effacer la recherche">✕</button><button class="search-action" type="submit">Rechercher</button></form><div class="suggestions" id="suggestions" hidden></div></div>
 </section>
-<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><div class="controls-actions"><button class="secondary export-button" type="button" id="exportExcel" title="Exporter tous les contacts vers un fichier Excel">↓ Exporter en Excel</button><button class="primary" type="button" id="add">+ Ajouter un contact</button></div></div><div class="cards" id="cards"></div>
-<p class="privacy" id="storageNotice">Sauvegarde automatique dans ce navigateur avec une copie de secours. Les contacts restent disponibles après fermeture et réouverture sur ce même appareil, sauf si ses données de navigation sont effacées. Pour accéder aux contacts depuis d’autres ordinateurs, une base partagée doit encore être connectée. Pensez à exporter régulièrement une copie Excel.</p></section>
+<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><div class="controls-actions"><button class="secondary export-button" type="button" id="exportExcel" title="Exporter tous les contacts vers un fichier Excel">↓ Exporter en Excel</button><button class="secondary export-button" type="button" id="backupContacts" title="Sauvegarder toutes les fiches et les photos">↓ Sauvegarde complète</button><button class="secondary export-button" type="button" id="importContacts" title="Récupérer une sauvegarde de contacts">↑ Restaurer</button><input id="importContactsFile" type="file" accept=".json,application/json" hidden><button class="primary" type="button" id="add">+ Ajouter un contact</button></div></div><div class="cards" id="cards"></div>
+<p class="privacy" id="storageNotice" role="status">Les contacts sont enregistrés automatiquement dans ce navigateur et restaurés à la réouverture. Pour les protéger si le navigateur est réinitialisé ou si tu changes d’appareil, utilise « Sauvegarde complète » puis « Restaurer ». Le fichier JSON conserve également les photos. La synchronisation entre collaborateurs nécessite toujours une base distante sécurisée.</p></section>
 </main>
 <div class="detail-overlay" id="detailOverlay" aria-hidden="true"></div>
 <aside class="detail-drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="detailName" aria-hidden="true">
@@ -215,6 +220,7 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 <div class="dialog-actions"><button type="button" class="secondary" id="cancel">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form></div>
 <script src="/contacts-storage.js"></script>
 <script src="/contacts-export.js"></script>
+<script src="/contacts-backup.js"></script>
 <script>
 'use strict';
 const KEY='atlas-contacts-local-v1';
@@ -294,7 +300,31 @@ el('exportExcel').addEventListener('click',()=>{
    window.AtlasContactsExcel.download(contacts);
   }catch(error){alert('Export Excel impossible : '+(error.message||'erreur'))}
  });
- el('add').addEventListener('click',()=>openForm(null));
+ el('backupContacts').addEventListener('click',()=>{
+  try{
+   window.AtlasContactsBackup.download(contacts);
+   el('storageNotice').textContent='Sauvegarde complète téléchargée. Conserve ce fichier en lieu sûr : il contient les informations et photos de tes contacts.';
+  }catch(e){alert('Sauvegarde impossible : '+e.message)}
+ });
+ el('importContacts').addEventListener('click',()=>el('importContactsFile').click());
+ el('importContactsFile').addEventListener('change',async()=>{
+  const input=el('importContactsFile'),file=input.files?.[0];if(!file)return;
+  try{
+   const imported=await window.AtlasContactsBackup.read(file);
+   const result=window.AtlasContactsBackup.merge(contacts,imported);
+   if(!confirm('Récupérer '+result.added+' contact(s) nouveaux sur '+imported.length+' dans cette sauvegarde ? Les contacts déjà présents ne seront pas supprimés.'))return;
+   const previous=contacts;contacts=result.contacts;
+   if(!save()){contacts=previous;return}
+   render();
+   el('storageNotice').textContent=result.added+' contact(s) restauré(s) ; '+result.ignored+' déjà présent(s). Les contacts existants ont été conservés.';
+  }catch(e){alert('Restauration impossible : '+e.message)}
+  finally{input.value=''}
+ });
+ el('add').addEventListener('click',()=>{
+  // Demander la persistance du stockage uniquement lors d'une action utilisateur.
+  navigator.storage?.persist?.().catch(()=>{});
+  openForm(null);
+ });
 el('detailClose').addEventListener('click',closeDetail);
 el('detailOverlay').addEventListener('click',closeDetail);
 el('detailEdit').addEventListener('click',()=>{const id=selectedDetail;closeDetail();openForm(id)});
@@ -332,7 +362,9 @@ el('editForm').addEventListener('submit',e=>{e.preventDefault();
 render();
 window.AtlasContactsStorage?.restore().then(saved=>{
  if(Array.isArray(saved)){contacts=saved;render()}
-}).catch(()=>{});
+}).catch(e=>{
+  el('storageNotice').textContent='Lecture de la sauvegarde locale impossible. Utilise « Restaurer » avec ton fichier de sauvegarde si nécessaire.';
+});
 window.addEventListener('storage',event=>{
  if(event.key===KEY||event.key==='atlas-contacts-state-v2'){contacts=read();render()}
 });
