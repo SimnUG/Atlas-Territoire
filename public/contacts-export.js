@@ -7,8 +7,8 @@
  const text=s=>String(s==null?'':s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
  const xml=s=>text(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
  const letters=n=>{let s='';for(let v=n+1;v;v=Math.floor((v-1)/26))s=String.fromCharCode(65+(v-1)%26)+s;return s};
- const widths=[28,33,25,15,34,36,21,65,21];
- const columns=['Nom et prénom','Organisation','Commune','Département','Catégorie professionnelle','E-mail','Téléphone','Information','Photo disponible'];
+ const widths=[28,33,25,15,36,21,65,21];
+ const columns=['Nom et prénom','Organisation','Commune','Département','E-mail','Téléphone','Information','Photo disponible'];
  function sheet(rows){
   const maxRow=rows.length;
   const header='<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
@@ -19,8 +19,8 @@
   }).join('');
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
-   '<dimension ref="A1:I'+maxRow+'"/>'+header+cols+'<sheetData>'+data+'</sheetData>'+
-   '<autoFilter ref="A1:I'+maxRow+'"/></worksheet>';
+   '<dimension ref="A1:H'+maxRow+'"/>'+header+cols+'<sheetData>'+data+'</sheetData>'+
+   '<autoFilter ref="A1:H'+maxRow+'"/></worksheet>';
  }
  function styles(){
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
@@ -80,7 +80,7 @@
   if(contacts.length>50000)throw Error('Export limité à 50 000 contacts');
   const data=contacts.map(c=>[
    c.nom||'',c.organisation||'',c.commune||'',c.departement||'',
-   c.categorie_label||c.categorie||'',c.email||'',c.telephone||'',c.information||'',
+   c.email||'',c.telephone||'',c.information||'',
    c.photo?'Oui':'Non'
   ]);
   const files=[
