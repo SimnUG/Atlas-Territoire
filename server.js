@@ -523,6 +523,16 @@ http.createServer(async(req,res)=>{
       return send(res,200,result);
     }catch(err){return send(res,502,{erreur:err.message||'Source officielle momentanément indisponible'});}
   }
+  // Google Maps ne s'active que sur décision explicite de l'administrateur.
+  // Une clé navigateur est publique et DOIT être restreinte sur Google Cloud.
+  // Ne jamais inclure un secret de serveur ni des identifiants Google Cloud.
+  if(url.pathname==='/api/map-config'){
+    const key=(process.env.GOOGLE_MAPS_BROWSER_KEY||'').trim();
+    const enabled=process.env.GOOGLE_MAPS_ENABLED==='true'&&
+      /^AIza[0-9A-Za-z_-]{30,}$/.test(key);
+    return send(res,200,{googleMapsEnabled:enabled,googleMapsKey:enabled?key:null,
+      defaultProvider:enabled?'google':'ign',officialProvider:'IGN Géoplateforme'});
+  }
   if(url.pathname==='/api/health')return send(res,200,{status:'ok',version:'0.5',sources:['INSEE','ADEME','DVF','Sitadel','DGCL–OFGL','Ministère de la Transition écologique']});
   if(url.pathname==='/api/indicateurs'){
     try{
