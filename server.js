@@ -526,6 +526,14 @@ http.createServer(async(req,res)=>{
   // Google Maps ne s'active que sur décision explicite de l'administrateur.
   // Une clé navigateur est publique et DOIT être restreinte sur Google Cloud.
   // Ne jamais inclure un secret de serveur ni des identifiants Google Cloud.
+  // Maps Embed API : clé Web distincte de Maps JavaScript API.
+  // Une clé navigateur est publique : la restreindre à Maps Embed API
+  // et aux référents Web Atlas dans Google Cloud avant tout usage.
+  if(url.pathname==='/api/google-embed-config'){
+    const key=(process.env.GOOGLE_MAPS_EMBED_KEY||'').trim();
+    const enabled=/^AIza[0-9A-Za-z_-]{30,}$/.test(key);
+    return send(res,200,{mapsEmbedEnabled:enabled,mapsEmbedKey:enabled?key:null});
+  }
   if(url.pathname==='/api/map-config'){
     const key=(process.env.GOOGLE_MAPS_BROWSER_KEY||'').trim();
     const enabled=process.env.GOOGLE_MAPS_ENABLED==='true'&&
