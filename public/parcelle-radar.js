@@ -89,19 +89,20 @@
   const L=window.L;
   map=L.map('map',{zoomControl:true,preferCanvas:true,minZoom:6,maxZoom:19})
    .setView([47.22,-1.56],10);
-  const wms=L.tileLayer.wms('https://data.geopf.fr/wms-r',{
-   layers:'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2',format:'image/png',
-   transparent:false,attribution:'© IGN Géoplateforme',maxZoom:19});
-  wms.on('tileerror',()=>{
-   // Les coordonnées et résultats restent utilisables si la carte raster échoue.
-   if(!document.getElementById('radarMapWarning')){
-    const p=document.createElement('p');p.id='radarMapWarning';
-    p.textContent='Le fond de carte IGN est momentanément indisponible. Les parcelles restent consultables lorsque le service cadastral répond.';
-    p.style.cssText='padding:7px 12px;color:#8a6030;font-size:10px;margin:0;';
-    $('map').parentElement.append(p);
-   }
-  });
-  wms.addTo(map);
+  if(window.AtlasMaps){
+   window.AtlasMaps.create(map,{onNotice:notice=>{
+    if(!document.getElementById('radarMapWarning')){
+     const p=document.createElement('p');p.id='radarMapWarning';
+     p.style.cssText='padding:7px 12px;color:#8a6030;font-size:10px;margin:0;';
+     $('map').parentElement.append(p);
+    }
+    document.getElementById('radarMapWarning').textContent=notice;
+   }});
+  }else{
+   // Même en cas d'échec du script optionnel, un fond cartographique s'affiche.
+   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:19,attribution:'© Esri et fournisseurs'}).addTo(map);
+  }
   parcelsLayer=L.featureGroup().addTo(map);
   map.on('click',event=>{
    if(!selectedCity){
