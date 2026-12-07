@@ -78,7 +78,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <body><div class="shell">
 <header class="top">
 <a class="brand" href="/" aria-label="Retour à l'accueil d'Atlas Territoires"><span class="logo">A</span>ATLAS <span>Territoires</span></a>
-<nav class="top-nav"><a href="/">Accueil</a><a id="marketTop" href="/">Étude de marché</a></nav>
+<nav class="top-nav"><a href="/">Accueil</a><a id="marketTop" href="/">Étude de marché</a><a id="externalGoogleMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>↗ Google Maps</a></nav>
 </header>
 <main class="workspace">
 <aside class="sidebar">
@@ -341,6 +341,11 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   $('selectedCommune').textContent=place.commune||'—';
   $('selectedInsee').textContent=place.code_insee||'—';
   const lat=Number(place.latitude),lng=Number(place.longitude);
+  const googleLink=$('externalGoogleMap');
+  if(googleLink&&Number.isFinite(lat)&&Number.isFinite(lng)){
+   googleLink.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);
+   googleLink.hidden=false;
+  }
   $('selectedCoords').textContent=Number.isFinite(lat)&&Number.isFinite(lng)?
    lat.toFixed(5)+' ; '+lng.toFixed(5):'Non renseignées';
   if(map&&Number.isFinite(lat)&&Number.isFinite(lng)){
