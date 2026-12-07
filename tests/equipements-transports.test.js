@@ -44,6 +44,19 @@ test('GTFS : ne pas inventer de points si une réponse ne possède aucune géolo
  const r=gtfs.normalize([{name:'Arrêt fictif sans coordonnées'}],-1.5,47.2);
  assert.equal(r.stops.length,0);
 });
+test('GTFS : reconnaître une géométrie PAN [latitude, longitude] et conserver le mode inconnu',()=>{
+ const source={type:'FeatureCollection',features:[{
+  type:'Feature',geometry:{type:'Point',coordinates:[47.2175,-1.553]},
+  properties:{stop_id:'stop-1',stop_name:'Arrêt officiel',
+   dataset_title:'Transports publics métropolitains'}
+ }]};
+ const result=gtfs.normalize(source,-1.55,47.22);
+ assert.equal(result.stops.length,1);
+ assert.equal(result.stops[0].lat,47.2175);
+ assert.equal(result.stops[0].lon,-1.553);
+ assert.equal(result.stops[0].bus,false);
+ assert.equal(result.stops[0].train,false);
+});
 test('Dashboard : équipement branché, BPE et carte dans onglet et la synthèse',()=>{
  const dashboard=src('public/dashboard.html'),
   main=src('public/mockup-live.js'),
