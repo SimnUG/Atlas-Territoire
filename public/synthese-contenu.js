@@ -158,6 +158,7 @@
   // représentées dans le document par les données/listes récupérées.
   try{
    const success=id==='elections'&&api.renderForSummary?api.renderForSummary(host,state,sub):
+    id==='equipements'&&api.renderForSummary?api.renderForSummary(host,state,sub):
     id==='batiments'?api.render(host,state,{synthese:true}):api.render(host,state);
    if(success!==true)return null;
    return host;
