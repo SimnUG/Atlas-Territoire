@@ -1,134 +1,137 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="ATLAS Territoires — Analyse territoriale à partir d'une adresse, avec traçabilité des sources officielles.">
-<title>ATLAS Territoires — Rechercher une adresse</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ATLAS Territoires — Choisissez votre outil : études de marché et graphiques, annuaire des contacts, recherche de parcelles depuis une annonce.">
+<title>ATLAS Territoires — Choisir un outil</title>
 <style>
-*{box-sizing:border-box}html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d1e22;background:#fff}body{margin:0}button,input{font:inherit}button{cursor:pointer}.brand{font-weight:800;font-size:17px;letter-spacing:-.5px}.brand span{font-weight:450;color:#777}.header{height:82px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,5vw,75px)}.header small{color:#9a9ca4}.hero{height:calc(100svh - 125px);min-height:380px;display:flex;align-items:center;justify-content:center;padding:0 24px 60px}.center{width:min(660px,100%);text-align:center;position:relative}.center h1{font-size:clamp(29px,4vw,43px);letter-spacing:-1.7px;font-weight:750;margin:0 0 32px}.search{position:relative;display:flex;align-items:center;border-radius:90px;background:#fff;border:1px solid #ededf0;box-shadow:0 10px 45px rgba(16,20,30,.12);height:60px;padding:7px 8px 7px 23px;gap:8px}.search:focus-within{border-color:#dadce1}.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#191a20;font-size:16px}.search input::placeholder{color:#b0b0b8}.round{height:44px;width:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#15161b;color:white}.round:hover{background:#37383d}.hint{color:#a0a0a7;font-size:13px;margin-top:25px}.footer{text-align:center;color:#babac1;font-size:11px;padding:10px 18px 22px}.suggestions{position:absolute;z-index:10;top:calc(100% + 9px);width:100%;background:#fff;border:1px solid #eee;box-shadow:0 15px 40px #00000014;border-radius:16px;overflow:hidden;text-align:left;display:none}.suggestions button{display:block;width:100%;border:0;background:#fff;text-align:left;padding:13px 18px;font-size:14px;color:#30313a}.suggestions button:hover{background:#f5f6f8}.suggestions small{display:block;color:#93949b;font-size:11px;margin-top:3px}.status{font-size:12px;color:#a35f22;min-height:22px;margin-top:17px}.results{display:none;background:#f8f9fb;min-height:calc(100svh - 82px);padding:38px 20px 70px}.wrap{max-width:1000px;margin:auto}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:15px}.back{background:#fff;border:1px solid #e4e6eb;border-radius:10px;padding:10px 15px;font-size:13px;color:#43454b}.eyebrow{font-size:11px;color:#858893;font-weight:700;letter-spacing:1.2px;margin:27px 0 11px}.address-title{font-size:clamp(24px,3.3vw,35px);letter-spacing:-1px;margin:0 0 10px}.muted{font-size:13px;color:#828590;line-height:1.7}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:25px 0}.tile,.panel{background:#fff;border:1px solid #eceef2;border-radius:17px;padding:20px}.tile label{display:block;color:#8c8f99;font-size:12px;margin-bottom:13px}.tile strong{font-size:18px;letter-spacing:-.4px}.panel{margin-top:16px}.panel h3{font-size:16px;margin:0 0 14px}.categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.cat{border:1px solid #eceef2;border-radius:12px;padding:17px;background:#fff}.cat strong{display:block;font-size:14px;margin-bottom:8px}.cat small{display:block;font-size:12px;color:#9396a0}.source{margin-top:18px;font-size:12px;color:#777a84}.source a{color:#414853}.pill{color:#8f6328;background:#fcf5e9;border-radius:99px;padding:5px 9px;font-size:11px;display:inline-block;margin-top:11px}@media(max-width:650px){.header{height:72px}.header small{display:none}.stats,.categories{grid-template-columns:1fr 1fr}.hero{height:calc(100svh - 120px)}.tile,.panel{padding:16px}}@media(max-width:400px){.stats,.categories{grid-template-columns:1fr}}[hidden]{display:none!important}
-
-/* Historique des analyses, conservé dans le navigateur sans durée limite programmée */
-.hero{height:auto;min-height:calc(100svh - 125px);padding:clamp(70px,13vh,170px) 24px 70px;align-items:flex-start}
-.home-inner{width:min(1160px,100%);margin:0 auto}
-.home-inner .center{margin:0 auto}
-.history-section{margin:31px auto 0;width:100%;text-align:center}
-.history-rule{width:60px;height:2px;background:#aeb0b6;margin:0 auto 10px}
-.history-title{font-size:21px;font-weight:750;color:#191a20;letter-spacing:-.3px;margin:0 0 34px}
-.history-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,4vw,48px)}
-.history-item{position:relative;min-width:0}
-.history-card{display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-height:115px;padding:20px 21px 17px;border:2px solid #222328;background:white;border-radius:13px;text-align:center;transition:border-color .15s,background .15s,transform .15s}
-.history-card:hover,.history-card:focus-visible{background:#f8f9fb;border-color:#4857af;transform:translateY(-2px);outline-offset:3px}
-.history-address{font-weight:750;font-size:16px;line-height:1.55;overflow-wrap:anywhere;white-space:normal;color:#101015}
-.history-extra{font-size:11px;color:#6b6f7a;font-weight:450;margin-top:8px;line-height:1.4}
-.history-delete{position:absolute;top:7px;right:9px;border:0;background:#f2f3f5;border-radius:7px;width:25px;height:25px;color:#505664;font-size:18px;line-height:1;opacity:0}
-.history-item:hover .history-delete,.history-delete:focus-visible{opacity:1}
-.history-empty{font-size:13px;color:#999aa2;margin:3px 0 0}
-.history-controls{display:flex;justify-content:center;gap:15px;margin-top:16px}
-.history-clear{font-size:12px;color:#747984;border:0;background:transparent;text-decoration:underline;padding:4px}
-.history-note{color:#8f929d;font-size:11px;margin:15px auto 0;max-width:730px;line-height:1.6}
-@media(max-width:850px){.history-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.hero{padding-top:90px}}
-@media(max-width:480px){.history-grid{grid-template-columns:1fr;gap:12px}.history-card{min-height:85px}.history-delete{opacity:1}.history-title{margin-bottom:20px}.hero{padding-top:60px}}
-.home-shortcuts{display:flex;justify-content:center;margin:-34px 0 42px}.contact-shortcut{display:inline-flex;align-items:center;gap:12px;padding:13px 22px;border:1px solid #dfe2e9;border-radius:12px;text-decoration:none;background:#fff;color:#252830;font-weight:700;font-size:15px;box-shadow:0 6px 24px #10141e0c;transition:box-shadow .15s,transform .15s}.contact-shortcut:hover,.contact-shortcut:focus-visible{box-shadow:0 10px 24px #10141e1d;transform:translateY(-1px)}.contact-shortcut-icon{font-size:20px;line-height:1}.contact-shortcut-arrow{color:#777e8d;font-size:16px}@media(max-width:480px){.home-shortcuts{margin:-12px 0 29px}}
+:root{color-scheme:light;--ink:#1f293f;--muted:#758299;--pink:#d80070;--navy:#233b67;--line:#e4e9f1;--bg:#f7f9fc}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px Inter,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+.header{height:81px;background:#fff;border-bottom:1px solid #e8ecf1;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,82px);gap:20px}
+.logo{display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:-.7px;font-weight:840;white-space:nowrap}
+.mark{width:37px;height:37px;border-radius:11px;background:var(--pink);color:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 6px 12px #d8007023}
+.logo span:last-child{font-weight:450;color:#697589}
+.header-note{display:flex;align-items:center;gap:9px;color:#7a8598;font-size:12px;font-weight:600}
+.live-dot{width:7px;height:7px;background:#2c9b74;border-radius:100%}
+main{width:min(1210px,calc(100% - 44px));margin:0 auto;padding:clamp(54px,8vh,92px) 0 42px}
+.intro{text-align:center;max-width:760px;margin:0 auto 52px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;color:#a91d66;text-transform:uppercase;letter-spacing:1.75px;font-size:11px;font-weight:800;margin-bottom:17px}
+.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pink)}
+h1{font-size:clamp(35px,5vw,59px);letter-spacing:-2.3px;line-height:1.13;font-weight:850;margin:0 0 17px}
+.intro p{font-size:16px;line-height:1.7;color:var(--muted);max-width:610px;margin:0 auto}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
+.tool{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #e2e7ee;border-radius:20px;overflow:hidden;box-shadow:0 14px 38px #2437500c;transition:transform .19s,border-color .19s,box-shadow .19s;outline-offset:3px}
+.tool:hover,.tool:focus-visible{transform:translateY(-5px);border-color:#b9c9de;box-shadow:0 18px 48px #2437501c}
+.art{height:210px;position:relative;overflow:hidden}
+.study .art{background:linear-gradient(137deg,#e8edfa 0%,#e5eafd 55%,#f0eefb 100%)}
+.contacts .art{background:linear-gradient(138deg,#eef4fb 0%,#e3eff4 50%,#e6edf9 100%)}
+.radar .art{background:linear-gradient(135deg,#f9e9f2 0%,#ede8fa 52%,#e7eafa 100%)}
+.art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.illus-shadow{filter:drop-shadow(0 11px 15px #2138601f)}
+.tool-content{padding:27px 26px 26px;display:flex;flex-direction:column;gap:0;flex:1}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;font-weight:850;letter-spacing:.7px;color:#7f8ba0;text-transform:uppercase;margin-bottom:15px}
+.pill{display:inline-flex;white-space:nowrap;align-items:center;border:1px solid #dce5ec;background:#f6fafb;color:#54727f;border-radius:30px;padding:5px 8px;letter-spacing:0;font-size:10px;text-transform:none;font-weight:760}
+.pill.beta{border-color:#f0d7e5;background:#fff5fa;color:#a63874}
+h2{font-size:24px;line-height:1.25;letter-spacing:-.75px;margin:0 0 13px;font-weight:820}
+.copy{font-size:13px;line-height:1.77;color:#6b788b;margin:0;min-height:92px}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin:23px 0}
+.tags span{font-size:10px;color:#65748b;background:#f4f6fa;border:1px solid #ebeff4;border-radius:6px;padding:7px 8px;font-weight:650}
+.action{margin-top:auto;border-top:1px solid #ecf0f3;padding-top:20px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:780;color:#26375a}
+.action .arrow{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;background:#26375a;color:#fff;border-radius:50%;font-size:19px;transition:background .15s,transform .15s}
+.tool:hover .arrow{background:var(--pink);transform:translateX(2px)}
+.note{margin:35px auto 0;text-align:center;color:#8b96a7;font-size:12px;line-height:1.7}
+.note strong{color:#60738c}
+.footer{width:min(1210px,calc(100% - 44px));margin:auto;border-top:1px solid #e5eaf0;padding:23px 0 35px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:11px;color:#9aa3b0}
+.footer a{color:#697a92;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:980px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.radar{grid-column:span 2}.radar .art{height:175px}.copy{min-height:0}}
+@media(max-width:660px){.header{height:68px}.header-note{display:none}main{padding-top:47px}.intro{margin-bottom:32px}.intro p{font-size:14px}.tools{grid-template-columns:1fr;gap:16px}.radar{grid-column:span 1}.tool-content{padding:23px}.art,.radar .art{height:165px}h2{font-size:22px}.copy{min-height:0}.tags{margin:17px 0 22px}.note{margin-top:24px}}
+@media(prefers-reduced-motion:reduce){.tool,.arrow{transition:none!important}}
 </style>
 </head>
 <body>
-<header class="header"><div class="brand">ATLAS <span>Territoires</span></div><small>Explorer les territoires, comprendre les adresses.</small></header>
+<header class="header">
+ <a href="/" class="logo" aria-label="Atlas Territoires — accueil"><span class="mark">A</span><span>ATLAS <span>Territoires</span></span></a>
+ <div class="header-note"><span class="live-dot" aria-hidden="true"></span> Espace d'analyse territoriale et foncière</div>
+</header>
 <main>
-<section id="home" class="hero"><div class="home-inner"><div class="center">
-<nav class="home-shortcuts" aria-label="Applications Atlas"><a class="contact-shortcut" href="/contacts.html"><span class="contact-shortcut-icon" aria-hidden="true">♙</span><span>Contacts</span><span class="contact-shortcut-arrow" aria-hidden="true">↗</span></a></nav>
-<h1>Rechercher une adresse</h1>
-<p class="hint" style="margin:-22px 0 24px">Saisissez une adresse pour préparer l’étude de marché et l’étude graphique</p>
-<form id="form" class="search" autocomplete="off"><input id="address" type="search" placeholder="Votre adresse" aria-label="Adresse à analyser" minlength="3" maxlength="180" required><button class="round" aria-label="Rechercher" type="submit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></form>
-<div id="suggestions" class="suggestions" role="listbox"></div><div id="status" class="status" role="status"></div>
-<div class="hint">Recherchez une adresse en Loire-Atlantique (44) ou en Vendée (85) pour accéder à son analyse territoriale</div></div>
-<section id="historySection" class="history-section" aria-labelledby="historyTitle" hidden>
-<div class="history-rule"></div><h2 class="history-title" id="historyTitle">Historique</h2>
-<div id="historyGrid" class="history-grid"></div>
-<div class="history-controls"><button type="button" class="history-clear" id="historyClear">Effacer tout l’historique</button></div>
-<p class="history-note">Recherches et données déjà consultées enregistrées dans ce navigateur, sur cet appareil. Les nouveaux onglets nécessitent un premier chargement.</p>
-</section>
-</div></section>
-<section id="results" class="results"><div class="wrap">
-<div class="toolbar"><div class="brand">ATLAS <span>Territoires</span></div><button class="back" id="back">← Nouvelle recherche</button></div>
-<p class="eyebrow">FICHE D'ANALYSE TERRITORIALE</p><h2 id="resultAddress" class="address-title"></h2><div class="muted">Adresse identifiée dans le référentiel officiel. Statistiques à enrichir progressivement.</div>
-<div class="stats"><div class="tile"><label>Commune</label><strong id="city">—</strong></div><div class="tile"><label>Code INSEE</label><strong id="insee">—</strong></div><div class="tile"><label>Code postal</label><strong id="postal">—</strong></div></div>
-<div class="panel"><h3>Localisation</h3><div class="muted" id="coords">—</div><div class="source">Source : Géoplateforme — Base Adresse Nationale (jeu référencé sur <a href="https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage" target="_blank" rel="noopener noreferrer">data.gouv.fr</a>)</div></div>
-<div class="panel"><h3>Catégories d'analyse</h3><div id="categories" class="categories"></div><p class="muted">Les catégories non connectées ne présentent aucune valeur fictive. Les prochaines données proviendront uniquement des organismes autorisés.</p></div>
-</div></section>
-</main><footer class="footer">ATLAS Territoires • Données officielles • Version initiale</footer>
-<script src="/atlas-history.js"></script>
-<script>
-const input=document.getElementById('address'),form=document.getElementById('form'),suggest=document.getElementById('suggestions'),status=document.getElementById('status');
-let selected=null,controller=null,timer=null;
-function closeSuggestions(){suggest.style.display='none';suggest.replaceChildren()}
-function showStatus(t){status.textContent=t}
-async function request(address,route){const r=await fetch('/api/'+route+'?adresse='+encodeURIComponent(address));const json=await r.json();if(!r.ok)throw new Error(json.erreur||'Service indisponible');return json}
-const historySection=document.getElementById('historySection');
-const historyGrid=document.getElementById('historyGrid');
-const historyClear=document.getElementById('historyClear');
-function historyLink(item){
- const params=new URLSearchParams({
-  historique:item.id,adresse:item.adresse||item.commune||'',code_insee:item.code_insee
- });
- if(item.ban_id)params.set('ban_id',item.ban_id);
- return '/choix-etude.html?'+params;
-}
-async function renderHistory(){
- if(!window.AtlasHistorique)return;
- try{
-  const entries=await AtlasHistorique.list();
-  historyGrid.replaceChildren();
-  historySection.hidden=!entries.length;
-  for(const entry of entries){
-   const item=document.createElement('div');item.className='history-item';
-   const open=document.createElement('button');open.type='button';open.className='history-card';
-   open.setAttribute('aria-label','Reprendre l’analyse : '+entry.adresse);
-   open.onclick=()=>{AtlasHistorique.requestPersistence();window.location.assign(historyLink(entry))};
-   const title=document.createElement('span');title.className='history-address';
-   title.textContent=entry.adresse||entry.commune||entry.code_insee;
-   open.append(title);
-   const count=await AtlasHistorique.count(entry.id);
-   const meta=document.createElement('span');meta.className='history-extra';
-   meta.textContent=count?count+' réponse'+(count>1?'s':'')+' enregistrée'+(count>1?'s':''):'Localisation enregistrée';
-   open.append(meta);
-   const remove=document.createElement('button');remove.type='button';remove.className='history-delete';
-   remove.textContent='×';remove.title='Supprimer cette recherche';
-   remove.setAttribute('aria-label','Supprimer : '+entry.adresse);
-   remove.onclick=async()=>{if(!confirm('Supprimer cette recherche et ses données sauvegardées ?'))return;
-    await AtlasHistorique.remove(entry.id);await renderHistory()};
-   item.append(open,remove);historyGrid.append(item);
-  }
- }catch(e){console.warn('Historique indisponible :',e.message)}
-}
-historyClear.onclick=async()=>{
- if(!confirm('Effacer toutes les recherches enregistrées sur cet appareil ?'))return;
- try{await AtlasHistorique.removeAll();await renderHistory()}catch(e){showStatus(e.message)}
-};
-renderHistory();
-input.addEventListener('input',()=>{selected=null;clearTimeout(timer);if(controller)controller.abort();closeSuggestions();showStatus('');const q=input.value.trim();if(q.length<3)return;timer=setTimeout(async()=>{controller=new AbortController();try{const r=await fetch('/api/recherche?adresse='+encodeURIComponent(q),{signal:controller.signal});const json=await r.json();if(!r.ok)return;const list=json.resultats||[];if(!list.length)return;suggest.replaceChildren();for(const item of list){const b=document.createElement('button');b.type='button';b.textContent=item.adresse;const detail=document.createElement('small');detail.textContent=item.commune||'';b.append(detail);b.onclick=()=>{selected=item;input.value=item.adresse;closeSuggestions();form.requestSubmit()};suggest.append(b)}suggest.style.display='block'}catch(e){if(e.name!=='AbortError')showStatus('Recherche d’adresses momentanément indisponible.')}},340)});
-form.addEventListener('submit',async(e)=>{
- e.preventDefault();
- window.AtlasHistorique?.requestPersistence();closeSuggestions();const q=input.value.trim();
- if(q.length<3)return;
- showStatus('Préparation de votre analyse…');
- // Une nouvelle recherche passe par la progression en temps réel.
- // Les rectangles d'historique ouvrent la page de choix pour cette adresse.
- const next=new URLSearchParams({adresse:q});
- if(selected?.adresse===q&&/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(selected.code_insee||'')){
-  next.set('code_insee',selected.code_insee);
-  if(selected.ban_id)next.set('ban_id',selected.ban_id);
-  // L'adresse et ses coordonnées proviennent déjà d'une suggestion BAN
-  // officielle. Les transmettre dans l'onglet courant évite un second
-  // géocodage identique juste après la validation de la recherche.
-  try{
-   sessionStorage.setItem('atlas-localisation-prechargee',JSON.stringify({
-    search:q,code_insee:selected.code_insee,ban_id:selected.ban_id||'',
-    at:Date.now(),localisation:selected
-   }));
-  }catch(_){}
- }
- window.location.assign('/chargement.html?'+next);
-});
-document.getElementById('back').addEventListener('click',()=>{document.getElementById('results').style.display='none';document.getElementById('home').style.display='flex';input.focus();window.scrollTo(0,0)});
-document.addEventListener('click',(e)=>{if(!e.target.closest('.center'))closeSuggestions()});
-</script></body></html>
+ <div class="intro">
+  <div class="eyebrow">Votre espace de travail</div>
+  <h1>Quel outil souhaitez-vous utiliser&nbsp;?</h1>
+  <p>Un accès unique à vos études immobilières, à vos contacts professionnels et à la recherche de parcelles cadastrales.</p>
+ </div>
+ <nav class="tools" aria-label="Choisir un outil Atlas">
+  <a class="tool study" href="/recherche-adresse.html" id="toolEtudes" aria-label="Ouvrir les études de marché et graphiques à partir d'une adresse">
+   <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
+     <rect class="illus-shadow" x="85" y="24" width="190" height="185" rx="13" fill="#fff" stroke="#d7e0f0"/>
+     <rect x="106" y="47" width="91" height="9" rx="4" fill="#233b67" opacity=".8"/>
+     <rect x="106" y="68" width="145" height="5" rx="2.5" fill="#e0e7f2"/>
+     <path d="M110 144 L145 119 L178 129 L217 91 L250 108" fill="none" stroke="#e00079" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+     <path d="M110 144 L145 119 L178 129 L217 91 L250 108 L250 164 L110 164Z" fill="#e00079" opacity=".07"/>
+     <path d="M110 168H251" stroke="#dce4ef" stroke-width="2"/>
+     <g fill="#e7edfa"><rect x="112" y="177" width="31" height="7" rx="3"/><rect x="152" y="177" width="43" height="7" rx="3"/><rect x="204" y="177" width="26" height="7" rx="3"/></g>
+     <g transform="translate(239 10) rotate(8)"><rect x="0" y="0" width="69" height="62" rx="9" fill="#fff" stroke="#d4dff0"/><path d="M11 45 22 24 33 37 44 19 58 31" fill="none" stroke="#455dc5" stroke-width="3"/><circle cx="44" cy="19" r="4" fill="#e00079"/></g>
+    </svg>
+   </div>
+   <div class="tool-content">
+    <div class="meta">01 / Analyse territoriale <span class="pill">Disponible</span></div>
+    <h2>Étude de marché et graphique</h2>
+    <p class="copy">Recherchez une adresse pour accéder aux données immobilières, aux études territoriales, au cadastre et aux synthèses Word ou PDF.</p>
+    <div class="tags"><span>Recherche d’adresse</span><span>Étude de marché</span><span>Étude graphique</span></div>
+    <div class="action"><span>Accéder aux études</span><span class="arrow" aria-hidden="true">↗</span></div>
+   </div>
+  </a>
+  <a class="tool contacts" href="/contacts.html" id="toolContacts" aria-label="Ouvrir Atlas Contacts">
+   <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
+     <rect class="illus-shadow" x="88" y="28" width="194" height="153" rx="12" fill="#fff" stroke="#d5e0ec"/>
+     <rect x="107" y="46" width="115" height="8" rx="4" fill="#2b4369" opacity=".78"/>
+     <rect x="107" y="63" width="142" height="5" rx="2.5" fill="#e2e9f1"/>
+     <circle cx="127" cy="106" r="18" fill="#d9e8f4"/>
+     <circle cx="127" cy="100" r="7" fill="#688eaa"/>
+     <path d="M114 119c3-12 23-12 26 0" fill="#688eaa"/>
+     <rect x="159" y="94" width="89" height="7" rx="3.5" fill="#29405f" opacity=".8"/><rect x="159" y="108" width="63" height="5" rx="2.5" fill="#e0e7ef"/>
+     <circle cx="127" cy="152" r="13" fill="#f3e3ed"/><circle cx="127" cy="146" r="5" fill="#bd77a2"/><path d="M117 161c2-9 19-9 21 0" fill="#bd77a2"/>
+     <rect x="151" y="144" width="84" height="6" rx="3" fill="#71879f" opacity=".6"/><rect x="151" y="156" width="58" height="5" rx="2.5" fill="#e0e7ef"/>
+     <g transform="translate(254 110) rotate(5)"><rect x="0" y="0" width="61" height="55" rx="9" fill="#fff" stroke="#d3ddec"/><circle cx="18" cy="20" r="7" fill="#f1bbd5"/><rect x="30" y="17" width="22" height="5" rx="2" fill="#8a9ab0"/><rect x="11" y="36" width="42" height="5" rx="2" fill="#e0e7ef"/></g>
+    </svg>
+   </div>
+   <div class="tool-content">
+    <div class="meta">02 / Réseau professionnel <span class="pill">Disponible</span></div>
+    <h2>Atlas Contacts</h2>
+    <p class="copy">Centralisez et retrouvez vos contacts par commune, consultez leurs fiches et gérez votre annuaire professionnel.</p>
+    <div class="tags"><span>Annuaire</span><span>Fiches contacts</span><span>Sauvegarde / Excel</span></div>
+    <div class="action"><span>Accéder aux contacts</span><span class="arrow" aria-hidden="true">↗</span></div>
+   </div>
+  </a>
+  <a class="tool radar" href="/parcelle-radar.html" id="toolParcelleRadar" aria-label="Ouvrir Parcelle Radar — recherche de parcelles depuis une annonce">
+   <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
+     <g transform="translate(63 14)"><rect class="illus-shadow" width="235" height="191" rx="14" fill="#fff" stroke="#dfd5e7"/>
+      <path d="M22 30H211M22 70H211M22 110H211M22 150H211M56 19V172M108 19V172M161 19V172" stroke="#e6e9f1" stroke-width="1.5"/>
+      <path d="M59 72 105 60 145 77 163 123 126 148 76 129Z" fill="#e00079" opacity=".14" stroke="#e00079" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="122" cy="103" r="18" fill="#fff" stroke="#e00079" stroke-width="4"/>
+      <circle cx="122" cy="103" r="6" fill="#e00079"/>
+     </g>
+     <g transform="translate(245 134)"><rect width="82" height="46" rx="10" fill="#fff" stroke="#ead6e3"/><path d="m15 15 13 9 10-11 13 17 16-12" fill="none" stroke="#273d70" stroke-width="3" stroke-linejoin="round"/><circle cx="52" cy="16" r="5" fill="#e00079"/></g>
+    </svg>
+   </div>
+   <div class="tool-content">
+    <div class="meta">03 / Identification foncière <span class="pill beta">Version initiale</span></div>
+    <h2>Parcelle Radar</h2>
+    <p class="copy">Partez d’une annonce immobilière et explorez les parcelles cadastrales compatibles autour d’un secteur pour identifier les meilleures pistes.</p>
+    <div class="tags"><span>Annonce immobilière</span><span>Recherche cadastrale</span><span>Carte des candidats</span></div>
+    <div class="action"><span>Rechercher une parcelle</span><span class="arrow" aria-hidden="true">↗</span></div>
+   </div>
+  </a>
+ </nav>
+ <p class="note"><strong>Une plateforme, trois outils.</strong> Couverture actuelle : Loire-Atlantique (44) et Vendée (85).<br>Les données cadastrales sont indicatives et proviennent des référentiels publics.</p>
+</main>
+<footer class="footer"><span>© ATLAS Territoires · Études immobilières et prospection foncière</span><span>44 · Loire-Atlantique &nbsp;&nbsp; 85 · Vendée</span></footer>
+</body>
+</html>

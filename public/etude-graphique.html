@@ -94,7 +94,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <div id="message" class="message" role="status" aria-live="polite"></div>
 <nav style="display:grid;grid-template-columns:1fr;gap:7px;margin-top:12px">
 <a id="marketDirect" class="market-direct" href="/" style="margin-top:0">← Étude de marché de cette adresse</a>
-<a class="market-direct" href="/" style="background:white">⌕ Nouvelle recherche commune aux deux études</a>
+<a class="market-direct" href="/recherche-adresse.html" style="background:white">⌕ Nouvelle recherche commune aux deux études</a>
 </nav>
 </div>
 <div class="side-scroll">
@@ -402,7 +402,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   status('Étude graphique et étude de marché liées à '+(place.adresse||requested)+'.');
  }
  async function startStudy(){
-  if(!requested){location.replace('/');return;}
+  if(!requested){location.replace('/recherche-adresse.html');return;}
   $('studyAddress').textContent=requested;
   const query=new URLSearchParams({adresse:requested});
   if(/^(44|85)\d{3}$/.test(selectedCode))query.set('code_insee',selectedCode);

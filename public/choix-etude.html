@@ -72,7 +72,7 @@ h2{font-size:26px;letter-spacing:-.8px;line-height:1.2;margin:13px 0 11px}
 <div class="action"><span>Accéder à l'étude graphique</span><span class="circle" aria-hidden="true">↗</span></div></div>
 </a>
 </nav>
-<p class="footer"><a href="/" style="text-decoration:underline">Effectuer une nouvelle recherche</a><br>Données publiques et référentiels officiels · Loire-Atlantique (44) et Vendée (85)<br>L'étude graphique sera enrichie progressivement ; aucune règle de PLU n'est déduite automatiquement sans vérification de sa source.</p>
+<p class="footer"><a href="/recherche-adresse.html" style="text-decoration:underline">Effectuer une nouvelle recherche</a><br>Données publiques et référentiels officiels · Loire-Atlantique (44) et Vendée (85)<br>L'étude graphique sera enrichie progressivement ; aucune règle de PLU n'est déduite automatiquement sans vérification de sa source.</p>
 </main>
 <script>
 (function(){
@@ -81,7 +81,7 @@ h2{font-size:26px;letter-spacing:-.8px;line-height:1.2;margin:13px 0 11px}
  const code=(params.get('code_insee')||'').trim();
  // Cette page ne s'ouvre qu'après le chargement d'une adresse validée.
  if(!address||!/^(44|85)\d{3}$/.test(code)){
-  location.replace('/');return;
+  location.replace('/recherche-adresse.html');return;
  }
  const next=new URLSearchParams({adresse:address,code_insee:code});
  for(const key of ['ban_id','historique']){
