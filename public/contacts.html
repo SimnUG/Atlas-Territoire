@@ -195,6 +195,16 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
  .category-badge{font-size:10px;margin-top:8px}
 }
 
+
+/* Export Excel / sauvegarde automatique : ajout sans modifier le parcours utilisateur */
+.controls-actions{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.export-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+ padding:12px 17px;border-radius:12px;font-size:13px;font-weight:650;
+ color:#36506c;background:#fff;border:1px solid #cbd6e3;box-shadow:0 3px 10px #13263c0b}
+.export-button:hover{background:#eaf1f8;border-color:#95afca;color:#223a57}
+.privacy{border-top:1px solid #e6eaf0;margin-top:27px;padding-top:14px;max-width:970px}
+@media(max-width:680px){.controls-actions{width:100%;justify-content:flex-start}.export-button{min-height:42px;padding:10px 13px}}
+
 </style></head>
 <body>
 <header class="top"><div class="logo">ATLAS <span>Contacts</span></div><a class="home" href="/">← Atlas Territoires</a></header>
@@ -202,8 +212,8 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 <section class="hero"><div class="eyebrow">ANNUAIRE DES CONTACTS</div><h1>Rechercher une commune</h1><p class="subtitle">Retrouvez tous les contacts enregistrés dans une commune de Loire-Atlantique ou de Vendée.</p>
 <div class="search-wrap"><form class="search-box" id="searchForm" autocomplete="off"><span class="search-icon" aria-hidden="true">⌕</span><input id="citySearch" type="search" aria-label="Rechercher une commune" placeholder="Ex. Saint-Nazaire, Nantes, Pornic…" maxlength="120"><button id="clearSearch" class="clear" type="button" aria-label="Effacer la recherche">✕</button><button class="search-action" type="submit">Rechercher</button></form><div class="suggestions" id="suggestions" hidden></div></div>
 </section>
-<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><button class="primary" type="button" id="add">+ Ajouter un contact</button></div><div id="categoryLegend" class="category-legend" aria-label="Légende des catégories professionnelles"></div><div class="cards" id="cards"></div>
-<p class="privacy">Les contacts sont actuellement enregistrés dans ce navigateur uniquement. Ils ne sont pas synchronisés entre utilisateurs ou appareils.</p></section>
+<section class="results" aria-live="polite"><div class="controls"><div><h2 class="results-title" id="resultsTitle">Tous les contacts</h2><p class="count" id="resultsCount"></p></div><div class="controls-actions"><button class="secondary export-button" type="button" id="exportExcel" title="Exporter tous les contacts vers un fichier Excel">↓ Exporter en Excel</button><button class="primary" type="button" id="add">+ Ajouter un contact</button></div></div><div id="categoryLegend" class="category-legend" aria-label="Légende des catégories professionnelles"></div><div class="cards" id="cards"></div>
+<p class="privacy" id="storageNotice">Sauvegarde automatique dans ce navigateur avec une copie de secours. Les contacts restent disponibles après fermeture et réouverture sur ce même appareil, sauf si ses données de navigation sont effacées. Pour accéder aux contacts depuis d’autres ordinateurs, une base partagée doit encore être connectée. Pensez à exporter régulièrement une copie Excel.</p></section>
 </main>
 <div class="detail-overlay" id="detailOverlay" aria-hidden="true"></div>
 <aside class="detail-drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="detailName" aria-hidden="true">
@@ -224,15 +234,17 @@ body{background:radial-gradient(ellipse 75% 420px at 50% 4%,#e9edf4 0%,#f7f8fb 6
 <div class="avatar-edit-row"><div id="photoPreview" class="avatar" aria-hidden="true"></div><div class="field"><label for="photo">Photo du contact (facultative)</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="photo-help">Photo ronde, enregistrée dans ce navigateur.</p><button id="removePhoto" class="secondary" type="button">Retirer la photo</button></div></div>
 <div class="field full"><label for="information">Information</label><textarea id="information" maxlength="5000"></textarea></div></div>
 <div class="dialog-actions"><button type="button" class="secondary" id="cancel">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form></div>
+<script src="/contacts-storage.js"></script>
+<script src="/contacts-export.js"></script>
 <script>
 'use strict';
 const KEY='atlas-contacts-local-v1';
-const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}};
+const read=()=>window.AtlasContactsStorage?.readLocal()||[];
 let contacts=read(),editing=null,chosenCity='';
 const el=id=>document.getElementById(id);
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
 function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(contacts));return true}catch{alert('L’enregistrement a échoué dans ce navigateur.');return false}}
+function save(){const ok=window.AtlasContactsStorage?.save(contacts)===true;if(!ok)alert('Sauvegarde impossible sur cet appareil : espace saturé ou stockage désactivé. Exportez vos contacts en Excel pour ne pas les perdre.');return ok}
 function matches(c,query){return normalize(c.commune)===normalize(query)}
 
 const CATEGORIES=[
@@ -331,7 +343,13 @@ function openForm(id){const c=contacts.find(x=>x.id===id);editing=c?.id||null;el
  el('categoryPreview').style.backgroundColor=categoryFor(el('categorie').value)?.color||'#a4aebb';
  photoValue=c?.photo||'';el('photo').value='';el('photoPreview').replaceChildren(avatar({photo:photoValue}));el('modal').classList.add('open');el('nom').focus()}
 function closeForm(){el('modal').classList.remove('open');editing=null}
-el('add').addEventListener('click',()=>openForm(null));
+el('exportExcel').addEventListener('click',()=>{
+  try{
+   const data=contacts.map(c=>({...c,categorie_label:categoryFor(c.categorie)?.label||c.categorie||''}));
+   window.AtlasContactsExcel.download(data);
+  }catch(error){alert('Export Excel impossible : '+(error.message||'erreur'))}
+ });
+ el('add').addEventListener('click',()=>openForm(null));
 el('detailClose').addEventListener('click',closeDetail);
 el('detailOverlay').addEventListener('click',closeDetail);
 el('detailEdit').addEventListener('click',()=>{const id=selectedDetail;closeDetail();openForm(id)});
@@ -362,4 +380,10 @@ el('editForm').addEventListener('submit',e=>{e.preventDefault();const c={id:edit
 });
 initCategories();
 render();
+window.AtlasContactsStorage?.restore().then(saved=>{
+ if(Array.isArray(saved)){contacts=saved;render()}
+}).catch(()=>{});
+window.addEventListener('storage',event=>{
+ if(event.key===KEY||event.key==='atlas-contacts-state-v2'){contacts=read();render()}
+});
 </script></body></html>
