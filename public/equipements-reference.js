@@ -209,18 +209,12 @@
   if(!validPoint(lon,lat)){status('Coordonnées de l’adresse indisponibles pour la carte.');return}
   localPoint={lon,lat};
   map.setView([lat,lon],12);
-  const wms=L.tileLayer.wms('https://data.geopf.fr/wms-r',{
-   layers:'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2',format:'image/png',
-   transparent:false,attribution:'© IGN Géoplateforme',maxZoom:19});
-  let failed=0;
-  wms.on('tileerror',()=>{
-   if(++failed===3&&map){
-    map.removeLayer(wms);
-    L.tileLayer('https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-     {maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-   }
-  });
-  wms.addTo(map);
+  if(window.AtlasMaps){
+   window.AtlasMaps.create(map,{maxZoom:18,onNotice:msg=>status(msg)});
+  }else{
+   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:18,attribution:'© Esri et fournisseurs'}).addTo(map);
+  }
   pointMarker=L.circleMarker([lat,lon],{radius:8,color:'#d70077',weight:2,fillColor:'#ffdf44',fillOpacity:1})
     .bindTooltip('Adresse étudiée').addTo(map);
   stopsLayer=L.layerGroup().addTo(map);
