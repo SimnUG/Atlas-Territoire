@@ -41,6 +41,10 @@ function generate(input){
  const hCount=n(housing.total),vacancy=n(housing.vacancyShare),second=n(housing.secondaryShare),
   apartments=n(housing.apartmentShare),owners=n(housing.ownerShare);
  const median=n(income.medianAnnual);
+ const hYear=Number.isInteger(families.year)?String(families.year):'non indiqué';
+ const housingYear=Number.isInteger(housing.year)?String(housing.year):'non indiqué';
+ const incomeYear=Number.isInteger(income.year)?String(income.year):'non indiqué';
+ const rentYear=Number.isInteger(rents.year)?String(rents.year):'non indiqué';
  const permitItems=Array.isArray(permits.years)?permits.years.filter(x=>Number.isInteger(x.year)&&x.year>=2010&&x.year<=2030&&finite(x.count)&&x.count>=0).sort((a,b)=>a.year-b.year).slice(-3):[];
  const permitsAvg=permitItems.length===3?permitItems.reduce((sum,x)=>sum+x.count,0)/3:null;
  const apt=dvf.apartments||{},house=dvf.houses||{};
@@ -50,8 +54,8 @@ function generate(input){
  const insights=[];
  if(finite(growth))insights.push((growth>1.5?'La population progresse':growth< -1.5?'La population recule':'La population est relativement stable')+
   ' entre '+popThen.year+' et '+popNow.year+' ('+(growth>0?'+':'')+percent(growth)+').');
- if(finite(one))insights.push('Les ménages d’une personne représentent '+percent(one)+' des ménages (INSEE, 2023).');
- if(finite(vacancy))insights.push('La vacance représente '+percent(vacancy)+' du parc de logements (INSEE, 2023).');
+ if(finite(one))insights.push('Les ménages d’une personne représentent '+percent(one)+' des ménages (INSEE, '+hYear+').');
+ if(finite(vacancy))insights.push('La vacance représente '+percent(vacancy)+' du parc de logements (INSEE, '+housingYear+').');
  if(permitItems.length===3)insights.push('Le nombre de logements autorisés sur '+permitItems[0].year+'-'+permitItems[2].year+
   ' est en moyenne de '+number(Math.round(permitsAvg))+' par an, sans préjuger des livraisons.');
  if(!insights.length)insights.push('Les sources démographiques et immobilières n’ont pas fourni suffisamment de valeurs pour une lecture automatique fiable.');
@@ -156,9 +160,9 @@ function generate(input){
   const cards=[
    ['Population',popNow?number(popNow.value):'N/D',popNow?'INSEE '+popNow.year:'INSEE'],
    ['Évolution population',percent(growth),popThen&&popNow?popThen.year+'–'+popNow.year:'Période manquante'],
-   ['Ménages',number(hTotal),'INSEE 2023'],
-   ['Niveau de vie médian',price(median),median?'FiLoSoFi 2021 / UC / an':'FiLoSoFi 2021'],
-   ['Parc de logements',number(hCount),'INSEE 2023'],
+   ['Ménages',number(hTotal),'INSEE '+hYear],
+   ['Niveau de vie médian',price(median),'FiLoSoFi '+incomeYear+' / UC / an'],
+   ['Parc de logements',number(hCount),'INSEE '+housingYear],
    ['Logements autorisés/an',permitsAvg!==null?number(Math.round(permitsAvg)):'N/D',permitItems.length===3?permitItems[0].year+'–'+permitItems[2].year:'3 ans requis']
   ];
   cards.forEach((c,i)=>kpi(M+(i%3)*(cw+gap),226+Math.floor(i/3)*102,cw,91,...c));
@@ -167,7 +171,7 @@ function generate(input){
   section('Points de vigilance',669);
   const note=limitNotes.slice(0,2).join('  ')||'Les chiffres ci-dessus décrivent des tendances communales, pas une opération ou une parcelle.';
   para(note,702,M,INNER,58,{size:9});
-  sourceFoot('INSEE RP 2023, FiLoSoFi 2021, SDES Sitadel et données communales disponibles.',754);
+  sourceFoot('INSEE RP '+housingYear+', FiLoSoFi '+incomeYear+', SDES Sitadel et données communales disponibles.',754);
   footer(1);
   // PAGE 2 / demande et solvabilité
   doc.addPage();header(2,'Demande résidentielle et solvabilité','Évolution de la population, structure des ménages, revenus');
@@ -191,7 +195,7 @@ function generate(input){
   section('Niveau de vie disponible',653);
   para('Médiane annuelle par unité de consommation : '+price(median)+'.',682,M,INNER,25,{bold:true});
   para('Cette médiane n’est pas un budget d’achat ni un revenu mensuel par ménage. Le financement dépend notamment des prix de sortie, des taux, de l’apport et de la composition familiale.',711,M,INNER,57,{size:8.7});
-  sourceFoot('INSEE - recensement et ménages 2023 ; FiLoSoFi 2021.',768);footer(2);
+  sourceFoot('INSEE - ménages '+hYear+' ; FiLoSoFi '+incomeYear+'.',768);footer(2);
   // PAGE 3 / offre
   doc.addPage();header(3,'Offre de logements et construction','Parc existant et dynamique des autorisations');
   section('Structure du parc existant',197);
@@ -200,7 +204,7 @@ function generate(input){
    ['Résidences secondaires',second],['Propriétaires occupants',owners]];
   const startX=M,miniGap=10,miniW=(INNER-miniGap)/2;
   metrics.forEach(([lab,val],i)=>kpi(startX+(i%2)*(miniW+miniGap),229+Math.floor(i/2)*94,
-   miniW,80,lab,percent(val),'INSEE 2023'));
+   miniW,80,lab,percent(val),'INSEE '+housingYear));
   para('Lecture : ces taux caractérisent l’ensemble du parc communal ; ils ne renseignent pas la commercialisation d’un programme neuf.',423,M,INNER,45,{size:8.8});
   section('Construction neuve : logements autorisés',486);
   if(permitItems.length){
@@ -218,7 +222,7 @@ function generate(input){
   para(permitItems.length===3?'Moyenne des trois années affichées : '+number(Math.round(permitsAvg))+
    ' logements autorisés par an.':'Une moyenne sur trois années complètes ne peut être calculée.',684,M,INNER,30,{bold:true});
   para('Les permis autorisés ne sont pas les logements commencés ou livrés. Vérifier le rythme des mises en chantier et l’offre neuve concurrente avant toute programmation.',717,M,INNER,42,{size:8.8});
-  sourceFoot('INSEE RP 2023 ; SDES Sitadel - dossiers de permis de construire non annulés.',769);footer(3);
+  sourceFoot('INSEE RP '+housingYear+' ; SDES Sitadel - autorisations de construire.',769);footer(3);
   // PAGE 4 / prix et recommandations
   doc.addPage();header(4,'Prix, location et points de décision','L’ancien n’est pas un prix de sortie de l’immobilier neuf');
   section('Transactions immobilières : ventes isolées',196);
@@ -230,7 +234,7 @@ function generate(input){
   para('Période étudiée : '+safe(dvf.period||'2022–2025',40)+'. Un prix médian est affiché uniquement si au moins cinq ventes exploitables sont disponibles dans chaque segment. Ventes simples ; exclusion des mutations mixtes.',348,M,INNER,52,{size:8.5});
   section('Marché locatif privé',411);
   para('Loyer estimé des appartements : '+(rental!==null?decimal(rental)+' €/m²/mois':'indisponible')+
-   '  |  Millésime 2025.',445,M,INNER,33,{bold:true});
+   '  |  Millésime '+rentYear+'.',445,M,INNER,33,{bold:true});
   para(rents.level&&/commune|communale|com|^$/.test(String(rents.level).toLowerCase())?
    'Estimation communale issue d’un modèle de loyers d’annonces, à distinguer d’un loyer signé.':
    'L’estimation peut porter sur un regroupement de communes ; ne pas l’assimiler à un loyer signé propre à la commune.',
@@ -240,7 +244,7 @@ function generate(input){
   opinion.opportunities.slice(0,2).forEach((t,i)=>bullet(t,601+i*31));
   label('Vigilances',M+2,674,INNER,P.amber);
   opinion.cautions.slice(0,2).forEach((t,i)=>bullet(t,695+i*29));
-  sourceFoot('DGFiP DVF 2022-2025 ; ANIL/DGALN loyers 2025. Étude de faisabilité et analyse concurrentielle à réaliser.',770);
+  sourceFoot('DGFiP DVF '+safe(dvf.period||'non précisée',40)+' ; loyers ANIL/DGALN '+rentYear+'. Faisabilité à vérifier.',770);
   footer(4);
   // PAGE 5 / services, équipements et accessibilité
   doc.addPage();
