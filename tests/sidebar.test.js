@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const dashboard=fs.readFileSync('public/market-live.js','utf8');
 const home=fs.readFileSync('public/index.html','utf8');
+const search=fs.readFileSync('public/recherche-adresse.html','utf8');
 const originalTabs=[
 'Programmation théorique','Commercialisation','Toutes les données','Focus commune',
 'Population','Familles et ménages','Emploi et activité','Salaires nets',
@@ -26,8 +27,9 @@ test('Le menu de gauche utilise la liste fixe et ne masque pas les onglets',()=>
  assert.match(dashboard,/const selected=tabs\.find/);
  assert.doesNotMatch(dashboard,/const nav=\$\('nav'\);nav\.replaceChildren\(\);[\s\S]{0,130}available\(\)\.forEach/);
 });
-test('La première page conserve sa recherche d’adresse',()=>{
- assert.match(home,/Rechercher une adresse/);
- assert.match(home,/id="address"/);
- assert.match(home,/id="form"/);
+test('Le portail propose l’outil d’étude, et le moteur d’adresse reste opérationnel',()=>{
+ assert.match(home,/id="toolEtudes"/);
+ assert.match(search,/Rechercher une adresse/);
+ assert.match(search,/id="address"/);
+ assert.match(search,/id="form"/);
 });
