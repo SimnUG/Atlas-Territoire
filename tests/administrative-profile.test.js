@@ -11,7 +11,7 @@ test('L’EPCI est déterminé par le code INSEE, indépendamment du numéro de 
   const p=u.pathname;
   const fields=(u.searchParams.get('fields')||'').split(',');
   const valid={
-   communes:['nom','code','population','codeEpci','codeDepartement','codeRegion'],
+   communes:['nom','code','population','codeEpci','codeDepartement','codeRegion','epci','departement','region'],
    epcis:['nom','code','population'],
    departements:['nom','code','codeRegion'],
    regions:['nom','code']
