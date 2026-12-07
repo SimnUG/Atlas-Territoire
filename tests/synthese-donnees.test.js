@@ -16,7 +16,8 @@ test('Synthèse : 18 rubriques dans l’ordre du menu, sous-parties uniques et s
  ]);
  assert.deepEqual(Array.from(catalogue.find(x=>x.id==='population').items,x=>x[0]),
   ['evolution','ages','csp','origines']);
- assert.equal(catalogue.find(x=>x.id==='equipements').items.length,0);
+ assert.deepEqual(Array.from(catalogue.find(x=>x.id==='equipements').items,x=>x[0]),
+  ['repartition','structurants','accessibilite']);
  const keys=catalogue.flatMap(g=>g.items.map(([id])=>g.id+'.'+id));
  assert.equal(new Set(keys).size,keys.length);
  assert.ok(keys.length>65);
