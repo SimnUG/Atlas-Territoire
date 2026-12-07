@@ -622,12 +622,36 @@ function ensureElectionsPersona(){
   .then(x=>{state.electionsPersona=x||{statut:'indisponible'};if(state.tab==='elections')redraw()})
   .finally(()=>{state.electionsPersonaRequest=null});
 }
-function ensureElections(){
- if(!state.loc?.code_insee||state.electionsData||state.electionsRequest)return;
- state.electionsRequest=get('/api/elections-officielles?code_insee='+encodeURIComponent(state.loc.code_insee),90000)
- .then(data=>{state.electionsData=data||{statut:'indisponible'};if(state.tab==='elections')redraw()})
- .finally(()=>{state.electionsRequest=null});
+let electionsFailures=0,electionsRetryTimer=null;
+function ensureElections(force=false){
+ if(!state.loc?.code_insee||state.electionsRequest)return;
+ if(!force&&state.electionsData?.statut==='disponible')return;
+ if(!force&&state.electionsData?.statut==='indisponible'&&electionsFailures>=3)return;
+ const code=state.loc.code_insee;
+ state.electionsRequest=get('/api/elections-officielles?code_insee='+encodeURIComponent(code),18000)
+ .then(data=>{
+   if(state.loc?.code_insee!==code)return;
+   if(data?.statut==='disponible'&&Array.isArray(data.scrutins)&&data.scrutins.length){
+     state.electionsData=data;electionsFailures=0;
+   }else{
+     electionsFailures++;
+     if(electionsFailures>=3){
+       state.electionsData=data?.statut==='indisponible'?data:{statut:'indisponible',raison:'La source officielle ne répond pas après plusieurs tentatives.'};
+     }else{
+       state.electionsData=null;
+       if(electionsRetryTimer)clearTimeout(electionsRetryTimer);
+       electionsRetryTimer=setTimeout(()=>{
+         electionsRetryTimer=null;
+         if(state.tab==='elections')ensureElections(true);
+       },Math.min(3500,1000*electionsFailures));
+     }
+   }
+   if(state.tab==='elections')redraw();
+ }).finally(()=>{state.electionsRequest=null});
 }
+window.addEventListener('atlas:elections-bureaux-updated',()=>{
+ if(state.tab==='elections')redraw();
+});
 function ensureLogementsReference(){
  if(state.logementsReference||state.logementsReferenceRequest)return;
  if(!state.loc?.code_insee){
