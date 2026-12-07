@@ -21,6 +21,8 @@ const inseeEmployment = require('./emploi-insee');
 const inseeSalaries = require('./salaires-insee');
 const inseeRevenus = require('./revenus-insee');
 const inseeMigrations = require('./migrations-insee');
+const bpeEquipements = require('./equipements-bpe-2025');
+const ignEquipementsIsochrone = require('./equipements-isochrone');
 const inseeMigrationsDetail = require('./migrations-detail-insee');
 const inseeMigrationsMelodi = require('./migrations-melodi');
 const electionsPersona = require('./elections-persona-insee');
@@ -393,6 +395,23 @@ http.createServer(async(req,res)=>{
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))return send(res,400,{erreur:'Code INSEE invalide'});
     try{return send(res,200,await officialExtras.all(code));}
     catch(_){return send(res,200,{zonage:null,ecoles:null,eau:null});}
+  }
+  if(url.pathname==='/api/equipements-bpe'){
+    const code=(url.searchParams.get('code_insee')||'').trim();
+    if(!scope4485.supported(code))return send(res,422,{statut:'invalide',erreur:'Commune hors 44/85'});
+    try{return send(res,200,await bpeEquipements.get(code))}
+    catch(error){return send(res,error.status||503,{statut:'indisponible',code_insee:code,
+      erreur:'BPE 2025 momentanément inaccessible : '+error.message})}
+  }
+  if(url.pathname==='/api/equipements-isochrone'){
+    try{
+      const data=await ignEquipementsIsochrone.get({
+        lon:url.searchParams.get('lon'),lat:url.searchParams.get('lat'),
+        minutes:url.searchParams.get('minutes'),mode:url.searchParams.get('mode')
+      });
+      return send(res,200,data);
+    }catch(error){return send(res,error.status||503,{statut:'indisponible',
+      erreur:'Isochrone IGN indisponible : '+error.message})}
   }
   if(url.pathname==='/api/migrations-melodi'){
     const code=(url.searchParams.get('code_insee')||'').trim();
