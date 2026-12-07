@@ -9,7 +9,7 @@ const {surface,valid:validLocation}=require('./cadastre-parcelle-ign');
 const CACHE=new Map(),TTL=20*60*1000;
 const SOURCE={nom:'IGN — API Carto / Cadastre, PCI Express',
   url:'https://apicarto.ign.fr/api/doc/cadastre'};
-const LIMIT=1200;
+const LIMIT=1000;
 function parameters({code_insee,lon,lat,surface_m2,rayon}){
  const code=String(code_insee||'').trim();
  const lng=Number(lon),y=Number(lat),area=Number(surface_m2),radius=Number(rayon);
@@ -67,7 +67,7 @@ function candidateFromFeature(feature,p){
 function rank(raw,p){
  if(raw?.type!=='FeatureCollection'||!Array.isArray(raw.features))
   throw Error('Réponse cadastrale IGN non conforme');
- if(raw.features.length>LIMIT)throw Object.assign(
+ if(raw.features.length>=LIMIT)throw Object.assign(
   Error('Secteur trop dense : rapprocher la localisation ou réduire le rayon pour une recherche fiable.'),{status:422});
  const dedup=new Map();
  for(const f of raw.features){
@@ -79,12 +79,22 @@ function rank(raw,p){
  const all=[...dedup.values()].sort((a,b)=>a.ecart_surface_pourcent-b.ecart_surface_pourcent||
   a.distance_centre_m-b.distance_centre_m);
  const eligible=all.filter(c=>c.ecart_surface_pourcent<=80);
+ const named=eligible.map(c=>{
+  const delta=c.ecart_surface_pourcent;
+  const quality=delta<=1?'Surface presque exacte':delta<=5?'Surface très proche':delta<=15?'Surface proche':'Écart de surface significatif';
+  const score=Math.max(0,Math.round(100-Math.min(delta,80)*1.15-Math.min(c.distance_centre_m/p.radius,1)*7));
+  return {...c,indice_surface_et_position:score,
+   criteres_verifies:[quality+' ('+c.surface_comparee_m2+' m² contre '+p.area+' m² annoncés)',
+    'Distance au point de recherche : '+c.distance_centre_m+' m'],
+   criteres_non_verifies:['Bâtiment / surface habitable','DPE et GES','Année de construction',
+    'Photographies de l’annonce','Appartenance réelle de la parcelle au bien']};
+ });
  return {statut:'disponible',code_insee:p.code,centre:[p.lon,p.lat],rayon_m:p.radius,
   surface_annonce_m2:p.area,
   nombre_parcelles_analysees:dedup.size,
   nombre_parcelles_compatibles:eligible.length,
-  candidats:eligible.slice(0,25),source:SOURCE,
-  methode:'Classement uniquement par écart de surface cadastrale et proximité du centre du secteur.',
+  candidats:named.slice(0,10),nombre_affiches:Math.min(named.length,10),source:SOURCE,
+  methode:'Classement des dix premières parcelles par écart de surface cadastrale puis proximité du centre choisi. L’indice n’est pas une probabilité d’identification.',
   avertissement:'Présélection indicative : une parcelle compatible ne prouve pas qu’elle correspond à l’annonce. Adresse, photos, DPE, bâtiment et propriété ne sont pas encore recoupés. La surface graphique est approximative ; vérifier le cadastre et les documents officiels.'};
 }
 async function search(input){
