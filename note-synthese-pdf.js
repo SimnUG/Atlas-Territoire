@@ -1,5 +1,5 @@
 'use strict';
-/* Note de synthèse résidentielle ATLAS - A4, 4 pages, données vérifiées par les API existantes.
+/* Note de synthèse résidentielle ATLAS - A4, 5 pages, données vérifiées par les API existantes.
  * Aucun score ni prix de sortie inventé : observations et réserves sont explicites.
  */
 const PDFDocument=require('pdfkit');
@@ -31,7 +31,7 @@ function generate(input){
  const v=validate(input);
  const {m}=v;
  const pop=m.population||{},families=m.households||{},housing=m.housing||{},
-  income=m.income||{},permits=m.permits||{},dvf=m.dvf||{},rents=m.rents||{};
+  income=m.income||{},permits=m.permits||{},dvf=m.dvf||{},rents=m.rents||{},equips=m.equipements||{};
  const trend=Array.isArray(pop.commune)?pop.commune.filter(x=>Number.isInteger(x.year)&&finite(x.value)&&x.value>0).sort((a,b)=>a.year-b.year):[];
  const epciTrend=Array.isArray(pop.epci)?pop.epci.filter(x=>Number.isInteger(x.year)&&finite(x.value)&&x.value>0).sort((a,b)=>a.year-b.year):[];
  const popNow=trend.length?trend[trend.length-1]:null;
@@ -102,7 +102,7 @@ function generate(input){
   function footer(page){
    line(M,791,W-M);
    text('ATLAS TERRITOIRES  |  '+v.code+'  |  '+v.date,M,801,INNER-60,{size:7,color:P.muted});
-   text(page+' / 4',W-M-65,801,65,{size:7,color:P.muted,align:'right'});
+   text(page+' / 5',W-M-65,801,65,{size:7,color:P.muted,align:'right'});
   }
   function box(x,y,w,h,fill=P.pale){doc.roundedRect(x,y,w,h,10).fill(fill)}
   function kpi(x,y,w,h,labelText,value,foot){
@@ -242,6 +242,47 @@ function generate(input){
   opinion.cautions.slice(0,2).forEach((t,i)=>bullet(t,695+i*29));
   sourceFoot('DGFiP DVF 2022-2025 ; ANIL/DGALN loyers 2025. Étude de faisabilité et analyse concurrentielle à réaliser.',770);
   footer(4);
+  // PAGE 5 / services, équipements et accessibilité
+  doc.addPage();
+  header(5,'Équipements et accessibilité','Présence communale de services et vérification de leur accessibilité');
+  section('Équipements recensés par domaine',196);
+  const domainColors={A:'#223363',B:'#D70077',C:'#4966FA',D:'#197F51',
+    E:'#8061CD',F:'#BE781E',G:'#589FA6'};
+  const values=Array.isArray(equips.domains)?equips.domains.filter(d=>d&&
+    /^[A-G]$/.test(d.id)&&finite(d.count)&&d.count>=0).slice(0,7):[];
+  if(!equips.available||!values.length){
+   box(M,234,INNER,165,P.pale);
+   para('Les données communales de la Base permanente des équipements 2025 n’ont pas été récupérées. Aucun effectif n’a été estimé.',252,M+15,INNER-30,95,{size:11});
+  }else{
+   const domainMax=Math.max(1,...values.map(d=>d.count));
+   values.forEach((d,i)=>{
+    const y=243+i*41;
+    const labelText=safe(d.label||'Domaine '+d.id,80);
+    text(labelText,M,y,176,{size:9.1,color:P.navy});
+    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#EBEEF2');
+    if(d.count>0)doc.roundedRect(M+184,y+1,Math.max(3,258*d.count/domainMax),9,4.5)
+      .fill(domainColors[d.id]||P.blue);
+    text(number(d.count),W-M-55,y-1,55,{size:9.1,bold:true,align:'right'});
+   });
+  }
+  section('Quelques équipements du quotidien',548);
+  const essentials=Array.isArray(equips.essentials)?equips.essentials.filter(x=>x&&
+    finite(x.count)&&x.count>0).slice(0,4):[];
+  if(!essentials.length){
+   para('La ventilation des équipements de proximité n’est pas disponible pour cette commune.',
+    580,M,INNER,46,{size:9.5});
+  }else{
+   essentials.forEach((item,i)=>{
+    const yy=580+i*28;
+    doc.circle(M+5,yy+7,2.7).fill(P.blue);
+    text(safe(item.label,110),M+17,yy,INNER-125,{size:9.1});
+    text(number(item.count),W-M-85,yy,85,{size:9.1,bold:true,align:'right'});
+   });
+  }
+  section('Lecture pour un projet immobilier',705);
+  para('Le niveau d’équipement communal renseigne le contexte résidentiel, sans garantir une proximité à pied. Vérifier les trajets réels IGN, les arrêts GTFS et les temps de parcours depuis la parcelle avant de conclure sur l’accessibilité.',734,M,INNER,44,{size:8.2});
+  sourceFoot('INSEE BPE 2025, dénombrements communaux. Cartographie et isochrones IGN à consulter dans Atlas.',778);
+  footer(5);
   doc.end();
  });
 }
