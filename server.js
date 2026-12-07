@@ -39,6 +39,7 @@ const communesGeo = require('./communes-geo');
 const communesContour = require('./communes-contour');
 const parcelleCarto = require('./cadastre-parcelle-ign');
 const parcelleRadar=require('./parcelle-radar-search');
+const annonceRadar=require('./parcelle-radar-annonce');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
 const syntheseWord = require('./synthese-word');
@@ -200,6 +201,28 @@ http.createServer(async(req,res)=>{
     }catch(error){
       return send(res,error.status||500,{erreur:error.status?error.message:'La note PDF ne peut pas être générée actuellement.'});
     }
+  }
+  if(req.method==='POST'&&url.pathname==='/api/radar-analyse-texte'){
+    // Analyse textuelle sans enregistrement serveur ; pas de scraping forcé.
+    const origin=req.headers.origin;
+    if(origin){let same=false;try{same=new URL(origin).host===req.headers.host}catch(_){}
+      if(!same)return send(res,403,{erreur:'Origine non autorisée'})}
+    if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))
+      return send(res,415,{erreur:'Contenu JSON requis'});
+    try{
+      const chunks=[];let total=0;
+      for await(const part of req){
+        total+=part.length;
+        if(total>64*1024)throw Object.assign(Error('Texte trop volumineux (64 Ko maximum)'),{status:413});
+        chunks.push(part);
+      }
+      const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if(typeof input?.texte!=='string'||input.texte.trim().length<15)
+        return send(res,422,{erreur:'Collez au moins quinze caractères de la fiche du bien.'});
+      const champs=annonceRadar.extractText(input.texte);
+      return send(res,200,{statut:'lecture_texte',champs,
+       message:'Caractéristiques détectées dans le texte copié. Vérifiez la commune, les surfaces et le type de bien avant de lancer le cadastre.'});
+    }catch(error){return send(res,error.status||400,{erreur:error.message||'Texte invalide'})}
   }
   if(req.method!=='GET')return send(res,405,{erreur:'Méthode non autorisée'});
   // Cache uniquement les statistiques publiques par code INSEE.
@@ -560,6 +583,11 @@ http.createServer(async(req,res)=>{
       const data=await communesGeo.search(q,8);
       return send(res,200,{resultats:data,source:'API Découpage administratif'});
     }catch(error){return send(res,502,{erreur:error.message||'Recherche communale indisponible'})}
+  }
+  if(url.pathname==='/api/radar-annonce'){
+    const raw=url.searchParams.get('url')||'';
+    try{return send(res,200,await annonceRadar.fromUrl(raw))}
+    catch(error){return send(res,error.status||502,{statut:'indisponible',erreur:error.message||'Lecture de l’annonce indisponible'})}
   }
   if(url.pathname==='/api/radar-parcelles'){
     const code=(url.searchParams.get('code_insee')||'').trim();
