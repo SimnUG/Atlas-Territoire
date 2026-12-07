@@ -7,6 +7,31 @@
  const $=id=>document.getElementById(id);
  const status=$('formStatus'),cityInput=$('communeInput'),suggestions=$('communeSuggestions');
  const form=$('radarForm'),submit=$('submitRadar'),results=$('results'),cards=$('candidates');
+ const googlePanel=$('radarGooglePanel');
+ const googleEmbed=window.AtlasGoogleEmbed?.create({container:$('googleEmbedContent'),
+  onStatus:msg=>message(msg)})||null;
+ function highlightView(mode){
+  for(const [id,value] of [['radarAtlasView','atlas'],['radarGoogleMap','place'],
+    ['radarStreetView','streetview']]){
+   const el=$(id);if(el)el.classList.toggle('active-view',mode===value);
+  }
+ }
+ function atlasView(){
+  googleEmbed?.hide();
+  googlePanel.hidden=true;
+  highlightView('atlas');
+  setTimeout(()=>map?.invalidateSize(),130);
+ }
+ async function showGoogle(mode){
+  if(!center||!selectedCity){message('Sélectionnez une commune pour afficher Google Maps ou Street View.','error');return}
+  if(!googleEmbed){message('Google Maps Embed n’est pas disponible sur ce navigateur.','error');return}
+  googlePanel.hidden=false;
+  highlightView(mode);
+  await googleEmbed.show(mode);
+ }
+ $('radarAtlasView').onclick=atlasView;
+ $('radarGoogleMap').onclick=()=>showGoogle('place');
+ $('radarStreetView').onclick=()=>showGoogle('streetview');
  const maxSaved=8,storageKey='atlas-parcelle-radar-session-v1';
  const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  let selectedCity=null,cityCenter=null,center=null,map=null,marker=null,radiusLayer=null,parcelsLayer=null;
@@ -117,6 +142,7 @@
  function moveCenter(lat,lon,invalidate=true){
   if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon)))return;
   center={lat:Number(lat),lon:Number(lon)};
+  googleEmbed?.setPosition(center.lat,center.lon);
   const link=$('openGoogleMap');
   if(link){
    link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(center.lat+','+center.lon);
