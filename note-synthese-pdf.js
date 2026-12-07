@@ -279,9 +279,9 @@ function generate(input){
     text(number(item.count),W-M-85,yy,85,{size:9.1,bold:true,align:'right'});
    });
   }
-  section('Lecture pour un projet immobilier',705);
-  para('Le niveau d’équipement communal renseigne le contexte résidentiel, sans garantir une proximité à pied. Vérifier les trajets réels IGN, les arrêts GTFS et les temps de parcours depuis la parcelle avant de conclure sur l’accessibilité.',734,M,INNER,44,{size:8.2});
-  sourceFoot('INSEE BPE 2025, dénombrements communaux. Cartographie et isochrones IGN à consulter dans Atlas.',778);
+  section('Lecture pour un projet immobilier',698);
+  para('Le niveau d’équipement communal renseigne le contexte résidentiel, sans garantir une proximité à pied. Vérifier les trajets réels IGN, les arrêts GTFS et les temps de parcours depuis la parcelle avant de conclure sur l’accessibilité.',726,M,INNER,37,{size:8.2});
+  sourceFoot('INSEE BPE 2025, dénombrements communaux. Cartographie et isochrones IGN à consulter dans Atlas.',768);
   footer(5);
   doc.end();
  });
