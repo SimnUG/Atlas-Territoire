@@ -32,6 +32,15 @@ async function get(code){
  const rounds=new Map();
  for(const x of [...records,...prior])rounds.set(key(x),x); // historical local first-priority for established datasets
  const scrutins=[...rounds.values()].sort((a,b)=>b.annee-a.annee||a.tour-b.tour);
+ // Source locale nationale vérifiée et déjà indexée : réponse immédiate
+ // au premier chargement. Le téléchargement des CSV nationaux complets
+ // est réservé aux communes sans millésime 2026 dans l'index.
+ if(scrutins.some(r=>r.annee===2026&&Array.isArray(r.candidats)&&r.candidats.length)){
+  const sources=scrutins.filter(r=>r.source).map(r=>({annee:r.annee,tour:r.tour,url:r.source}));
+  return {statut:'disponible',code_insee:code,commune:legacy?.commune||'',
+   scrutins,sources,
+   avertissement:'Résultats municipaux issus de l’index ministériel 2026 déjà vérifié. Les tours absents du fichier officiel ne sont pas inventés.'};
+ }
  const sourceArr=new Map();
  for(const x of scrutins){
   if(x.source)sourceArr.set(key(x),{annee:x.annee,tour:x.tour,url:x.source});
