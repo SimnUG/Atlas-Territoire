@@ -35,7 +35,7 @@
    return {median:vals.length>=5?median(vals):null,count:vals.length};
   };
   const rentRow=rent?.types?.find(x=>x.id==='appartements')?.serie?.find(x=>x.annee===2025);
-  const completeYears=years.every(year=>prix?.periodes?.[year]==='disponible');
+  const completeYears=[2022,2023,2024,2025].every(year=>prix?.periodes?.[year]==='disponible');
   return {
    code_insee:clean(state.loc?.code_insee,5),
    address:clean(state.loc?.adresse||'',180),
