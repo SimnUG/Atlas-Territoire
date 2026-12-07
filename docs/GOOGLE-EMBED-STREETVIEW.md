@@ -1,6 +1,6 @@
 # Atlas Territoires — Google Maps et Street View (Maps Embed API)
 
-Atlas propose désormais deux vues **en lecture seule** dans l'Étude graphique et Parcelle Radar :
+Atlas affiche désormais **Google Maps par défaut** dans les quatre écrans cartographiques (Étude graphique, Parcelle Radar, Équipements et transports, Permis de construire). La vue Google est une carte interactive hébergée par Google, distincte des couches cadastrales et analytiques officielles.\n\nLes vues suivantes sont accessibles :
 - **Google Maps**, carte de la localisation ;
 - **Google Street View**, panorama 360° lorsque disponible.
 
@@ -33,3 +33,12 @@ Google confirme que **Maps Embed API est gratuite avec usage illimité**, mais i
 https://developers.google.com/maps/documentation/embed/quickstart
 https://developers.google.com/maps/documentation/embed/get-api-key
 https://developers.google.com/maps/documentation/embed/embedding-map
+
+## Organisation des fonds cartographiques
+
+- **Google Maps** : première vue affichée à l’ouverture des outils, si la nouvelle clé Maps Embed est correctement activée. Si Google est indisponible, Atlas affiche automatiquement la carte technique de secours.
+- **Street View** : accès direct aux panoramas Google lorsque disponibles.
+- **Cadastre / données de l’étude** : sélection de parcelles, contours des communes, résultats de permis et isochrones restent disponibles via un bouton dédié. Ces couches techniques ne peuvent pas être dessinées **sur** l’iframe Maps Embed ; elles utilisent toujours les référentiels IGN et le moteur Leaflet en mode séparé.
+- Le fond IGN technique n’est plus chargé en arrière-plan à l’ouverture lorsque Google Maps est visible. Il est lancé à la demande lorsque le mode de données est activé.
+
+**Important :** remplacer également les couches analytiques par un fond Google avec parcelles superposées exigerait Maps JavaScript API (API différente et potentiellement facturable). La présente configuration ne l’active pas.
