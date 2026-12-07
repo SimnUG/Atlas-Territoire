@@ -41,7 +41,9 @@ test('Une source EPCI incomplète et un stockage saturé ne bloquent pas une nou
  assert.match(destinations[0],/code_insee=44109/);
  assert.equal(node('progressPercent').textContent,'100 %');
  assert.equal(node('retryButton').hidden,true);
- assert.ok(requests.length>15);
+ assert.ok(requests.length<=5,'La recherche initiale ne doit plus précharger des dizaines d’API');
+ assert.ok(!requests.some(url=>/migrations-detail|elections-bureaux|prix-dvf|batiments-bdnb|permis-sitadel/.test(url)),
+  'Aucun traitement volumineux avant l’ouverture de l’étude');
 });
 
 test('Le passage à 100 % ouvre le choix des études sans attendre les grosses sauvegardes',async()=>{
