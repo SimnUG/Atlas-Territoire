@@ -65,7 +65,8 @@ function generate(input){
    const area=(INNER-gap*(cols-1))/cols;
    const sizes=images.map(im=>{
     const i=imageData(im);if(!i)return null;
-    const scale=Math.min(area/i.width,(wide?330:196)/i.height,1.3);
+    const maxHeight=wide&&Number.isFinite(Number(im.maxHeight))?Math.min(600,Math.max(120,Number(im.maxHeight))):(wide?330:196);
+    const scale=Math.min(area/i.width,maxHeight/i.height,1.3);
     return {image:i,width:i.width*scale,height:i.height*scale};
    });
    const rowH=Math.max(0,...sizes.filter(Boolean).map(x=>x.height));
