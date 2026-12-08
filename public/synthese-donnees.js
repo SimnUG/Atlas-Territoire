@@ -2,6 +2,8 @@
 /* Sélection des rubriques de l'étude. Le document Word sera implémenté plus tard.
    Les identifiants sont stables pour permettre l'export sans migration future. */
 (function(){
+ // Les sous-parties cartographiques sont temporairement masquées dans la sélection de synthèse.
+ // Leurs modules d'étude restent disponibles dans les onglets d'origine.
  const CATALOGUE=[
   {id:'programmation',label:'Programmation théorique',group:'Programmation',items:[
    ['demographie','Indicateurs démographiques et évolution de population'],
@@ -59,7 +61,7 @@
    ['occupation','Occupation du parc'],['typologie','Typologie des biens et nombre de pièces'],
    ['age','Âge du parc social'],['evolution','Évolution du nombre de logements sociaux'],
    ['mobilite','Vacance et mobilité'],['financements','Financements du parc social'],
-   ['loyers','Loyers du parc social'],['carte','Carte géolocalisée des logements sociaux']]},
+   ['loyers','Loyers du parc social']]},
   {id:'sru',label:'Loi SRU',group:'Immobilier',items:[
    ['indicateurs','Indicateurs clés des obligations de logements sociaux'],
    ['progression','Progression vers le taux cible'],
@@ -71,7 +73,6 @@
   {id:'permis',label:'Permis de construire',group:'Immobilier',items:[
    ['production','Vue d’ensemble et dynamique de production'],
    ['typologie','Typologie des logements autorisés'],
-   ['carte','Carte et opérations immobilières'],
    ['details','Détail des permis et programmes']]},
   {id:'prix',label:'Prix (DVF)',group:'Immobilier',items:[
    ['synthese','Synthèse du marché immobilier, hors VEFA'],
@@ -85,7 +86,6 @@
    ['rendement','Rendement locatif brut'],
    ['epci','Position de la commune dans son intercommunalité']]},
   {id:'batiments',label:'Bâtiments et DPE',group:'Immobilier',items:[
-   ['carte','Carte géolocalisée des bâtiments et emprises'],
    ['dpe','Répartition des bâtiments selon le DPE'],
    ['emprise','Emprise au sol des bâtiments'],
    ['nature','Nature et type des bâtiments'],
