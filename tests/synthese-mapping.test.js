@@ -13,7 +13,7 @@ test('Chaque sous-partie validée possède un accès aux données correspondante
  const special=new Set(['programmation','commercialisation']);
  for(const group of catalogue){
   if(group.id==='equipements'){
-   assert.equal(group.items.length,3,'Trois sous-parties Équipements doivent être exportables');
+   assert.equal(group.items.length,2,'Cartographie temporairement retirée : deux sous-parties Équipements exportables');
   }
   for(const [sub]of group.items){
    assert.ok(special.has(group.id)||Array.isArray(mapping[group.id]?.[sub]),

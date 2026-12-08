@@ -48,8 +48,7 @@
    ['typologies','Typologies de scores et répartition territoriale des votes']]},
   {id:'equipements',label:'Équipements et transports',group:'Socio / Démographie',items:[
    ['repartition','Répartition des équipements par domaine BPE 2025'],
-   ['structurants','Équipements structurants de la commune'],
-   ['accessibilite','Cartographie et accessibilité par le réseau IGN (méthodologie)']]},
+   ['structurants','Équipements structurants de la commune']]},
   {id:'logements',label:'Logements',group:'Immobilier',items:[
    ['evolution','Logements : évolution en séries longues (total, résidences principales, résidences secondaires, logements vacants)'],
    ['type','Logements par type de biens'],['residences','Logements par type de résidences'],
@@ -260,6 +259,27 @@
       const key=g.id+'.'+item.id;
       const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
       if(!body)continue;
+      // Graphiques réels, uniquement pour le PDF de Synthèse des données.
+      // Les profils Personae sont limités à 1 représenté et 1 dynamique
+      // par sous-partie ; la BPE garde 3 types maximum par domaine.
+      // Les cartes interactives ne font pas partie de cette sélection.
+      if(format==='pdf'&&['migrations','elections','equipements'].includes(g.id)){
+       const specs=window.AtlasSyntheseGraphiquesPdf?.build?.(g.id,item.id,state)||[];
+       const images=[];
+       for(const spec of specs.slice(0,14)){
+        try{
+         const svg=window.AtlasSyntheseGraphiquesPdf?.draw?.(spec);
+         if(!svg)continue;
+         const png=await pngFromSvg(svg);
+         if(png)images.push({...png,fullWidth:true});
+        }catch(error){console.warn('Graphique PDF non exportable',g.id,item.id,error)}
+       }
+       const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||'';
+       const paragraphs=source?[source]:[];
+       if(!images.length)paragraphs.push('Données vérifiées ou rendu graphique indisponibles pour cette sous-partie.');
+       result.parts.push({id:item.id,title:item.label,images,tables:[],paragraphs});
+       continue;
+      }
       // PDF Synthèse des données : des tableaux chiffrés à partir des valeurs
       // INSEE officielles, sans graphiques ni textes décoratifs. Ne s'applique
       // ni au Word, ni à l'aperçu, ni à la note de synthèse.
