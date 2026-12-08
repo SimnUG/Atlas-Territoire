@@ -355,6 +355,16 @@
        }else{
         result.parts.push({id:item.id,title:item.label,paragraphs:paragraphs.slice(0,350),tables,images});
        }
+      }else if(g.id==='familles'&&format==='pdf'){
+       // Synthèse des données (PDF UNIQUEMENT) : les trois sous-parties
+       // « Familles et ménages » sont publiées en vrais tableaux chiffrés.
+       // Aucun histogramme, carte, graphique, commentaire ou ligne de
+       // synthèse visuelle n'est ajouté. Word et aperçu restent inchangés.
+       result.parts.push({
+        id:item.id,title:item.label,
+        paragraphs:['Source : INSEE — Recensement de la population, ménages et familles.'],
+        tables,images:[]
+       });
       }else{
        result.parts.push({id:item.id,title:item.label,paragraphs:paragraphs.slice(0,350),tables,images});
       }
