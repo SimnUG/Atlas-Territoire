@@ -7,6 +7,18 @@ const {validate,imageData}=require('./synthese-word');
 const W=595.28,H=841.89,M=44,INNER=W-2*M;
 const TEXT='#283247',PINK='#E84C66',MUTED='#6E7789';
 const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').trim().slice(0,n);
+// Sécurité côté serveur : même si un ancien navigateur envoie des graphiques,
+// le PDF de « Familles et ménages » n'affiche que les tableaux et les sources.
+// L'export Word et la note de synthèse ont des générateurs indépendants.
+function pdfContentForGroup(group,part){
+ if(!/^familles\s+et\s+m[ée]nages$/i.test(String(group?.title||'').trim()))return part;
+ return {
+  ...part,
+  images:[],
+  paragraphs:(part.paragraphs||[]).filter(p=>
+   /^(sources?|références?)\s*:/i.test(String(p||'').trim()))
+ };
+}
 function generate(input){
  const data=validate(input);
  return new Promise((resolve,reject)=>{
@@ -103,10 +115,11 @@ function generate(input){
   doc.moveDown(2);
   for(const [gi,g] of data.groups.entries()){
    heading((gi+1)+'. '+safe(g.title,170),1);
-   for(const [pi,part] of g.parts.entries()){
+   for(const [pi,originalPart] of g.parts.entries()){
+    const part=pdfContentForGroup(g,originalPart);
     heading((gi+1)+'.'+(pi+1)+' '+safe(part.title,240),2);
-    // Garder les deux graphiques d'une comparaison côte à côte,
-    // avant les tableaux éditables répliqués à partir des données réelles.
+    // Les autres rubriques conservent leurs graphiques et leur mise en page.
+    // « Familles et ménages » conserve uniquement ses tableaux chiffrés.
     for(let i=0;i<part.images.length;i+=2)imagePair(part.images.slice(i,i+2));
     for(const t of part.tables||[])table(t.rows);
     for(const paragraph of part.paragraphs){
@@ -137,4 +150,4 @@ function generate(input){
   doc.end();
  });
 }
-module.exports={generate};
+module.exports={generate,pdfContentForGroup};
