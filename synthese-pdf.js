@@ -60,11 +60,12 @@ function generate(input){
   }
   function imagePair(images){
    if(!images.length)return;
-   const cols=images.length===1?1:2,gap=12;
+   const wide=images.length===1&&images[0]?.fullWidth===true;
+   const cols=wide?1:images.length===1?1:2,gap=12;
    const area=(INNER-gap*(cols-1))/cols;
    const sizes=images.map(im=>{
     const i=imageData(im);if(!i)return null;
-    const scale=Math.min(area/i.width,196/i.height,1.3);
+    const scale=Math.min(area/i.width,(wide?330:196)/i.height,1.3);
     return {image:i,width:i.width*scale,height:i.height*scale};
    });
    const rowH=Math.max(0,...sizes.filter(Boolean).map(x=>x.height));
@@ -123,7 +124,16 @@ function generate(input){
     heading((gi+1)+'.'+(pi+1)+' '+safe(part.title,240),2);
     // Les autres rubriques conservent leurs graphiques et leur mise en page.
     // Les quatre rubriques configurées conservent uniquement leurs tableaux chiffrés.
-    for(let i=0;i<part.images.length;i+=2)imagePair(part.images.slice(i,i+2));
+    for(let i=0;i<part.images.length;){
+     if(part.images[i]?.fullWidth){
+      imagePair([part.images[i]]);
+      i++;
+     }else{
+      const second=part.images[i+1];
+      imagePair(second?.fullWidth?[part.images[i]]:part.images.slice(i,i+2));
+      i+=second?.fullWidth?1:2;
+     }
+    }
     for(const t of part.tables||[])table(t.rows);
     for(const paragraph of part.paragraphs){
      const value=safe(paragraph,36000);
