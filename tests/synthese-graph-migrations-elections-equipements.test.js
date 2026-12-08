@@ -143,7 +143,7 @@ test('Sélection Synthèse : bouton cartographie retiré pour Équipements, autr
  assert.match(fs.readFileSync('synthese-pdf.js','utf8'),/images\[i\]\?\.fullWidth/);
 });
 test('Générateur PDF : accepte une illustration graphique haute définition sans modifier le Word',async()=>{
- const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAIAAAACDbGyAAAAFElEQVR4nGP8//8/AxJgYkAFpPIB6vYDBxf2tWQAAAAASUVORK5CYII=';
  const input={address:'Nantes',commune:'Nantes',code_insee:'44109',groups:[
   {title:'Équipements et transports',parts:[{
    title:'Équipements structurants',images:[{png,width:960,height:420,fullWidth:true}],
