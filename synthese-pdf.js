@@ -7,11 +7,14 @@ const {validate,imageData}=require('./synthese-word');
 const W=595.28,H=841.89,M=44,INNER=W-2*M;
 const TEXT='#283247',PINK='#E84C66',MUTED='#6E7789';
 const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').trim().slice(0,n);
-// Sécurité côté serveur : même si un ancien navigateur envoie des graphiques,
-// le PDF de « Familles et ménages » n'affiche que les tableaux et les sources.
-// L'export Word et la note de synthèse ont des générateurs indépendants.
+// Protection côté serveur : les parties « Familles et ménages »,
+// « Emploi et activité », « Salaires nets » et « Revenus disponibles »
+// du PDF ne doivent contenir que des tableaux et leurs sources,
+// même lorsqu'un navigateur ancien envoie des images. Ni le Word,
+// ni la note de synthèse ne passent par ce filtre.
 function pdfContentForGroup(group,part){
- if(!/^familles\s+et\s+m[ée]nages$/i.test(String(group?.title||'').trim()))return part;
+ const title=String(group?.title||'').trim();
+ if(!(/^(?:familles\s+et\s+m[ée]nages|emploi\s+et\s+activit[ée]|salaires?\s+nets?|revenus\s+disponibles)$/i.test(title)))return part;
  return {
   ...part,
   images:[],
@@ -119,7 +122,7 @@ function generate(input){
     const part=pdfContentForGroup(g,originalPart);
     heading((gi+1)+'.'+(pi+1)+' '+safe(part.title,240),2);
     // Les autres rubriques conservent leurs graphiques et leur mise en page.
-    // « Familles et ménages » conserve uniquement ses tableaux chiffrés.
+    // Les quatre rubriques configurées conservent uniquement leurs tableaux chiffrés.
     for(let i=0;i<part.images.length;i+=2)imagePair(part.images.slice(i,i+2));
     for(const t of part.tables||[])table(t.rows);
     for(const paragraph of part.paragraphs){
