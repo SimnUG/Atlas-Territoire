@@ -260,6 +260,19 @@
       const key=g.id+'.'+item.id;
       const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
       if(!body)continue;
+      // PDF Synthèse des données : des tableaux chiffrés à partir des valeurs
+      // INSEE officielles, sans graphiques ni textes décoratifs. Ne s'applique
+      // ni au Word, ni à l'aperçu, ni à la note de synthèse.
+      if(format==='pdf'&&['emploi','salaires','revenus'].includes(g.id)){
+       const tables=window.AtlasSynthesePdfTableaux?.build?.(g.id,item.id,state)||[];
+       const source=window.AtlasSynthesePdfTableaux?.source?.(g.id);
+       result.parts.push({
+        id:item.id,title:item.label,
+        paragraphs:source?[source]:[],
+        tables,images:[]
+       });
+       continue;
+      }
       const data=body.querySelector('.sy-document-data');
       const paragraphs=[];
       const sources={
