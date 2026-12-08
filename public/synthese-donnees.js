@@ -435,21 +435,26 @@
     pdfButton.textContent='Télécharger le PDF (.pdf)';
    }
   }
-  // Capture navigateur d'un bloc réel de l'onglet Migrations, avec ses
-  // styles CSS calculés (indicateurs, barres, Top Ten, profils et flux).
-  // Les autres exports ne traversent jamais cette fonction.
+  // Capturer le rendu HTML/CSS réel de la page, sans recréer de graphique.
   async function captureMigrationsForPdf(sub,state){
    const api=window.AtlasSyntheseContenu;
    if(!api?.renderHost||!api?.groupBlocks)return [];
+   if(typeof window.html2canvas!=='function'){
+    throw Error('Moteur de capture visuelle non chargé : vérifiez la connexion puis rechargez Atlas Territoires.');
+   }
    const stage=document.createElement('div');
-   stage.style.cssText='position:fixed;left:-20000px;top:0;width:900px;z-index:-1;background:white;pointer-events:none;';
+   stage.style.cssText='position:fixed;left:0;top:0;width:850px;z-index:-1;pointer-events:none;background:#fff;';
+   const fix=document.createElement('style');
+   fix.textContent='.sy-migration-print .mr-top-grid,.sy-migration-print .mr-movement-grid{display:block!important;grid-template-columns:1fr!important}.sy-migration-print .mr-top-grid>.mr-card,.sy-migration-print .mr-movement-grid>.mr-sub-card{width:100%!important;margin-bottom:12px!important}.sy-migration-print .mr-flux-graphic,.sy-migration-print .mr-flow-side{width:100%!important;max-width:none!important}.sy-migration-print .mr-top-grid,.sy-migration-print .mr-movement-section{margin:0!important}';
+   stage.classList.add('sy-migration-print');
+   stage.append(fix);
    document.body.append(stage);
    try{
     const host=api.renderHost('migrations',state,sub);
     if(!host)return [];
     stage.append(host);
-    // Le site présente deux cartes en colonnes ; chaque carte reprend
-    // toute la largeur de la page de synthèse pour rester lisible en A4.
+    const select=host.querySelector('.mr-select');
+    if(select)select.value='_T';
     const blocks=api.groupBlocks(host,'migrations',sub);
     let selected=blocks;
     if(sub==='mouvements'||sub==='classement'){
@@ -464,70 +469,23 @@
      try{
       const image=await pngFromStyledBlock(block);
       if(image)images.push({...image,fullWidth:true,maxHeight:580});
-     }catch(error){console.warn('Capture du rendu Migrations impossible',sub,error)}
+     }catch(error){console.warn('Capture visuelle Migrations impossible',sub,error);}
     }
     return images;
    }finally{stage.remove()}
   }
   async function pngFromStyledBlock(block){
-   const width=900;
-   const source=block;
-   const clone=source.cloneNode(true);
-   // Les contrôles restent visibles sous forme statique dans le PDF.
-   // Le bouton de navigation vers la carte et les actions sans données
-   // sont supprimés sans modifier la page réelle.
-   for(const node of clone.querySelectorAll('.mr-see-more,.mr-map-button-wrap,.mr-method'))node.remove();
-   const sources=[source,...source.querySelectorAll('*')];
-   const copies=[clone,...clone.querySelectorAll('*')];
-   const styles=['display','position','box-sizing','width','max-width','min-width','height','min-height',
-    'grid-template-columns','grid-template-rows','flex-direction','flex-wrap','align-items','align-content','justify-content',
-    'gap','column-gap','row-gap','padding','margin','border','border-radius','box-shadow','background','background-color',
-    'background-image','background-size','color','font','font-family','font-size','font-weight','font-style',
-    'line-height','letter-spacing','text-align','text-transform','white-space','overflow','opacity','transform'];
-   for(let i=0;i<Math.min(sources.length,copies.length);i++){
-    const src=sources[i],dst=copies[i];
-    if(src.namespaceURI==='http://www.w3.org/2000/svg')continue;
-    const css=getComputedStyle(src);
-    for(const prop of styles){
-     const value=css.getPropertyValue(prop);
-     if(value)dst.style.setProperty(prop,value);
+   const canvas=await window.html2canvas(block,{
+    backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,
+    logging:false,removeContainer:true,scrollX:0,scrollY:0,
+    onclone:doc=>{
+     for(const el of doc.querySelectorAll('.mr-see-more,.mr-map-button-wrap,.mr-method'))el.style.display='none';
     }
-    if(dst.tagName==='SELECT'){
-     const selected=src.options?.[src.selectedIndex];
-     dst.replaceWith(Object.assign(document.createElement('div'),{
-      textContent:selected?.textContent||'Ensemble des CSP',
-      style:dst.style.cssText+';padding:11px 15px;border:1px solid #dfe4ec;border-radius:12px;background:#fff'
-     }));
-    }
-   }
-   const frame=document.createElement('div');
-   frame.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
-   frame.style.cssText='width:'+width+'px;box-sizing:border-box;background:#fff;padding:6px;overflow:hidden;font-family:Arial,sans-serif;';
-   clone.style.width='100%';
-   clone.style.maxWidth='none';
-   clone.style.margin='0';
-   frame.append(clone);
-   // Mesurer le composant original en largeur pleine : le SVG final
-   // reproduit le bloc existant, sans dessiner d'histogramme nouveau.
-   const oldWidth=source.style.width,oldMax=source.style.maxWidth;
-   source.style.width='900px';source.style.maxWidth='none';
-   const height=Math.ceil(Math.max(source.scrollHeight,source.getBoundingClientRect().height,90)+16);
-   source.style.width=oldWidth;source.style.maxWidth=oldMax;
-   if(height>2100)throw Error('Bloc trop long pour une capture PDF en une seule image');
-   const xml=new XMLSerializer().serializeToString(frame);
-   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
-   const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
-   try{
-    const img=new Image();
-    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});
-    const canvas=document.createElement('canvas'),scale=1.5;
-    canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
-    const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    const png=canvas.toDataURL('image/png').split(',')[1];
-    return {png,width,height};
-   }finally{URL.revokeObjectURL(url)}
+   });
+   if(!canvas?.width||!canvas?.height)throw Error('Capture vide');
+   if(canvas.width*canvas.height>15000000)throw Error('Capture trop volumineuse');
+   const png=canvas.toDataURL('image/png').split(',')[1];
+   return {png,width:canvas.width,height:canvas.height};
   }
   async function pngFromPopulationCard(card){
    const svg=card.querySelector('svg');if(!svg)return null;
