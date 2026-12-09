@@ -260,6 +260,14 @@
       const key=g.id+'.'+item.id;
       const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
       if(!body)continue;
+      // Population — évolution : conserver les deux cartes d'origine
+      // (titres, courbes, badges et axes), sans les redessiner sur un canvas.
+      if(format==='pdf'&&g.id==='population'&&item.id==='evolution'){
+       const images=await captureOriginalSectionForPdf(g.id,item.id,state);
+       result.parts.push({id:item.id,title:item.label,images,tables:[],
+        paragraphs:['Source : INSEE — Recensements de la population, millésimes précisés sur le site.']});
+       continue;
+      }
       // Le PDF reprend les composants graphiques originaux du site.
       // Exceptions déjà validées : Personae (1 dominant + 1 dynamique),
       // équipements structurants (top 3) et rubriques explicitement en tableaux.
