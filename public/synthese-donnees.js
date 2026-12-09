@@ -260,34 +260,31 @@
       const key=g.id+'.'+item.id;
       const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
       if(!body)continue;
-      // Migrations : photographie fidèle des composants de la page, et non
-      // réinterprétation chiffrée sous forme de nouveaux graphiques/tableaux.
-      if(format==='pdf'&&g.id==='migrations'){
-       const images=await captureMigrationsForPdf(item.id,state);
-       const paragraphs=['Source : INSEE — Recensement 2023, fichier détail MIGCOM et flux résidentiels selon disponibilité.'];
-       if(!images.length)paragraphs.push('Le rendu de la page Migrations résidentielles n’est pas disponible pour cette sous-partie.');
-       result.parts.push({id:item.id,title:item.label,images,tables:[],paragraphs});
-       continue;
-      }
-      // Graphiques réels, uniquement pour le PDF de Synthèse des données.
-      // Les profils Personae sont limités à 1 représenté et 1 dynamique
-      // par sous-partie ; la BPE garde 3 types maximum par domaine.
-      // Les cartes interactives ne font pas partie de cette sélection.
-      if(format==='pdf'&&['elections','equipements'].includes(g.id)){
-       const specs=window.AtlasSyntheseGraphiquesPdf?.build?.(g.id,item.id,state)||[];
-       const images=[];
-       for(const spec of specs.slice(0,14)){
-        try{
+      // Le PDF reprend les composants graphiques originaux du site.
+      // Exceptions déjà validées : Personae (1 dominant + 1 dynamique),
+      // équipements structurants (top 3) et rubriques explicitement en tableaux.
+      if(format==='pdf'&&['migrations','elections','equipements','logements',
+       'social','sru','zonage','permis','prix','loyers','batiments'].includes(g.id)){
+       if((g.id==='elections'&&item.id==='portrait')||
+          (g.id==='equipements'&&item.id==='structurants')){
+        const specs=window.AtlasSyntheseGraphiquesPdf?.build?.(g.id,item.id,state)||[];
+        const images=[];
+        for(const spec of specs.slice(0,14)){
          const svg=window.AtlasSyntheseGraphiquesPdf?.draw?.(spec);
          if(!svg)continue;
          const png=await pngFromSvg(svg);
-         if(png)images.push({...png,fullWidth:true});
-        }catch(error){console.warn('Graphique PDF non exportable',g.id,item.id,error)}
+         if(png)images.push({...png,fullWidth:true,maxHeight:580});
+        }
+        const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||'';
+        result.parts.push({id:item.id,title:item.label,images,tables:[],
+         paragraphs:[...(source?[source]:[]),...(!images.length?['Visuel officiel non disponible pour cette sous-partie.']:[])]});
+        continue;
        }
-       const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||'';
-       const paragraphs=source?[source]:[];
-       if(!images.length)paragraphs.push('Données vérifiées ou rendu graphique indisponibles pour cette sous-partie.');
-       result.parts.push({id:item.id,title:item.label,images,tables:[],paragraphs});
+       const images=await captureOriginalSectionForPdf(g.id,item.id,state);
+       const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||
+        'Source : référentiels publics indiqués dans l’onglet Atlas Territoires correspondant.';
+       result.parts.push({id:item.id,title:item.label,images,tables:[],
+        paragraphs:[source,...(!images.length?['Visuel du site indisponible : aucune image de remplacement n’a été inventée.']:[])]});
        continue;
       }
       // PDF Synthèse des données : des tableaux chiffrés à partir des valeurs
@@ -435,57 +432,74 @@
     pdfButton.textContent='Télécharger le PDF (.pdf)';
    }
   }
-  // Capturer le rendu HTML/CSS réel de la page, sans recréer de graphique.
-  async function captureMigrationsForPdf(sub,state){
+  // Une seule méthode de capture pour les rubriques graphiques :
+  // même renderer, mêmes classes CSS, mêmes données, aucune reconstruction.
+  async function captureOriginalSectionForPdf(group,sub,state){
    const api=window.AtlasSyntheseContenu;
-   if(!api?.renderHost||!api?.groupBlocks)return [];
-   if(typeof window.html2canvas!=='function'){
-    throw Error('Moteur de capture visuelle non chargé : vérifiez la connexion puis rechargez Atlas Territoires.');
-   }
+   if(!api?.renderHost||!api?.groupBlocks)throw Error('Moteur des graphiques du site indisponible');
+   if(typeof window.html2canvas!=='function')
+    throw Error('Bibliothèque de capture HTML manquante. Rechargez la page pour exporter des graphiques fidèles.');
    const stage=document.createElement('div');
-   stage.style.cssText='position:fixed;left:0;top:0;width:850px;z-index:-1;pointer-events:none;background:#fff;';
-   const fix=document.createElement('style');
-   fix.textContent='.sy-migration-print .mr-top-grid,.sy-migration-print .mr-movement-grid{display:block!important;grid-template-columns:1fr!important}.sy-migration-print .mr-top-grid>.mr-card,.sy-migration-print .mr-movement-grid>.mr-sub-card{width:100%!important;margin-bottom:12px!important}.sy-migration-print .mr-flux-graphic,.sy-migration-print .mr-flow-side{width:100%!important;max-width:none!important}.sy-migration-print .mr-top-grid,.sy-migration-print .mr-movement-section{margin:0!important}';
-   stage.classList.add('sy-migration-print');
-   stage.append(fix);
+   stage.className='app sy-original-capture';
+   // La largeur est celle d'un onglet de l'étude, pas de l'aperçu PDF étroit.
+   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#fff;overflow:visible;';
+   if(group==='migrations')stage.classList.add('atlas-migrations-active');
    document.body.append(stage);
    try{
-    const host=api.renderHost('migrations',state,sub);
-    if(!host)return [];
+    const host=api.renderHost(group,state,sub);
+    if(!host)throw Error('Rubrique '+group+' non rendue');
     stage.append(host);
-    const select=host.querySelector('.mr-select');
-    if(select)select.value='_T';
-    const blocks=api.groupBlocks(host,'migrations',sub);
-    let selected=blocks;
-    if(sub==='mouvements'||sub==='classement'){
-     selected=[host.querySelector('.mr-movement-grid .mr-sub-card:first-child')].filter(Boolean);
-    }else if(sub==='selection'){
-     selected=[host.querySelector('.mr-movement-grid .mr-sub-card:last-child')].filter(Boolean);
-    }else if(sub==='provenances'){
-     selected=[host.querySelector('.mr-flow-graphic'),host.querySelector('.mr-flow-side')].filter(Boolean);
+    // Laisser le navigateur terminer le layout et charger les polices.
+    if(document.fonts?.ready)await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    let blocks=api.groupBlocks(host,group,sub);
+    if(group==='migrations'){
+     if(['classement','mouvements'].includes(sub))
+      blocks=[host.querySelector('.mr-movement-grid .mr-sub-card:first-child')].filter(Boolean);
+     else if(sub==='selection')
+      blocks=[host.querySelector('.mr-movement-grid .mr-sub-card:last-child')].filter(Boolean);
+     else if(sub==='provenances')
+      blocks=[host.querySelector('.mr-flow-graphic'),host.querySelector('.mr-flow-side')].filter(Boolean);
     }
     const images=[];
-    for(const block of selected.slice(0,5)){
+    // Chaque carte est capturée telle quelle, jamais convertie en un nouveau graphique.
+    // Les onglets de profil migratoire sont capturés séparément dans leurs quatre états.
+    if(group==='migrations'&&sub==='profils'){
+     const card=host.querySelector('.mr-persons');
+     const tabs=[...host.querySelectorAll('.mr-persons .mr-pill')];
+     if(card&&tabs.length){
+      for(const tab of tabs){
+       tab.click();
+       await new Promise(resolve=>requestAnimationFrame(resolve));
+       images.push({...await pngFromStyledBlock(card),fullWidth:true,maxHeight:600});
+      }
+      return images;
+     }
+    }
+    for(const block of (blocks||[]).slice(0,16)){
+     if(!block||!block.isConnected)continue;
      try{
       const image=await pngFromStyledBlock(block);
-      if(image)images.push({...image,fullWidth:true,maxHeight:580});
-     }catch(error){console.warn('Capture visuelle Migrations impossible',sub,error);}
+      if(image)images.push({...image,fullWidth:true,maxHeight:600});
+     }catch(error){console.warn('Bloc visuel Atlas non exportable',group,sub,error)}
     }
     return images;
    }finally{stage.remove()}
   }
   async function pngFromStyledBlock(block){
    const canvas=await window.html2canvas(block,{
-    backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,
+    backgroundColor:'#ffffff',scale:1.75,useCORS:true,allowTaint:false,
     logging:false,removeContainer:true,scrollX:0,scrollY:0,
     onclone:doc=>{
-     for(const el of doc.querySelectorAll('.mr-see-more,.mr-map-button-wrap,.mr-method'))el.style.display='none';
+     // Cacher seulement les actions de navigation : conserver titres,
+     // repères, badges, barres, légendes, valeurs et diagrammes.
+     for(const el of doc.querySelectorAll('.mr-see-more,.mr-map-button-wrap,.mr-method,.atlas-pop-excel'))
+      el.style.display='none';
     }
    });
    if(!canvas?.width||!canvas?.height)throw Error('Capture vide');
-   if(canvas.width*canvas.height>15000000)throw Error('Capture trop volumineuse');
-   const png=canvas.toDataURL('image/png').split(',')[1];
-   return {png,width:canvas.width,height:canvas.height};
+   if(canvas.width*canvas.height>18000000)throw Error('Capture trop volumineuse pour un PDF fiable');
+   return {png:canvas.toDataURL('image/png').split(',')[1],width:canvas.width,height:canvas.height};
   }
   async function pngFromPopulationCard(card){
    const svg=card.querySelector('svg');if(!svg)return null;
