@@ -16,8 +16,9 @@ test('Population tranches d’âge, CSP, origines : tableau seulement et légend
  assert.match(src,/atlas-pop-matrix-row/);
 });
 test('Sources compactes dans Word et PDF, sans supprimer leurs mentions',()=>{
- assert.match(word,/isSource\?sourceSize:18/);
- assert.match(word,/italics:isSource/);
+ assert.match(word,/function sourceParagraph\(value\)/);
+ assert.match(word,/italics:true/);
+ assert.match(word,/sourceSize/);
  assert.match(pdf,/while\(fontsize>4\.5/);
  assert.match(pdf,/lineBreak:false/);
 });
