@@ -3,7 +3,7 @@
  * Aucun indicateur simulé ; mêmes valeurs pour DOCX et PDF.
  */
 const {
- Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,AlignmentType,
+ Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,PageBreak,AlignmentType,
  Table,TableRow,TableCell,WidthType,TableLayoutType,BorderStyle,
  VerticalAlign,ShadingType
 }=require('docx');
@@ -155,15 +155,17 @@ function docChildren(data){
   // Le Word conserve les blocs intacts ; seules les suites sont paginées.
   const limit=PAGE_BUDGET-1050;
   let consumed=groupIndex===0?1050:570,annex=0;
+  if(groupIndex>0)content.push(new Paragraph({children:[new PageBreak()],spacing:{before:0,after:0}}));
   content.push(new Paragraph({text:(groupIndex+1)+'. '+string(g.title,170),
-   heading:HeadingLevel.HEADING_1,pageBreakBefore:groupIndex>0,
+   heading:HeadingLevel.HEADING_1,
    spacing:{before:0,after:75},keepWithNext:true,keepLines:true}));
   groupIndex++;
   function nextPage(){
    annex++;
+   content.push(new Paragraph({children:[new PageBreak()],spacing:{before:0,after:0}}));
    content.push(new Paragraph({
     text:string(g.title,170)+' — suite intégrale '+annex,
-    heading:HeadingLevel.HEADING_2,pageBreakBefore:true,
+    heading:HeadingLevel.HEADING_2,
     spacing:{before:0,after:80},keepWithNext:true
    }));
    consumed=650;
