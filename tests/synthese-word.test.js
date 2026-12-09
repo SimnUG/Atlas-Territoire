@@ -23,7 +23,7 @@ test('Refuser les synthèses non sélectionnées et les contenus invalides',()=>
  assert.throws(()=>word.validate({groups:[{title:'Population',parts:[{title:'Test',paragraphs:null,images:[]}]}]}),/invalide/);
 });
 
-test('Pagination Word : chaque sous-partie repart sur une page, longues séries conservées',async()=>{
+test('Word : 85 lignes redistribuées en colonnes avec données exhaustives',async()=>{
  const yauzl=require('yauzl');
  const rows=[['Année','Commune'],...Array.from({length:85},(_,i)=>[String(1900+i),'Valeur '+i])];
  const result=await word.generate({
@@ -54,7 +54,7 @@ test('Pagination Word : chaque sous-partie repart sur une page, longues séries 
  assert.match(xml,/Valeur 84/,'La dernière valeur reste présente en Word');
  assert.match(xml,/Séries chronologiques exhaustives/);
  assert.match(xml,/Autre sous-partie/);
- assert.match(xml,/suite intégrale/,'Une annexe est explicite plutôt que tronquer une longue série');
+ assert.doesNotMatch(xml,/suite intégrale/,'Les 85 lignes courtes doivent tenir sans annexe grâce aux deux colonnes');
 });
 
 test('Le Word regroupe plusieurs sous-parties sur une page par rubrique',async()=>{
