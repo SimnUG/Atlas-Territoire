@@ -9,7 +9,9 @@ const {
 }=require('docx');
 const MAX_PARTS=120,MAX_IMG=180,MAX_PARA=36000;
 const PAGE_WIDTH=11906,PAGE_HEIGHT=16838;
-const MARGIN=850,CONTENT_WIDTH=PAGE_WIDTH-2*MARGIN;
+const MARGIN=650,CONTENT_WIDTH=PAGE_WIDTH-2*MARGIN;
+// Budget utile en twips. L'en-tête et les sources sont intégrés dans le calcul.
+const PAGE_BUDGET=PAGE_HEIGHT-2*MARGIN-240;
 const TEXT_COLOR='273246',ACCENT='E84C66',PALE='F3F5F9';
 const string=(v,n=250)=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').trim().slice(0,n);
 function validate(data){
@@ -38,9 +40,10 @@ function imageData(img){
  const width=Math.max(1,Number(img.width)||460),height=Math.max(1,Number(img.height)||180);
  return {data,width,height};
 }
-function wordImage(img,maxWidth){
+function wordImage(img,maxWidth,maxHeight=340){
  const source=imageData(img);if(!source)return null;
- const width=Math.min(maxWidth,source.width);
+ const factor=Math.min(maxWidth/source.width,maxHeight/source.height,1.8);
+ const width=Math.max(1,Math.round(source.width*factor));
  return new ImageRun({
   type:'png',data:source.data,
   transformation:{width:Math.round(width),height:Math.max(1,Math.round(width*source.height/source.width))},
@@ -52,13 +55,13 @@ function wordImage(img,maxWidth){
 const borders={top:{style:BorderStyle.NONE},bottom:{style:BorderStyle.NONE},
  left:{style:BorderStyle.NONE},right:{style:BorderStyle.NONE},
  insideHorizontal:{style:BorderStyle.NONE},insideVertical:{style:BorderStyle.NONE}};
-function chartRow(imgs){
+function chartRow(imgs,maxHeight=340){
  const cellWidth=Math.floor(CONTENT_WIDTH/2);
  const cells=imgs.map(img=>{
-  const run=wordImage(img,218);
+  const run=wordImage(img,280,maxHeight);
   return new TableCell({
    width:{size:cellWidth,type:WidthType.DXA},verticalAlign:VerticalAlign.CENTER,
-   margins:{top:80,bottom:80,left:50,right:50},
+   margins:{top:25,bottom:25,left:25,right:25},
    borders,
    children:[new Paragraph({alignment:AlignmentType.CENTER,
     spacing:{before:0,after:0},keepLines:true,
@@ -76,7 +79,7 @@ function chartRow(imgs){
   rows:[new TableRow({cantSplit:true,children:cells})]
  });
 }
-function dataTable(table){
+function dataTable(table,{compact=false}={}){
  const source=table.rows.filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12);
  if(!source.length)return null;
  const cols=Math.max(...source.map(row=>row.length));
@@ -89,9 +92,9 @@ function dataTable(table){
    width:{size:columnWidths[c],type:WidthType.DXA},
    verticalAlign:VerticalAlign.CENTER,
    shading:index===0?{fill:PALE,type:ShadingType.CLEAR}:undefined,
-   margins:{top:65,bottom:65,left:90,right:80},
+   margins:{top:compact?22:48,bottom:compact?22:48,left:60,right:60},
    children:[new Paragraph({spacing:{after:0},keepLines:true,children:[
-    new TextRun({text:string(cells[c]??'',270),bold:index===0,size:cols>6?14:16,color:TEXT_COLOR})
+    new TextRun({text:string(cells[c]??'',270),bold:index===0,size:compact?(cols>6?12:14):(cols>6?14:16),color:TEXT_COLOR})
    ]})]
   }))
  }));
@@ -100,60 +103,102 @@ function dataTable(table){
   columnWidths,layout:TableLayoutType.FIXED,rows
  });
 }
+// Estimation conservatrice permettant de choisir la densité et de réserver
+// la place des illustrations avant de construire les paragraphes Word.
+function estimatePart(part){
+ const tableRows=(part.tables||[]).reduce((sum,t)=>sum+(t.rows||[]).length,0);
+ const maxCols=Math.max(1,...(part.tables||[]).flatMap(t=>(t.rows||[]).map(r=>r.length)));
+ const imageUnits=(part.images||[]).reduce((sum,im)=>sum+
+  Math.min(7000,Math.round(Math.min(460,(Number(im.height)||200)*350/Math.max(1,Number(im.width)||350))*20)),0);
+ const textUnits=(part.paragraphs||[]).reduce((sum,p)=>sum+Math.max(210,Math.ceil(String(p).length/105)*210),0);
+ return {tableRows,maxCols,imageUnits,textUnits,
+  compact:tableRows>14||part.images.length>2||imageUnits+textUnits+tableRows*260>PAGE_BUDGET-1700};
+}
+function sourceParagraph(value){
+ const sourceSize=value.length>170?10:value.length>115?11:13;
+ return new Paragraph({children:[new TextRun({
+  text:value,size:sourceSize,color:'687386',italics:true
+ })],keepLines:true,spacing:{after:35}});
+}
+function partHeading(title,index,{pageBreakBefore=false}={}){
+ return new Paragraph({text:index+' '+string(title,240),
+  heading:HeadingLevel.HEADING_2,pageBreakBefore,
+  spacing:{before:0,after:90},keepWithNext:true,keepLines:true});
+}
+function bodyParagraph(value,compact){
+ return new Paragraph({children:[new TextRun({text:value,size:compact?15:18,color:TEXT_COLOR})],
+  spacing:{after:compact?35:65},keepLines:true});
+}
 function docChildren(data){
  const address=string(data.address,240),city=string(data.commune,110),code=string(data.code_insee,10);
  const content=[
-  new Paragraph({text:'ATLAS TERRITOIRES',style:'Subtitle',alignment:AlignmentType.CENTER,
-   spacing:{after:150}}),
+  new Paragraph({text:'ATLAS TERRITOIRES',style:'Subtitle',alignment:AlignmentType.CENTER,spacing:{after:100}}),
   new Paragraph({text:'SYNTHÈSE DES DONNÉES',heading:HeadingLevel.TITLE,
-   alignment:AlignmentType.CENTER,spacing:{after:210}}),
+   alignment:AlignmentType.CENTER,spacing:{after:120}}),
   new Paragraph({text:address||city||'Étude territoriale',
-   alignment:AlignmentType.CENTER,spacing:{after:90}}),
-  new Paragraph({text:code?'Commune INSEE : '+code:'',alignment:AlignmentType.CENTER,spacing:{after:280}})
+   alignment:AlignmentType.CENTER,spacing:{after:60}}),
+  new Paragraph({text:code?'Commune INSEE : '+code:'',alignment:AlignmentType.CENTER,spacing:{after:90}})
  ];
+ let partNumber=0;
  for(const [gi,g] of data.groups.entries()){
-  content.push(new Paragraph({text:(gi+1)+'. '+string(g.title,170),
-   heading:HeadingLevel.HEADING_1,spacing:{before:330,after:160},keepWithNext:true,keepLines:true}));
   for(const [pi,part] of g.parts.entries()){
-   content.push(new Paragraph({text:(gi+1)+'.'+(pi+1)+' '+string(part.title,240),
-    heading:HeadingLevel.HEADING_2,spacing:{before:220,after:130},
-    keepWithNext:true,keepLines:true}));
-   let hasContent=false;
+   const number=(gi+1)+'.'+(pi+1);
+   // Chaque sous-partie commence sur une page neuve.
+   content.push(new Paragraph({text:(gi+1)+'. '+string(g.title,170),
+    heading:HeadingLevel.HEADING_1,pageBreakBefore:true,
+    spacing:{before:0,after:90},keepWithNext:true,keepLines:true}));
+   content.push(partHeading(part.title,number));
+   partNumber++;
+   const layout=estimatePart(part);
+   const compact=layout.compact;
+   // Pour les contenus courants, Word les maintient sur une page A4.
+   // Un contenu dépassant physiquement la page n'est jamais tronqué :
+   // Word le poursuit dans une annexe portant le même numéro de sous-partie.
+   let consumed=1450,hasContent=false,annex=0;
+   const pageLimit=PAGE_BUDGET-150;
+   const append=(item,units,label)=>{
+    if(consumed+units>pageLimit&&consumed>1450){
+     annex++;
+     content.push(partHeading(part.title+' — suite intégrale '+annex,number,{pageBreakBefore:true}));
+     consumed=950;
+    }
+    content.push(item);consumed+=units;hasContent=true;
+   };
+   const sourceParagraphs=[];
    for(const paragraph of part.paragraphs){
     const value=string(paragraph,MAX_PARA);if(!value)continue;
-    hasContent=true;
-    const isSource=/^(sources?|références?)\s*:/i.test(value);
-    // Sources en légende compacte (demi-points Word), conçues pour
-    // tenir sur une seule ligne A4 pour les mentions usuelles.
-    const sourceSize=value.length>170?10:value.length>115?11:13;
-    content.push(new Paragraph({children:[new TextRun({
-     text:value,size:isSource?sourceSize:18,
-     color:isSource?'687386':TEXT_COLOR,italics:isSource
-    })],keepLines:true,spacing:{after:isSource?55:100}}));
+    if(/^(sources?|références?)\s*:/i.test(value)){sourceParagraphs.push(value);continue}
+    const estimated=Math.max(230,Math.ceil(value.length/(compact?110:95))*230);
+    append(bodyParagraph(value,compact),estimated);
    }
-   // Les graphiques sont insérés AVANT le tableau de valeurs. Deux courbes
-   // apparentées restent côte à côte dans une ligne Word non fractionnable.
    for(let i=0;i<part.images.length;i+=2){
-    content.push(chartRow(part.images.slice(i,i+2)));
-    content.push(new Paragraph({text:'',spacing:{after:90}}));
-    hasContent=true;
+    const group=part.images.slice(i,i+2);
+    const maxH=compact?260:360;
+    const estimated=Math.max(620,...group.map(im=>
+     Math.round(Math.min(maxH,(Number(im.height)||180)*280/Math.max(1,Number(im.width)||400))*20)+140));
+    append(chartRow(group,maxH),estimated);
    }
-   for(const source of part.tables||[]){
-    const table=dataTable(source);
-    if(!table)continue;
-    content.push(table,new Paragraph({text:'',spacing:{after:135}}));
-    hasContent=true;
+   for(const table of part.tables||[]){
+    const original=table.rows.filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12);
+    if(!original.length)continue;
+    const rowBudget=compact?240:325;
+    const header=original[0];
+    const pageRows=Math.max(2,Math.floor((pageLimit-1100)/rowBudget));
+    for(let i=1;i<original.length;i+=pageRows){
+     const rows=i===1?original.slice(0,1+pageRows):[header,...original.slice(i,i+pageRows)];
+     append(dataTable({rows},{compact:true}),rows.length*rowBudget+140);
+    }
+    if(original.length===1)append(dataTable({rows:original},{compact:true}),rowBudget+140);
+   }
+   for(const value of sourceParagraphs){
+    append(sourceParagraph(value),Math.max(170,Math.ceil(value.length/145)*160));
    }
    if(!hasContent)content.push(new Paragraph({
     text:'Données officielles non disponibles pour cette sous-partie.',italics:true
    }));
   }
  }
- content.push(new Paragraph({
-  children:[new TextRun({text:'Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section.',
-   size:12,color:'687386',italics:true})],
-  spacing:{before:220,after:60},keepLines:true
- }));
+ if(!partNumber)content.push(new Paragraph('Aucune sous-partie sélectionnée.'));
  return content;
 }
 async function generate(input){
