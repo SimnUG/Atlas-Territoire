@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="ATLAS Territoires — Choisissez votre outil : études de marché et graphiques, annuaire des contacts, recherche de parcelles depuis une annonce.">
+<meta name="description" content="ATLAS Territoires — Études de marché et graphiques, annuaire des contacts professionnels.">
 <title>ATLAS Territoires — Choisir un outil</title>
 <style>
 :root{color-scheme:light;--ink:#1f293f;--muted:#758299;--pink:#d80070;--navy:#233b67;--line:#e4e9f1;--bg:#f7f9fc}
@@ -24,13 +24,13 @@ main{width:min(1210px,calc(100% - 44px));margin:0 auto;padding:clamp(54px,8vh,92
 .eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pink)}
 h1{font-size:clamp(35px,5vw,59px);letter-spacing:-2.3px;line-height:1.13;font-weight:850;margin:0 0 17px}
 .intro p{font-size:16px;line-height:1.7;color:var(--muted);max-width:610px;margin:0 auto}
-.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}
 .tool{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #e2e7ee;border-radius:20px;overflow:hidden;box-shadow:0 14px 38px #2437500c;transition:transform .19s,border-color .19s,box-shadow .19s;outline-offset:3px}
 .tool:hover,.tool:focus-visible{transform:translateY(-5px);border-color:#b9c9de;box-shadow:0 18px 48px #2437501c}
 .art{height:210px;position:relative;overflow:hidden}
 .study .art{background:linear-gradient(137deg,#e8edfa 0%,#e5eafd 55%,#f0eefb 100%)}
 .contacts .art{background:linear-gradient(138deg,#eef4fb 0%,#e3eff4 50%,#e6edf9 100%)}
-.radar .art{background:linear-gradient(135deg,#f9e9f2 0%,#ede8fa 52%,#e7eafa 100%)}
+
 .art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .illus-shadow{filter:drop-shadow(0 11px 15px #2138601f)}
 .tool-content{padding:27px 26px 26px;display:flex;flex-direction:column;gap:0;flex:1}
@@ -48,8 +48,8 @@ h2{font-size:24px;line-height:1.25;letter-spacing:-.75px;margin:0 0 13px;font-we
 .note strong{color:#60738c}
 .footer{width:min(1210px,calc(100% - 44px));margin:auto;border-top:1px solid #e5eaf0;padding:23px 0 35px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:11px;color:#9aa3b0}
 .footer a{color:#697a92;text-decoration:underline;text-underline-offset:2px}
-@media(max-width:980px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.radar{grid-column:span 2}.radar .art{height:175px}.copy{min-height:0}}
-@media(max-width:660px){.header{height:68px}.header-note{display:none}main{padding-top:47px}.intro{margin-bottom:32px}.intro p{font-size:14px}.tools{grid-template-columns:1fr;gap:16px}.radar{grid-column:span 1}.tool-content{padding:23px}.art,.radar .art{height:165px}h2{font-size:22px}.copy{min-height:0}.tags{margin:17px 0 22px}.note{margin-top:24px}}
+@media(max-width:980px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.copy{min-height:0}}
+@media(max-width:660px){.header{height:68px}.header-note{display:none}main{padding-top:47px}.intro{margin-bottom:32px}.intro p{font-size:14px}.tools{grid-template-columns:1fr;gap:16px}.tool-content{padding:23px}.art,h2{font-size:22px}.copy{min-height:0}.tags{margin:17px 0 22px}.note{margin-top:24px}}
 @media(prefers-reduced-motion:reduce){.tool,.arrow{transition:none!important}}
 </style>
 </head>
@@ -109,28 +109,9 @@ h2{font-size:24px;line-height:1.25;letter-spacing:-.75px;margin:0 0 13px;font-we
     <div class="action"><span>Accéder aux contacts</span><span class="arrow" aria-hidden="true">↗</span></div>
    </div>
   </a>
-  <a class="tool radar" href="/parcelle-radar.html" id="toolParcelleRadar" aria-label="Ouvrir Parcelle Radar — recherche de parcelles depuis une annonce">
-   <div class="art" aria-hidden="true">
-    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
-     <g transform="translate(63 14)"><rect class="illus-shadow" width="235" height="191" rx="14" fill="#fff" stroke="#dfd5e7"/>
-      <path d="M22 30H211M22 70H211M22 110H211M22 150H211M56 19V172M108 19V172M161 19V172" stroke="#e6e9f1" stroke-width="1.5"/>
-      <path d="M59 72 105 60 145 77 163 123 126 148 76 129Z" fill="#e00079" opacity=".14" stroke="#e00079" stroke-width="4" stroke-linejoin="round"/>
-      <circle cx="122" cy="103" r="18" fill="#fff" stroke="#e00079" stroke-width="4"/>
-      <circle cx="122" cy="103" r="6" fill="#e00079"/>
-     </g>
-     <g transform="translate(245 134)"><rect width="82" height="46" rx="10" fill="#fff" stroke="#ead6e3"/><path d="m15 15 13 9 10-11 13 17 16-12" fill="none" stroke="#273d70" stroke-width="3" stroke-linejoin="round"/><circle cx="52" cy="16" r="5" fill="#e00079"/></g>
-    </svg>
-   </div>
-   <div class="tool-content">
-    <div class="meta">03 / Identification foncière <span class="pill beta">Version initiale</span></div>
-    <h2>Parcelle Radar</h2>
-    <p class="copy">Partez d’une annonce immobilière et explorez les parcelles cadastrales compatibles autour d’un secteur pour identifier les meilleures pistes.</p>
-    <div class="tags"><span>Annonce immobilière</span><span>Recherche cadastrale</span><span>Carte des candidats</span></div>
-    <div class="action"><span>Rechercher une parcelle</span><span class="arrow" aria-hidden="true">↗</span></div>
-   </div>
-  </a>
+
  </nav>
- <p class="note"><strong>Une plateforme, trois outils.</strong> Couverture actuelle : Loire-Atlantique (44) et Vendée (85).<br>Les données cadastrales sont indicatives et proviennent des référentiels publics.</p>
+ <p class="note"><strong>Une plateforme, deux outils.</strong> Couverture actuelle : Loire-Atlantique (44) et Vendée (85).<br>Les données cadastrales sont indicatives et proviennent des référentiels publics.</p>
 </main>
 <footer class="footer"><span>© ATLAS Territoires · Études immobilières et prospection foncière</span><span>44 · Loire-Atlantique &nbsp;&nbsp; 85 · Vendée</span></footer>
 </body>
