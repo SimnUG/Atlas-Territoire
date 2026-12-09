@@ -110,8 +110,8 @@ function sumGroup(group){
  return {rows,images,paragraphs,dense:rows>18||images>4||paragraphs>18||parts.length>5};
 }
 function sourceParagraph(value){
- const fontSize=value.length>170?10:value.length>115?11:12;
- return new Paragraph({children:[new TextRun({text:value,size:fontSize,color:'687386',italics:true})],
+ const sourceSize=value.length>170?10:value.length>115?11:12;
+ return new Paragraph({children:[new TextRun({text:value,size:sourceSize,color:'687386',italics:true})],
   spacing:{after:20},keepLines:false});
 }
 function bodyParagraph(value,dense){
@@ -145,7 +145,7 @@ function docChildren(data){
   new Paragraph({children:[new TextRun({text:'ATLAS TERRITOIRES  |  SYNTHÈSE DES DONNÉES',
    bold:true,size:15,color:ACCENT})],spacing:{after:35}}),
   new Paragraph({text:(address||city||'Étude territoriale')+(code?'  ·  INSEE '+code:''),
-   spacing:{after:120},children:undefined})
+   spacing:{after:120}})
  ];
  let groupIndex=0;
  for(const g of data.groups){
