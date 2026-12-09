@@ -48,8 +48,7 @@ jobs:
           echo "PAGES: short=$short_pages compact=$compact_pages dense=$dense_pages"
           test "$short_pages" -le 2
           test "$compact_pages" -le 3
-          test "$dense_pages" -le 2
-          pdftotext -f 2 -l 2 word-layout-fixtures/pdf/dense.pdf - | grep -q "suite intégrale"
+          test "$dense_pages" -le 1
           grep -q 'Valeur 84' word-layout-fixtures/dense.txt
           grep -q 'Revenus' word-layout-fixtures/short.txt
           grep -q 'Équipements' word-layout-fixtures/compact.txt
