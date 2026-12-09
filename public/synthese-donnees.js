@@ -460,8 +460,13 @@
     throw Error('Bibliothèque de capture HTML manquante. Rechargez la page pour exporter des graphiques fidèles.');
    const stage=document.createElement('div');
    stage.className='app sy-original-capture';
-   // La largeur est celle d'un onglet de l'étude, pas de l'aperçu PDF étroit.
-   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#fff;overflow:visible;';
+   stage.id='atlas-synthese-capture-stage';
+   // Ce moteur est un support de rendu TEMPORAIRE. Il ne doit jamais être
+   // visible derrière le panneau de synthèse pendant la génération.
+   // clip-path le masque totalement sans display:none/opacity:0, qui
+   // produiraient une capture blanche. html2canvas le dévoile uniquement
+   // dans sa copie isolée du DOM (voir onclone ci-dessous).
+   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#fff;overflow:visible;clip-path:inset(100%);';
    if(group==='migrations')stage.classList.add('atlas-migrations-active');
    document.body.append(stage);
    try{
@@ -510,6 +515,10 @@
     backgroundColor:'#ffffff',scale:1.3,useCORS:true,allowTaint:false,
     logging:false,removeContainer:true,scrollX:0,scrollY:0,
     onclone:doc=>{
+     // Dévoiler le moteur UNIQUEMENT dans le document cloné de la capture.
+     // Le vrai tableau de bord demeure masqué pendant toute l'opération.
+     const clonedStage=doc.getElementById('atlas-synthese-capture-stage');
+     if(clonedStage)clonedStage.style.clipPath='none';
      // Cacher seulement les actions de navigation : conserver titres,
      // repères, badges, barres, légendes, valeurs et diagrammes.
      for(const el of doc.querySelectorAll('.mr-see-more,.mr-map-button-wrap,.mr-method,.atlas-pop-excel'))
