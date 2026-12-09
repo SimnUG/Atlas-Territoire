@@ -342,9 +342,10 @@
   const content=el('div','sy-real-content');
   // Restaurer la classe du composant racine : les styles du site dépendent
   // souvent de .migration-root, .election-root, .eq-page, etc.
-  const sourceRoot=blocks[0]?.closest('.migration-root,.election-root,.eq-page,.population-root,.atlas-pop-root,.mr-root');
+  const sourceRoot=[...host.children].find(child=>child.contains(blocks[0]))||host;
   const visual=el('div','sy-original-section');
-  if(sourceRoot)visual.className+=' '+sourceRoot.className;
+  if(sourceRoot?.className&&typeof sourceRoot.className==='string')
+   visual.className+=' '+sourceRoot.className;
   for(const block of blocks)visual.append(cleanClone(block));
   content.append(visual);
   // Ne pas déclarer « présent » un composant uniquement vide.
