@@ -42,7 +42,7 @@ function imageData(img){
 }
 function wordImage(img,maxWidth,maxHeight=340){
  const source=imageData(img);if(!source)return null;
- const factor=Math.min(maxWidth/source.width,maxHeight/source.height,1.8);
+ const factor=Math.min(maxWidth/source.width,maxHeight/source.height,1);
  const width=Math.max(1,Math.round(source.width*factor));
  return new ImageRun({
   type:'png',data:source.data,
@@ -55,26 +55,22 @@ function wordImage(img,maxWidth,maxHeight=340){
 const borders={top:{style:BorderStyle.NONE},bottom:{style:BorderStyle.NONE},
  left:{style:BorderStyle.NONE},right:{style:BorderStyle.NONE},
  insideHorizontal:{style:BorderStyle.NONE},insideVertical:{style:BorderStyle.NONE}};
-function chartRow(imgs,maxHeight=340){
- const cellWidth=Math.floor(CONTENT_WIDTH/2);
+function chartRow(imgs,maxHeight=250){
+ const single=imgs.length===1;
+ const columns=single?1:2,cellWidth=Math.floor(CONTENT_WIDTH/columns);
  const cells=imgs.map(img=>{
-  const run=wordImage(img,280,maxHeight);
+  const run=wordImage(img,single?600:310,maxHeight);
   return new TableCell({
    width:{size:cellWidth,type:WidthType.DXA},verticalAlign:VerticalAlign.CENTER,
-   margins:{top:25,bottom:25,left:25,right:25},
-   borders,
+   margins:{top:15,bottom:15,left:20,right:20},borders,
    children:[new Paragraph({alignment:AlignmentType.CENTER,
     spacing:{before:0,after:0},keepLines:true,
     children:run?[run]:[new TextRun('Graphique indisponible')]})]
   });
  });
- while(cells.length<2)cells.push(new TableCell({
-  width:{size:cellWidth,type:WidthType.DXA},borders,
-  children:[new Paragraph('')]
- }));
  return new Table({
   width:{size:CONTENT_WIDTH,type:WidthType.DXA},
-  columnWidths:[cellWidth,CONTENT_WIDTH-cellWidth],
+  columnWidths:single?[CONTENT_WIDTH]:[cellWidth,CONTENT_WIDTH-cellWidth],
   layout:TableLayoutType.FIXED,borders,
   rows:[new TableRow({cantSplit:true,children:cells})]
  });
@@ -92,9 +88,9 @@ function dataTable(table,{compact=false}={}){
    width:{size:columnWidths[c],type:WidthType.DXA},
    verticalAlign:VerticalAlign.CENTER,
    shading:index===0?{fill:PALE,type:ShadingType.CLEAR}:undefined,
-   margins:{top:compact?22:48,bottom:compact?22:48,left:60,right:60},
+   margins:{top:compact?12:30,bottom:compact?12:30,left:40,right:40},
    children:[new Paragraph({spacing:{after:0},keepLines:true,children:[
-    new TextRun({text:string(cells[c]??'',270),bold:index===0,size:compact?(cols>6?12:14):(cols>6?14:16),color:TEXT_COLOR})
+    new TextRun({text:string(cells[c]??'',12000),bold:index===0,size:compact?(cols>6?12:13):(cols>6?13:15),color:TEXT_COLOR})
    ]})]
   }))
  }));
@@ -103,102 +99,132 @@ function dataTable(table,{compact=false}={}){
   columnWidths,layout:TableLayoutType.FIXED,rows
  });
 }
-// Estimation conservatrice permettant de choisir la densité et de réserver
-// la place des illustrations avant de construire les paragraphes Word.
-function estimatePart(part){
- const tableRows=(part.tables||[]).reduce((sum,t)=>sum+(t.rows||[]).length,0);
- const maxCols=Math.max(1,...(part.tables||[]).flatMap(t=>(t.rows||[]).map(r=>r.length)));
- const imageUnits=(part.images||[]).reduce((sum,im)=>sum+
-  Math.min(7000,Math.round(Math.min(460,(Number(im.height)||200)*350/Math.max(1,Number(im.width)||350))*20)),0);
- const textUnits=(part.paragraphs||[]).reduce((sum,p)=>sum+Math.max(210,Math.ceil(String(p).length/105)*210),0);
- return {tableRows,maxCols,imageUnits,textUnits,
-  compact:tableRows>14||part.images.length>2||imageUnits+textUnits+tableRows*260>PAGE_BUDGET-1700};
+// Le gabarit compte UNE page par rubrique, pas une page par sous-partie.
+// Un dépassement exceptionnel est placé sur une page « suite » explicite
+// afin de ne perdre aucun chiffre, aucune ligne ni aucun graphique.
+function sumGroup(group){
+ const parts=group.parts||[];
+ const rows=parts.reduce((n,p)=>n+(p.tables||[]).reduce((a,t)=>a+(t.rows||[]).length,0),0);
+ const images=parts.reduce((n,p)=>n+(p.images||[]).length,0);
+ const paragraphs=parts.reduce((n,p)=>n+(p.paragraphs||[]).length,0);
+ return {rows,images,paragraphs,dense:rows>18||images>4||paragraphs>18||parts.length>5};
 }
 function sourceParagraph(value){
- const sourceSize=value.length>170?10:value.length>115?11:13;
- return new Paragraph({children:[new TextRun({
-  text:value,size:sourceSize,color:'687386',italics:true
- })],keepLines:true,spacing:{after:35}});
+ const fontSize=value.length>170?10:value.length>115?11:12;
+ return new Paragraph({children:[new TextRun({text:value,size:fontSize,color:'687386',italics:true})],
+  spacing:{after:20},keepLines:false});
 }
-function partHeading(title,index,{pageBreakBefore=false}={}){
- return new Paragraph({text:index+' '+string(title,240),
-  heading:HeadingLevel.HEADING_2,pageBreakBefore,
-  spacing:{before:0,after:90},keepWithNext:true,keepLines:true});
+function bodyParagraph(value,dense){
+ return new Paragraph({children:[new TextRun({text:value,size:dense?13:15,color:TEXT_COLOR})],
+  spacing:{after:dense?12:28},keepLines:false});
 }
-function bodyParagraph(value,compact){
- return new Paragraph({children:[new TextRun({text:value,size:compact?15:18,color:TEXT_COLOR})],
-  spacing:{after:compact?35:65},keepLines:true});
+function rowHeight(row,columns){
+ const maxChars=columns>6?15:columns>4?24:columns>2?38:64;
+ const lines=Math.max(1,...row.map(cell=>Math.ceil(String(cell??'').length/maxChars)));
+ return Math.max(195,lines*175+45);
+}
+function imageHeight(image,maxWidth,maxHeight){
+ const w=Math.max(1,Number(image?.width)||460),h=Math.max(1,Number(image?.height)||180);
+ return Math.max(50,Math.round(h*Math.min(maxWidth/w,maxHeight/h,1)*15)+100);
+}
+function splitLongParagraph(value,limit=900){
+ const result=[];
+ let rest=value;
+ while(rest.length>limit){
+  let end=rest.lastIndexOf(' ',limit);
+  if(end<limit*.6)end=limit;
+  result.push(rest.slice(0,end));
+  rest=rest.slice(end).replace(/^ +/,'');
+ }
+ if(rest)result.push(rest);
+ return result;
 }
 function docChildren(data){
  const address=string(data.address,240),city=string(data.commune,110),code=string(data.code_insee,10);
  const content=[
-  new Paragraph({text:'ATLAS TERRITOIRES',style:'Subtitle',alignment:AlignmentType.CENTER,spacing:{after:100}}),
-  new Paragraph({text:'SYNTHÈSE DES DONNÉES',heading:HeadingLevel.TITLE,
-   alignment:AlignmentType.CENTER,spacing:{after:120}}),
-  new Paragraph({text:address||city||'Étude territoriale',
-   alignment:AlignmentType.CENTER,spacing:{after:60}}),
-  new Paragraph({text:code?'Commune INSEE : '+code:'',alignment:AlignmentType.CENTER,spacing:{after:90}})
+  new Paragraph({children:[new TextRun({text:'ATLAS TERRITOIRES  |  SYNTHÈSE DES DONNÉES',
+   bold:true,size:15,color:ACCENT})],spacing:{after:35}}),
+  new Paragraph({text:(address||city||'Étude territoriale')+(code?'  ·  INSEE '+code:''),
+   spacing:{after:120},children:undefined})
  ];
- let partNumber=0;
- for(const [gi,g] of data.groups.entries()){
+ let groupIndex=0;
+ for(const g of data.groups){
+  if(!(g.parts||[]).length)continue;
+  const density=sumGroup(g),dense=density.dense;
+  // Le budget est une estimation prudente, étalonnée en twips.
+  // Le Word conserve les blocs intacts ; seules les suites sont paginées.
+  const limit=PAGE_BUDGET-1050;
+  let consumed=groupIndex===0?1050:570,annex=0;
+  content.push(new Paragraph({text:(groupIndex+1)+'. '+string(g.title,170),
+   heading:HeadingLevel.HEADING_1,pageBreakBefore:groupIndex>0,
+   spacing:{before:0,after:75},keepWithNext:true,keepLines:true}));
+  groupIndex++;
+  function nextPage(){
+   annex++;
+   content.push(new Paragraph({
+    text:string(g.title,170)+' — suite intégrale '+annex,
+    heading:HeadingLevel.HEADING_2,pageBreakBefore:true,
+    spacing:{before:0,after:80},keepWithNext:true
+   }));
+   consumed=650;
+  }
+  function emit(node,units){
+   if(consumed+units>limit&&consumed>1050)nextPage();
+   content.push(node);
+   consumed+=units;
+  }
   for(const [pi,part] of g.parts.entries()){
-   const number=(gi+1)+'.'+(pi+1);
-   // Chaque sous-partie commence sur une page neuve.
-   content.push(new Paragraph({text:(gi+1)+'. '+string(g.title,170),
-    heading:HeadingLevel.HEADING_1,pageBreakBefore:true,
-    spacing:{before:0,after:90},keepWithNext:true,keepLines:true}));
-   content.push(partHeading(part.title,number));
-   partNumber++;
-   const layout=estimatePart(part);
-   const compact=layout.compact;
-   // Pour les contenus courants, Word les maintient sur une page A4.
-   // Un contenu dépassant physiquement la page n'est jamais tronqué :
-   // Word le poursuit dans une annexe portant le même numéro de sous-partie.
-   let consumed=1450,hasContent=false,annex=0;
-   const pageLimit=PAGE_BUDGET-150;
-   const append=(item,units,label)=>{
-    if(consumed+units>pageLimit&&consumed>1450){
-     annex++;
-     content.push(partHeading(part.title+' — suite intégrale '+annex,number,{pageBreakBefore:true}));
-     consumed=950;
-    }
-    content.push(item);consumed+=units;hasContent=true;
-   };
-   const sourceParagraphs=[];
-   for(const paragraph of part.paragraphs){
+   const number=groupIndex+'.'+(pi+1);
+   emit(new Paragraph({
+    text:number+' '+string(part.title,240),
+    heading:HeadingLevel.HEADING_2,
+    spacing:{before:35,after:55},keepWithNext:true,keepLines:true
+   }),410);
+   let hasContent=false;
+   const sources=[];
+   for(const paragraph of part.paragraphs||[]){
     const value=string(paragraph,MAX_PARA);if(!value)continue;
-    if(/^(sources?|références?)\s*:/i.test(value)){sourceParagraphs.push(value);continue}
-    const estimated=Math.max(230,Math.ceil(value.length/(compact?110:95))*230);
-    append(bodyParagraph(value,compact),estimated);
+    if(/^(sources?|références?)\s*:/i.test(value)){sources.push(value);continue}
+    for(const text of splitLongParagraph(value)){
+     const units=230*Math.max(1,Math.ceil(text.length/(dense?108:94)));
+     emit(bodyParagraph(text,dense),units);
+    }
+    hasContent=true;
    }
+   const maxImageHeight=dense?180:density.images>2?225:310;
    for(let i=0;i<part.images.length;i+=2){
-    const group=part.images.slice(i,i+2);
-    const maxH=compact?260:360;
-    const estimated=Math.max(620,...group.map(im=>
-     Math.round(Math.min(maxH,(Number(im.height)||180)*280/Math.max(1,Number(im.width)||400))*20)+140));
-    append(chartRow(group,maxH),estimated);
+    const pair=part.images.slice(i,i+2),maxWidth=pair.length===1?600:310;
+    const units=Math.max(...pair.map(img=>imageHeight(img,maxWidth,maxImageHeight)))+90;
+    emit(chartRow(pair,maxImageHeight),units);
+    hasContent=true;
    }
    for(const table of part.tables||[]){
-    const original=table.rows.filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12);
-    if(!original.length)continue;
-    const rowBudget=compact?240:325;
-    const header=original[0];
-    const pageRows=Math.max(2,Math.floor((pageLimit-1100)/rowBudget));
-    for(let i=1;i<original.length;i+=pageRows){
-     const rows=i===1?original.slice(0,1+pageRows):[header,...original.slice(i,i+pageRows)];
-     append(dataTable({rows},{compact:true}),rows.length*rowBudget+140);
+    const rows=(table.rows||[]).filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12);
+    if(!rows.length)continue;
+    const header=rows[0],columns=Math.max(...rows.map(row=>row.length));
+    // Plusieurs tableaux Word petits, avec leur en-tête répété :
+    // aucune valeur n'est supprimée même si le tableau a des centaines de lignes.
+    let index=rows.length===1?1:1;
+    if(rows.length===1)emit(dataTable({rows:[header]},{compact:true}),rowHeight(header,columns)+100);
+    while(index<rows.length){
+     const chunk=[header];let units=rowHeight(header,columns)+100;
+     while(index<rows.length){
+      const size=rowHeight(rows[index],columns);
+      if(chunk.length>1&&consumed+units+size>limit-50)break;
+      chunk.push(rows[index]);index++;units+=size;
+      if(chunk.length>=40)break;
+     }
+     emit(dataTable({rows:chunk},{compact:true}),units);
     }
-    if(original.length===1)append(dataTable({rows:original},{compact:true}),rowBudget+140);
+    hasContent=true;
    }
-   for(const value of sourceParagraphs){
-    append(sourceParagraph(value),Math.max(170,Math.ceil(value.length/145)*160));
-   }
-   if(!hasContent)content.push(new Paragraph({
-    text:'Données officielles non disponibles pour cette sous-partie.',italics:true
-   }));
+   for(const source of sources)emit(sourceParagraph(source),Math.max(145,140*Math.ceil(source.length/140)));
+   if(!hasContent)emit(new Paragraph({
+    children:[new TextRun({text:'Données officielles indisponibles pour cette sous-partie.',
+      italics:true,size:13})],spacing:{after:30}
+   }),250);
   }
  }
- if(!partNumber)content.push(new Paragraph('Aucune sous-partie sélectionnée.'));
  return content;
 }
 async function generate(input){
