@@ -18,9 +18,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - name: Installer les dépendances
-        run: npm ci --ignore-scripts
+        run: npm install --ignore-scripts --no-package-lock
       - name: Tester les exports Word
         run: node --test tests/synthese-word.test.js
       - name: Installer le moteur Word et les outils PDF
