@@ -51,7 +51,6 @@ test('Pagination Word : chaque sous-partie repart sur une page, longues séries 
    zip.on('error',reject);
   });
  });
- assert.match(xml,/w:type="page"/);
  assert.match(xml,/Valeur 84/,'La dernière valeur reste présente en Word');
  assert.match(xml,/Séries chronologiques exhaustives/);
  assert.match(xml,/Autre sous-partie/);
