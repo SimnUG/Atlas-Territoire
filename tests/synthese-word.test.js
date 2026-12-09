@@ -57,3 +57,33 @@ test('Pagination Word : chaque sous-partie repart sur une page, longues séries 
  assert.match(xml,/Autre sous-partie/);
  assert.match(xml,/suite intégrale/,'Une annexe est explicite plutôt que tronquer une longue série');
 });
+
+test('Le Word regroupe plusieurs sous-parties sur une page par rubrique',async()=>{
+ const yauzl=require('yauzl');
+ const groups=['Population','Familles'].map(title=>({title,parts:[
+  {title:'Sous-partie A',paragraphs:['Valeur A : 12','Source : INSEE'],tables:[],images:[]},
+  {title:'Sous-partie B',paragraphs:['Valeur B : 35','Source : INSEE'],tables:[],images:[]}
+ ]}));
+ const document=await word.generate({commune:'Nantes',groups});
+ const xml=await new Promise((resolve,reject)=>{
+  yauzl.fromBuffer(document,{lazyEntries:true},(error,zip)=>{
+   if(error)return reject(error);
+   zip.on('entry',entry=>{
+    if(entry.fileName==='word/document.xml'){
+     zip.openReadStream(entry,(err,stream)=>{
+      if(err)return reject(err);
+      const pieces=[];stream.on('data',x=>pieces.push(x));
+      stream.on('end',()=>{zip.close();resolve(Buffer.concat(pieces).toString('utf8'))});
+      stream.on('error',reject);
+     });
+    }else zip.readEntry();
+   });zip.on('error',reject);zip.on('end',()=>reject(Error('XML Word absent')));
+   zip.readEntry();
+  });
+ });
+ assert.equal((xml.match(/<w:pageBreakBefore\\b/g)||[]).length,1,
+  'Une seule nouvelle page pour la deuxième rubrique, pas une par sous-partie');
+ for(const phrase of ['Valeur A : 12','Valeur B : 35','Sous-partie A','Sous-partie B'])
+  assert.match(xml,new RegExp(phrase));
+ assert.doesNotMatch(xml,/suite intégrale/,'Une rubrique courte ne doit pas créer de pages supplémentaires');
+});
