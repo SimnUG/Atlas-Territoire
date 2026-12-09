@@ -121,7 +121,7 @@ function bodyParagraph(value,dense){
 function rowHeight(row,columns){
  const maxChars=columns>6?15:columns>4?24:columns>2?38:64;
  const lines=Math.max(1,...row.map(cell=>Math.ceil(String(cell??'').length/maxChars)));
- return Math.max(195,lines*175+45);
+ return Math.max(165,lines*145+25);
 }
 function imageHeight(image,maxWidth,maxHeight){
  const w=Math.max(1,Number(image?.width)||460),h=Math.max(1,Number(image?.height)||180);
@@ -153,7 +153,7 @@ function docChildren(data){
   const density=sumGroup(g),dense=density.dense;
   // Le budget est une estimation prudente, étalonnée en twips.
   // Le Word conserve les blocs intacts ; seules les suites sont paginées.
-  const limit=PAGE_BUDGET-1050;
+  const limit=PAGE_BUDGET-650;
   let consumed=groupIndex===0?1050:570,annex=0;
   if(groupIndex>0)content.push(new Paragraph({children:[new PageBreak()],spacing:{before:0,after:0}}));
   content.push(new Paragraph({text:(groupIndex+1)+'. '+string(g.title,170),
@@ -193,7 +193,7 @@ function docChildren(data){
     }
     hasContent=true;
    }
-   const maxImageHeight=dense?180:density.images>2?225:310;
+   const maxImageHeight=dense?145:density.images>2?190:265;
    for(let i=0;i<part.images.length;i+=2){
     const pair=part.images.slice(i,i+2),maxWidth=pair.length===1?600:310;
     const units=Math.max(...pair.map(img=>imageHeight(img,maxWidth,maxImageHeight)))+90;
