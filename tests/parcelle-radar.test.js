@@ -43,14 +43,15 @@ test('Parcelle Radar : signaler explicitement un secteur trop dense',()=>{
  const p=radar.parameters({code_insee:'44109',lon:-1.55,lat:47.22,surface_m2:180,rayon:350});
  assert.throws(()=>radar.rank({type:'FeatureCollection',features:Array.from({length:1201},()=>parcel())},p),/Secteur trop dense/);
 });
-test('Accueil Atlas : trois liens fonctionnels, ancien moteur préservé et Radar non fictif',()=>{
+test('Accueil Atlas : deux liens visibles, ancien moteur et module Radar conservés hors accueil',()=>{
  const home=fs.readFileSync('public/index.html','utf8');
  const old=fs.readFileSync('public/recherche-adresse.html','utf8');
  const page=fs.readFileSync('public/parcelle-radar.html','utf8');
  const client=fs.readFileSync('public/parcelle-radar.js','utf8');
  const server=fs.readFileSync('server.js','utf8');
- for(const route of ['/recherche-adresse.html','/contacts.html','/parcelle-radar.html'])
+ for(const route of ['/recherche-adresse.html','/contacts.html'])
   assert.ok(home.includes('href="'+route+'"'),'Accès absent : '+route);
+ assert.ok(!home.includes('href="/parcelle-radar.html"'),'Radar ne doit plus être sur l’accueil');
  assert.match(old,/id="historyGrid"/);
  assert.match(old,/\/chargement\.html\?/);
  assert.match(page,/id="radarForm"/);
