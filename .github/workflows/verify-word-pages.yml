@@ -1,0 +1,62 @@
+name: Vérification réelle de la pagination Word
+on:
+  push:
+    paths:
+      - 'synthese-word.js'
+      - 'tests/synthese-word.test.js'
+      - 'scripts/verify-word-layout.js'
+      - '.github/workflows/verify-word-pages.yml'
+  workflow_dispatch:
+jobs:
+  pagination:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Installer les dépendances
+        run: npm ci --ignore-scripts
+      - name: Tester les exports Word
+        run: node --test tests/synthese-word.test.js
+      - name: Installer le moteur Word et les outils PDF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils
+      - name: Générer les trois documents Word de contrôle
+        run: node scripts/verify-word-layout.js
+      - name: Convertir les documents Word en PDF (mise en page réelle)
+        run: |
+          mkdir -p word-layout-fixtures/pdf
+          for file in word-layout-fixtures/*.docx; do
+            libreoffice -env:UserInstallation=file:///tmp/lo-atlas-ci --headless --convert-to pdf --outdir word-layout-fixtures/pdf "$file"
+          done
+      - name: Contrôler pages, structure et absence de données perdues
+        run: |
+          set -euo pipefail
+          for name in short compact dense; do
+            test -s "word-layout-fixtures/pdf/$name.pdf"
+            pdfinfo "word-layout-fixtures/pdf/$name.pdf" | grep Pages
+            pdftotext -layout "word-layout-fixtures/pdf/$name.pdf" "word-layout-fixtures/$name.txt"
+          done
+          short_pages=$(pdfinfo word-layout-fixtures/pdf/short.pdf | awk '/^Pages:/ {print $2}')
+          compact_pages=$(pdfinfo word-layout-fixtures/pdf/compact.pdf | awk '/^Pages:/ {print $2}')
+          dense_pages=$(pdfinfo word-layout-fixtures/pdf/dense.pdf | awk '/^Pages:/ {print $2}')
+          echo "PAGES: short=$short_pages compact=$compact_pages dense=$dense_pages"
+          test "$short_pages" -le 2
+          test "$compact_pages" -le 3
+          test "$dense_pages" -le 4
+          grep -q 'Valeur 84' word-layout-fixtures/dense.txt
+          grep -q 'Revenus' word-layout-fixtures/short.txt
+          grep -q 'Équipements' word-layout-fixtures/compact.txt
+      - name: Archiver les Word et les rendus PDF de vérification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-controle-word
+          path: word-layout-fixtures/
+          if-no-files-found: ignore
