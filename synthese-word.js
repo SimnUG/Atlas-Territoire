@@ -162,7 +162,11 @@ function docChildren(data){
   groupIndex++;
   function nextPage(){
    annex++;
-   content.push(new Paragraph({children:[new PageBreak()],spacing:{before:0,after:0}}));
+   // Quand le contenu touche déjà le bas de la page, Word passera
+   // naturellement à la suivante. Ne jamais insérer un deuxième saut
+   // qui provoquerait une page A4 entièrement blanche.
+   if(consumed<limit-900)
+    content.push(new Paragraph({children:[new PageBreak()],spacing:{before:0,after:0}}));
    content.push(new Paragraph({
     text:string(g.title,170)+' — suite intégrale '+annex,
     heading:HeadingLevel.HEADING_2,
