@@ -139,6 +139,26 @@ function splitLongParagraph(value,limit=900){
  if(rest)result.push(rest);
  return result;
 }
+// Une longue série à 2 ou 3 colonnes utilise autrement la moitié de la
+// largeur A4. La répartir en deux bandes verticales conserve 100 % des lignes
+// et permet souvent de rester sur une page, sans réduire la police davantage.
+function foldNarrowTable(rows){
+ if(rows.length<36)return rows;
+ const cols=Math.max(1,...rows.map(row=>row.length));
+ if(cols>3)return rows;
+ const values=rows.slice(1);
+ const half=Math.ceil(values.length/2);
+ if(half>58)return rows;
+ if(rows.some(row=>row.some(value=>String(value??'').length>34)))return rows;
+ const header=Array.from({length:cols},(_,i)=>rows[0][i]??'');
+ return [
+  [...header,...header],
+  ...Array.from({length:half},(_,i)=>[
+   ...Array.from({length:cols},(_,c)=>values[i]?.[c]??''),
+   ...Array.from({length:cols},(_,c)=>values[i+half]?.[c]??'')
+  ])
+ ];
+}
 function docChildren(data){
  const address=string(data.address,240),city=string(data.commune,110),code=string(data.code_insee,10);
  const content=[
@@ -205,8 +225,9 @@ function docChildren(data){
     hasContent=true;
    }
    for(const table of part.tables||[]){
-    const rows=(table.rows||[]).filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12);
-    if(!rows.length)continue;
+    const originalRows=(table.rows||[]).filter(row=>Array.isArray(row)&&row.length>0&&row.length<=12);
+    if(!originalRows.length)continue;
+    const rows=foldNarrowTable(originalRows);
     const header=rows[0],columns=Math.max(...rows.map(row=>row.length));
     // Plusieurs tableaux Word petits, avec leur en-tête répété :
     // aucune valeur n'est supprimée même si le tableau a des centaines de lignes.
