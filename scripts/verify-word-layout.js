@@ -2,7 +2,7 @@
 // Fixtures représentatives pour un contrôle de mise en page réel avec LibreOffice.
 const fs=require('node:fs'),path=require('node:path');
 const word=require('../synthese-word');
-const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Yk2wyoAAAAASUVORK5CYII=';
+const PNG='iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAIAAAACDbGyAAAAFElEQVR4nGP8//8/AxJgYkAFpPIB6vYDBxf2tWQAAAAASUVORK5CYII=';
 const img=()=>({png:PNG,width:460,height:200});
 const simple=(name)=>({title:name,paragraphs:['Evolution territoriale et valeur observée : 2023 / 2024.','Source : INSEE RP 2023'],
  tables:[{rows:[['Catégorie','Nombre','Part'],...Array.from({length:6},(_,i)=>['Catégorie '+i,String(100+i*8),(12+i)+' %'])]}],
