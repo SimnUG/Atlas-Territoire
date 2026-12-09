@@ -245,13 +245,13 @@
    const activeButton=format==='pdf'?pdfButton:exportButton;
    activeButton.textContent='Préparation du '+(format==='pdf'?'PDF':'Word')+'…';
    try{
-    // Finir d'abord les rendus encore en file afin de récupérer tous les
-    // textes et SVG réellement affichés dans la synthèse.
-    const expected=items.reduce((n,g)=>n+g.items.length,0);
-    const started=Date.now();
-    while(sheet.querySelectorAll('.sy-document-data').length===expected&&
-      sheet.querySelector('.sy-data-wait')&&Date.now()-started<35000){
-     await new Promise(resolve=>setTimeout(resolve,150));
+    // Word : ne pas attendre jusqu’à 35 secondes la prévisualisation.
+    // Les blocs sont rendus à la demande à partir du même état territorial.
+    // Le PDF conserve son mode de rendu pour garantir les images originales.
+    if(format==='pdf'){
+     const started=Date.now();
+     while(sheet.querySelector('.sy-data-wait')&&Date.now()-started<10000)
+      await new Promise(resolve=>setTimeout(resolve,80));
     }
     const groups=[];
     for(const g of items){
@@ -308,7 +308,15 @@
        });
        continue;
       }
-      const data=body.querySelector('.sy-document-data');
+      // Word : génération indépendante du temps d'affichage de l’aperçu.
+      // Si le panneau n'a pas encore été rendu, extraire directement le
+      // composant de l'étude, sans relancer la recherche des données.
+      let data=body.querySelector('.sy-document-data');
+      if(format==='docx'&&(!data||data.querySelector('.sy-data-wait'))){
+       const extracted=window.AtlasSyntheseContenu?.extract?.(g.id,item.id,state);
+       if(extracted)data=extracted;
+      }
+      if(!data)continue;
       const paragraphs=[];
       const sources={
        population:'INSEE — Recensements successifs de la population, millésimes précisés sur les graphiques.',
@@ -386,10 +394,13 @@
        }
       }
       if(!images.length){
-       for(const svg of [...data.querySelectorAll('svg')].slice(0,14)){
-        try{const img=await pngFromSvg(svg);if(img)images.push(img)}
-        catch(e){console.warn('Graphique non exportable',e)}
-       }
+       // Rasteriser plusieurs graphiques en parallèle diminue
+       // sensiblement le temps total de génération du Word.
+       const svgs=[...data.querySelectorAll('svg')].slice(0,14);
+       const converted=await Promise.all(svgs.map(svg=>pngFromSvg(svg).catch(error=>{
+        console.warn('Graphique non exportable',error);return null;
+       })));
+       images.push(...converted.filter(Boolean));
       }
       // Présentation convenue pour les exports Word ET PDF de Population :
       // évolution = graphiques seulement ; âge/CSP/origines = tableaux seulement.
