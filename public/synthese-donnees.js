@@ -488,7 +488,7 @@
   }
   async function pngFromStyledBlock(block){
    const canvas=await window.html2canvas(block,{
-    backgroundColor:'#ffffff',scale:1.75,useCORS:true,allowTaint:false,
+    backgroundColor:'#ffffff',scale:1.3,useCORS:true,allowTaint:false,
     logging:false,removeContainer:true,scrollX:0,scrollY:0,
     onclone:doc=>{
      // Cacher seulement les actions de navigation : conserver titres,
@@ -499,7 +499,18 @@
    });
    if(!canvas?.width||!canvas?.height)throw Error('Capture vide');
    if(canvas.width*canvas.height>18000000)throw Error('Capture trop volumineuse pour un PDF fiable');
-   return {png:canvas.toDataURL('image/png').split(',')[1],width:canvas.width,height:canvas.height};
+   // Le serveur limite chaque PNG à 2,4 Mo encodés en base64.
+   // Redimensionnement homogène uniquement si nécessaire, sans retoucher le visuel.
+   let rendered=canvas,png=rendered.toDataURL('image/png').split(',')[1];
+   while(png.length>2250000&&rendered.width>440){
+    const smaller=document.createElement('canvas');
+    smaller.width=Math.max(400,Math.round(rendered.width*.8));
+    smaller.height=Math.max(1,Math.round(rendered.height*smaller.width/rendered.width));
+    smaller.getContext('2d').drawImage(rendered,0,0,smaller.width,smaller.height);
+    rendered=smaller;png=rendered.toDataURL('image/png').split(',')[1];
+   }
+   if(png.length>2250000)throw Error('Illustration trop dense pour l’export PDF');
+   return {png,width:rendered.width,height:rendered.height};
   }
   async function pngFromPopulationCard(card){
    const svg=card.querySelector('svg');if(!svg)return null;
