@@ -259,7 +259,12 @@
      for(const item of g.items){
       const key=g.id+'.'+item.id;
       const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
-      if(!body)continue;
+      if(!body){
+       // Une sous-partie cochée ne disparaît jamais silencieusement.
+       result.parts.push({id:item.id,title:item.label,images:[],tables:[],
+        paragraphs:['Données officielles non chargées pour cette sous-partie.']});
+       continue;
+      }
       // Population — évolution : conserver les deux cartes d'origine
       // (titres, courbes, badges et axes), sans les redessiner sur un canvas.
       if(format==='pdf'&&g.id==='population'&&item.id==='evolution'){
@@ -316,7 +321,11 @@
        const extracted=window.AtlasSyntheseContenu?.extract?.(g.id,item.id,state);
        if(extracted)data=extracted;
       }
-      if(!data)continue;
+      if(!data){
+       result.parts.push({id:item.id,title:item.label,images:[],tables:[],
+        paragraphs:['Données officielles non disponibles pour cette sous-partie.']});
+       continue;
+      }
       const paragraphs=[];
       const sources={
        population:'INSEE — Recensements successifs de la population, millésimes précisés sur les graphiques.',
@@ -377,9 +386,14 @@
       // qu'un simple intitulé de rubrique.
       const nodes=data.querySelectorAll('h1,h2,h3,h4,h5,p,li,tr,.atlas-pop-charttitle,.atlas-pop-chartsub,.atlas-pop-stat,.atlas-pop-change,.atlas-pop-share,.atlas-pop-rowtitle,.sy-source-line');
       for(const element of nodes){
-       if(element.closest('svg')||element.closest('tr')&&element.tagName!=='TR')continue;
+       if(element.closest('svg'))continue;
+       // Les données des tableaux et matrices sont déjà exportées en cellules
+       // Word éditables. Ne pas les dupliquer en paragraphes, ce qui créait
+       // des pages inutiles. Les chiffres restent tous dans les tableaux.
+       if(element.closest('table'))continue;
+       if(matrices.length&&element.closest('.atlas-pop-matrix-row'))continue;
        const text=(element.innerText||element.textContent||'').trim().replace(/\s+/g,' ');
-       if(text&&text.length<1400&&!paragraphs.includes(text))paragraphs.push(text);
+       if(text&&text.length<=36000&&!paragraphs.includes(text))paragraphs.push(text);
       }
       const images=[];
       const cards=g.id==='population'&&item.id==='evolution'?
