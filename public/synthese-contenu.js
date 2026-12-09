@@ -42,7 +42,7 @@
    mouvements:['.mr-movement-section'],
    classement:['.mr-movement-section .mr-sub-card:first-child'],
    selection:['.mr-movement-section .mr-sub-card:last-child'],
-   provenances:['.mr-flow-side','.mr-flow-graphic']},
+   provenances:['.mr-flow-graphic','.mr-flow-side']},
   elections:{
    municipales:['.el-card'],
    bureaux:['.el-layout','.el-card'],
@@ -143,11 +143,22 @@
  }
  function cleanClone(node){
   const cloned=node.cloneNode(true);
-  for(const unwanted of cloned.querySelectorAll('button,input,select,textarea,.leaflet-control-container,.leaflet-pane,.bd-backdrop,.bd-side-panel,.pc-filters,.rs-map-filters,.dv-chips,.atlas-pop-excel')){
-   unwanted.remove();
+  // Conserver les couleurs, onglets, filtres et états graphiques visuels.
+  // Les gestionnaires d'événements ne sont pas clonés : l'aperçu reste en lecture seule.
+  for(const control of cloned.querySelectorAll('button,input,select,textarea')){
+   control.style.pointerEvents='none';
+   control.tabIndex=-1;
   }
-  for(const node of cloned.querySelectorAll('[hidden]'))node.removeAttribute('hidden');
-  for(const node of cloned.querySelectorAll('[aria-hidden="true"]'))node.removeAttribute('aria-hidden');
+  const originals=node.querySelectorAll('input,select,textarea');
+  const copies=cloned.querySelectorAll('input,select,textarea');
+  originals.forEach((source,index)=>{
+   const copy=copies[index];if(!copy)return;
+   if(source.tagName==='SELECT')copy.selectedIndex=source.selectedIndex;
+   else if(source.type==='checkbox'||source.type==='radio')copy.checked=source.checked;
+   else copy.value=source.value;
+  });
+  // Seules les commandes de navigation du tableau de bord sont retirées.
+  for(const unwanted of cloned.querySelectorAll('.leaflet-control-container,.leaflet-pane,.bd-backdrop,.bd-side-panel,.pc-filters,.rs-map-filters,.dv-chips,.atlas-pop-excel'))unwanted.remove();
   return cloned;
  }
  function renderHost(id,state,sub){
@@ -329,7 +340,13 @@
   const blocks=groupBlocks(host,id,sub);
   if(!blocks.length)return fallback(id,sub,state);
   const content=el('div','sy-real-content');
-  for(const block of blocks)content.append(cleanClone(block));
+  // Restaurer la classe du composant racine : les styles du site dépendent
+  // souvent de .migration-root, .election-root, .eq-page, etc.
+  const sourceRoot=blocks[0]?.closest('.migration-root,.election-root,.eq-page,.population-root,.atlas-pop-root,.mr-root');
+  const visual=el('div','sy-original-section');
+  if(sourceRoot)visual.className+=' '+sourceRoot.className;
+  for(const block of blocks)visual.append(cleanClone(block));
+  content.append(visual);
   // Ne pas déclarer « présent » un composant uniquement vide.
   const text=(content.textContent||'').trim();
   if(!text&&!content.querySelector('svg,img,table'))return fallback(id,sub,state);
