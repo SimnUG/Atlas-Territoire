@@ -344,8 +344,12 @@
   // souvent de .migration-root, .election-root, .eq-page, etc.
   const sourceRoot=[...host.children].find(child=>child.contains(blocks[0]))||host;
   const visual=el('div','sy-original-section');
-  if(sourceRoot?.className&&typeof sourceRoot.className==='string')
-   visual.className+=' '+sourceRoot.className;
+  // Plusieurs renderers posent leur classe de thème directement sur host.
+  // Garder aussi la classe de son enfant principal lorsqu'elle existe.
+  for(const entry of [host,sourceRoot]){
+   if(entry?.className&&typeof entry.className==='string')
+    visual.className+=' '+entry.className;
+  }
   for(const block of blocks)visual.append(cleanClone(block));
   content.append(visual);
   // Ne pas déclarer « présent » un composant uniquement vide.
