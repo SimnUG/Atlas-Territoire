@@ -137,9 +137,9 @@ test('Sélection Synthèse : bouton cartographie retiré pour Équipements, autr
  assert.ok(block.includes("['repartition'"));
  assert.ok(block.includes("['structurants'"));
  assert.doesNotMatch(block,/accessibilite|cartographie|carte/i);
- assert.match(code,/format==='pdf'&&g\.id==='migrations'/);
- assert.match(code,/captureMigrationsForPdf\(item\.id,state\)/);
- assert.match(code,/format==='pdf'&&\['elections','equipements'\]\.includes\(g\.id\)/);
+ assert.match(code,/captureOriginalSectionForPdf\(g\.id,item\.id,state\)/);
+ assert.match(code,/g\.id==='elections'&&item\.id==='portrait'/);
+ assert.match(code,/g\.id==='equipements'&&item\.id==='structurants'/);
  assert.match(code,/html2canvas\(block/);
  assert.match(code,/fullWidth:true/);
  assert.match(fs.readFileSync('public/dashboard.html','utf8'),/src="\/synthese-pdf-graphiques\.js" defer/);
