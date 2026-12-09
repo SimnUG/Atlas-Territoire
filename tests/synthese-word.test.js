@@ -51,7 +51,7 @@ test('Pagination Word : chaque sous-partie repart sur une page, longues séries 
    zip.on('error',reject);
   });
  });
- assert.match(xml,/w:pageBreakBefore/);
+ assert.match(xml,/w:type="page"/);
  assert.match(xml,/Valeur 84/,'La dernière valeur reste présente en Word');
  assert.match(xml,/Séries chronologiques exhaustives/);
  assert.match(xml,/Autre sous-partie/);
@@ -81,7 +81,7 @@ test('Le Word regroupe plusieurs sous-parties sur une page par rubrique',async()
    zip.readEntry();
   });
  });
- assert.equal((xml.match(/<w:pageBreakBefore\\b/g)||[]).length,1,
+ assert.equal((xml.match(/w:type="page"/g)||[]).length,1,
   'Une seule nouvelle page pour la deuxième rubrique, pas une par sous-partie');
  for(const phrase of ['Valeur A : 12','Valeur B : 35','Sous-partie A','Sous-partie B'])
   assert.match(xml,new RegExp(phrase));
