@@ -22,3 +22,38 @@ test('Refuser les synthèses non sélectionnées et les contenus invalides',()=>
  assert.throws(()=>word.validate({groups:[]}),/Aucune rubrique/);
  assert.throws(()=>word.validate({groups:[{title:'Population',parts:[{title:'Test',paragraphs:null,images:[]}]}]}),/invalide/);
 });
+
+test('Pagination Word : chaque sous-partie repart sur une page, longues séries conservées',async()=>{
+ const yauzl=require('yauzl');
+ const rows=[['Année','Commune'],...Array.from({length:85},(_,i)=>[String(1900+i),'Valeur '+i])];
+ const result=await word.generate({
+  commune:'Nantes',code_insee:'44109',
+  groups:[{title:'Population',parts:[
+   {title:'Séries chronologiques exhaustives',paragraphs:['Source : INSEE RP'],
+    tables:[{rows}],images:[]},
+   {title:'Autre sous-partie',paragraphs:['Contenu indépendant'],tables:[],images:[]}
+  ]}]
+ });
+ const xml=await new Promise((resolve,reject)=>{
+  yauzl.fromBuffer(result,{lazyEntries:true},(error,zip)=>{
+   if(error)return reject(error);
+   zip.readEntry();
+   zip.on('entry',entry=>{
+    if(entry.fileName!=='word/document.xml'){zip.readEntry();return}
+    zip.openReadStream(entry,(err,stream)=>{
+     if(err)return reject(err);
+     const parts=[];stream.on('data',x=>parts.push(x));
+     stream.on('end',()=>{zip.close();resolve(Buffer.concat(parts).toString('utf8'))});
+     stream.on('error',reject);
+    });
+   });
+   zip.on('end',()=>reject(Error('document.xml absent')));
+   zip.on('error',reject);
+  });
+ });
+ assert.match(xml,/w:pageBreakBefore/);
+ assert.match(xml,/Valeur 84/,'La dernière valeur reste présente en Word');
+ assert.match(xml,/Séries chronologiques exhaustives/);
+ assert.match(xml,/Autre sous-partie/);
+ assert.match(xml,/suite intégrale/,'Une annexe est explicite plutôt que tronquer une longue série');
+});
