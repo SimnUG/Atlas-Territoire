@@ -156,11 +156,17 @@ async function compute(db,q,en,meta){
   byId.set(a.id,a);push(x);
  }
  const seeds=new Set(linked.keys());
- const check=candidates.filter(x=>!seeds.has(x.id)).slice(0,21).map(x=>x.id);
+ const check=candidates.filter(x=>!seeds.has(x.id)).slice(0,t&&p.surface_habitable&&p.energie==null?42:14).map(x=>x.id);
  const extra=dpe.byParcel(code,check);
  const sums=groups(db,q,seeds,warnings);
  const additional=await extra;
  warnings.push(...additional.warnings);
+ if(p.surface_habitable&&t&&p.energie==null&&p.ges==null&&additional.out.length){
+  try{
+   const count=await dpe.diagnosticsAt(code,additional.out);
+   if(count)for(const x of additional.out)if(x.diagnostics?.length){seeds.add(x.id);docs.push(...x.diagnostics)}
+  }catch{warnings.push('Contrôle complémentaire des DPE par adresse indisponible.')}
+ }
  for(const x of additional.out)push(x);
  if(!additional.complete)warnings.push('Caractéristiques de certains bâtiments indisponibles.');
  if(p.lots){
@@ -190,7 +196,7 @@ async function compute(db,q,en,meta){
  if(links.length||additional.out.length)sources.push('BAN');
  if(links.some(x=>x.batiment_id)||additional.out.length)sources.push('BDNB CSTB');
  if(sorted.some(x=>x.lots))sources.push('RNIC');
- return {sorted,warnings:[...new Set(warnings)],diagnostics_lus:docs.length,liaisons:seeds.size,sources,charge:meta.charge};
+ return {sorted,warnings:[...new Set(warnings)],diagnostics_lus:new Set(docs.map(x=>x.id)).size,liaisons:seeds.size,sources,charge:meta.charge};
 }
 async function search(input){
  const start=Date.now(),q=validate(input);

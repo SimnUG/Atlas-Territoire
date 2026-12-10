@@ -155,4 +155,21 @@ async function lots(rows){
  }
  return count;
 }
-module.exports={queries,search,normalize,links,byParcel,lots,wgs,json};
+// Recherche inverse, sans présumer que le diagnostic le plus récent est celui du bien.
+async function diagnosticsAt(code,groups){
+ const ids=[...new Set(groups.map(x=>x.ban).filter(banOK))];
+ if(!ids.length)return 0;
+ const u=new URL(base);
+ u.searchParams.set('code_insee_ban_eq',code);u.searchParams.set('size','300');
+ u.searchParams.set('select',fields.join(','));
+ u.searchParams.set('qs','identifiant_ban:('+ids.map(k=>'"'+k+'"').join(' OR ')+')');
+ const data=await json(u,fetch,5200);
+ let count=0;
+ for(const raw of data.results||[]){
+  const d=normalize(raw,code);
+  if(!d?.ban||!ids.includes(d.ban))continue;
+  for(const g of groups)if(g.ban===d.ban){(g.diagnostics??=[]).push(d);count++}
+ }
+ return count;
+}
+module.exports={diagnosticsAt,queries,search,normalize,links,byParcel,lots,wgs,json};

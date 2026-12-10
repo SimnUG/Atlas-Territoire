@@ -21,3 +21,4 @@ jobs:
       - run: node --max-old-space-size=260 scripts/index-foncier.js --verify
       - run: node --max-old-space-size=260 scripts/test-recherche-hybride.js
       - run: node --max-old-space-size=260 scripts/validation-foncier-dvf.js
+      - run: node --max-old-space-size=260 scripts/validation-foncier-annonces.js
