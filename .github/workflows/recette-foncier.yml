@@ -8,6 +8,10 @@ on:
       - 'public/recherche-parcelles-pilote.js'
       - 'public/recherche-parcelles.html'
       - 'server.js'
+      - 'public/index.html'
+      - 'tests/accueil-parcours.test.js'
+      - 'tests/parcelle-radar.test.js'
+      - 'tests/recherche-parcelles-integration.test.js'
       - 'scripts/diagnostic-recherche-appartement.js'
       - 'recherche-parcelles-online.js'
       - 'scripts/test-recherche-hybride.js'
@@ -45,6 +49,8 @@ jobs:
         run: node --test tests/recherche-parcelles-moteur.test.js
       - name: Installer les dépendances existantes
         run: npm install --ignore-scripts --no-package-lock
+      - name: Vérifier toutes les fonctionnalités Atlas
+        run: npm test
       - name: Créer le schéma isolé
         run: psql "$FONCIER_DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/recherche-parcelles.sql
       - name: Importer le cadastre public d'une commune pilote
