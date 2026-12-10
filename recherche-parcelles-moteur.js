@@ -1,115 +1,161 @@
 'use strict';
-// Moteur pur : aucun appel réseau, aucun identifiant réel prédéfini.
-// Les diagnostics et caractéristiques doivent provenir de liens validés
-// dans le référentiel ; une donnée absente n'est jamais assimilée à zéro.
+// Le score mesure un rapprochement de critères disponibles. Les inconnues
+// ne sont jamais transformées en "non" ni en zéros, même pour l'étage.
+const exists=x=>x!==null&&x!==undefined&&x!=='';
+const number=x=>exists(x)&&Number.isFinite(+x)?Number(x):null;
+const gap=(x,y)=>number(x)===null||number(y)===null?null:Math.abs(+x-y);
+const eq=(a,b)=>Number(String(a).toLowerCase()===String(b).toLowerCase());
+const decay=t=>(a,b)=>Math.max(0,1-Math.abs(a-b)/t);
 const weights={
- maison:{terrain:30,diagnostic:30,geographie:20,batiment:15,equipements:5},
- appartement:{diagnostic:45,geographie:20,batiment:30,equipements:5},
- terrain:{terrain:65,geographie:35}
+ maison:{terrain:30,diagnostic:30,localisation:20,batiment:15,equipements:5},
+ appartement:{diagnostic:49,localisation:20,batiment:26,equipements:5},
+ terrain:{terrain:65,localisation:30,equipements:5}
 };
-const num=v=>v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null;
-const clamp=v=>Math.max(0,Math.min(1,v));
-function numeric(a,b,abs=1,rel=0){
- a=num(a);b=num(b);if(a===null||b===null)return null;
- const tolerance=Math.max(abs,Math.abs(a)*rel);
- return clamp(1-Math.max(0,Math.abs(a-b)-tolerance)/Math.max(tolerance*4,1));
+function scoreOne(p,c,d){
+ const type=p.type_bien||'maison',grid=weights[type],proof=[],missing=[],ok=[],different=[];
+ let coverage=0,value=0,penalty=0;
+ function family(name,title,fn){
+  if(!grid[name])return;
+  let available=0,asked=0,earned=0;
+  function compare(label,a,b,weight=1,fn=eq,unit='',soft=false){
+   if(!exists(a))return;
+   asked+=weight;
+   if(!exists(b)){missing.push(label);return}
+   const sim=fn(a,b);
+   if(!Number.isFinite(sim))return;
+   available+=weight;earned+=weight*sim;
+   proof.push({famille:name,critere:label,annonce:a,reference:b,unite:unit,concordance:Math.round(sim*100)/100});
+   const delta=typeof a==='number'&&typeof b==='number'?Math.round((b-a)*100)/100:null;
+   const labelGap=delta===null||delta===0?'':(' '+(delta>0?'+':'')+delta+(unit?' '+unit:''));
+   if(sim===1)ok.push(label+' exact'+(label==='Année'?'e':''));
+   else if(sim>=.55)ok.push(label+labelGap+' ≈');
+   else different.push(label+labelGap);
+   if(!soft&&sim===0)penalty+=Math.min(.045,weight*.005);
+  }
+  fn(compare);
+  if(!available){if(asked||name==='diagnostic')missing.push(name);return}
+  // Couverture par famille, avec réduction pour les champs non renseignés.
+  const comparable=grid[name]*available/asked;
+  coverage+=comparable;value+=comparable*earned/available;
+ }
+ family('terrain','Terrain',put=>put('Terrain',number(p.surface_terrain),number(c.surface_m2),5,decay(Math.max(30,p.surface_terrain*.16)),'m²'));
+ family('diagnostic','Diagnostic',put=>{
+  put('N° DPE',p.numero_dpe,d.id,22);
+  for(const [key,cls,label,title,w,t] of [['energie','classe_dpe','Énergie','Classe DPE',8,20],['ges','classe_ges','GES','Classe GES',6,5]]){
+   // La classe choisie prime. Valeur et classe partagent une seule enveloppe de poids.
+   const both=exists(p[cls])&&exists(p[key]);
+   put(title,p[cls],d[cls],both?w*.55:w);
+   put(label,p[key],d[key],both?w*.45:w,decay(Math.max(t,(p[key]||0)*.09)),key==='energie'?'kWh/m²/an':'kgCO₂/m²/an');
+  }
+  put('Surface DPE',p.surface_habitable,d.surface_m2,7,decay(Math.max(4,(p.surface_habitable||0)*.13)),'m²');
+  put('Date DPE',p.date_dpe,d.date,5);
+  put('Chauffage',p.chauffage,d.chauffage,1,(a,b)=>Number(String(b).toLowerCase().includes(String(a).toLowerCase())));
+  const lo=p.cout_min,hi=p.cout_max;
+  if(exists(lo)||exists(hi)){
+   const mid=exists(lo)&&exists(hi)?(lo+hi)/2:(lo??hi);
+   put('Coût annuel estimé',mid,d.cout,3,(_,v)=>{
+    const dist=Math.max(0,(lo??0)-v,v-(hi??Infinity));
+    return dist>0?Math.max(0,.65-dist/Math.max(180,mid*.4)):1-Math.min(.25,Math.abs(v-mid)/Math.max(100,mid));
+   },'€',true);
+  }
+ });
+ family('localisation','Localisation',put=>{
+  if(exists(c.distance_m)&&p.centre)put('Distance au repère',0,c.distance_m,1,decay(p.rayon||2500),'m',true);
+  else if(p.zone)put('Zone dessinée',true,c.dans_zone,1);
+  else if(p.secteur)put('Secteur',p.secteur,c.adresse,1,(a,b)=>String(b).toLowerCase().includes(String(a).toLowerCase())?1:.4,'',true);
+ });
+ family('batiment','Bâtiment',put=>{
+  put('Type',type,d.type_bien||c.type_bien,2);
+  put('Année',p.annee,c.annee??d.annee,3,decay(16));
+  put('Niveaux',p.niveaux,c.niveaux,2,decay(2));
+  put('Pièces',p.pieces,c.pieces,2,decay(2));
+  put('Chambres',p.chambres,c.chambres,1,decay(2));
+  put('Étage',p.etage,d.etage,1.3,decay(4),'',true);
+  put('Lots',p.lots,c.lots,3,decay(Math.max(4,(p.lots||0)*.12)));
+  put('Emprise',p.emprise_m2,c.emprise_m2,2,decay(Math.max(20,(p.emprise_m2||0)*.25)),'m²');
+  put('Hauteur',p.hauteur,c.hauteur,1,decay(3),'m');
+  put('Logements',p.logements,c.logements,1,decay(Math.max(2,(p.logements||0)*.1)));
+ });
+ family('equipements','Équipements',put=>{
+  for(const [k,l] of Object.entries({garage:'Garage',piscine:'Piscine',dependance:'Dépendance',sous_sol:'Sous-sol',mitoyenne:'Mitoyenneté',orientation:'Orientation',plain_pied:'Plain-pied'}))put(l,p[k],c[k]);
+ });
+ const ratio=coverage?value/coverage:0;
+ const partial=(c.parcelles?.length||1)-1;
+ const reliability=(c.lien_ambigu?.96:1)*(c.methode_lien==='proximite'?.91:1);
+ const result=Math.max(0,ratio*Math.sqrt(coverage/100)*reliability-penalty-partial*.026);
+ return {score:Math.round(result*1000)/10,couverture:Math.round(coverage),concordance:Math.round(ratio*100),
+  ecart_m2:gap(p.surface_terrain,c.surface_m2),preuves:proof,concordants:ok,divergents:different,manquants:[...new Set(missing)],
+  diagnostic_id:d.id??null,diagnostics:d.id?[d]:[]};
 }
-function categorical(a,b){
- return a===null||a===undefined||a===''||b===null||b===undefined||b===''?null:
- String(a).trim().toLowerCase()===String(b).trim().toLowerCase()?1:0;
+function score(p,c){
+ const observations=c.diagnostics?.length?c.diagnostics:[{}];
+ let best;
+ for(const d of observations){
+  const r=scoreOne(p,c,d);
+  if(!best||r.score>best.score||r.score===best.score&&String(d.date||'')>String(best.diagnostics[0]?.date||''))best=r;
+ }
+ return best;
 }
-function group(entries){
- const usable=entries.filter(e=>e[1]!==null);
- return usable.length?{value:usable.reduce((n,e)=>n+e[1],0)/usable.length,preuves:entries}:null;
-}
-function diagnostic(p,d){
- return group([
- ['energie',numeric(p.energie,d.energie,1,.015)??categorical(p.classe_dpe,d.classe_dpe)],
- ['ges',numeric(p.ges,d.ges,1,.03)??categorical(p.classe_ges,d.classe_ges)],
- ['surface diagnostiquee',numeric(p.surface_habitable,d.surface_m2,2,.03)],
- ['cout minimum',numeric(p.cout_min,d.cout_min,30,.05)],
- ['cout maximum',numeric(p.cout_max,d.cout_max,30,.05)]
- ]);
-}
-function score(profile,candidate){
- const p=profile,c=candidate,w=weights[p.type_bien]||weights.maison;
- const diagnostics=(c.diagnostics||[]).map(d=>({d,g:diagnostic(p,d)})).filter(x=>x.g)
- .sort((a,b)=>(b.g.value*Math.sqrt(b.g.preuves.filter(e=>e[1]!==null).length))-(a.g.value*Math.sqrt(a.g.preuves.filter(e=>e[1]!==null).length)));
- const chosen=diagnostics[0];
- const groups={
-  terrain:group([['surface cadastrale',numeric(p.surface_terrain,c.surface_m2,5,.02)]]),
-  diagnostic:chosen?.g||null,
-  geographie:group([['secteur',categorical(p.secteur,c.secteur)]]),
-  batiment:group([
-   ['année',numeric(p.annee,c.annee,2,0)],
-   ['surface habitable',chosen?null:numeric(p.surface_habitable,c.surface_habitable,2,.03)],
-   ['pièces',numeric(p.pieces,c.pieces,.1,0)],
-   ['niveaux',numeric(p.niveaux,c.niveaux,.1,0)],
-   ['étage',numeric(p.etage,c.etage??chosen?.d.etage,.1,0)],
-   ['lots',numeric(p.lots,c.lots,1,.02)],
-   ['type de bien',categorical(p.type_bien,c.type_bien)]
-  ]),
-  equipements:group([['piscine',categorical(p.piscine,c.piscine)],['garage',categorical(p.garage,c.garage)]])
+function compare(mode){
+ return (a,b)=>{
+  if(mode==='surface'||mode==='voisines'){
+   const diff=(a.ecart_m2??Infinity)-(b.ecart_m2??Infinity);
+   if(diff)return diff;
+  }
+  return b.score-a.score||b.couverture-a.couverture||
+    ((a.ecart_m2??Infinity)-(b.ecart_m2??Infinity))||a.id.localeCompare(b.id);
  };
- let known=0,weighted=0;
- const preuves=[],manquants=[],concordants=[],divergents=[];
- for(const [key,weight] of Object.entries(w)){
-  const g=groups[key];
-  if(!g){manquants.push(key);continue}
-  known+=weight;weighted+=weight*g.value;
-  for(const [critere,value] of g.preuves){
-   if(value===null)continue;
-   const item={famille:key,critere,concordance:Math.round(value*100)};
-   preuves.push(item);
-   if(value>=.95)concordants.push(critere);
-   if(value<=.25)divergents.push(critere);
+}
+function rank(p,rows,mode='pertinence'){
+ const byId=new Map(),cmp=compare(mode);
+ for(const row of rows){
+  if(mode==='surface'&&row.parcelles?.length>1)continue;
+  const r={...row,...score(p,row)},old=byId.get(row.id);
+  if(!old||cmp(r,old)<0)byId.set(row.id,r);
+ }
+ return [...byId.values()].sort(cmp);
+}
+// Exploration de composantes connexes. Toujours partir du plus petit identifiant.
+// Le graphe représente des limites partagées, un sommet isolé est insuffisant.
+function assemblies(parcels,edges,target,{maxStates=180000,maxParts=4,tolerance=Math.max(10,target*.1),seeds=null,maxResults=12000}={}){
+ const upper=target+tolerance,lower=target-tolerance;
+ const sizes=new Map(parcels.filter(x=>x.surface_m2>0&&x.surface_m2<upper).map(x=>[x.id,x.surface_m2]));
+ const adj=new Map(),benefit=new Set(seeds||[]);
+ for(const {a,b,limite_m} of edges){
+  if(!(limite_m>.05)||a===b||!sizes.has(a)||!sizes.has(b)||sizes.get(a)+sizes.get(b)>upper)continue;
+  if(!adj.has(a))adj.set(a,new Set());if(!adj.has(b))adj.set(b,new Set());
+  adj.get(a).add(b);adj.get(b).add(a);
+ }
+ const roots=seeds?[...benefit].filter(x=>adj.has(x)):[...adj.keys()].sort();
+ let states=0,truncated=false;
+ const found=new Map(),seen=new Set();
+ function visit(ids,sum,root){
+  if(++states>maxStates){truncated=true;return}
+  if(ids.length>1){
+   const key=ids.join('+');
+   if(seen.has(key))return;
+   if(ids.length<maxParts)seen.add(key);
+   if(sum>=lower){
+    const c={id:key,parcelles:ids,surface_m2:sum,assemblage:true,lien_ambigu:true};
+    found.set(key,c);
+    if(found.size>maxResults*1.5)trim();
+   }
+   if(ids.length>=maxParts||sum>=upper)return;
+  }
+  const next=new Set();
+  for(const id of ids)for(const x of adj.get(id)||[])if((seeds||x>root)&&!ids.includes(x)&&sum+sizes.get(x)<=upper)next.add(x);
+  for(const x of next){
+   visit([...ids,x].sort(),sum+sizes.get(x),root);
+   if(states>maxStates)break;
   }
  }
- const coverage=known/100,agreement=known?weighted/known:0;
- return {score:Math.round(100*agreement*Math.sqrt(coverage)),concordance:Math.round(100*agreement),
-  couverture:Math.round(100*coverage),preuves,manquants,concordants,divergents,
-  diagnostic_id:chosen?.d.id||null};
-}
-function rank(profile,candidates,mode='pertinence'){
- const target=num(profile.surface_terrain);
- const delta=c=>target===null||num(c.surface_m2)===null?Infinity:Math.abs(target-c.surface_m2);
- const uniq=new Map();
- for(const c of candidates){
-  if(!c||!c.id)continue;
-  const item={...c,...score(profile,c),ecart_m2:delta(c)===Infinity?null:delta(c)};
-  const previous=uniq.get(c.id);
-  if(!previous||item.score>previous.score)uniq.set(c.id,item);
+ function trim(){
+  truncated=true;
+  const sorted=[...found.values()].sort((a,b)=>gap(a.surface_m2,target)-gap(b.surface_m2,target)||a.parcelles.length-b.parcelles.length||a.id.localeCompare(b.id));
+  found.clear();for(const c of sorted.slice(0,maxResults))found.set(c.id,c);
  }
- const rows=[...uniq.values()].filter(c=>mode!=='surface'||(c.parcelles||[c.id]).length===1);
- return rows.sort((a,b)=>(mode==='surface'||mode==='voisines'?(delta(a)-delta(b)||0):0)||
- b.score-a.score||b.couverture-a.couverture||String(a.id).localeCompare(String(b.id)));
+ for(const root of roots){visit([root],sizes.get(root),root);if(states>maxStates)break}
+ if(found.size>maxResults)trim();
+ return {candidates:[...found.values()],truncated,states};
 }
-// Enumération bornée d'assemblages contigus à partir d'une table de voisinage
-// déjà vérifiée géométriquement. Une contiguïté ne prouve pas une propriété commune.
-function assemblies(parcels,edges,target,{maxParcels=4,maxStates=50000}={}){
- target=num(target);if(target===null||target<=0)return {candidates:[],truncated:false};
- const byId=new Map(parcels.filter(p=>num(p.surface_m2)>0).map(p=>[p.id,p]));
- const neighbors=new Map();
- for(const e of edges){
-  if(!(num(e.limite_m)>0)||!byId.has(e.a)||!byId.has(e.b)||e.a===e.b)continue;
-  for(const [a,b] of [[e.a,e.b],[e.b,e.a]]){
-   if(!neighbors.has(a))neighbors.set(a,new Set());neighbors.get(a).add(b);
-  }
- }
- const seen=new Set(),out=[];
- const low=target-Math.max(10,target*.1),high=target+Math.max(10,target*.1);
- let truncated=false;
- function visit(ids,total){
-  if(truncated||total>high)return;
-  ids=ids.slice().sort();const key=ids.join('+');if(seen.has(key))return;
-  if(seen.size>=maxStates){truncated=true;return}seen.add(key);
-  if(ids.length>1&&total>=low)out.push({id:key,parcelles:ids,surface_m2:total,
-    assemblage_a_confirmer:true});
-  if(ids.length>=maxParcels)return;
-  const next=new Set(ids.flatMap(id=>[...(neighbors.get(id)||[])]));
-  for(const id of next)if(!ids.includes(id))visit([...ids,id],total+Number(byId.get(id).surface_m2));
- }
- for(const p of byId.values()){visit([p.id],Number(p.surface_m2));if(truncated)break}
- return {candidates:out,truncated};
-}
-module.exports={numeric,categorical,score,rank,assemblies};
+module.exports={score,rank,compare,assemblies};
