@@ -20,6 +20,7 @@ jobs:
       - run: npm test > /tmp/atlas-test.log || { grep -E '^not ok|^# (fail|pass)|error:' /tmp/atlas-test.log | head -40; exit 1; }
       - run: tail -9 /tmp/atlas-test.log
       - run: node --max-old-space-size=260 scripts/index-foncier.js --verify
+      - run: node scripts/controle-sources-foncier.js
       - run: node --max-old-space-size=260 scripts/test-recherche-hybride.js
       - run: node --max-old-space-size=260 scripts/validation-foncier-dvf.js
       - run: node --max-old-space-size=260 scripts/validation-foncier-annonces.js

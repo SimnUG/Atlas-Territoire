@@ -16,7 +16,7 @@
  const f=$('search'),googleViewer=window.AtlasParcelGoogle?.create();
  const phone=()=>matchMedia('(max-width:800px)').matches;
  const aside=document.querySelector('aside');
- let towns=[],place=null,entry='url',read=null,referenceUrl='',extractNo=0;
+ let towns=[],partialTowns=false,place=null,entry='url',read=null,referenceUrl='',extractNo=0;
  let current=null,runId=0,controller=null,streams=[],ranked=[],count=10,selected=null,tab='parcel',reveal=false;
  let anchor=null,zone=null,tool=null,path=[],map=null,base=null,cad=null,pins=null,overlay=null,drawings=null;
  const names={type_bien:'Type',secteur:'Secteur',surface_terrain:'Terrain',surface_habitable:'Habitable',pieces:'Pièces',annee:'Année',lots:'Lots',etage:'Étage',energie:'DPE',ges:'GES',classe_dpe:'Classe DPE',classe_ges:'Classe GES',chauffage:'Chauffage',numero_dpe:'N° DPE',cout_min:'Coût min.',cout_max:'Coût max.',date_dpe:'Date DPE',orientation:'Orientation',hauteur:'Hauteur',emprise_m2:'Emprise',chambres:'Chambres',logements:'Logements',niveaux:'Niveaux',reference:'Parcelle',code_postal:'Code postal',commune:'Commune',indices:'Repères',projet_construction:'Projet de construction'};
@@ -85,7 +85,7 @@
   const options=towns.filter(t=>!q||clean(t.nom).includes(q)||t.code.startsWith(q)||t.cp?.some(x=>x.startsWith(q)));
   for(const t of options.slice(0,40)){const o=new Option((t.cp||[]).join(', '),label(t));list.append(o)}
  }
- const ready=request('/api/foncier-communes').then(d=>{towns=d.items||[];suggestions();if(d.partiel)set('scopeHint','Liste communale partielle. Vérifiez le périmètre avant d’étendre la recherche.')}).catch(()=>{});
+ const ready=request('/api/foncier-communes').then(d=>{towns=d.items||[];partialTowns=!!d.partiel;suggestions();if(d.partiel)set('scopeHint','Liste communale partielle. Vérifiez le périmètre avant d’étendre la recherche.')}).catch(()=>{});
  async function resolve(value){
   await ready;
   let p=townFor(value);if(p)return p;
@@ -126,9 +126,13 @@
   await ready;if(read!==data)return;
   let t=townFor(a.commune)||townFor(a.code_postal);
   if(!t&&a.commune)t=towns.find(x=>clean(a.commune).endsWith(' '+clean(x.nom)));
+  if(!t&&a.commune)t=await resolve(a.commune);
+  if(read!==data)return;
   if(t)city(t);
   if(a.projet_construction){$('type').value='terrain';typeChanged()}
-  set('extractStatus',[data.message,a.projet_construction?'Projet de construction détecté. Vérifiez le terrain avant de chercher.':'',data.conflits?.length?'Des valeurs divergent selon la source.':'',!t?'Sélectionnez la commune.':''].filter(Boolean).join(' '));
+  const missing=[['surface_terrain','surface du terrain'],['surface_habitable','surface habitable'],['energie','consommation DPE'],['ges','émissions GES']]
+   .filter(([key])=>!fields[key].disabled&&!has(a[key])).map(([,label])=>label);
+  set('extractStatus',[data.message,a.projet_construction?'Projet de construction détecté. Vérifiez le terrain avant de chercher.':'',data.conflits?.length?'Des valeurs divergent selon la source.':'',!t?'Sélectionnez la commune.':'',missing.length?'À compléter si disponible · '+missing.join(', ')+'.':''].filter(Boolean).join(' '));
   observations();
  }
  async function extract(){
@@ -253,7 +257,7 @@
    set('summary','Aperçu enregistré · '+new Date(r.time).toLocaleString('fr-FR'));
    $('info').replaceChildren(node('p','Fiches conservées dans cette session. Relancez pour actualiser les sources, les bâtiments et les rangs.'));
    $('info').append(button('Actualiser les résultats',()=>search(r)));
-   render();select(rows[0]);show('more',false);
+   render();if(visible()[0])select(visible()[0]);else clearSelection();show('more',false);$('sources').open=true;
   }else search(r);
  }
  $('recent').onclick=()=>{
@@ -348,6 +352,7 @@
   const data=streams.map(s=>s.meta),msgs=new Set(data.flatMap(r=>r.avertissements||[]));
   const sources=new Set(data.flatMap(r=>r.sources||[]));
   const num=key=>data.reduce((s,x)=>s+x[key],0);
+  if(selected&&ranked.some(x=>x.id===selected.id))highlight();
   set('summary',fmt(total())+' piste'+(total()>1?'s':'')+' · '+streams.length+' commune'+(streams.length>1?'s':'')+' · '+fmt(num('duree_ms')/1000)+' s côté serveur');
   const box=$('info');box.replaceChildren();
   for(const txt of [[...sources].join(' · '),fmt(num('cadastre_importe'))+' parcelles indexées · '+fmt(num('diagnostics_lus'))+' DPE lus · '+num('liaisons')+' parcelles reliées',
@@ -410,6 +415,7 @@
    if(p.reference&&p.mode!=='pertinence')p.mode='pertinence';
    p.code_insee=t.code;
    const scope=+$('scope').value;
+   if(scope&&partialTowns)warning+=' La liste de communes est partielle. Certaines communes proches ne seront pas explorées.';
    if(scope&&!towns.length)throw Error('Liste des communes indisponible. Relancez avec la commune seule.');
    const same=current&&JSON.stringify(current.p)===JSON.stringify(p)&&current.scope===scope;
    const listing=$('listing').value.trim();
@@ -423,7 +429,7 @@
   search({...current,p:{...current.p,mode}});
  };
  $('more').onclick=async()=>{
-  if(!controller)return;
+  if(!controller)controller=new AbortController();
   const signal=controller.signal;notify('Chargement des fiches suivantes…',true);
   try{
    const required=count+10;
@@ -442,7 +448,7 @@ function render(){
    const b=button('',()=>{select(c);if(phone())$('workspace').scrollIntoView()},'card');
    b.dataset.id=c.id;
    const title=node('span',null,'row');
-   title.append(node('span',c.rang,'position'),node('span',c.adresse||short(c)+' · '+c.ville,'address'),node('strong',fmt(c.score)+'/100'));
+   title.append(node('span',c.rang,'position'),node('span',c.adresse||short(c)+' · '+c.ville,'address'),node('strong',current.p.reference?'Référence exacte':fmt(c.score)+'/100'));
    const main=node('span',null,'row spread');
    main.append(node('strong',area(c.surface_m2)+(c.assemblage?' cumulés':'')),node('span','Couverture '+fmt(c.couverture)+' %'));
    b.append(title,node('span',c.parcelles.join(' + '),'idline'),main);
@@ -485,7 +491,7 @@ function render(){
  $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
  $('all').onclick=()=>{
   if(!map)return;
-  overlay.clearLayers();
+  mode(null);overlay.clearLayers();
   for(const c of visible())for(const p of c.composants)if(p.geometry)L.geoJSON(p.geometry,{style:{weight:2,fillOpacity:.14,color:c.id===selected?.id?'#d0006d':'#254a88'}}).addTo(overlay).on('click',()=>select(c));
   const b=overlay.getBounds();if(b.isValid())map.fitBounds(b,{maxZoom:17,padding:[45,75]});
   if(phone())$('map').scrollIntoView();else $('workspace').scrollTop=0;
@@ -527,6 +533,7 @@ function render(){
   }
   if(c.preuves.length)box.append(table);
   if(c.manquants.length)box.append(node('p','Sans comparaison · '+c.manquants.join(', '),'hint'));
+  if(read?.date)box.append(node('p','Profil lu le '+new Date(read.date).toLocaleString('fr-FR')+' · '+(read.source||'annonce'),'hint'));
   if(current.p.indices)box.append(node('p','À vérifier sur la carte · '+current.p.indices,'hint'));
  }
  async function enrichment(c){
@@ -578,10 +585,10 @@ function render(){
   if(!c)return;
   selected=c;googleViewer?.select(c);
   show('selected');$('workspace').classList.add('has-selection');
-  if(zoom){mode(null);$('workspace').scrollTop=0;focus(c)}
+  if(zoom){mode(null);if(tab!=='views'&&tab!=='data')$('workspace').scrollTop=0;focus(c)}
   highlight();
   set('selectedName',c.adresse||short(c)+' · '+c.ville);
-  set('identity',c.parcelles.join(' + ')+' · '+(c.adresse?c.ville+' · ':'')+'Indice '+fmt(c.score)+'/100'+(c.distance_m!=null?' · '+unit(c.distance_m,'m')+' du repère':''));
+  set('identity',c.parcelles.join(' + ')+' · '+(c.adresse?c.ville+' · ':'')+(current.p.reference?'Référence exacte':'Indice '+fmt(c.score)+'/100')+(c.distance_m!=null?' · '+unit(c.distance_m,'m')+' du repère':''));
   set('copy','Copier la référence');
   const q=new URLSearchParams({adresse:c.adresse||c.ville,code_insee:c.code_insee});
   $('market').href='/dashboard.html?'+q;

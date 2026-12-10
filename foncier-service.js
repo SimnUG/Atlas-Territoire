@@ -49,19 +49,56 @@ if(!isMainThread){
    queue.push(item);next();
   });
  }
+ const disk=require('node:path').join(__dirname,'.foncier','communes.json');
+ const fs=require('node:fs');
  let communes=null;
- async function towns(){
-  if(communes?.expires>Date.now())return communes.value;
+ try{
+  const {value,expires}=JSON.parse(fs.readFileSync(disk,'utf8'));
+  if(value?.items?.length)communes={value,expires};
+ }catch{}
+ let refresh=null;
+ async function readTowns(){
+
   const data=await Promise.allSettled(['44','85'].map(async dep=>{
-   const r=await fetch('https://geo.api.gouv.fr/departements/'+dep+'/communes?fields=nom,code,codesPostaux,centre&geometry=centre&format=json',{signal:AbortSignal.timeout(8500)});
-   if(!r.ok)throw Error();
-   return (await r.json()).filter(c=>c.code.startsWith(dep)&&c.centre?.coordinates).map(c=>({nom:c.nom,code:c.code,cp:c.codesPostaux,centre:c.centre.coordinates}));
+   const query='fields=nom,code,codesPostaux,centre&geometry=centre&format=json';
+   for(const endpoint of ['departements/'+dep+'/communes?','communes?codeDepartement='+dep+'&']){
+    try{
+     const r=await fetch('https://geo.api.gouv.fr/'+endpoint+query,{signal:AbortSignal.timeout(6000)});
+     if(!r.ok)continue;
+     const rows=(await r.json()).filter(c=>c.code.startsWith(dep)&&c.centre?.coordinates).map(c=>({nom:c.nom,code:c.code,cp:c.codesPostaux,centre:c.centre.coordinates}));
+     if(rows.length)return rows;
+    }catch{}
+   }
+   throw Error('Département indisponible');
   }));
-  const items=data.flatMap(x=>x.value||[]);
-  if(!items.length&&communes)return communes.value;
+  const items=data.flatMap((x,i)=>x.value||communes?.value.items.filter(c=>c.code.startsWith(i?'85':'44'))||[]);
   const value={items,partiel:data.some(x=>x.status!=='fulfilled')};
-  if(items.length)communes={value,expires:Date.now()+(value.partiel?60000:86400000)};
+  if(items.length){
+   communes={value,expires:Date.now()+(value.partiel?60000:7*86400000)};
+   try{
+    fs.mkdirSync(require('node:path').dirname(disk),{recursive:true});
+    fs.writeFileSync(disk,JSON.stringify(communes));
+   }catch{}
+  }
   return value;
  }
- module.exports={run,towns};
+ async function towns(){
+  if(communes?.expires>Date.now())return communes.value;
+  refresh??=readTowns().finally(()=>{refresh=null});
+  return communes?.value||refresh;
+ }
+ // Contrôle non bloquant sur l'instance déployée. Uniquement au premier
+ // démarrage de cette révision et sans publier de données sur le bien.
+ async function warm(){
+  const rev=String(process.env.RENDER_GIT_COMMIT||'');
+  if(!/^[a-f0-9]{40}$/i.test(rev))return;
+  const marker=require('node:path').join(__dirname,'.foncier','ok-'+rev);
+  if(fs.existsSync(marker))return;
+  const [town,data]=await Promise.all([towns(),run('search',{type_bien:'maison',code_insee:'85081',surface_terrain:800,surface_habitable:100,limit:1})]);
+  const ok=town.items.length>0&&data.candidats[0]?.composants?.[0]?.geometry;
+  console.info('ATLAS-FONCIER',ok?'OK':'INCOMPLET','communes',town.items.length,'index',data.cadastre_importe,'DPE',data.diagnostics_lus,'liens',data.liaisons,'ms',data.duree_ms);
+  if(ok)fs.writeFileSync(marker,'ok');
+  return !!ok;
+ }
+ module.exports={run,towns,warm};
 }

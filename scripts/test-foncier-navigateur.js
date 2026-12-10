@@ -29,10 +29,16 @@ async function test(){
   await page.goto(url+'/recherche-parcelles.html',{waitUntil:'domcontentloaded'});
   console.log('NAVIGATEUR nombre de communes',(await (await page.request.get(url+'/api/foncier-communes')).json()).items.length);
   await page.click('[data-entry="text"]');
+  await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m².');
+  await page.click('#readText');
+  await page.waitForFunction(()=>document.querySelector('#extractStatus').textContent.includes('consommation DPE, émissions GES'));
+  console.log('NAVIGATEUR champs manquants OK');
   await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m², construction 1978, DPE 123 kWh/m²/an GES 4 kgCO₂/m²/an.');
   await page.click('#readText');
   await page.waitForFunction(()=>document.querySelector('#surface').value==='845');
   await page.waitForFunction(()=>document.querySelector('#town').value.includes('Dompierre'));
+  await page.waitForFunction(()=>document.querySelector('#energy').value==='123'&&document.querySelector('#ges').value==='4');
+  assert.doesNotMatch(await page.textContent('#extractStatus'),/À compléter/);
   await page.click('#submit');await page.waitForSelector('.card.active');
   assert.equal(await page.locator('.card').count(),10);
   assert.ok(await page.locator('#map .pin').count()>0);

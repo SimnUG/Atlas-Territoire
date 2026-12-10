@@ -717,4 +717,7 @@ http.createServer(async(req,res)=>{
    res.writeHead(304,headers);return res.end();
   }
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
-}).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
+}).listen(PORT,'0.0.0.0',()=>{
+ console.log('ATLAS Territoires — port '+PORT);
+ if(process.env.RENDER==='true')require('./foncier-service').warm().catch(()=>console.warn('ATLAS-FONCIER initialisation différée'));
+});
