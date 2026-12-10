@@ -584,6 +584,22 @@ http.createServer(async(req,res)=>{
       return send(res,200,{resultats:data,source:'API Découpage administratif'});
     }catch(error){return send(res,502,{erreur:error.message||'Recherche communale indisponible'})}
   }
+  // Nouveau pilote isolé : nécessite une base cadastrale validée et indexée.
+  if(url.pathname==='/api/recherche-fonciere'){
+    try{
+      const data=await require('./recherche-parcelles-store').search({
+        code_insee:url.searchParams.get('code_insee'),
+        surface_m2:url.searchParams.get('surface'),
+        mode:url.searchParams.get('mode')||'surface',
+        offset:url.searchParams.get('offset'),
+        limit:url.searchParams.get('limit')
+      });
+      return send(res,200,data);
+    }catch(error){
+      return send(res,error.status||503,{statut:'indisponible',
+        erreur:error.status?error.message:'Base cadastrale momentanément indisponible.'});
+    }
+  }
   if(url.pathname==='/api/radar-annonce'){
     const raw=url.searchParams.get('url')||'';
     try{return send(res,200,await annonceRadar.fromUrl(raw))}
