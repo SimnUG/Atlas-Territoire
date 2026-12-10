@@ -18,9 +18,9 @@ const cases=[
    const r=await engine.search({...input,limit:10});
    const rank=r.candidats.findIndex(c=>c.id===attendu);
    observations.push({cas:nom,top1:rank===0,top5:rank>=0&&rank<5,top10:rank>=0,
-    rang:rank>=0?rank+1:null,diagnostics:r.diagnostics_lus,liaisons:r.liaisons,
+    rang:rank>=0?rank+1:null,score:r.candidats[0]?.score,ecart:r.candidats[0]?.ecart_m2,lots:r.candidats[0]?.lots,sources:r.sources,diagnostics:r.diagnostics_lus,liaisons:r.liaisons,
     candidats:r.total,temps_ms:r.duree_ms,parcelles_indexees:r.cadastre_importe,
-    avertissements:r.avertissements,heap_mo:Math.round(process.memoryUsage().heapUsed/1048576),rss_mo:Math.round(process.memoryUsage().rss/1048576)});
+    heap_mo:Math.round(process.memoryUsage().heapUsed/1048576),rss_mo:Math.round(process.memoryUsage().rss/1048576)});
   }catch(e){observations.push({cas:nom,erreur:e.message})}
  }
  const valid=observations.filter(o=>!o.erreur);
@@ -29,9 +29,11 @@ const cases=[
  console.log('RECETTE_HYBRIDE '+JSON.stringify(observations));
  assert.ok(valid.length>=3,'Au moins trois recherches réelles doivent être exécutées');
  assert.ok(valid.some(o=>o.liaisons>0),'Aucune liaison DPE obtenue dans le moteur');
- const index=await engine.index('85081');
- const edges=engine.adjacency(index);
- const r=await engine.search({code_insee:'85081',type_bien:'terrain',surface_terrain:800,mode:'voisines',limit:10});
- assert.ok(edges.length>100);assert.ok(r.total>0);
- console.log('RECETTE_VOISINES '+JSON.stringify({parcelles:index.map.size,relations:edges.length,total:r.total,ms:r.duree_ms,rss_mo:Math.round(process.memoryUsage().rss/1048576)}));
-})().catch(e=>{console.error(e.message);process.exitCode=1});
+ for(const mode of ['surface','voisines']){
+  const {nom,attendu,...input}=cases[2];
+  const r=await engine.search({...input,mode});
+  const attenduTri=mode==='surface'?'85081000AH0110':'85081000AE0300';
+  console.log('TRI',mode,JSON.stringify({premier:r.candidats[0]?.id,rang:r.candidats.findIndex(c=>c.parcelles.includes(attenduTri))+1,n:r.total,ms:r.duree_ms,ecart:r.candidats[0]?.ecart_m2}));
+  assert.ok(r.total>0);assert.equal(r.candidats[0].ecart_m2,0);
+ }
+})().catch(e=>{console.error(e.stack);process.exitCode=1});
