@@ -11,6 +11,7 @@
   L.control.layers({'Plan':classic,'Orthophotographie IGN':satellite}).addTo(map);
   layer=L.featureGroup().addTo(map);
  }else $('map').textContent='Fond cartographique indisponible. Les fiches cadastrales restent consultables.';
+ const googleViewer=window.AtlasParcelGoogle?.create();
  const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
  function add(c){
   const button=document.createElement('button');button.className='result';button.type='button';
@@ -48,11 +49,14 @@
    }
   }
   function select(){
+   googleViewer?.select(c);
    results.querySelectorAll('.active').forEach(e=>e.classList.remove('active'));button.classList.add('active');
    if(active)active.eachLayer(e=>e.setStyle?.({weight:2,fillOpacity:.1}));
    if(group&&group.getBounds().isValid()){group.eachLayer(e=>e.setStyle?.({weight:4,fillOpacity:.25}));active=group;map.fitBounds(group.getBounds(),{maxZoom:18,padding:[25,25]})}
   }
   button.addEventListener('click',select);group?.on('click',select);
+  const view=document.createElement('button');view.type='button';view.textContent='Maps / Street View';
+  view.onclick=()=>{select();$('googleViewer').scrollIntoView({block:'nearest',behavior:'smooth'})};actions.append(view);
  }
  async function load(offset=0){
   if(!current)return;
@@ -63,7 +67,7 @@
    const response=await fetch('/api/recherche-fonciere',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,offset,limit:10}),signal:controller.signal});
    const data=await response.json();if(ticket!==seq)return;
    if(!response.ok||data.statut!=='disponible')throw Error(data.erreur||'Cadastre indisponible');
-   if(!offset){results.replaceChildren();layer?.clearLayers();active=null;}
+   if(!offset){results.replaceChildren();layer?.clearLayers();active=null;googleViewer?.clear();}
    for(const c of data.candidats)add(c);
    next=data.offset_suivant;more.hidden=next===null;
    summary.textContent=fmt.format(data.total)+' candidats · '+fmt.format(data.cadastre_importe)+' parcelles indexées · '+data.millesime+' · '+data.duree_ms+' ms côté serveur'+(data.exhaustif?'':' · recherche partielle');
@@ -113,6 +117,6 @@
   clearTimeout(townTimer);const match=$('town').value.match(/\(((?:44|85)\d{3})\)$/);
   $('commune').value=match?match[1]:'';if(!match)townTimer=setTimeout(lookupTown,250);
  });
- form.addEventListener('submit',e=>{e.preventDefault();current=profile();results.replaceChildren();layer?.clearLayers();summary.textContent='';more.hidden=true;load()});
+ form.addEventListener('submit',e=>{e.preventDefault();current=profile();googleViewer?.clear();results.replaceChildren();layer?.clearLayers();active=null;summary.textContent='';more.hidden=true;load()});
  more.addEventListener('click',()=>{if(next!==null)load(next)});
 })();
