@@ -39,6 +39,16 @@ function queries(code,p){
  const gesOk=ges!==null&&ges>=0&&ges<=600;
  const areaOk=area!==null&&area>=8&&area<=2500;
  if(energyOk&&gesOk){
+  // Les appartements exigent une branche diagnostique dédiée : la même
+  // consommation et le même GES peuvent décrire un immeuble entier.
+  if(p.type_bien==='appartement'&&areaOk){
+   const t=Math.max(1,area*.03),floor=num(p.etage);
+   const exact={type_batiment_eq:'appartement',conso_5_usages_par_m2_ep_gte:Math.max(0,energy-2),
+    conso_5_usages_par_m2_ep_lte:energy+2,emission_ges_5_usages_par_m2_gte:Math.max(0,ges-1),
+    emission_ges_5_usages_par_m2_lte:ges+1,surface_habitable_logement_gte:area-t,surface_habitable_logement_lte:area+t};
+   if(floor!==null)add({...exact,numero_etage_appartement_eq:floor});
+   add(exact);
+  }
   add({conso_5_usages_par_m2_ep_eq:energy,emission_ges_5_usages_par_m2_eq:ges});
   const range={conso_5_usages_par_m2_ep_gte:Math.max(0,energy-2),conso_5_usages_par_m2_ep_lte:energy+2,
    emission_ges_5_usages_par_m2_gte:Math.max(0,ges-1),emission_ges_5_usages_par_m2_lte:ges+1};
