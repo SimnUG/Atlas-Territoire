@@ -9,23 +9,42 @@ header a{color:#233b67;text-decoration:none;font-weight:700}main{max-width:1450p
 h1{font-size:30px;margin:8px 0}.muted{color:#64748b;font-size:12px;line-height:1.55}.tag{color:#a51661;font-size:11px;font-weight:700}
 .layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;margin-top:22px}
 .panel{background:#fff;border:1px solid #e1e7ef;border-radius:14px;padding:18px}
-label{display:block;font-weight:700;margin:14px 0 6px}input,select,button{font:inherit}input,select{width:100%;padding:11px;border:1px solid #d5deea;border-radius:8px}
+label{display:block;font-weight:700;margin:14px 0 6px}input,select,button,textarea{font:inherit}input,select,textarea{width:100%;padding:11px;border:1px solid #d5deea;border-radius:8px}
 button{cursor:pointer;border:1px solid #d5deea;border-radius:8px;background:#fff;color:#233b67;padding:10px;font-weight:700}
 button.primary{background:#233b67;color:#fff;width:100%;margin-top:16px}button:disabled{opacity:.5;cursor:default}
 #map{height:470px;border-radius:10px;background:#edf1f7}#results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
 .result{display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;overflow-wrap:anywhere}
-.result.active{border-color:#d80070;background:#fff4fa}.summary{font-size:12px;color:#52637d;margin-top:14px}.warning{color:#8f4e27}
+.result.active{border-color:#d80070;background:#fff4fa}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.fields label{font-size:12px}.small{font-size:11px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.score{color:#a51661;font-weight:800}.result .muted{white-space:normal}.decision{display:flex;gap:6px;flex-wrap:wrap}.decision button{font-size:11px;padding:6px}.candidate{border:1px solid #e1e7ef;border-radius:8px;padding:9px}.candidate .result{width:100%;border:0}.summary{font-size:12px;color:#52637d;margin-top:14px}.warning{color:#8f4e27}
 @media(max-width:850px){.layout{grid-template-columns:1fr}#map{height:380px}#results{grid-template-columns:1fr}}
 </style></head>
 <body><header><a href="/">ATLAS Territoires</a><a href="/">Retour à l’accueil</a></header>
-<main><span class="tag">VERSION DE VÉRIFICATION — NON LIVRÉE</span><h1>Recherche de parcelles</h1>
-<p class="muted">Présélection cadastrale dans un périmètre connu. La contenance et la contiguïté ne démontrent pas une correspondance avec une annonce. Le croisement DPE et bâtiment n’est pas encore actif.</p>
-<div class="layout"><aside class="panel"><h2>Critères cadastraux</h2>
-<form id="search"><label for="commune">Commune (code INSEE 44 / 85)</label><input id="commune" required pattern="(44|85)[0-9]{3}" maxlength="5" placeholder="Ex. 85081">
-<label for="surface">Contenance recherchée (m²)</label><input id="surface" required type="number" min="20" max="200000" step="1">
-<label for="mode">Classement</label><select id="mode"><option value="surface">Surface d’une parcelle</option><option value="voisines">Surface avec parcelles contiguës</option></select>
+<main><span class="tag">VERSION DE VÉRIFICATION — RECHERCHE MULTICRITÈRE</span><h1>Recherche de parcelles</h1>
+<p class="muted">Recherche par annonce ou caractéristiques immobilières. Croisement du cadastre, des diagnostics ADEME et des liens bâtiment-parcelle BDNB. Les résultats sont des pistes à vérifier, pas une adresse certifiée.</p>
+<div class="layout"><aside class="panel"><h2>1. Importer les critères</h2>
+<label for="listing">Lien vers l’annonce</label><input id="listing" type="url" placeholder="https://…"><button id="readLink" type="button" style="margin-top:8px">Lire le lien</button>
+<label for="listingText">Ou copier le texte</label><textarea id="listingText" rows="4" placeholder="Collez la fiche de l’annonce"></textarea><button id="readText" type="button" style="margin-top:8px">Analyser le texte</button>
+<p class="muted" id="extractStatus" role="status">Les critères restent modifiables. Un portail inaccessible n’empêche pas la saisie manuelle.</p>
+<h2>2. Vérifier les critères</h2>
+<form id="search"><label for="town">Commune</label><input id="town" list="townList" placeholder="Rechercher une commune"><datalist id="townList"></datalist>
+<label for="commune">Code INSEE (44 / 85)</label><input id="commune" required pattern="(44|85)[0-9]{3}" maxlength="5" placeholder="Ex. 85081">
+<label for="type">Type de bien</label><select id="type"><option value="maison">Maison</option><option value="appartement">Appartement</option><option value="terrain">Terrain nu</option></select>
+<div class="fields">
+<div><label for="surface">Terrain (m²)</label><input id="surface" type="number" min="20" max="200000" step="any"></div>
+<div><label for="habitable">Habitable (m²)</label><input id="habitable" type="number" min="8" max="2500" step="any"></div>
+<div><label for="energy">DPE (kWh/m²/an)</label><input id="energy" type="number" min="0" max="1600" step="any"></div>
+<div><label for="ges">GES (kgCO₂/m²/an)</label><input id="ges" type="number" min="0" max="600" step="any"></div>
+<div><label for="dpeClass">Classe DPE</label><select id="dpeClass"><option value="">Inconnue</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+<div><label for="gesClass">Classe GES</label><select id="gesClass"><option value="">Inconnue</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+<div><label for="year">Année de construction</label><input id="year" type="number" min="1800" max="2035"></div>
+<div><label for="rooms">Pièces</label><input id="rooms" type="number" min="1" max="50"></div>
+<div><label for="floor">Étage (0 = RDC)</label><input id="floor" type="number" min="0" max="60"></div>
+<div><label for="lots">Lots</label><input id="lots" type="number" min="1" max="10000"></div>
+<div><label for="pool">Piscine</label><select id="pool"><option value="">Inconnue</option><option value="true">Oui</option><option value="false">Non</option></select></div>
+<div><label for="garage">Garage</label><select id="garage"><option value="">Inconnu</option><option value="true">Oui</option><option value="false">Non</option></select></div>
+</div>
+<label for="mode">Classement</label><select id="mode"><option value="pertinence">Pertinence générale</option><option value="surface">Surface d’une parcelle</option><option value="voisines">Surface avec parcelles contiguës</option></select>
 <button class="primary" type="submit">Rechercher</button></form>
-<p class="muted" id="status" role="status">Une base cadastrale importée est nécessaire.</p></aside>
+<p class="muted" id="status" role="status">Les données cadastrales sont indexées lors de la première recherche.</p></aside>
 <section class="panel"><div id="map" aria-label="Carte cadastrale"></div><p id="summary" class="summary" role="status"></p><div id="results"></div><button id="more" hidden>Charger les suivants</button></section>
 </div></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/recherche-parcelles-pilote.js"></script></body></html>
