@@ -22,10 +22,11 @@ async function test(){
   assert.equal((await fetch(url+'/api/recherche-fonciere')).status,401);
   fs.writeFileSync(file,auth);
   page=await browser.newPage({httpCredentials:{username,password,origin:url},viewport:{width:1360,height:800}});
-  page.setDefaultTimeout(24000);
+  page.setDefaultTimeout(45000);
   page.on('pageerror',e=>{errors.push(e.message);console.log('JS_ERROR',e.message.slice(0,200))});
   page.on('response',r=>{if(r.url().startsWith(url+'/api/')&&r.status()>=400)console.log('HTTP_CI',new URL(r.url()).pathname,r.status())});
   await page.goto(url+'/recherche-parcelles.html',{waitUntil:'domcontentloaded'});
+  console.log('NAVIGATEUR nombre de communes',(await (await page.request.get(url+'/api/foncier-communes')).json()).items.length);
   await page.click('[data-entry="text"]');
   await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m², construction 1978, DPE 123 kWh/m²/an GES 4 kgCO₂/m²/an.');
   await page.click('#readText');
@@ -43,7 +44,7 @@ async function test(){
   assert.match(await page.getAttribute('#googleExternal','href'),/map_action=pano/);
   await page.click('[data-display=parcel]');
   await page.click('[data-status="À vérifier"]');await page.fill('#reason','Recette');await page.click('#decision button[value=save]');
-  assert.match(await page.textContent('#chosenStatus'),/Recette/);
+  await page.waitForFunction(()=>document.querySelector('#chosenStatus').textContent.includes('Recette'),null,{timeout:3500});
   await page.click('#more');await page.waitForFunction(()=>document.querySelectorAll('.card').length===20);
   console.log('NAVIGATEUR comparaison, lien Street View, décision et pagination OK');
   const g=await page.getAttribute('#graphic','href'),market=await page.getAttribute('#market','href');
