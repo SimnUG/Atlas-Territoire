@@ -4,6 +4,8 @@ on:
     branches: [recherche-parcelles-verification]
     paths:
       - 'recherche-parcelles-moteur.js'
+      - 'recherche-parcelles-dpe.js'
+      - 'scripts/test-recherche-dpe-reelle.js'
       - 'recherche-parcelles-store.js'
       - 'scripts/test-recherche-fonciere-reelle.js'
       - 'scripts/import-foncier-cadastre.js'
@@ -58,3 +60,5 @@ jobs:
           SQL
       - name: Mesurer les recherches dans le cadastre indexé
         run: node scripts/test-recherche-fonciere-reelle.js
+      - name: Tester les liens énergétiques sur les sources publiques
+        run: node scripts/test-recherche-dpe-reelle.js
