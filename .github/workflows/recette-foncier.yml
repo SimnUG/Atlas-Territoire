@@ -1,0 +1,87 @@
+name: Recette pilote recherche foncière
+on:
+  push:
+    branches: [recherche-parcelles-verification]
+    paths:
+      - 'recherche-parcelles-moteur.js'
+      - 'recherche-parcelles-annonce.js'
+      - 'public/recherche-parcelles-pilote.js'
+      - 'public/recherche-parcelles.html'
+      - 'server.js'
+      - 'public/index.html'
+      - 'tests/accueil-parcours.test.js'
+      - 'tests/parcelle-radar.test.js'
+      - 'tests/recherche-parcelles-integration.test.js'
+      - 'scripts/diagnostic-recherche-appartement.js'
+      - 'recherche-parcelles-online.js'
+      - 'scripts/test-recherche-hybride.js'
+      - 'recherche-parcelles-dpe.js'
+      - 'scripts/test-recherche-dpe-reelle.js'
+      - 'recherche-parcelles-store.js'
+      - 'scripts/test-recherche-fonciere-reelle.js'
+      - 'scripts/import-foncier-cadastre.js'
+      - 'sql/recherche-parcelles.sql'
+      - 'tests/recherche-parcelles-moteur.test.js'
+      - '.github/workflows/recette-foncier.yml'
+  workflow_dispatch:
+jobs:
+  pilote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: atlas
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U atlas -d atlas" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      FONCIER_DATABASE_URL: postgresql://atlas:localtest@localhost:5432/atlas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests du moteur sans données d'annonces prédéfinies
+        run: node --test tests/recherche-parcelles-moteur.test.js
+      - name: Installer les dépendances existantes
+        run: npm install --ignore-scripts --no-package-lock
+      - name: Vérifier toutes les fonctionnalités Atlas
+        run: npm test
+      - name: Créer le schéma isolé
+        run: psql "$FONCIER_DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/recherche-parcelles.sql
+      - name: Importer le cadastre public d'une commune pilote
+        run: |
+          curl -fL --retry 2 --max-time 60 'https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-09-01/geojson/communes/85/85081/cadastre-85081-parcelles.json.gz' -o /tmp/parcelles.json.gz
+          node scripts/import-foncier-cadastre.js 85081 2026-09-01 /tmp/parcelles.json.gz
+          psql "$FONCIER_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT source, commune, millesime, rows_count, complete FROM atlas_foncier.imports'
+          psql "$FONCIER_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT COUNT(*) AS parcelles, COUNT(*) FILTER (WHERE contenance_m2 IS NOT NULL) AS surfaces_connues FROM atlas_foncier.parcelle'
+          psql "$FONCIER_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT COUNT(*) AS liens_contigus FROM atlas_foncier.voisine'
+      - name: Contrôler les géométries et le voisinage réel
+        run: |
+          psql "$FONCIER_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM atlas_foncier.parcelle) < 100 THEN RAISE EXCEPTION 'Import cadastral insuffisant'; END IF;
+            IF (SELECT count(*) FROM atlas_foncier.voisine) < 100 THEN RAISE EXCEPTION 'Voisinage insuffisant'; END IF;
+            IF EXISTS (SELECT 1 FROM atlas_foncier.parcelle WHERE NOT ST_IsValid(geom)) THEN RAISE EXCEPTION 'Géométrie invalide'; END IF;
+            IF EXISTS (SELECT 1 FROM atlas_foncier.voisine v JOIN atlas_foncier.parcelle p ON p.id=v.a JOIN atlas_foncier.parcelle q ON q.id=v.b WHERE NOT ST_Touches(p.geom,q.geom) OR ST_Length(ST_Intersection(ST_Boundary(p.geom),ST_Boundary(q.geom))) <= 0.05) THEN RAISE EXCEPTION 'Fausse contiguïté'; END IF;
+          END $$;
+          SQL
+      - name: Mesurer les recherches dans le cadastre indexé
+        run: node scripts/test-recherche-fonciere-reelle.js
+      - name: Tester les liens énergétiques sur les sources publiques
+        run: node scripts/test-recherche-dpe-reelle.js
+      - name: Comparer les cinq recherches avec Cityscoring sur les sources publiques
+        run: node --max-old-space-size=340 scripts/test-recherche-hybride.js
+      - name: Vérifier la syntaxe des modules et de l’interface
+        run: |
+          node --check server.js
+          node --check recherche-parcelles-annonce.js
+          node --check public/recherche-parcelles-pilote.js
+      - name: Examiner la divergence du cas appartement
+        continue-on-error: true
+        run: node scripts/diagnostic-recherche-appartement.js

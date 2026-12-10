@@ -202,6 +202,33 @@ http.createServer(async(req,res)=>{
       return send(res,error.status||500,{erreur:error.status?error.message:'La note PDF ne peut pas être générée actuellement.'});
     }
   }
+  // Nouveau moteur hybride, isolé des anciennes fonctionnalités.
+  if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction'].includes(url.pathname)){
+    const origin=req.headers.origin;
+    if(origin){let same=false;try{same=new URL(origin).host===req.headers.host}catch(_){}
+      if(!same)return send(res,403,{erreur:'Origine non autorisée'})}
+    if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))
+      return send(res,415,{erreur:'Contenu JSON requis'});
+    try{
+      const chunks=[];let total=0;
+      for await(const part of req){
+        total+=part.length;
+        if(total>80*1024)throw Object.assign(Error('Requête trop volumineuse'),{status:413});
+        chunks.push(part);
+      }
+      const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if(!input||typeof input!=='object'||Array.isArray(input))return send(res,422,{erreur:'Profil invalide'});
+      if(url.pathname.endsWith('/extraction')){
+        const extractor=require('./recherche-parcelles-annonce');
+        if(typeof input.url==='string')return send(res,200,await extractor.fromUrl(input.url));
+        if(typeof input.texte!=='string'||input.texte.trim().length<15)return send(res,422,{erreur:'Texte de l’annonce requis'});
+        return send(res,200,{statut:'lecture_texte',champs:extractor.parseText(input.texte),message:'Vérifiez les critères extraits avant la recherche.'});
+      }
+      return send(res,200,await require('./recherche-parcelles-online').search(input));
+    }catch(error){
+      return send(res,error.status||503,{statut:'indisponible',erreur:error.status?error.message:'Recherche ou source publique temporairement indisponible.'});
+    }
+  }
   if(req.method==='POST'&&url.pathname==='/api/radar-analyse-texte'){
     // Analyse textuelle sans enregistrement serveur ; pas de scraping forcé.
     const origin=req.headers.origin;
@@ -583,6 +610,22 @@ http.createServer(async(req,res)=>{
       const data=await communesGeo.search(q,8);
       return send(res,200,{resultats:data,source:'API Découpage administratif'});
     }catch(error){return send(res,502,{erreur:error.message||'Recherche communale indisponible'})}
+  }
+  // Nouveau pilote isolé : nécessite une base cadastrale validée et indexée.
+  if(url.pathname==='/api/recherche-fonciere'){
+    try{
+      const data=await require('./recherche-parcelles-store').search({
+        code_insee:url.searchParams.get('code_insee'),
+        surface_m2:url.searchParams.get('surface'),
+        mode:url.searchParams.get('mode')||'surface',
+        offset:url.searchParams.get('offset'),
+        limit:url.searchParams.get('limit')
+      });
+      return send(res,200,data);
+    }catch(error){
+      return send(res,error.status||503,{statut:'indisponible',
+        erreur:error.status?error.message:'Base cadastrale momentanément indisponible.'});
+    }
   }
   if(url.pathname==='/api/radar-annonce'){
     const raw=url.searchParams.get('url')||'';
