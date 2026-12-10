@@ -18,3 +18,4 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
       - run: node scripts/controle-sources-foncier.js
+      - run: node --max-old-space-size=260 scripts/index-foncier.js --verify

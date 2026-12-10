@@ -19,6 +19,7 @@ const get=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(16000)});i
  }catch(e){console.log(name,e.message)}
  }
  try{const g=await get(bd+'parcelle?parcelle_id=eq.44109000TX0185');
+ console.log('FORME',typeof g[0].geom_groupe,g[0].geom_groupe?.type,g[0].geom_groupe?.crs?.properties?.name,Math.abs(Number(g[0].geom_groupe?.coordinates?.flat(4)[0]))<180);
  console.log('BDNB',Object.keys(g[0]||{}).filter(k=>/lot|log|_adr|hauteur|geom|_dpe|parcelle|niveau|piscine|garage|surface/i.test(k)).join(','));
  for(const ban of g[0].l_cle_interop_adr){
  let d=await get(api+new URLSearchParams({identifiant_ban_eq:ban,size:100}));
