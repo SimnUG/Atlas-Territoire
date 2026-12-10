@@ -207,10 +207,28 @@
  // Capture aussi les fetch effectués directement par d'autres onglets :
  // BDNB, DVF, ADEME, etc. Sans modification du format des réponses.
  const nativeFetch=global.fetch.bind(global);
+ const PRELOAD_CACHE='atlas-preload-v1',PRELOAD_MANIFEST='atlas-preload-manifest';
+ // Les réponses officielles obtenues à 100 % sont déjà sur disque.
+ // Rejouer ces réponses dans les onglets, sans deuxième requête réseau.
+ let preloadManifest=null;
+ try{
+  const saved=JSON.parse(global.sessionStorage.getItem(PRELOAD_MANIFEST)||'null');
+  if(saved&&Date.now()-saved.at<45*60*1000&&Array.isArray(saved.urls))
+   preloadManifest=new Set(saved.urls);
+ }catch(_){}
  global.fetch=async function(input,init){
   const method=(init?.method||input?.method||'GET').toUpperCase();
   const url=normalizeUrl(typeof input==='string'||input instanceof URL?input:input?.url);
   const entryId=active;
+  if(method==='GET'&&url&&preloadManifest?.has(url)){
+   try{
+    const cache=await global.caches.open(PRELOAD_CACHE);
+    const cached=await cache.match(new Request(url));
+    if(cached?.ok){
+     return cached.clone();
+    }
+   }catch(error){console.warn('[Atlas] Préchargement local inaccessible',error)}
+  }
   if(!entryId||method!=='GET'||!url)return nativeFetch(input,init);
   try{
    const cached=await savedResponse(entryId,url);
