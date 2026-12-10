@@ -6,6 +6,14 @@ const number=x=>exists(x)&&Number.isFinite(+x)?Number(x):null;
 const gap=(x,y)=>number(x)===null||number(y)===null?null:Math.abs(+x-y);
 const eq=(a,b)=>Number(String(a).toLowerCase()===String(b).toLowerCase());
 const decay=t=>(a,b)=>Math.max(0,1-Math.abs(a-b)/t);
+// L'arrondi usuel au kWh entier et la décimale du GES ont plus de valeur
+// discriminante qu'une simple appartenance à la même plage énergétique.
+function numericEvidence(scale,tail){
+ return (a,b)=>{
+  const d=Math.abs(a-b);
+  return Math.max(0,1-Math.min(d/scale,1)*.52-d/tail*.48);
+ };
+}
 const weights={
  maison:{terrain:30,diagnostic:30,localisation:20,batiment:15,equipements:5},
  appartement:{diagnostic:49,localisation:20,batiment:26,equipements:5},
@@ -27,7 +35,7 @@ function scoreOne(p,c,d){
    proof.push({famille:name,critere:label,annonce:a,reference:b,unite:unit,concordance:Math.round(sim*100)/100});
    const delta=typeof a==='number'&&typeof b==='number'?Math.round((b-a)*100)/100:null;
    const labelGap=delta===null||delta===0?'':(' '+(delta>0?'+':'')+delta+(unit?' '+unit:''));
-   if(sim===1)ok.push(label+' exact'+(label==='Année'?'e':''));
+   if(sim===1)ok.push(label+(delta===0?' = '+a+(unit?' '+unit:''):''));
    else if(sim>=.55)ok.push(label+labelGap+' ≈');
    else different.push(label+labelGap);
    if(!soft&&sim===0)penalty+=Math.min(.045,weight*.005);
@@ -38,16 +46,16 @@ function scoreOne(p,c,d){
   const comparable=grid[name]*available/asked;
   coverage+=comparable;value+=comparable*earned/available;
  }
- family('terrain','Terrain',put=>put('Terrain',number(p.surface_terrain),number(c.surface_m2),5,decay(Math.max(30,p.surface_terrain*.16)),'m²'));
+ family('terrain','Terrain',put=>put('Terrain',number(p.surface_terrain),number(c.surface_m2),5,numericEvidence(Math.max(6,p.surface_terrain*.025),Math.max(30,p.surface_terrain*.16)),'m²'));
  family('diagnostic','Diagnostic',put=>{
   put('N° DPE',p.numero_dpe,d.id,22);
   for(const [key,cls,label,title,w,t] of [['energie','classe_dpe','Énergie','Classe DPE',8,20],['ges','classe_ges','GES','Classe GES',6,5]]){
    // La classe choisie prime. Valeur et classe partagent une seule enveloppe de poids.
    const both=exists(p[cls])&&exists(p[key]);
    put(title,p[cls],d[cls],both?w*.55:w);
-   put(label,p[key],d[key],both?w*.45:w,decay(Math.max(t,(p[key]||0)*.09)),key==='energie'?'kWh/m²/an':'kgCO₂/m²/an');
+   put(label,p[key],d[key],both?w*.45:w,numericEvidence(key==='energie'?3:1,Math.max(t,(p[key]||0)*.09)),key==='energie'?'kWh/m²/an':'kgCO₂/m²/an');
   }
-  put('Surface DPE',p.surface_habitable,d.surface_m2,7,decay(Math.max(4,(p.surface_habitable||0)*.13)),'m²');
+  put('Surface DPE',p.surface_habitable,d.surface_m2,7,numericEvidence(Math.max(1.6,p.surface_habitable*.055),Math.max(6,p.surface_habitable*.18)),'m²');
   put('Date DPE',p.date_dpe,d.date,5);
   put('Chauffage',p.chauffage,d.chauffage,1,(a,b)=>Number(String(b).toLowerCase().includes(String(a).toLowerCase())));
   const lo=p.cout_min,hi=p.cout_max;
@@ -70,8 +78,8 @@ function scoreOne(p,c,d){
   put('Niveaux',p.niveaux,c.niveaux,2,decay(2));
   put('Pièces',p.pieces,c.pieces,2,decay(2));
   put('Chambres',p.chambres,c.chambres,1,decay(2));
-  put('Étage',p.etage,d.etage,1.3,decay(4),'',true);
-  put('Lots',p.lots,c.lots,3,decay(Math.max(4,(p.lots||0)*.12)));
+  put('Étage',p.etage,d.etage,0.65,decay(5),'',true);
+  put('Lots',p.lots,c.lots,1,decay(Math.max(4,(p.lots||0)*.15)),'',true);
   put('Emprise',p.emprise_m2,c.emprise_m2,2,decay(Math.max(20,(p.emprise_m2||0)*.25)),'m²');
   put('Hauteur',p.hauteur,c.hauteur,1,decay(3),'m');
   put('Logements',p.logements,c.logements,1,decay(Math.max(2,(p.logements||0)*.1)));
@@ -82,7 +90,12 @@ function scoreOne(p,c,d){
  const ratio=coverage?value/coverage:0;
  const partial=(c.parcelles?.length||1)-1;
  const reliability=(c.lien_ambigu?.96:1)*(c.methode_lien==='proximite'?.91:1);
- const result=Math.max(0,ratio*Math.sqrt(coverage/100)*reliability-penalty-partial*.026);
+ // En l'absence de diagnostic chiffré, une surface habitable banale ne
+ // suffit pas à supplanter les correspondances cadastrales exactes.
+ const landGap=gap(p.surface_terrain,c.surface_m2);
+ const weak=landGap!=null&&!p.numero_dpe&&!exists(p.energie)&&!exists(p.ges)&&!p.date_dpe;
+ const scale=weak?.67+.33/(1+landGap/3):1;
+ const result=Math.max(0,ratio*Math.sqrt(coverage/100)*reliability*scale-penalty-partial*.026);
  return {score:Math.round(result*1000)/10,couverture:Math.round(coverage),concordance:Math.round(ratio*100),
   ecart_m2:gap(p.surface_terrain,c.surface_m2),preuves:proof,concordants:ok,divergents:different,manquants:[...new Set(missing)],
   diagnostic_id:d.id??null,diagnostics:d.id?[d]:[]};

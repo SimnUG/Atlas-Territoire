@@ -58,9 +58,9 @@ function parseText(input){
   plain_pied:yesNo('plain[- ]pied'),mitoyenne:/non[- ]mitoyen/i.test(s)?false:yesNo('mitoyenne?'),
   orientation:match(/(?:orient[ée]+|exposition|expos[ée]+)\s*[:=-]?\s*(?:plein )?((?:nord|sud)(?:[- ](?:est|ouest))?|est|ouest)/i),
   indices:[...s.matchAll(/(?:à\s*)?\d{1,4}(?:[,.]\d)?\s*(?:km|mètres?|min(?:utes?)?|m\b)(?: à pied| en voiture)?\s*(?:du |des |de la |de l['’])?(?:centre[- ]ville|commerces?|écoles?|transports?|mer|plage|gare|tramway|bus)/gi)].slice(0,6).map(m=>m[0]).join(' · ')||null,
-  projet_construction:/(?:projet (?:de )?construction|maison à construire|terrain \+ maison|construction à réaliser|projet de maison|modèle de maison)/i.test(s)
+  projet_construction:/(?:projet (?:de )?construction|maison à construire|terrain \+ maison|construction à réaliser|projet de maison|modèle de maison|projet de votre maison|constructeur de maisons|terrain non viabilisé.{0,80}maison|maison neuve à bâtir|coût de construction|contrat de construction|prix terrain|nous vous proposons une maison neuve)/i.test(s)
  };
- if(values.energie>3000)values.energie=null;
+ if(values.energie>1600)values.energie=null;
  return values;
 }
 function clean(s){
@@ -115,7 +115,8 @@ function fromHtml(html){
  const title=meta['og:title']||clean(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
  add(parseText([title,meta['og:description']||meta.description].join('\n')),'Titre et résumé');
  const primary=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]||html.split(/<body\b[^>]*>/i)[1]||'';
- add(parseText(clean(primary.slice(0,650000))),'Texte de la fiche');
+ const mainText=clean(primary.slice(0,650000)).split(/(?:vous pourriez (?:aussi )?aimer|découvrez nos autres|découvrez également|ils pourraient vous plaire|autres biens|voir les annonces|plus de biens|annonces immobilières similaires|estimer mon bien|Nos annonces à proximité|Recommandations|Ces annonces (?:vous|pourraient)|Annonces à proximité|Voir les autres|Faire une offre|Autour de ce bien)/i)[0];
+ add(parseText(mainText),'Texte de la fiche');
  return {champs:data,conflits,provenance,photos,titre:title.slice(0,220)};
 }
 async function fromUrl(raw,{fetcher=fetch}={}){
