@@ -21,7 +21,8 @@ async function test(){
   }
   assert.equal((await fetch(url+'/api/recherche-fonciere')).status,401);
   fs.writeFileSync(file,auth);
-  page=await browser.newPage({httpCredentials:{username,password,origin:url},viewport:{width:1360,height:800}});
+  const context=await browser.newContext({httpCredentials:{username,password,origin:url},viewport:{width:1360,height:800}});
+  page=await context.newPage();
   page.setDefaultTimeout(45000);
   page.on('pageerror',e=>{errors.push(e.message);console.log('JS_ERROR',e.message.slice(0,200))});
   page.on('response',r=>{if(r.url().startsWith(url+'/api/')&&r.status()>=400)console.log('HTTP_CI',new URL(r.url()).pathname,r.status())});
@@ -57,6 +58,7 @@ async function test(){
   await study.close();
   await page.click('#reset');await page.click('#recent');await page.click('#records button');
   await page.waitForSelector('.card.active');
+  await page.waitForFunction(()=>document.querySelector('#summary').textContent.includes('Aperçu'));
   assert.match(await page.textContent('#summary'),/Aperçu/);
   await page.click('#edit');await page.selectOption('#mode','voisines');await page.click('#submit');
   await page.waitForSelector('.card.active');
@@ -66,6 +68,14 @@ async function test(){
   assert.equal(await page.isVisible('[data-field=etage]'),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
   console.log('NAVIGATEUR mobile OK');
+  await page.click('#reset');
+  await page.fill('#town','85081');
+  await page.fill('#surface','1200');
+  await page.selectOption('#type','terrain');
+  await page.click('#submit');
+  await page.waitForSelector('.card.active');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+  console.log('NAVIGATEUR terrain et résultats mobile OK');
   assert.deepEqual(errors,[]);
  }catch(e){
   if(page)console.log('ÉTAT',await page.evaluate(()=>['extractStatus','status','summary','feedback'].map(id=>document.getElementById(id)?.textContent?.slice(0,180))).catch(()=>[]));
