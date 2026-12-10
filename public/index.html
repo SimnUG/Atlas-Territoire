@@ -24,7 +24,7 @@ main{width:min(1210px,calc(100% - 44px));margin:0 auto;padding:clamp(54px,8vh,92
 .eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pink)}
 h1{font-size:clamp(35px,5vw,59px);letter-spacing:-2.3px;line-height:1.13;font-weight:850;margin:0 0 17px}
 .intro p{font-size:16px;line-height:1.7;color:var(--muted);max-width:610px;margin:0 auto}
-.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
 .tool{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #e2e7ee;border-radius:20px;overflow:hidden;box-shadow:0 14px 38px #2437500c;transition:transform .19s,border-color .19s,box-shadow .19s;outline-offset:3px}
 .tool:hover,.tool:focus-visible{transform:translateY(-5px);border-color:#b9c9de;box-shadow:0 18px 48px #2437501c}
 .art{height:210px;position:relative;overflow:hidden}
@@ -110,8 +110,29 @@ h2{font-size:24px;line-height:1.25;letter-spacing:-.75px;margin:0 0 13px;font-we
    </div>
   </a>
 
+  <a class="tool foncier" href="/recherche-parcelles.html" id="toolRechercheParcelles" aria-label="Ouvrir Recherche de parcelles">
+   <div class="art" style="background:#edf1f8" aria-hidden="true">
+    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
+     <rect x="57" y="24" width="246" height="160" rx="13" fill="#fff" stroke="#d7e0f0"/>
+     <g stroke="#c3cddc" fill="#eaf0f6" stroke-width="2">
+      <path d="M75 41h70v48H75zM153 41h65v48h-65zM226 41h60v48h-60zM75 97h70v70H75zM153 97h65v70h-65zM226 97h60v70h-60z"/>
+     </g>
+     <path d="M153 97h65v70h-65z" fill="#fbe1ed" stroke="#d80070" stroke-width="3"/>
+     <circle cx="185" cy="127" r="13" fill="#d80070"/><text x="185" y="131" fill="white" text-anchor="middle" font-size="12" font-weight="700">1</text>
+     <circle cx="265" cy="147" r="27" fill="#fff" stroke="#233b67" stroke-width="5"/><path d="m284 167 20 20" stroke="#233b67" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+   </div>
+   <div class="tool-content">
+    <div class="meta">03 / Prospection foncière <span class="pill">Bêta</span></div>
+    <h2>Recherche de parcelles</h2>
+    <p class="copy">Identifiez des parcelles candidates à partir des critères d'une annonce et des données cadastrales, énergétiques et du bâti.</p>
+    <div class="tags"><span>Cadastre</span><span>DPE / GES</span><span>Assemblages</span></div>
+    <div class="action"><span>Rechercher des parcelles</span><span class="arrow" aria-hidden="true">↗</span></div>
+   </div>
+  </a>
+
  </nav>
- <p class="note"><strong>Une plateforme, deux outils.</strong> Couverture actuelle : Loire-Atlantique (44) et Vendée (85).<br>Les données cadastrales sont indicatives et proviennent des référentiels publics.</p>
+ <p class="note"><strong>Une plateforme, trois outils.</strong> Couverture actuelle : Loire-Atlantique (44) et Vendée (85).<br>Les données cadastrales sont indicatives et proviennent des référentiels publics.</p>
 </main>
 <footer class="footer"><span>© ATLAS Territoires · Études immobilières et prospection foncière</span><span>44 · Loire-Atlantique &nbsp;&nbsp; 85 · Vendée</span></footer>
 </body>
