@@ -4,6 +4,8 @@ on:
     branches: [recherche-parcelles-verification]
     paths:
       - 'recherche-parcelles-moteur.js'
+      - 'recherche-parcelles-online.js'
+      - 'scripts/test-recherche-hybride.js'
       - 'recherche-parcelles-dpe.js'
       - 'scripts/test-recherche-dpe-reelle.js'
       - 'recherche-parcelles-store.js'
@@ -62,3 +64,5 @@ jobs:
         run: node scripts/test-recherche-fonciere-reelle.js
       - name: Tester les liens énergétiques sur les sources publiques
         run: node scripts/test-recherche-dpe-reelle.js
+      - name: Comparer les cinq recherches avec Cityscoring sur les sources publiques
+        run: node --max-old-space-size=340 scripts/test-recherche-hybride.js
