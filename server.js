@@ -207,7 +207,7 @@ http.createServer(async(req,res)=>{
     const origin=req.headers.origin;
     if(origin){let same=false;try{same=new URL(origin).host===req.headers.host}catch(_){}
       if(!same)return send(res,403,{erreur:'Origine non autorisée'})}
-    if(!/^application\\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))
+    if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))
       return send(res,415,{erreur:'Contenu JSON requis'});
     try{
       const chunks=[];let total=0;
