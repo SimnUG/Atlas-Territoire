@@ -8,7 +8,7 @@ const cases=[
  {nom:'B',code_insee:'85081',type_bien:'maison',surface_terrain:845,surface_habitable:143,energie:123,ges:4,annee:1978,attendu:'85081000AK0116'},
  {nom:'C',code_insee:'85081',type_bien:'maison',surface_terrain:520,surface_habitable:86,energie:252,ges:8,annee:1989,attendu:'85081000AH0109'},
  {nom:'D',code_insee:'85081',type_bien:'maison',surface_terrain:476,surface_habitable:87,energie:258,ges:10,attendu:'85081000AI0046'},
- {nom:'E',code_insee:'44109',type_bien:'appartement',surface_habitable:17,energie:278,ges:10,attendu:'44109000TX0185'}
+ {nom:'E',code_insee:'44109',type_bien:'appartement',surface_habitable:17,energie:278,ges:10,etage:3,lots:144,attendu:'44109000TX0185'}
 ];
 (async()=>{
  const observations=[];
@@ -24,6 +24,8 @@ const cases=[
   }catch(e){observations.push({cas:nom,erreur:e.message})}
  }
  const valid=observations.filter(o=>!o.erreur);
+ const repeat=await engine.search({code_insee:'44109',type_bien:'appartement',surface_habitable:17,energie:278,ges:10,etage:3,lots:144,limit:10});
+ console.log('RECETTE_CACHE '+JSON.stringify({ms:repeat.duree_ms,diagnostics:repeat.diagnostics_lus,liaisons:repeat.liaisons}));
  console.log('RECETTE_HYBRIDE '+JSON.stringify(observations));
  assert.ok(valid.length>=3,'Au moins trois recherches réelles doivent être exécutées');
  assert.ok(valid.some(o=>o.liaisons>0),'Aucune liaison DPE obtenue dans le moteur');
