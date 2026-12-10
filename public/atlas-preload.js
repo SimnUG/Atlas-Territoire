@@ -37,6 +37,23 @@
   return u.pathname+(pairs.length?'?'+new URLSearchParams(pairs):'');
  };
  async function request(url,timeout=90000,preloadOnly=false){
+  if(preloadOnly){
+   // Une recherche répétée sur cette commune réutilise la réponse déjà
+   // vérifiée au lieu de retélécharger de volumineux fichiers INSEE/DVF.
+   try{
+    const previous=JSON.parse(sessionStorage.getItem(MANIFEST)||'null');
+    const key=canonical(url);
+    if(previous?.code===locationData?.code_insee&&
+       Date.now()-previous.at<45*60*1000&&previous.urls?.includes(key)){
+     if(!preloadCache)preloadCache=await caches.open(CACHE_NAME);
+     const hit=await preloadCache.match(new Request(key));
+     if(hit?.ok){
+      preloadedUrls.add(key);
+      return {preloaded:true};
+     }
+    }
+   }catch(error){console.warn('[Atlas] Cache de préchargement non réutilisable',error)}
+  }
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
   try{
    const response=await fetch(url,{headers:{Accept:'application/json'},signal:controller.signal});
