@@ -15,7 +15,7 @@
  const CACHE_NAME='atlas-preload-v1',MANIFEST='atlas-preload-manifest';
  let preloadCache=null;
  let tasks=[],completed=0,stopped=false,locationData=null,historyEntry=null,phase='initialisation';
- const percent=()=>tasks.length?Math.min(99,Math.floor(completed/tasks.length*100)):0;
+ const percent=()=>tasks.length<=2?Math.min(6,completed*3):Math.min(99,Math.floor(completed/tasks.length*100));
  function setTitle(t){$('progressHeadline').textContent=t}
  function status(t){$('progressMessage').textContent=t}
  function update(){
