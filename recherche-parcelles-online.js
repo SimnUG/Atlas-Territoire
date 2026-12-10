@@ -132,13 +132,25 @@ function merge(idx,base,linked,combined){
  }
  return out;
 }
+// L'ordre de lecture des adresses BAN doit privilégier les valeurs
+// numériques réellement proches avant les critères secondaires parfois absents.
+function diagnosticPriority(p,d){
+ let sum=0,weight=0;
+ for(const [key,ref,tol,w] of [['energie','energie',2,5],['ges','ges',1,5],['surface_habitable','surface_m2',2,4]]){
+  const a=num(p[key]),b=num(d[ref]);if(a===null)continue;
+  weight+=w;sum+=w*(b===null?0:1/(1+Math.abs(a-b)/tol));
+ }
+ const quality=weight?sum/weight:0;
+ const kind=d.type_bien===p.type_bien?1:d.type_bien?0:.5;
+ return quality*100+kind*8;
+}
 async function search(input,{getIndex=index,getDiagnostics=dpe.search,getLinks=dpe.links}={}){
  const q=validate(input),started=Date.now(),warnings=[];
  const hasDpe=q.p.type_bien!=='terrain'&&(q.p.energie!==undefined||q.p.ges!==undefined||q.p.surface_habitable!==undefined);
  const loadEnergy=async()=>{
   const diagnostics=hasDpe?await getDiagnostics(q.code,q.p).catch(e=>({diagnostics:[],complete:false,warnings:[e.message]})):{diagnostics:[],complete:true,warnings:[]};
-  const sorted=diagnostics.diagnostics.slice().sort((a,b)=>score(q.p,{diagnostics:[b],type_bien:b.type_bien,annee:b.annee}).score-score(q.p,{diagnostics:[a],type_bien:a.type_bien,annee:a.annee}).score);
-  const links=hasDpe&&sorted.length?await getLinks(q.code,sorted,{maxAddresses:12}).catch(e=>({candidats:[],complete:false,warnings:[e.message]})):{candidats:[],complete:!hasDpe||diagnostics.complete,warnings:[]};
+  const sorted=diagnostics.diagnostics.slice().sort((a,b)=>diagnosticPriority(q.p,b)-diagnosticPriority(q.p,a)||score(q.p,{diagnostics:[b],type_bien:b.type_bien,annee:b.annee}).score-score(q.p,{diagnostics:[a],type_bien:a.type_bien,annee:a.annee}).score||String(a.id).localeCompare(String(b.id)));
+  const links=hasDpe&&sorted.length?await getLinks(q.code,sorted,{maxAddresses:q.p.type_bien==='appartement'?24:16}).catch(e=>({candidats:[],complete:false,warnings:[e.message]})):{candidats:[],complete:!hasDpe||diagnostics.complete,warnings:[]};
   return {diagnostics,links};
  };
  let energy;
@@ -161,6 +173,7 @@ async function search(input,{getIndex=index,getDiagnostics=dpe.search,getLinks=d
  if(hasDpe&&!links.candidats.length)warnings.push('Aucun lien énergétique exploitable avec une parcelle.');
  let combined={candidates:[],truncated:false};
  if(q.mode==='voisines'&&q.p.surface_terrain){
+  if(idx.map.size>18000)throw Object.assign(Error('Assemblages : commune trop volumineuse pour le calcul gratuit en mémoire. Utilisez le tri par surface ou pertinence.'),{status:422});
   combined=assemblies(idx.sorted,adjacency(idx),q.p.surface_terrain,{maxStates:120000});
   warnings.push('Voisinage calculé à la précision du GeoJSON : assemblages indicatifs.');
   if(combined.truncated)warnings.push('Limite de calcul des assemblages atteinte.');
@@ -178,4 +191,4 @@ async function search(input,{getIndex=index,getDiagnostics=dpe.search,getLinks=d
   avertissements:warnings,sources:['Cadastre Etalab/DGFiP','ADEME DPE (si recherché)','CSTB BDNB (si lié)'],
   avertissement:'Présélection indicative : le score n’est pas une probabilité ni une confirmation de l’adresse. Les assemblages ne prouvent pas une propriété commune.'};
 }
-module.exports={validate,download,index,surfaceCandidates,adjacency,search,merge};
+module.exports={validate,download,index,surfaceCandidates,adjacency,search,merge,diagnosticPriority};
