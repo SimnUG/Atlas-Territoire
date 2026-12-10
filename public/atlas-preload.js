@@ -157,7 +157,7 @@
   update();
  }
  async function run(task){
-  if(stopped)return;
+  if(stopped||done.has(task.id)||!task.url)return;
   const started=performance.now();
   status('Recherche : '+task.label);
   const row=$('progressSteps');
@@ -198,8 +198,9 @@
   // intercommunales ne monopolisent plus tous les créneaux réservés aux
   // statistiques INSEE ordinaires. Aucune rubrique n'est supprimée.
   const heavyIds=new Set(['migrations-detail','prix-epci','batiments','prix','permis']);
-  const heavy=tasks.filter(t=>heavyIds.has(t.id));
-  const ordinary=tasks.filter(t=>!heavyIds.has(t.id));
+  const queued=tasks.filter(t=>t.url&&!done.has(t.id));
+  const heavy=queued.filter(t=>heavyIds.has(t.id));
+  const ordinary=queued.filter(t=>!heavyIds.has(t.id));
   async function lane(queue,workers){
    let i=0;
    await Promise.all(Array.from({length:Math.min(workers,queue.length)},async()=>{
