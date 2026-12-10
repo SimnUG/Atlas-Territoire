@@ -47,7 +47,7 @@
     // sans matérialiser tous leurs objets JavaScript en mémoire.
     if(!preloadCache)preloadCache=await caches.open(CACHE_NAME);
     const key=canonical(url);
-    const saved=preloadCache.put(new Request(key),response.clone());
+    const saved=preloadCache.put(new Request(key),response.clone()).then(()=>null,error=>error);
     let first='',bytes=0,large=false;
     if(response.body?.getReader){
      const reader=response.body.getReader(),decoder=new TextDecoder();
@@ -65,13 +65,18 @@
      first=await response.text();
      large=first.length>128*1024;
     }
+    const saveError=await saved;
+    if(saveError)throw Error('Stockage local indisponible : '+(saveError.message||saveError));
     // Ne jamais déclarer une erreur officielle comme un succès à 100 %.
     let payload=null;
     if(!large){
      payload=JSON.parse(first);
      if(!payload||payload.statut==='indisponible'||payload.statut==='invalide'||
         payload.statut==='erreur'||payload.erreur||payload.exhaustif===false)
-      throw Error(payload?.erreur||payload?.raison||'Données officielles indisponibles');
+      {
+       await preloadCache.delete(new Request(key)).catch(()=>{});
+       throw Error(payload?.erreur||payload?.raison||'Données officielles indisponibles');
+      }
     }
     await saved;
     preloadedUrls.add(key);
@@ -267,7 +272,7 @@
    for(let attempt=0;attempt<2;attempt++){
     try{
      const answer=await request('/api/profil-administratif?code_insee='+
-      encodeURIComponent(locationData.code_insee),14000);
+      encodeURIComponent(locationData.code_insee),14000,true);
      if(answer?.commune?.code===locationData.code_insee)admin=answer;
      if(admin?.epci?.code)break;
     }catch(e){console.warn('[Atlas] Référentiel administratif :',e.message)}
@@ -303,11 +308,6 @@
    }
    phase='complete';
    if(problems.length){
-    setTitle('Recherche terminée avec des données indisponibles');
-    status(problems.length+' source(s) n’ont pas fourni toutes les données. Leur statut restera visible dans le tableau de bord.');
-   }else{
-    setTitle('Territoire prêt pour l’étude');
-    status('Commune identifiée. Les données détaillées se chargeront à l’ouverture des rubriques.');
    }
    if(problems.length){
     setTitle('Certaines données ne sont pas encore disponibles');
