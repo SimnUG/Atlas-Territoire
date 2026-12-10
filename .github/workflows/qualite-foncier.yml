@@ -17,8 +17,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
-      - run: node scripts/controle-sources-foncier.js
+      - run: npm test > /tmp/atlas-test.log || { grep -E '^not ok|^# (fail|pass)|error:' /tmp/atlas-test.log | head -40; exit 1; }
+      - run: tail -9 /tmp/atlas-test.log
       - run: node --max-old-space-size=260 scripts/index-foncier.js --verify
       - run: node --max-old-space-size=260 scripts/test-recherche-hybride.js
       - run: node --max-old-space-size=260 scripts/validation-foncier-dvf.js
       - run: node --max-old-space-size=260 scripts/validation-foncier-annonces.js
+
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-save --no-audit --no-fund --no-package-lock playwright-core@1.56.1
+      - run: node scripts/test-foncier-navigateur.js

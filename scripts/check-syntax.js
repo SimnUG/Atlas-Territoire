@@ -7,6 +7,14 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const files=[
+  "foncier-index.js",
+  "foncier-service.js",
+  "recherche-parcelles-annonce.js",
+  "recherche-parcelles-dpe.js",
+  "recherche-parcelles-moteur.js",
+  "recherche-parcelles-online.js",
+  "public/recherche-parcelles-pilote.js",
+  "public/recherche-parcelles-google.js",
   "site-auth.js",
   "scope-44-85.js",
   "population-insee.js",

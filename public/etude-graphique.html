@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ATLAS Territoires — Étude graphique</title>
 <meta name="description" content="Espace d'étude foncière cartographique Atlas Territoires, recherche 44 et 85.">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <style>
 :root{--ink:#273046;--muted:#758194;--pink:#dd006f;--border:#e1e6ee;--bg:#f4f6fb}
 *{box-sizing:border-box}html,body{height:100%;margin:0;font:14px Inter,"Segoe UI",Arial,sans-serif;color:var(--ink)}button,input{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
@@ -161,7 +161,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <div class="map-notice"><strong>Une adresse, deux études.</strong> Le cadastre est chargé exclusivement pour la commune de l’adresse étudiée. L'étude de marché est accessible depuis le bouton à gauche, sans effectuer de nouvelle recherche.</div>
 </section>
 </main></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/atlas-history.js"></script>
 <script src="/atlas-map-provider.js"></script>
 <script src="/atlas-google-embed.js"></script>
@@ -377,7 +377,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    marker=L.marker([lat,lng]).addTo(map).bindPopup(
     '<strong>'+escapeHtml(place.adresse||requested)+'</strong><br>Localisation indicative — pas un bornage cadastral.').openPopup();
    map.setView([lat,lng],17);
-   void showGoogle('place'); // Google Maps est la première carte affichée.
+   if(place.foncier)setLayer('plan');else void showGoogle('place'); // Google Maps est la première carte affichée.
   }
   // Unique identité d'étude partagée entre marché et graphique.
   const link=new URLSearchParams({adresse:place.adresse||requested,code_insee:place.code_insee});
@@ -391,6 +391,29 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  async function startStudy(){
   if(!requested){location.replace('/recherche-adresse.html');return;}
   $('studyAddress').textContent=requested;
+  const references=[...new Set((params.get('parcelles')||'').split(',').filter(x=>/^[A-Z0-9]{14}$/.test(x)&&x.startsWith(selectedCode)))].slice(0,4);
+  if(map&&references.length&&/^(44|85)\d{3}$/.test(selectedCode)){
+   try{
+    const r=await fetch('/api/recherche-fonciere/contours',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({code_insee:selectedCode,ids:references}),signal:AbortSignal.timeout(42000)});
+    const data=await r.json();
+    if(!r.ok||!data.parcelles?.length)throw Error('Aucun contour cadastral retrouvé.');
+    const group=L.featureGroup(),items=[];
+    for(const a of data.parcelles){
+     if(!references.includes(a.id)||!a.geometry)continue;
+     const layer=L.geoJSON(a.geometry,{style:{weight:3,fillOpacity:.2,color:'#d50071'}});
+     const p={id:a.id,section:a.id.slice(8,10),numero:a.id.slice(-4),contenance_officielle_m2:a.surface_m2,geometry:a.geometry};
+     group.addLayer(layer);items.push({parcelle:p,zonages:[],layer});
+    }
+    const bounds=group.getBounds(),center=bounds.getCenter();
+    displayStudy({adresse:requested,commune:(params.get('commune')||selectedCode).slice(0,100),code_insee:selectedCode,latitude:center.lat,longitude:center.lng,foncier:true});
+    marker?.remove();
+    for(const item of items){parcels.set(item.parcelle.id,item);item.layer.addTo(map)}
+    showParcels();showPlu();map.fitBounds(bounds,{maxZoom:19,padding:[65,85]});
+    $('selectionStatus').textContent=items.length+' / '+references.length+' parcelle(s) de la recherche. Vérifiez le zonage de chaque terrain.';
+    return;
+   }catch{status('Contours indisponibles. Recherche de l’adresse…')}
+  }
   const query=new URLSearchParams({adresse:requested});
   if(/^(44|85)\d{3}$/.test(selectedCode))query.set('code_insee',selectedCode);
   if(selectedBan&&selectedCode)query.set('ban_id',selectedBan);

@@ -46,14 +46,14 @@ function scoreOne(p,c,d){
   const comparable=grid[name]*available/asked;
   coverage+=comparable;value+=comparable*earned/available;
  }
- family('terrain','Terrain',put=>put('Terrain',number(p.surface_terrain),number(c.surface_m2),5,numericEvidence(Math.max(6,p.surface_terrain*.025),Math.max(30,p.surface_terrain*.16)),'m²'));
+ family('terrain','Terrain',put=>put('Terrain',number(p.surface_terrain),number(c.surface_m2),5,(exists(p.energie)||p.numero_dpe||p.date_dpe)?decay(Math.max(35,p.surface_terrain*.2)):numericEvidence(Math.max(6,p.surface_terrain*.025),Math.max(30,p.surface_terrain*.16)),'m²'));
  family('diagnostic','Diagnostic',put=>{
   put('N° DPE',p.numero_dpe,d.id,22);
   for(const [key,cls,label,title,w,t] of [['energie','classe_dpe','Énergie','Classe DPE',8,20],['ges','classe_ges','GES','Classe GES',6,5]]){
    // La classe choisie prime. Valeur et classe partagent une seule enveloppe de poids.
    const both=exists(p[cls])&&exists(p[key]);
    put(title,p[cls],d[cls],both?w*.55:w);
-   put(label,p[key],d[key],both?w*.45:w,numericEvidence(key==='energie'?3:1,Math.max(t,(p[key]||0)*.09)),key==='energie'?'kWh/m²/an':'kgCO₂/m²/an');
+   put(label,p[key],d[key],both?w*.45:w,type==='appartement'?numericEvidence(key==='energie'?3:1,Math.max(t,(p[key]||0)*.09)):decay(Math.max(t,(p[key]||0)*.09)),key==='energie'?'kWh/m²/an':'kgCO₂/m²/an');
   }
   put('Surface DPE',p.surface_habitable,d.surface_m2,7,numericEvidence(Math.max(1.6,p.surface_habitable*.055),Math.max(6,p.surface_habitable*.18)),'m²');
   put('Date DPE',p.date_dpe,d.date,5);

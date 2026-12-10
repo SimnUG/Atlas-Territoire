@@ -16,7 +16,7 @@ const cases=[
   const {nom,attendu,...input}=test;
   try{
    const r=await engine.search({...input,limit:10});
-   if(input.type_bien==='appartement')console.log('ECARTS',JSON.stringify(r.candidats.map(c=>[c.rang,c.score,c.couverture,c.diagnostics[0]?.energie,c.diagnostics[0]?.ges,c.diagnostics[0]?.surface_m2,c.diagnostics[0]?.etage,c.lots,c.lien_ambigu])));
+   if(input.type_bien==='appartement'||nom==='C')console.log('ECARTS',JSON.stringify(r.candidats.map(c=>[c.rang,c.score,c.couverture,c.diagnostics[0]?.energie,c.diagnostics[0]?.ges,c.diagnostics[0]?.surface_m2,c.diagnostics[0]?.etage,c.lots,c.lien_ambigu])));
    const rank=r.candidats.findIndex(c=>c.id===attendu);
    observations.push({cas:nom,top1:rank===0,top5:rank>=0&&rank<5,top10:rank>=0,
     rang:rank>=0?rank+1:null,score:r.candidats[0]?.score,ecart:r.candidats[0]?.ecart_m2,lots:r.candidats[0]?.lots,sources:r.sources,diagnostics:r.diagnostics_lus,liaisons:r.liaisons,

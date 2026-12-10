@@ -1,0 +1,74 @@
+'use strict';
+// Parcours dans un processus de recette isolé. Le serveur testé conserve son
+// contrôle HTTP Basic, avec une empreinte éphémère créée pour cette copie.
+const {chromium}=require('playwright-core');
+const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const password=crypto.randomBytes(24).toString('hex'),username='recette',salt=crypto.randomUUID();
+const digest=require('../site-auth').digest(username,password,salt);
+async function test(){
+ if(process.env.GITHUB_ACTIONS!=='true'||process.env.RENDER)throw Error('Exécuter uniquement dans la copie CI isolée');
+ const file='site-auth.js',auth=fs.readFileSync(file,'utf8');
+ const changed=auth.replace(/const USER='[^']+';/,'const USER="'+username+'";').replace(/const PASSWORD_DIGEST='[^']+';/,'const PASSWORD_DIGEST="'+digest+'";').replace(/const SALT='[^']+';/,'const SALT="'+salt+'";');
+ const url='http://127.0.0.1:37381';
+ let child,browser,page,errors=[];
+ try{
+  fs.writeFileSync(file,changed);
+  child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'37381'},stdio:['ignore','ignore','inherit']});
+  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true});
+  for(let i=0;i<30;i++){
+   try{const r=await fetch(url);assert.equal(r.status,401);break}catch{await new Promise(r=>setTimeout(r,200))}
+  }
+  assert.equal((await fetch(url+'/api/recherche-fonciere')).status,401);
+  fs.writeFileSync(file,auth);
+  page=await browser.newPage({httpCredentials:{username,password,origin:url},viewport:{width:1360,height:800}});
+  page.setDefaultTimeout(24000);
+  page.on('pageerror',e=>{errors.push(e.message);console.log('JS_ERROR',e.message.slice(0,200))});
+  page.on('response',r=>{if(r.url().startsWith(url+'/api/')&&r.status()>=400)console.log('HTTP_CI',new URL(r.url()).pathname,r.status())});
+  await page.goto(url+'/recherche-parcelles.html',{waitUntil:'domcontentloaded'});
+  await page.click('[data-entry="text"]');
+  await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m², construction 1978, DPE 123 kWh/m²/an GES 4 kgCO₂/m²/an.');
+  await page.click('#readText');
+  await page.waitForFunction(()=>document.querySelector('#surface').value==='845');
+  await page.waitForFunction(()=>document.querySelector('#town').value.includes('Dompierre'));
+  await page.click('#submit');await page.waitForSelector('.card.active');
+  assert.equal(await page.locator('.card').count(),10);
+  assert.ok(await page.locator('#map .pin').count()>0);
+  assert.ok(await page.locator('#selectedName').textContent());
+  console.log('NAVIGATEUR recherche, parcelles et carte OK');
+  await page.click('#next');
+  assert.equal(await page.locator('.card.active .position').textContent(),'2');
+  await page.click('[data-display=proof]');assert.ok(await page.locator('#proof tr').count()>1);
+  await page.click('[data-display=views]');await page.click('[data-google-mode=streetview]');
+  assert.match(await page.getAttribute('#googleExternal','href'),/map_action=pano/);
+  await page.click('[data-display=parcel]');
+  await page.click('[data-status="À vérifier"]');await page.fill('#reason','Recette');await page.click('#decision button[value=save]');
+  assert.match(await page.textContent('#chosenStatus'),/Recette/);
+  await page.click('#more');await page.waitForFunction(()=>document.querySelectorAll('.card').length===20);
+  console.log('NAVIGATEUR comparaison, lien Street View, décision et pagination OK');
+  const g=await page.getAttribute('#graphic','href'),market=await page.getAttribute('#market','href');
+  assert.match(market,/dashboard\.html\?adresse=.+code_insee=85081/);
+  const study=await page.context().newPage();
+  study.on('pageerror',e=>{errors.push(e.message);console.log('GRAPHIC_ERROR',e.message.slice(0,100))});
+  await study.goto(url+g,{waitUntil:'domcontentloaded'});
+  await study.waitForSelector('#selectedParcels .parcel-entry',{timeout:15000});
+  console.log('NAVIGATEUR transfert graphique et lien marché OK');
+  await study.close();
+  await page.click('#reset');await page.click('#recent');await page.click('#records button');
+  await page.waitForSelector('.card.active');
+  assert.match(await page.textContent('#summary'),/Aperçu/);
+  await page.click('#edit');await page.selectOption('#mode','voisines');await page.click('#submit');
+  await page.waitForSelector('.card.active');
+  console.log('NAVIGATEUR historique et assemblages OK');
+  await page.setViewportSize({width:390,height:844});await page.click('#edit');await page.selectOption('#type','appartement');
+  assert.equal(await page.isVisible('#surface'),false);
+  assert.equal(await page.isVisible('[data-field=etage]'),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+  console.log('NAVIGATEUR mobile OK');
+  assert.deepEqual(errors,[]);
+ }catch(e){
+  if(page)console.log('ÉTAT',await page.evaluate(()=>['extractStatus','status','summary','feedback'].map(id=>document.getElementById(id)?.textContent?.slice(0,180))).catch(()=>[]));
+  throw e;
+ }finally{fs.writeFileSync(file,auth);if(child)child.kill();await browser?.close()}
+}
+test().catch(e=>{console.error(e.stack);process.exitCode=1});

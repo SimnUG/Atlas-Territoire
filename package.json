@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "leaflet": "1.9.4",
     "yauzl": "^3.2.0",
     "pg": "^8.13.3",
     "csv-parse": "^5.6.0",
@@ -17,7 +18,7 @@
     "prestart": "node scripts/check-syntax.js",
     "verify": "npm test",
     "import:bdnb": "node scripts/import-bdnb-departement.js",
-    "postinstall": "npm test"
+    "postinstall": "npm test && node scripts/index-foncier.js"
   },
   "engines": {
     "node": ">=22 <23"
