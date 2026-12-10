@@ -4,6 +4,8 @@ on:
     branches: [recherche-parcelles-verification]
     paths:
       - 'recherche-parcelles-moteur.js'
+      - 'recherche-parcelles-store.js'
+      - 'scripts/test-recherche-fonciere-reelle.js'
       - 'scripts/import-foncier-cadastre.js'
       - 'sql/recherche-parcelles.sql'
       - 'tests/recherche-parcelles-moteur.test.js'
@@ -54,3 +56,5 @@ jobs:
             IF EXISTS (SELECT 1 FROM atlas_foncier.voisine v JOIN atlas_foncier.parcelle p ON p.id=v.a JOIN atlas_foncier.parcelle q ON q.id=v.b WHERE NOT ST_Touches(p.geom,q.geom) OR ST_Length(ST_Intersection(ST_Boundary(p.geom),ST_Boundary(q.geom))) <= 0.05) THEN RAISE EXCEPTION 'Fausse contiguïté'; END IF;
           END $$;
           SQL
+      - name: Mesurer les recherches dans le cadastre indexé
+        run: node scripts/test-recherche-fonciere-reelle.js
