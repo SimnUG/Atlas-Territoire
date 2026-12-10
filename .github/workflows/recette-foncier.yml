@@ -4,6 +4,11 @@ on:
     branches: [recherche-parcelles-verification]
     paths:
       - 'recherche-parcelles-moteur.js'
+      - 'recherche-parcelles-annonce.js'
+      - 'public/recherche-parcelles-pilote.js'
+      - 'public/recherche-parcelles.html'
+      - 'server.js'
+      - 'scripts/diagnostic-recherche-appartement.js'
       - 'recherche-parcelles-online.js'
       - 'scripts/test-recherche-hybride.js'
       - 'recherche-parcelles-dpe.js'
@@ -66,3 +71,11 @@ jobs:
         run: node scripts/test-recherche-dpe-reelle.js
       - name: Comparer les cinq recherches avec Cityscoring sur les sources publiques
         run: node --max-old-space-size=340 scripts/test-recherche-hybride.js
+      - name: Vérifier la syntaxe des modules et de l’interface
+        run: |
+          node --check server.js
+          node --check recherche-parcelles-annonce.js
+          node --check public/recherche-parcelles-pilote.js
+      - name: Examiner la divergence du cas appartement
+        continue-on-error: true
+        run: node scripts/diagnostic-recherche-appartement.js
