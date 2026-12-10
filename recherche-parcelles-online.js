@@ -7,12 +7,13 @@ const dpe=require('./recherche-parcelles-dpe');
 const MILL='2026-09-01';
 const MAX_COMPRESSED=24*1024*1024,MAX_DECOMPRESSED=100*1024*1024,MAX_FEATURES=65000;
 let active=null,building=null;
+const energyCache=new Map();
 const num=v=>v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null;
 function validate(input){
  const code=String(input.code_insee||'');
  const type=input.type_bien||'maison';
  if(!/^(44|85)\d{3}$/.test(code)||!['maison','appartement','terrain'].includes(type))throw Object.assign(Error('Commune 44/85 et type de bien requis.'),{status:422});
- const limits={surface_terrain:[20,200000],surface_habitable:[8,2500],energie:[0,1600],ges:[0,600],annee:[1800,2035],pieces:[1,50],niveaux:[0,60],lots:[1,10000]};
+ const limits={surface_terrain:[20,200000],surface_habitable:[8,2500],energie:[0,1600],ges:[0,600],annee:[1800,2035],pieces:[1,50],niveaux:[0,60],etage:[0,60],chambres:[1,50],lots:[1,10000]};
  const p={type_bien:type};
  for(const [k,[lo,hi]] of Object.entries(limits)){
   if(input[k]===null||input[k]===undefined||input[k]==='')continue;
@@ -134,10 +135,26 @@ function merge(idx,base,linked,combined){
 async function search(input,{getIndex=index,getDiagnostics=dpe.search,getLinks=dpe.links}={}){
  const q=validate(input),started=Date.now(),warnings=[];
  const hasDpe=q.p.type_bien!=='terrain'&&(q.p.energie!==undefined||q.p.ges!==undefined||q.p.surface_habitable!==undefined);
- const [idx,diagnostics]=await Promise.all([getIndex(q.code),hasDpe?getDiagnostics(q.code,q.p).catch(e=>({diagnostics:[],complete:false,warnings:[e.message]})):Promise.resolve({diagnostics:[],complete:true,warnings:[]})]);
+ const loadEnergy=async()=>{
+  const diagnostics=hasDpe?await getDiagnostics(q.code,q.p).catch(e=>({diagnostics:[],complete:false,warnings:[e.message]})):{diagnostics:[],complete:true,warnings:[]};
+  const sorted=diagnostics.diagnostics.slice().sort((a,b)=>score(q.p,{diagnostics:[b],type_bien:b.type_bien,annee:b.annee}).score-score(q.p,{diagnostics:[a],type_bien:a.type_bien,annee:a.annee}).score);
+  const links=hasDpe&&sorted.length?await getLinks(q.code,sorted,{maxAddresses:12}).catch(e=>({candidats:[],complete:false,warnings:[e.message]})):{candidats:[],complete:!hasDpe||diagnostics.complete,warnings:[]};
+  return {diagnostics,links};
+ };
+ let energy;
+ if(hasDpe&&getDiagnostics===dpe.search&&getLinks===dpe.links){
+  const key=JSON.stringify([q.code,q.p]);
+  const hit=energyCache.get(key);
+  if(hit&&Date.now()-hit.at<5*60000)energy=hit.promise;
+  else{
+   energy=loadEnergy();
+   energyCache.set(key,{at:Date.now(),promise:energy});
+   energy.then(r=>{if(!r.links.candidats.length)energyCache.delete(key)},()=>energyCache.delete(key));
+   while(energyCache.size>8)energyCache.delete(energyCache.keys().next().value);
+  }
+ }else energy=loadEnergy();
+ const [idx,{diagnostics,links}]=await Promise.all([getIndex(q.code),energy]);
  const base=surfaceCandidates(idx,q.p.surface_terrain);
- const sorted=diagnostics.diagnostics.slice().sort((a,b)=>score(q.p,{diagnostics:[b],type_bien:b.type_bien,annee:b.annee}).score-score(q.p,{diagnostics:[a],type_bien:a.type_bien,annee:a.annee}).score);
- const links=hasDpe&&sorted.length?await getLinks(q.code,sorted,{maxAddresses:12}).catch(e=>({candidats:[],complete:false,warnings:[e.message]})):{candidats:[],complete:!hasDpe||diagnostics.complete,warnings:[]};
  warnings.push(...(diagnostics.warnings||[]),...(links.warnings||[]));
  if(hasDpe&&!diagnostics.complete)warnings.push('Recherche ADEME partielle.');
  if(hasDpe&&!links.complete)warnings.push('Rapprochement BDNB limité : des diagnostics restent à vérifier.');
