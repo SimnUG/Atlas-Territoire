@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recherche de parcelles — Atlas Territoires (pilote)</title>
+<title>Recherche de parcelles — Atlas Territoires</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#25324a;background:#f6f8fc;font:14px Inter,"Segoe UI",Arial,sans-serif}
@@ -18,8 +18,8 @@ button.primary{background:#233b67;color:#fff;width:100%;margin-top:16px}button:d
 @media(max-width:850px){.layout{grid-template-columns:1fr}#map{height:380px}#results{grid-template-columns:1fr}}
 </style></head>
 <body><header><a href="/">ATLAS Territoires</a><a href="/">Retour à l’accueil</a></header>
-<main><span class="tag">VERSION DE VÉRIFICATION — RECHERCHE MULTICRITÈRE</span><h1>Recherche de parcelles</h1>
-<p class="muted">Recherche par annonce ou caractéristiques immobilières. Croisement du cadastre, des diagnostics ADEME et des liens bâtiment-parcelle BDNB. Les résultats sont des pistes à vérifier, pas une adresse certifiée.</p>
+<main><span class="tag">VERSION BÊTA — RECHERCHE MULTICRITÈRE</span><h1>Recherche de parcelles</h1>
+<p class="muted">Recherche par annonce ou caractéristiques immobilières. Croisement du cadastre, des diagnostics ADEME et des liens bâtiment-parcelle BDNB. Les résultats sont des pistes à vérifier, pas une adresse certifiée. La couverture des appartements et des assemblages en grande commune reste limitée.</p>
 <div class="layout"><aside class="panel"><h2>1. Importer les critères</h2>
 <label for="listing">Lien vers l’annonce</label><input id="listing" type="url" placeholder="https://…"><button id="readLink" type="button" style="margin-top:8px">Lire le lien</button>
 <label for="listingText">Ou copier le texte</label><textarea id="listingText" rows="4" placeholder="Collez la fiche de l’annonce"></textarea><button id="readText" type="button" style="margin-top:8px">Analyser le texte</button>
