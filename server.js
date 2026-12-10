@@ -202,8 +202,22 @@ http.createServer(async(req,res)=>{
       return send(res,error.status||500,{erreur:error.status?error.message:'La note PDF ne peut pas être générée actuellement.'});
     }
   }
-  // Nouveau moteur hybride, isolé des anciennes fonctionnalités.
-  if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction'].includes(url.pathname)){
+  if(req.method==='GET'&&url.pathname==='/parcelle-radar.html'){
+    res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
+  }
+  if(req.method==='GET'&&url.pathname==='/api/foncier-communes'){
+    try{return send(res,200,await require('./foncier-service').towns())}
+    catch{return send(res,503,{items:[],partiel:true})}
+  }
+  if(req.method==='GET'&&/^\/vendor\/leaflet\/(?:leaflet\.(js|css)|images\/(?:marker-icon(?:-2x)?|marker-shadow|layers(?:-2x)?)\.png)$/.test(url.pathname)){
+    const ext=path.extname(url.pathname);
+    const asset=path.join(__dirname,'node_modules','leaflet','dist',ext==='.png'?'images':'',path.basename(url.pathname));
+    if(!fs.existsSync(asset))return send(res,404,'Ressource indisponible','text/plain');
+    res.writeHead(200,{'Content-Type':ext==='.js'?'application/javascript':ext==='.png'?'image/png':'text/css','Cache-Control':'private, max-age=86400'});
+    return fs.createReadStream(asset).pipe(res);
+  }
+  // Même authentification et même contrôle d’origine que les études Atlas.
+  if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction','/api/recherche-fonciere/contours'].includes(url.pathname)){
     const origin=req.headers.origin;
     if(origin){let same=false;try{same=new URL(origin).host===req.headers.host}catch(_){}
       if(!same)return send(res,403,{erreur:'Origine non autorisée'})}
@@ -218,13 +232,10 @@ http.createServer(async(req,res)=>{
       }
       const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if(!input||typeof input!=='object'||Array.isArray(input))return send(res,422,{erreur:'Profil invalide'});
-      if(url.pathname.endsWith('/extraction')){
-        const extractor=require('./recherche-parcelles-annonce');
-        if(typeof input.url==='string')return send(res,200,await extractor.fromUrl(input.url));
-        if(typeof input.texte!=='string'||input.texte.trim().length<15)return send(res,422,{erreur:'Texte de l’annonce requis'});
-        return send(res,200,{statut:'lecture_texte',champs:extractor.parseText(input.texte),message:'Vérifiez les critères extraits avant la recherche.'});
-      }
-      return send(res,200,await require('./recherche-parcelles-online').search(input));
+      const op=url.pathname.endsWith('/extraction')?'extract':url.pathname.endsWith('/contours')?'shapes':'search';
+      const data=await require('./foncier-service').run(op,input,res);
+      if(!res.destroyed)return send(res,200,data);
+      return;
     }catch(error){
       return send(res,error.status||503,{statut:'indisponible',erreur:error.status?error.message:'Recherche ou source publique temporairement indisponible.'});
     }
@@ -611,21 +622,16 @@ http.createServer(async(req,res)=>{
       return send(res,200,{resultats:data,source:'API Découpage administratif'});
     }catch(error){return send(res,502,{erreur:error.message||'Recherche communale indisponible'})}
   }
-  // Nouveau pilote isolé : nécessite une base cadastrale validée et indexée.
   if(url.pathname==='/api/recherche-fonciere'){
     try{
-      const data=await require('./recherche-parcelles-store').search({
-        code_insee:url.searchParams.get('code_insee'),
-        surface_m2:url.searchParams.get('surface'),
-        mode:url.searchParams.get('mode')||'surface',
-        offset:url.searchParams.get('offset'),
-        limit:url.searchParams.get('limit')
-      });
-      return send(res,200,data);
-    }catch(error){
-      return send(res,error.status||503,{statut:'indisponible',
-        erreur:error.status?error.message:'Base cadastrale momentanément indisponible.'});
-    }
+      const data=await require('./foncier-service').run('search',{
+        code_insee:url.searchParams.get('code_insee'),type_bien:'terrain',
+        surface_terrain:url.searchParams.get('surface'),mode:url.searchParams.get('mode')||'surface',
+        offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit')
+      },res);
+      if(!res.destroyed)return send(res,200,data);
+      return;
+    }catch(error){return send(res,error.status||503,{erreur:error.message})}
   }
   if(url.pathname==='/api/radar-annonce'){
     const raw=url.searchParams.get('url')||'';
@@ -711,4 +717,7 @@ http.createServer(async(req,res)=>{
    res.writeHead(304,headers);return res.end();
   }
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
-}).listen(PORT,'0.0.0.0',()=>console.log('ATLAS Territoires — port '+PORT));
+}).listen(PORT,'0.0.0.0',()=>{
+ console.log('ATLAS Territoires — port '+PORT);
+ if(process.env.RENDER==='true')require('./foncier-service').warm().catch(()=>console.warn('ATLAS-FONCIER initialisation différée'));
+});

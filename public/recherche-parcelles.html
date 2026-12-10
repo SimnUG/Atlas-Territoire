@@ -1,58 +1,127 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recherche de parcelles — Atlas Territoires</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-*{box-sizing:border-box}body{margin:0;color:#25324a;background:#f6f8fc;font:14px Inter,"Segoe UI",Arial,sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;padding:18px 5%;background:#fff;border-bottom:1px solid #e1e7ef}
-header a{color:#233b67;text-decoration:none;font-weight:700}main{max-width:1450px;margin:28px auto;padding:0 20px}
-h1{font-size:30px;margin:8px 0}.muted{color:#64748b;font-size:12px;line-height:1.55}.tag{color:#a51661;font-size:11px;font-weight:700}
-.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;margin-top:22px}
-.panel{background:#fff;border:1px solid #e1e7ef;border-radius:14px;padding:18px}
-label{display:block;font-weight:700;margin:14px 0 6px}input,select,button,textarea{font:inherit}input,select,textarea{width:100%;padding:11px;border:1px solid #d5deea;border-radius:8px}
-button{cursor:pointer;border:1px solid #d5deea;border-radius:8px;background:#fff;color:#233b67;padding:10px;font-weight:700}
-button.primary{background:#233b67;color:#fff;width:100%;margin-top:16px}button:disabled{opacity:.5;cursor:default}
-#map{height:470px;border-radius:10px;background:#edf1f7}#results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
-.result{display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;overflow-wrap:anywhere}
-.result.active{border-color:#d80070;background:#fff4fa}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.fields label{font-size:12px}.small{font-size:11px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.score{color:#a51661;font-weight:800}.result .muted{white-space:normal}.decision{display:flex;gap:6px;flex-wrap:wrap}.decision button{font-size:11px;padding:6px}.candidate{border:1px solid #e1e7ef;border-radius:8px;padding:9px}.candidate .result{width:100%;border:0}.summary{font-size:12px;color:#52637d;margin-top:14px}.warning{color:#8f4e27}
-@media(max-width:850px){.layout{grid-template-columns:1fr}#map{height:380px}#results{grid-template-columns:1fr}}
-#googleViewer{margin-top:16px;border:1px solid #e1e7ef;padding:14px;border-radius:10px}#googleViewer h2{font-size:17px;margin:0 0 4px}.google-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.google-head p{margin:0 0 10px}.google-head a{color:#233b67;font-size:12px;font-weight:700}.google-tabs{display:flex;gap:7px;flex-wrap:wrap}.google-tabs button[aria-pressed="true"]{background:#233b67;color:white;border-color:#233b67}#googleFrame{width:100%;height:380px;border:0;border-radius:8px}#googleFrame[hidden],#googleExternal[hidden]{display:none}
-@media(max-width:850px){#googleFrame{height:320px}}
-</style></head>
-<body><header><a href="/">ATLAS Territoires</a><a href="/">Retour à l’accueil</a></header>
-<main><span class="tag">VERSION BÊTA — RECHERCHE MULTICRITÈRE</span><h1>Recherche de parcelles</h1>
-<p class="muted">Recherche par annonce ou caractéristiques immobilières. Croisement du cadastre, des diagnostics ADEME et des liens bâtiment-parcelle BDNB. Les résultats sont des pistes à vérifier, pas une adresse certifiée. La couverture des appartements et des assemblages en grande commune reste limitée.</p>
-<div class="layout"><aside class="panel"><h2>1. Importer les critères</h2>
-<label for="listing">Lien vers l’annonce</label><input id="listing" type="url" placeholder="https://…"><button id="readLink" type="button" style="margin-top:8px">Lire le lien</button>
-<label for="listingText">Ou copier le texte</label><textarea id="listingText" rows="4" placeholder="Collez la fiche de l’annonce"></textarea><button id="readText" type="button" style="margin-top:8px">Analyser le texte</button>
-<p class="muted" id="extractStatus" role="status">Les critères restent modifiables. Un portail inaccessible n’empêche pas la saisie manuelle.</p>
-<h2>2. Vérifier les critères</h2>
-<form id="search"><label for="town">Commune</label><input id="town" list="townList" placeholder="Rechercher une commune"><datalist id="townList"></datalist>
-<label for="commune">Code INSEE (44 / 85)</label><input id="commune" required pattern="(44|85)[0-9]{3}" maxlength="5" placeholder="Ex. 85081">
-<label for="type">Type de bien</label><select id="type"><option value="maison">Maison</option><option value="appartement">Appartement</option><option value="terrain">Terrain nu</option></select>
-<div class="fields">
-<div><label for="surface">Terrain (m²)</label><input id="surface" type="number" min="20" max="200000" step="any"></div>
-<div><label for="habitable">Habitable (m²)</label><input id="habitable" type="number" min="8" max="2500" step="any"></div>
-<div><label for="energy">DPE (kWh/m²/an)</label><input id="energy" type="number" min="0" max="1600" step="any"></div>
-<div><label for="ges">GES (kgCO₂/m²/an)</label><input id="ges" type="number" min="0" max="600" step="any"></div>
-<div><label for="dpeClass">Classe DPE</label><select id="dpeClass"><option value="">Inconnue</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
-<div><label for="gesClass">Classe GES</label><select id="gesClass"><option value="">Inconnue</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
-<div><label for="year">Année de construction</label><input id="year" type="number" min="1800" max="2035"></div>
-<div><label for="rooms">Pièces</label><input id="rooms" type="number" min="1" max="50"></div>
-<div><label for="floor">Étage (0 = RDC)</label><input id="floor" type="number" min="0" max="60"></div>
-<div><label for="lots">Lots</label><input id="lots" type="number" min="1" max="10000"></div>
-<div><label for="pool">Piscine</label><select id="pool"><option value="">Inconnue</option><option value="true">Oui</option><option value="false">Non</option></select></div>
-<div><label for="garage">Garage</label><select id="garage"><option value="">Inconnu</option><option value="true">Oui</option><option value="false">Non</option></select></div>
-</div>
-<label for="mode">Classement</label><select id="mode"><option value="pertinence">Pertinence générale</option><option value="surface">Surface d’une parcelle</option><option value="voisines">Surface avec parcelles contiguës</option></select>
-<button class="primary" type="submit">Rechercher</button></form>
-<p class="muted" id="status" role="status">Les données cadastrales sont indexées lors de la première recherche.</p></aside>
-<section class="panel"><div id="map" aria-label="Carte cadastrale"></div>
-<section id="googleViewer" aria-label="Vues Google de la parcelle sélectionnée">
-<div class="google-head"><div><h2>Google Maps et Street View</h2><p id="googleTarget" class="muted">Aucune parcelle sélectionnée</p></div><a id="googleExternal" target="_blank" rel="noopener noreferrer" hidden>Ouvrir dans Google</a></div>
-<div class="google-tabs" role="group" aria-label="Choisir la vue Google"><button type="button" data-google-mode="plan" disabled aria-pressed="false">Google Maps</button><button type="button" data-google-mode="satellite" disabled aria-pressed="false">Satellite Google</button><button type="button" data-google-mode="streetview" disabled aria-pressed="false">Street View</button></div>
-<p id="googleStatus" class="muted" role="status">Sélectionnez un résultat pour accéder aux vues Google.</p>
-<iframe id="googleFrame" hidden title="Vue Google" loading="eager" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-</section><p id="summary" class="summary" role="status"></p><div id="results"></div><button id="more" hidden>Charger les suivants</button></section>
-</div></main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/recherche-parcelles-google.js"></script><script src="/recherche-parcelles-pilote.js"></script></body></html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recherche de parcelles · ATLAS Territoires</title>
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/recherche-parcelles.css">
+</head>
+<body>
+<header>
+ <a class="brand" href="/" aria-label="Retour à l’accueil Atlas"><b>A</b><span>ATLAS <em>Territoires</em></span></a>
+ <h1>Recherche de parcelles</h1>
+ <div class="row"><button id="recent" type="button"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7M12 7v5l4 2"/></svg>Historique</button><button type="button" class="dark" id="reset">Nouvelle recherche</button></div>
+</header>
+<main>
+ <aside>
+  <div id="editor">
+   <h2>Retrouver un bien</h2>
+   <div id="entry" class="switch" role="group" aria-label="Mode de saisie"><button data-entry="url" aria-pressed="true">Lien d’annonce</button><button data-entry="text">Texte</button><button data-entry="manual">Saisie libre</button></div>
+   <div id="urlBox" class="inline"><input id="listing" type="url" aria-label="Lien d’annonce" placeholder="https://www.leboncoin.fr/…" autocomplete="off"><button type="button" id="readLink" class="dark">Analyser</button></div>
+   <div id="textBox" hidden><label>Texte de l’annonce<textarea id="listingText" rows="4" maxlength="40000" placeholder="Collez le descriptif, les caractéristiques et le diagnostic…"></textarea></label><button id="readText" class="dark">Analyser le texte</button></div>
+   <p class="hint" id="extractStatus" role="status">Une annonce inaccessible peut être analysée à partir de son texte.</p>
+   <details id="observations" hidden><summary>Données de l’annonce</summary><div id="evidence"></div></details>
+   <form id="search">
+    <div class="two">
+     <label class="wide">Commune <span class="unit">Loire-Atlantique ou Vendée</span><input id="town" list="townList" required placeholder="Ville, code postal ou INSEE" autocomplete="off"><datalist id="townList"></datalist></label>
+     <label class="wide">Quartier, rue ou lieu-dit <span class="unit">Facultatif</span><input id="sector" data-field="secteur" placeholder="Ex. rue de la Paix" maxlength="120"></label>
+     <label>Type de bien<select id="type" data-field="type_bien"><option value="maison">Maison</option><option value="appartement">Appartement</option><option value="terrain">Terrain</option></select></label>
+     <label data-hides="appartement">Terrain <span class="unit">m²</span><input data-field="surface_terrain" id="surface" type="number" step="any" min="1" placeholder="Superficie"></label>
+     <label data-hides="terrain">Habitable <span class="unit">m²</span><input data-field="surface_habitable" id="habitable" type="number" min="5" step="any" placeholder="Surface"></label>
+     <label data-hides="terrain">Pièces<input data-field="pieces" type="number" min="1" max="100"></label>
+     <label data-hides="terrain">Année de construction<input data-field="annee" type="number" min="1400" max="2100"></label>
+     <label data-hides="maison terrain">Étage <span class="unit">0 pour le RDC</span><input data-field="etage" type="number" min="-5"></label>
+     <label data-hides="maison terrain">Lots de copropriété<input data-field="lots" type="number" min="1"></label>
+    </div>
+    <section data-hides="terrain" id="diagnostic">
+     <h3>Diagnostic énergétique</h3>
+     <div class="two">
+      <label>DPE <span class="unit">kWh/m²/an</span><div class="metric"><select data-field="classe_dpe" aria-label="Classe DPE"></select><input data-field="energie" id="energy" type="number" min="0" step="any" placeholder="Conso." aria-label="Consommation primaire"></div></label>
+      <label>GES <span class="unit">kgCO₂/m²/an</span><div class="metric"><select data-field="classe_ges" aria-label="Classe climat"></select><input data-field="ges" id="ges" type="number" min="0" step="any" placeholder="Rejets" aria-label="Émissions GES"></div></label>
+     </div>
+     <details><summary>Numéro de DPE, date et coûts</summary>
+      <div class="two">
+       <label>N° de DPE<input data-field="numero_dpe" maxlength="16"></label><label>Diagnostic du<input data-field="date_dpe" type="date"></label>
+       <label>Coût min. <span class="unit">€/an</span><input data-field="cout_min" type="number" min="0"></label><label>Coût max. <span class="unit">€/an</span><input data-field="cout_max" type="number" min="0"></label>
+       <label class="wide">Chauffage<input data-field="chauffage" maxlength="45"></label>
+      </div>
+     </details>
+    </section>
+    <details><summary>Bâti et équipements</summary>
+     <div class="two" id="extras">
+      <label>Emprise <span class="unit">m²</span><input data-field="emprise_m2" type="number" min="1" step="any"></label>
+      <label>Hauteur <span class="unit">m</span><input data-field="hauteur" type="number" min="1" step="any"></label>
+      <label>Chambres<input data-field="chambres" type="number" min="0"></label><label>Niveaux<input data-field="niveaux" type="number" min="1"></label>
+      <label>Logements<input data-field="logements" type="number" min="1"></label><label>Orientation<input data-field="orientation"></label>
+      <label class="wide">Repères à contrôler sur la carte<input data-field="indices"></label>
+     </div>
+     <p class="hint">Les équipements non renseignés dans les bases restent à vérifier sur place ou en photo.</p>
+    </details>
+    <details id="perimeter"><summary>Périmètre et référence cadastrale</summary>
+     <div class="two">
+      <label class="wide">Référence connue<input id="ref" data-field="reference" maxlength="22" placeholder="Section et numéro ou référence complète"></label>
+      <label>Rayon autour du repère<select id="radius"><option value="0">Sans limite</option><option value="250">250 m</option><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="5000">5 km</option><option value="10000">10 km</option><option value="20000">20 km</option></select></label>
+      <label>Communes à explorer<select id="scope"><option value="0">Commune seule</option><option value="5">Voisines à 5 km</option><option value="10">Voisines à 10 km</option><option value="20">Voisines à 20 km</option></select></label>
+     </div>
+     <p class="hint" id="scopeHint">Le rayon part du repère placé sur la carte ou du centre de la commune. L’extension compare les centres communaux.</p>
+    </details>
+    <div class="two" id="methods">
+     <label>Classement<select id="mode"><option value="pertinence">Pertinence</option><option value="surface">Terrain seul</option><option value="voisines">Avec voisines</option></select></label>
+     <label data-hides="appartement">Écart de terrain<select id="tolerance"><option value="auto">Automatique</option><option value="exact">Exact</option><option value="5m">± 5 m²</option><option value="10m">± 10 m²</option><option value="2%">± 2 %</option><option value="5%">± 5 %</option><option value="10%">± 10 %</option></select></label>
+    </div>
+    <p class="hint" id="boundsInfo"></p>
+    <div class="submitbox"><button id="submit" class="primary" type="submit"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Rechercher les parcelles</button></div>
+   </form>
+  </div>
+  <section id="matches" hidden>
+   <div class="row spread"><h2 id="matchTown"></h2><button id="edit">Modifier</button></div>
+   <div id="chips"></div>
+   <div class="row spread"><select id="sort" aria-label="Trier les résultats"></select><button id="all" type="button">Vue d’ensemble</button></div>
+   <p id="summary"></p>
+   <details id="sources"><summary>Sources et limites</summary><div class="hint" id="info"></div></details>
+   <div id="results"></div>
+   <button id="more" class="full" hidden>Afficher 10 résultats de plus</button>
+   <button id="discarded" class="full" hidden>Voir les fiches écartées</button>
+  </section>
+  <div id="feedback" role="status" hidden><span id="status"></span> <button id="cancel" hidden>Arrêter</button></div>
+ </aside>
+ <article id="workspace">
+  <div class="mapbox">
+   <div id="map" aria-label="Carte interactive des parcelles"></div>
+   <div class="tools" id="mapTools">
+    <div class="float row"><button id="plan" aria-pressed="true">Plan</button><button id="aerial" aria-pressed="false">Satellite</button><button id="boundaries" aria-pressed="true">Cadastre</button></div>
+    <div class="float row"><button id="locate" title="Définir un repère géographique"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.8"/></svg>Repère</button><button id="draw">Tracer une zone</button><button id="measure">Mesurer</button><button id="clear" hidden>Effacer</button></div>
+   </div>
+   <div id="mapHint" hidden><span></span><button id="finish" hidden>Terminer</button></div>
+   <div id="guide"><b>Loire-Atlantique et Vendée</b><span>Choisissez une commune pour zoomer sur le secteur.</span></div>
+   <div class="pager float row" hidden id="pager"><button id="prev" aria-label="Résultat précédent">Précédent</button><span id="rank"></span><button id="next" aria-label="Résultat suivant">Suivant</button></div>
+  </div>
+  <section id="selected" hidden>
+   <div class="row spread" id="topChoice"><h2 id="selectedName"></h2><button id="copy">Copier la référence</button></div>
+   <p id="identity"></p>
+   <div class="row tabs" id="tabs"><button data-display="parcel" aria-pressed="true">Parcelle</button><button data-display="proof">Comparaison</button><button data-display="views">Maps et Street View</button><button data-display="data">Bâtiment et ventes</button></div>
+   <div id="parcel"><div id="stats"></div><div id="parts"></div><div id="badges"></div></div>
+   <div id="proof" hidden></div>
+   <div id="views" hidden>
+    <div id="photos"></div>
+    <section id="googleViewer" aria-label="Vues Google">
+     <div class="row spread"><div class="row"><button data-google-mode="plan">Google Maps</button><button data-google-mode="satellite">Satellite Google</button><button data-google-mode="streetview">Street View</button></div><a id="googleExternal" target="_blank" rel="noopener noreferrer" hidden>Ouvrir dans Google</a></div>
+     <div id="googleTarget" class="hint"></div><div id="googleStatus" class="hint" role="status"></div>
+     <iframe id="googleFrame" hidden title="Vue Google" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </section>
+   </div>
+   <div id="data" hidden></div>
+   <div class="links row"><a id="graphic" target="_blank" rel="noopener">Étude graphique</a><a id="market" target="_blank" rel="noopener">Étude de marché</a><a id="original" target="_blank" rel="noopener noreferrer" hidden>Voir l’annonce</a></div>
+   <div class="decide row"><button data-status="À vérifier">À vérifier</button><button data-status="Confirmée">Confirmer</button><button data-status="Écartée">Écarter</button><span id="chosenStatus"></span></div>
+   <p class="hint">Les adresses sont des hypothèses à contrôler. Les scores ne donnent pas une probabilité d’identification.</p>
+  </section>
+ </article>
+</main>
+<dialog id="history"><div class="row spread"><h2>Historique des recherches</h2><button id="closeHistory">Fermer</button></div><p class="hint">Recherches et décisions enregistrées sur ce navigateur.</p><div id="records"></div></dialog>
+<dialog id="decision"><form method="dialog"><h2 id="decisionTitle"></h2><p id="decisionRef"></p><label>Note de vérification<textarea id="reason" rows="3" maxlength="450" placeholder="Façade, acte, retour de l’agence…"></textarea></label><div class="row"><button value="cancel">Annuler</button><button value="clear">Effacer le statut</button><button class="dark" value="save">Enregistrer</button></div></form></dialog>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/atlas-map-provider.js"></script>
+<script src="/recherche-parcelles-google.js"></script>
+<script src="/recherche-parcelles-pilote.js"></script>
+</body></html>
