@@ -45,6 +45,7 @@ function score(profile,candidate){
    ['surface habitable',chosen?null:numeric(p.surface_habitable,c.surface_habitable,2,.03)],
    ['pièces',numeric(p.pieces,c.pieces,.1,0)],
    ['niveaux',numeric(p.niveaux,c.niveaux,.1,0)],
+   ['étage',numeric(p.etage,c.etage??chosen?.d.etage,.1,0)],
    ['lots',numeric(p.lots,c.lots,1,.02)],
    ['type de bien',categorical(p.type_bien,c.type_bien)]
   ]),
