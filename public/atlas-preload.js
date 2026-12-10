@@ -260,10 +260,11 @@
      Promise.resolve(history.requestPersistence()).catch(()=>{});
     }catch(e){
      historyEntry=null;
-     problems.push({label:'Sauvegarde locale',reason:String(e.message||e)});
+     // L'historique est facultatif : son quota ne doit pas faire échouer
+     // une étude dont les réponses sont effectivement en cache.
      console.warn('[Atlas] Historique indisponible :',e);
     }
-   }else problems.push({label:'Sauvegarde locale',reason:'Stockage du navigateur indisponible'});
+   }else console.warn('[Atlas] Historique du navigateur non disponible');
    phase='administratif';
    status('Identification de la commune et de l’intercommunalité…');
    let admin=null;
