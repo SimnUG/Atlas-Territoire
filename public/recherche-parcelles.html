@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recherche de parcelles — Atlas Territoires (pilote)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#25324a;background:#f6f8fc;font:14px Inter,"Segoe UI",Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 5%;background:#fff;border-bottom:1px solid #e1e7ef}
+header a{color:#233b67;text-decoration:none;font-weight:700}main{max-width:1450px;margin:28px auto;padding:0 20px}
+h1{font-size:30px;margin:8px 0}.muted{color:#64748b;font-size:12px;line-height:1.55}.tag{color:#a51661;font-size:11px;font-weight:700}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;margin-top:22px}
+.panel{background:#fff;border:1px solid #e1e7ef;border-radius:14px;padding:18px}
+label{display:block;font-weight:700;margin:14px 0 6px}input,select,button{font:inherit}input,select{width:100%;padding:11px;border:1px solid #d5deea;border-radius:8px}
+button{cursor:pointer;border:1px solid #d5deea;border-radius:8px;background:#fff;color:#233b67;padding:10px;font-weight:700}
+button.primary{background:#233b67;color:#fff;width:100%;margin-top:16px}button:disabled{opacity:.5;cursor:default}
+#map{height:470px;border-radius:10px;background:#edf1f7}#results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
+.result{display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;overflow-wrap:anywhere}
+.result.active{border-color:#d80070;background:#fff4fa}.summary{font-size:12px;color:#52637d;margin-top:14px}.warning{color:#8f4e27}
+@media(max-width:850px){.layout{grid-template-columns:1fr}#map{height:380px}#results{grid-template-columns:1fr}}
+</style></head>
+<body><header><a href="/">ATLAS Territoires</a><a href="/">Retour à l’accueil</a></header>
+<main><span class="tag">VERSION DE VÉRIFICATION — NON LIVRÉE</span><h1>Recherche de parcelles</h1>
+<p class="muted">Présélection cadastrale dans un périmètre connu. La contenance et la contiguïté ne démontrent pas une correspondance avec une annonce. Le croisement DPE et bâtiment n’est pas encore actif.</p>
+<div class="layout"><aside class="panel"><h2>Critères cadastraux</h2>
+<form id="search"><label for="commune">Commune (code INSEE 44 / 85)</label><input id="commune" required pattern="(44|85)[0-9]{3}" maxlength="5" placeholder="Ex. 85081">
+<label for="surface">Contenance recherchée (m²)</label><input id="surface" required type="number" min="20" max="200000" step="1">
+<label for="mode">Classement</label><select id="mode"><option value="surface">Surface d’une parcelle</option><option value="voisines">Surface avec parcelles contiguës</option></select>
+<button class="primary" type="submit">Rechercher</button></form>
+<p class="muted" id="status" role="status">Une base cadastrale importée est nécessaire.</p></aside>
+<section class="panel"><div id="map" aria-label="Carte cadastrale"></div><p id="summary" class="summary" role="status"></p><div id="results"></div><button id="more" hidden>Charger les suivants</button></section>
+</div></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/recherche-parcelles-pilote.js"></script></body></html>
