@@ -264,7 +264,7 @@
   if(!window.L){set('map','Fond indisponible. La liste et les fiches restent utilisables.');return}
   map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([46.93,-1.49],9);
   L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({imperial:false}).addTo(map);
-  base=window.AtlasMaps.create(map,{maxZoom:21});
+  base=window.AtlasMaps.create(map,{maxZoom:21,mode:'satellite',preferGoogle:true});
   cad=L.tileLayer.wms('https://data.geopf.fr/wms-r/wms',{layers:'CADASTRALPARCELS.PARCELLAIRE_EXPRESS',format:'image/png',transparent:true,version:'1.3.0',minZoom:15,maxZoom:21,opacity:.8,attribution:'Cadastre © DGFiP / IGN'}).addTo(map);
   drawings=L.featureGroup().addTo(map);overlay=L.featureGroup().addTo(map);pins=L.featureGroup().addTo(map);
   for(const id of ['plan','aerial'])$(id).onclick=()=>{
