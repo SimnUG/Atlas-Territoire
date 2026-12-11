@@ -144,8 +144,8 @@ async function fromUrl(raw){
   fields.titre=result.titre||null;
   let id=null;
   try{id=normalizeUrl(key).id}catch{}
-  return {statut:result.statut,lien:key,identifiant:id,champs:fields,nombre_champs:Object.values(fields).filter(v=>v!=null).length,
-   message:result.message||'Caractéristiques extraites de la fiche du bien.'};
+  return {statut:result.statut==='acces_refuse'?'lecture_indisponible':result.statut,lien:key,identifiant:id,champs:fields,nombre_champs:Object.values(fields).filter(v=>v!=null).length,
+   message:result.statut==='acces_refuse'?'Collez les caractéristiques de la fiche dans cette ancienne interface.':result.message||'Caractéristiques extraites de la fiche du bien.'};
  });
  CACHE.set(key,{promise:task,expires:Date.now()+65000});
  try{

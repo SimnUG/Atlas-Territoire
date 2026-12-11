@@ -214,16 +214,7 @@ async function bodyText(r,max){
  return Buffer.concat(chunks).toString('utf8');
 }
 function selectionLeboncoin(html){
- const script=html.match(/<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
- let ads;try{ads=JSON.parse(script?.[1]||'{}').props?.pageProps?.searchData?.ads}catch{}
- const annonces=[];
- for(const a of Array.isArray(ads)?ads:[]){
-  if(!/^\d{6,14}$/.test(String(a?.list_id))||String(a.category_id)!=='9'||!a.subject)continue;
-  const url='https://www.leboncoin.fr/ad/ventes_immobilieres/'+a.list_id;
-  if(annonces.some(row=>row.url===url))continue;
-  annonces.push({url,titre:String(a.subject).slice(0,170),commune:String(a.location?.city||'').slice(0,80),prix:Number(a.price?.[0])||null});
-  if(annonces.length===35)break;
- }
+ const annonces=require('./public/foncier-leboncoin').lire(html);
  return {statut:'selection_annonce',annonces,champs:{},message:annonces.length?'Choisissez le bien à analyser dans cette recherche Leboncoin.':'Ouvrez la recherche sur Leboncoin, puis copiez le lien du bien choisi dans le radar.'};
 }
 async function fromUrl(raw,{fetcher=publicFetch}={}){
@@ -248,7 +239,9 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
     u=safeUrl(new URL(r.headers.get('location'),u).href);continue;
    }
    if(!r.ok||!/(?:text\/html|application\/xhtml\+xml)/i.test(r.headers.get('content-type')||'')){
-    await r.body?.cancel();if(liste)return selectionLeboncoin('');return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
+    await r.body?.cancel();if(liste)return selectionLeboncoin('');
+    if(r.status===403&&leboncoinId(u))return {statut:'acces_refuse',source:u.hostname,champs:{},message:'Leboncoin refuse la lecture de cette fiche depuis Atlas.'};
+    return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
    }
    const html=await bodyText(r,3500000);
    if(liste)return selectionLeboncoin(html);
