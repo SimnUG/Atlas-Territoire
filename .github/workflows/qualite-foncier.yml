@@ -1,12 +1,13 @@
 name: Vérification foncière 44 et 85
 on:
   push:
-    branches: [atlas-foncier-refonte-20261210]
+    branches: [atlas-foncier-refonte-20261210, essai-radar-lien-direct]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   integration:
+    if: github.ref_name != 'essai-radar-lien-direct'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

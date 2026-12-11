@@ -17,6 +17,7 @@
  const phone=()=>matchMedia('(max-width:800px)').matches;
  const aside=document.querySelector('aside');
  let towns=[],partialTowns=false,place=null,entry='url',read=null,referenceUrl='',extractNo=0;
+ let linkLocation=null;
  let current=null,runId=0,controller=null,streams=[],ranked=[],count=10,selected=null,tab='parcel',reveal=false;
  let anchor=null,zone=null,tool=null,path=[],map=null,base=null,cad=null,pins=null,overlay=null,drawings=null;
  const names={type_bien:'Type',secteur:'Secteur',surface_terrain:'Terrain',surface_habitable:'Habitable',pieces:'Pièces',annee:'Année',lots:'Lots',etage:'Étage',energie:'DPE',ges:'GES',classe_dpe:'Classe DPE',classe_ges:'Classe GES',chauffage:'Chauffage',numero_dpe:'N° DPE',cout_min:'Coût min.',cout_max:'Coût max.',date_dpe:'Date DPE',orientation:'Orientation',hauteur:'Hauteur',emprise_m2:'Emprise',chambres:'Chambres',logements:'Logements',niveaux:'Niveaux',reference:'Parcelle',code_postal:'Code postal',commune:'Commune',indices:'Repères',projet_construction:'Projet de construction'};
@@ -39,16 +40,22 @@
   const init=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
   const r=await fetch(url,{...init,signal:signal||AbortSignal.timeout(18000)});
   if(r.status===401)throw Error('La connexion à Atlas a expiré. Rechargez la page.');
-  const d=await r.json();if(!r.ok)throw Error(d.erreur||'Service momentanément indisponible.');
+  const d=await r.json();if(!r.ok)throw Object.assign(Error(d.erreur||'Service momentanément indisponible.'),{status:r.status});
   return d;
  }
  function switchEntry(id){
   entry=id;
   for(const b of all('[data-entry]'))b.setAttribute('aria-pressed',String(b.dataset.entry===id));
-  show('urlBox',id==='url');show('textBox',id==='text');
-  set('extractStatus',id==='manual'?'Renseignez les critères connus. Vous pouvez aussi saisir une référence cadastrale.':id==='text'?'Collez uniquement la fiche du bien, sans les suggestions du portail.':'Si le portail refuse la lecture, utilisez le texte de la fiche.');
+  show('urlBox',id==='url');show('textBox',id==='text');show('search',id==='manual');show('clarify',false);
+  set('extractStatus',id==='manual'?'Renseignez les critères connus.':id==='text'?'Collez le titre et le descriptif du bien pour le localiser.':'Collez le lien pour localiser le bien en Loire-Atlantique ou en Vendée.');
  }
- all('[data-entry]').forEach(b=>b.onclick=()=>switchEntry(b.dataset.entry));
+ function cancelRead(){
+  extractNo++;$('readText').disabled=$('readLink').disabled=false;
+  stop();show('clarify',false);
+ }
+ all('[data-entry]').forEach(b=>b.onclick=()=>{cancelRead();switchEntry(b.dataset.entry)});
+ $('listing').oninput=()=>{cancelRead();linkLocation=null;read=null;$('listingText').value='';observations();switchEntry('url')};
+ $('listingText').oninput=()=>{cancelRead();read=null;observations();switchEntry('text')};
  function typeChanged(){
   for(const x of all('[data-hides]')){
    x.hidden=x.dataset.hides.split(' ').includes($('type').value);
@@ -80,12 +87,13 @@
   if(center&&place.centre)map?.setView([...place.centre].reverse(),13);
   redraw();
  }
- function suggestions(){
-  const q=clean($('town').value),list=$('townList');list.replaceChildren();
+ function suggestions(value=$('town').value){
+  const q=clean(value),list=$('townList');list.replaceChildren();
   const options=towns.filter(t=>!q||clean(t.nom).includes(q)||t.code.startsWith(q)||t.cp?.some(x=>x.startsWith(q)));
   for(const t of options.slice(0,40)){const o=new Option((t.cp||[]).join(', '),label(t));list.append(o)}
  }
  const ready=request('/api/foncier-communes').then(d=>{towns=d.items||[];partialTowns=!!d.partiel;suggestions();if(d.partiel)set('scopeHint','Liste communale partielle. Vérifiez le périmètre avant d’étendre la recherche.')}).catch(()=>{});
+ $('answerTown').oninput=()=>suggestions($('answerTown').value);
  async function resolve(value){
   await ready;
   let p=townFor(value);if(p)return p;
@@ -97,6 +105,28 @@
   }catch{}
   if(!p&&/^(44|85)\d{3}$/.test(value)&&!towns.length)p={nom:value,code:value,cp:[],centre:null};
   return p;
+ }
+ function mentionedTown(text){
+  const title=' '+clean(String(text||'').split(/\b(?:proche de|à proximité de|à \d+ (?:min|km))\b/i)[0])+' ';
+  const found=towns.filter(t=>title.includes(' '+clean(t.nom)+' '));
+  const distinct=found.filter(t=>!found.some(other=>other!==t&&(' '+clean(other.nom)+' ').includes(' '+clean(t.nom)+' ')));
+  return distinct.length===1?distinct[0]:null;
+ }
+ async function listingTown(data){
+  await ready;
+  const a=data.champs||{},hint=data.localite_lien||linkLocation||{};
+  const named=mentionedTown(a.commune),linked=towns.find(t=>clean(t.nom)===clean(hint.commune));
+  const postcode=String(a.code_postal||hint.code_postal||'');
+  if(postcode&&!/^(44|85)\d{3}$/.test(postcode))return null;
+  if(named&&linked&&named.code!==linked.code)return null;
+  if(linked&&hint.code_insee&&hint.code_insee!==linked.code)return null;
+  if(named||linked)return named||linked;
+  const title=mentionedTown(data.titre||(entry==='text'?$('listingText').value.split('\n')[0].slice(0,160):''));
+  if(title&&(!postcode||title.cp?.includes(postcode)))return title;
+  const postal=towns.filter(t=>t.cp?.includes(postcode));
+  if(!partialTowns&&postal.length===1)return postal[0];
+  const name=hint.commune||a.commune;
+  return name&&/[\p{L}]/u.test(name)&&(!towns.length||partialTowns)?resolve(name):null;
  }
  $('town').oninput=()=>{
   place=null;anchor=null;zone=null;redraw();suggestions();
@@ -121,30 +151,71 @@
  }
  async function applyRead(data){
   const a=data.champs||{};
-  fill(a);anchor=null;zone=null;place=null;redraw();
+  f.reset();fill(a);anchor=null;zone=null;place=null;mode(null);redraw();
   $('town').value=a.commune||a.code_postal||'';
-  await ready;if(read!==data)return;
-  let t=townFor(a.commune)||townFor(a.code_postal);
-  if(!t&&a.commune)t=towns.find(x=>clean(a.commune).endsWith(' '+clean(x.nom)));
-  if(!t&&a.commune)t=await resolve(a.commune);
+  const ticket=extractNo;
+  const t=await listingTown(data);
+  if(ticket!==extractNo)return;
   if(read!==data)return;
   if(t)city(t);
   if(a.projet_construction){$('type').value='terrain';typeChanged()}
-  const missing=[['surface_terrain','surface du terrain'],['surface_habitable','surface habitable'],['energie','consommation DPE'],['ges','émissions GES']]
-   .filter(([key])=>!fields[key].disabled&&!has(a[key])).map(([,label])=>label);
-  set('extractStatus',[data.message,a.projet_construction?'Projet de construction détecté. Vérifiez le terrain avant de chercher.':'',data.conflits?.length?'Des valeurs divergent selon la source.':'',!t?'Sélectionnez la commune.':'',missing.length?'À compléter si disponible · '+missing.join(', ')+'.':''].filter(Boolean).join(' '));
+  for(const field of Object.values(fields))if(!field.disabled&&!field.validity.valid)field.value='';
   observations();
  }
+ function hasClue(p){
+  return ['surface_terrain','surface_habitable','energie','ges','classe_dpe','numero_dpe','date_dpe','annee','reference','centre','zone'].some(k=>has(p[k]));
+ }
+ function askOnly(needTown,needArea){
+  const living=$('type').value!=='terrain';
+  show('askTown',needTown);show('askArea',needArea);show('clarify');
+  $('answerTown').required=needTown;$('answerTown').disabled=!needTown;
+  $('answerArea').required=needArea;$('answerArea').disabled=!needArea;
+  $('answerArea').min=living?'5':'1';$('answerArea').max=living?'5000':'2000000';
+  set('areaLabel',living?'Quelle est la surface habitable en m² ?':'Quelle est la surface du terrain en m² ?');
+  set('extractStatus','La fiche ne permet pas de lancer la recherche avec les seules informations disponibles.');
+  if(needTown)suggestions($('answerTown').value);
+  (needTown?$('answerTown'):$('answerArea')).focus();
+ }
+ async function locateRead(){
+  const p=profile(),needArea=!hasClue(p)&&!p.secteur;
+  if(!place||needArea){askOnly(!place,needArea);return}
+  show('clarify',false);await startSearch(true);
+ }
+ $('clarify').onsubmit=async e=>{
+  e.preventDefault();
+  const ticket=extractNo;
+  if(!$('answerTown').disabled){
+   const name=$('answerTown').value.trim(),t=await resolve(name);
+   if(ticket!==extractNo)return;
+   if(!t){set('extractStatus','Choisissez une commune de Loire-Atlantique ou de Vendée dans la liste.');return}
+   city(t);
+  }
+  if(!$('answerArea').disabled){
+   const field=$('type').value==='terrain'?fields.surface_terrain:fields.surface_habitable;
+   field.value=$('answerArea').value;
+  }
+  await locateRead();
+ };
  async function extract(){
   const id=++extractNo,url=entry==='url';
-  read=null;observations();referenceUrl=$('listing').value.trim();
+  stop();read=null;observations();show('clarify',false);$('clarify').reset();
+  referenceUrl=$('listing').value.trim();
+  if(url){
+   linkLocation=null;
+   if(!referenceUrl||!$('listing').validity.valid){set('extractStatus','Collez le lien complet de l’annonce.');$('listing').focus();return}
+  }
   set('extractStatus','Analyse de la fiche…');$('readText').disabled=$('readLink').disabled=true;
   try{
    const data=await request('/api/recherche-fonciere/extraction',url?{url:referenceUrl}:{texte:$('listingText').value});
    if(id!==extractNo)return;
+   if(url)linkLocation=data.localite_lien||null;
    if(data.statut==='lecture_indisponible'){switchEntry('text');set('extractStatus',data.message);$('listingText').focus();return}
    read=data;await applyRead(data);
-  }catch(e){if(id===extractNo){if(url)switchEntry('text');set('extractStatus',e.message)}}
+   if(id!==extractNo)return;
+   const zip=String(data.champs?.code_postal||linkLocation?.code_postal||'');
+   if(/^\d{5}$/.test(zip)&&!/^(44|85)/.test(zip)){set('extractStatus','Ce bien se situe hors de Loire-Atlantique et de Vendée, les deux départements couverts.');return}
+   await locateRead();
+  }catch(e){if(id===extractNo){if(url&&e.status===422){switchEntry('text');$('listingText').focus()}set('extractStatus',e.message)}}
   finally{if(id===extractNo)$('readText').disabled=$('readLink').disabled=false}
  }
  $('readLink').onclick=$('readText').onclick=extract;
@@ -299,17 +370,18 @@
   selected=null;googleViewer?.clear();overlay?.clearLayers();show('selected',false);show('pager',false);
   $('workspace').classList.remove('has-selection');map?.invalidateSize();
  }
- function edit(){
+ function edit(manual=true){
   stop();clearSelection();pins?.clearLayers();show('matches',false);show('editor');document.body.classList.remove('found');
+  if(manual)switchEntry('manual');
   aside.scrollTop=0;map?.invalidateSize();if(phone())aside.scrollIntoView();
  }
- $('edit').onclick=edit;
+ $('edit').onclick=()=>edit();
  $('cancel').onclick=()=>{stop();if(!ranked.length)edit();else notify('Recherche arrêtée. Seules les communes déjà chargées sont affichées.')};
  $('reset').onclick=()=>{
   extractNo++;$('readLink').disabled=$('readText').disabled=false;
   f.reset();$('town').value=$('listing').value=$('listingText').value=referenceUrl='';
-  read=current=place=anchor=zone=null;streams=[];ranked=[];f.querySelectorAll('details').forEach(d=>d.open=false);
-  switchEntry('url');observations();typeChanged();mode(null);edit();map?.setView([46.93,-1.49],9);show('guide');$('listing').focus();
+  read=current=place=anchor=zone=linkLocation=null;streams=[];ranked=[];f.querySelectorAll('details').forEach(d=>d.open=false);
+  switchEntry('url');observations();typeChanged();mode(null);edit(false);map?.setView([46.93,-1.49],9);show('guide');$('listing').focus();
  };
  function openList(){
   show('editor',false);show('matches');show('guide',false);document.body.classList.add('found');
@@ -386,14 +458,15 @@
    }catch(e){if(signal.aborted)return;firstError??=e;failed.push(town.nom)}
   }
   if(seq!==runId)return;
-  if(!streams.length){edit();notify(firstError?.message||'Recherche indisponible.',false,true);return}
+  if(!streams.length){edit(false);notify(firstError?.message||'Recherche indisponible.',false,true);return}
   explain(failed);notify();
   if(!ranked.length)notify('Aucune piste exploitable. Modifiez le périmètre, la surface ou les valeurs du diagnostic.',false,true);
   else if(visible().length){select(visible()[0]);if(phone())$('workspace').scrollIntoView()}
   save();
  }
- f.onsubmit=async e=>{
-  e.preventDefault();stop();const seq=runId;
+ f.onsubmit=e=>{e.preventDefault();return startSearch(false)};
+ async function startSearch(automatic){
+  stop();const seq=runId;
   const value=$('town').value.trim();
   notify('Vérification de la commune…',true);
   try{
@@ -411,6 +484,7 @@
     }catch{warning='Géocodage du secteur indisponible.'}
    }
    if(seq!==runId)return;
+   if(automatic&&!hasClue(p)){notify();askOnly(false,true);return}
    if(p.rayon&&!p.centre)p.centre=t.centre;
    if(p.reference&&p.mode!=='pertinence')p.mode='pertinence';
    p.code_insee=t.code;
@@ -423,7 +497,7 @@
    const existing=records().find(x=>JSON.stringify({...x.p,mode:null})===JSON.stringify({...p,mode:null})&&x.scope===scope);
    await search({p,city:t,scope,warning,listing,source,id:same?current.id:crypto.randomUUID(),decisions:(same?current:existing)?.decisions||{}});
   }catch(err){if(seq===runId)notify(err.message,false,true)}
- };
+ }
  $('sort').onchange=()=>{
   const mode=$('sort').value;$('mode').value=mode;
   search({...current,p:{...current.p,mode}});

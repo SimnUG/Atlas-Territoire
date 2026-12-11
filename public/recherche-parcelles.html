@@ -20,9 +20,14 @@
    <div id="entry" class="switch" role="group" aria-label="Mode de saisie"><button data-entry="url" aria-pressed="true">Lien d’annonce</button><button data-entry="text">Texte</button><button data-entry="manual">Saisie libre</button></div>
    <div id="urlBox" class="inline"><input id="listing" type="url" aria-label="Lien d’annonce" placeholder="https://www.leboncoin.fr/…" autocomplete="off"><button type="button" id="readLink" class="dark">Analyser</button></div>
    <div id="textBox" hidden><label>Texte de l’annonce<textarea id="listingText" rows="4" maxlength="40000" placeholder="Collez le descriptif, les caractéristiques et le diagnostic…"></textarea></label><button id="readText" class="dark">Analyser le texte</button></div>
-   <p class="hint" id="extractStatus" role="status">Une annonce inaccessible peut être analysée à partir de son texte.</p>
+   <p class="hint" id="extractStatus" role="status">Collez le lien pour localiser le bien en Loire-Atlantique ou en Vendée.</p>
+   <form id="clarify" hidden>
+    <label id="askTown" hidden>Dans quelle commune se trouve le bien ?<input id="answerTown" list="townList" placeholder="Nom de la commune" autocomplete="off"></label>
+    <label id="askArea" hidden><span id="areaLabel">Surface du terrain en m²</span><input id="answerArea" type="number" step="any" min="1"></label>
+    <button class="primary" type="submit">Localiser le bien</button>
+   </form>
    <details id="observations" hidden><summary>Données de l’annonce</summary><div id="evidence"></div></details>
-   <form id="search">
+   <form id="search" hidden>
     <div class="two">
      <label class="wide">Commune <span class="unit">Loire-Atlantique ou Vendée</span><input id="town" list="townList" required placeholder="Ville, code postal ou INSEE" autocomplete="off"><datalist id="townList"></datalist></label>
      <label class="wide">Quartier, rue ou lieu-dit <span class="unit">Facultatif</span><input id="sector" data-field="secteur" placeholder="Ex. rue de la Paix" maxlength="120"></label>
@@ -94,7 +99,7 @@
     <div class="float row"><button id="locate" title="Définir un repère géographique"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.8"/></svg>Repère</button><button id="draw">Tracer une zone</button><button id="measure">Mesurer</button><button id="clear" hidden>Effacer</button></div>
    </div>
    <div id="mapHint" hidden><span></span><button id="finish" hidden>Terminer</button></div>
-   <div id="guide"><b>Loire-Atlantique et Vendée</b><span>Choisissez une commune pour zoomer sur le secteur.</span></div>
+   <div id="guide"><b>Loire-Atlantique et Vendée</b><span>Les parcelles proposées apparaîtront sur la carte.</span></div>
    <div class="pager float row" hidden id="pager"><button id="prev" aria-label="Résultat précédent">Précédent</button><span id="rank"></span><button id="next" aria-label="Résultat suivant">Suivant</button></div>
   </div>
   <section id="selected" hidden>

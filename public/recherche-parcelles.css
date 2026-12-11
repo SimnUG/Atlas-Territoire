@@ -50,6 +50,7 @@ aside{background:white;border-right:1px solid var(--line);padding:24px clamp(18p
 .hint,#summary,#identity,#chosenStatus,#parts,#data{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere;line-height:1.55}
 .hint,#summary,#identity{margin:9px 0 13px}
 #extractStatus{font-size:.82rem}
+#clarify{display:grid;gap:12px;margin:6px 0 16px}
 #editor .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px}
 .wide{grid-column:1/-1}
 details,#diagnostic,#methods{border-top:1px solid var(--line)}

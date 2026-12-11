@@ -123,9 +123,25 @@ function fromHtml(html){
  add(parseText(mainText),'Texte de la fiche');
  return {champs:data,conflits,provenance,photos,titre:title.slice(0,220)};
 }
+function locationInListingUrl(url){
+ const host=url.hostname.replace(/^www\./,'');
+ if(host==='ouestfrance-immo.com'){
+  const place=url.pathname.match(/\/([a-z][a-z-]+)-(44|85)-(\d{5})\/\d+\.htm\/?$/i);
+  if(place&&place[3].startsWith(place[2]))return {commune:place[1].replace(/-/g,' '),code_insee:place[3]};
+ }
+ if(host==='iadfrance.fr'){
+  const place=url.pathname.match(/^\/annonce\/(?:terrain|maison|appartement|studio)-(?:vente|location)-(?:\d+-pieces?-)?([a-z][a-z-]+?)-\d+(?:[.,]\d+)?m2\/r\d+\/?$/i);
+  if(place)return {commune:place[1].replace(/-/g,' ')};
+ }
+ if(host==='orpi.com'){
+  const place=url.pathname.match(/^\/annonce-(?:vente|location)-(?:terrain|maison|appartement)-(?:t\d+-)?([a-z][a-z-]+?)-(\d{5})-/i);
+  if(place)return {commune:place[1].replace(/-/g,' '),code_postal:place[2]};
+ }
+ return null;
+}
 async function fromUrl(raw,{fetcher=fetch}={}){
  let u=safeUrl(raw);
- const fail=reason=>({statut:'lecture_indisponible',champs:{},source:u.hostname,message:reason+' Collez le texte de l’annonce ou complétez les critères.'});
+ const fail=reason=>({statut:'lecture_indisponible',champs:{},source:u.hostname,localite_lien:locationInListingUrl(u),message:reason+' Collez le texte de l’annonce pour continuer.'});
  try{
   const signal=AbortSignal.timeout(10500);
   for(let i=0;i<3;i++){
@@ -144,8 +160,8 @@ async function fromUrl(raw,{fetcher=fetch}={}){
    if(/(?:\d+\s+(?:biens|annonces|maisons|appartements)|annonce (?:expirée|indisponible)|plus disponible|page introuvable)/i.test(headline))return fail('Le portail renvoie une liste de biens ou une page expirée.');
    const data=fromHtml(html);
    const c=data.champs;
-   if(!c.surface_habitable&&!c.surface_terrain&&!c.energie&&!c.numero_dpe)return fail('Aucune surface ou valeur énergétique fiable trouvée.');
-   return {...data,statut:'lecture_partielle',source:u.hostname,date:new Date().toISOString(),message:'Vérifiez les données de l’annonce avant la recherche.'};
+   if(![c.type_bien,c.surface_habitable,c.surface_terrain,c.energie,c.ges,c.numero_dpe,c.classe_dpe,c.secteur].some(v=>v!=null&&v!==''))return fail('Aucun critère du bien trouvé sur la fiche.');
+   return {...data,statut:'lecture_partielle',source:u.hostname,localite_lien:locationInListingUrl(u),date:new Date().toISOString()};
   }
   return fail('Trop de redirections.');
  }catch{return fail('Lecture automatique indisponible.')}
