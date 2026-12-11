@@ -45,9 +45,18 @@ async function test(){
   await page.click('#reset');
   await page.fill('#listing','https://www.leboncoin.fr/ad/ventes_immobilieres/3325297418');
   await page.click('#readLink');
-  await page.waitForFunction(()=>!document.querySelector('#textBox').hidden||document.querySelector('.card.active')||!document.querySelector('#clarify').hidden);
+  await page.waitForFunction(()=>!document.querySelector('#textBox').hidden||document.querySelector('.card.active')?.getClientRects().length||!document.querySelector('#clarify').hidden);
   console.log('NAVIGATEUR lien Leboncoin',await page.textContent('#extractStatus'));
-  if(!(await page.isVisible('#textBox'))){await page.click('#reset');await page.click('[data-entry="text"]')}
+  if(await page.isVisible('#textBox')){
+   assert.match(await page.textContent('#extractStatus'),/Collez le texte/i);
+   assert.equal(await page.isVisible('#clarify'),false);
+   assert.equal(searches.length,1);
+   await page.fill('#listingText','Maison 110 m² à Nantes (44100). Terrain de 523 m². DPE 417 kWh/m²/an GES 132 kgCO₂/m²/an.');
+   await page.click('#readText');await page.waitForSelector('.card.active');
+   assert.equal(searches.at(-1).code_insee,'44109');
+   console.log('NAVIGATEUR Leboncoin depuis le texte',await page.locator('.card.active .idline').textContent());
+  }
+  await page.click('#reset');await page.click('[data-entry="text"]');
   assert.equal(await page.isVisible('#search'),false);
   await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m², construction 1978, DPE 123 kWh/m²/an GES 4 kgCO₂/m²/an.');
   await page.click('#readText');
