@@ -112,6 +112,7 @@
    const ticket=generation;
    get('facadeAddress').textContent=candidate.adresse||candidate.parcelles.join(' + ');
    get('facadeSource').textContent='';
+   const embedKey=google?.embedKey?.();
    let address=candidate.adresse||subject.adresse;
    const params=new URLSearchParams({lat:subject.point.lat.toFixed(6),lon:subject.point.lng.toFixed(6)});
    if(!address)params.set('adresses','1');
@@ -135,7 +136,9 @@
    link.href=urls.external;link.hidden=false;
    link.setAttribute('aria-label','Ouvrir la vue de '+get('facadeAddress').textContent+' dans Google Street View, dans un nouvel onglet');
    frame.title='Vue de rue · '+get('facadeAddress').textContent;
-   frame.src=urls.embed;frame.hidden=false;status.hidden=true;
+   const configured=maps.streetLinks(view.point,view.heading,await embedKey);
+   if(ticket!==generation)return;
+   frame.src=configured.embed;frame.hidden=false;status.hidden=true;
    const towards={bâtiment:'le bâtiment',adresse:'l’adresse',parcelle:'la parcelle'}[subject.kind];
    get('facadeSource').textContent=view.heading!==null
     ?'Orientation estimée vers '+towards+' · '+(view.street||'voie IGN')+'.'

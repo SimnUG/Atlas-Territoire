@@ -119,7 +119,7 @@
    street={point,heading};
    if(mode==='streetview')show(mode);
   }
-  return {select,clear,setStreet};
+  return {select,clear,setStreet,embedKey:config};
  }
  const api={center,coordinates,urls,streetLinks,create};
  if(typeof module==='object'&&module.exports)module.exports=api;

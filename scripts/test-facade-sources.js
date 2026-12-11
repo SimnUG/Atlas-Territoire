@@ -24,10 +24,10 @@ module.exports=async function checkFacade(page){
  const href=await page.getAttribute('#facadeOpen','href'),destination=new URL(href);
  assert.equal(destination.hostname,'www.google.com');
  assert.equal(destination.searchParams.get('map_action'),'pano');
- assert.equal(destination.searchParams.get('viewpoint'),source.searchParams.get('cbll'));
+ assert.equal(destination.searchParams.get('viewpoint'),source.searchParams.get('location')||source.searchParams.get('cbll'));
  const angle=destination.searchParams.get('heading');
  assert.ok(angle!==null&&Number.isFinite(Number(angle)),'Le point de vue doit être orienté depuis la rue');
- assert.equal(source.searchParams.get('cbp').split(',')[1],angle);
+ assert.equal(source.searchParams.get('heading')||source.searchParams.get('cbp')?.split(',')[1],angle);
  const iframe=page.frameLocator('#facadeFrame');
  await iframe.locator('canvas').first().waitFor({state:'attached',timeout:33000});
  assert.ok(await imageResponse,'Le navigateur doit recevoir une image panoramique Google');
