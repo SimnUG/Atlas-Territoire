@@ -223,7 +223,7 @@ http.createServer(async(req,res)=>{
     return fs.createReadStream(asset).pipe(res);
   }
   // Même authentification et même contrôle d’origine que les études Atlas.
-  if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction','/api/recherche-fonciere/contours'].includes(url.pathname)){
+  if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction','/api/recherche-fonciere/contours','/api/recherche-fonciere/retours'].includes(url.pathname)){
     const origin=req.headers.origin;
     if(origin){let same=false;try{same=new URL(origin).host===req.headers.host}catch(_){}
       if(!same)return send(res,403,{erreur:'Origine non autorisée'})}
@@ -238,6 +238,7 @@ http.createServer(async(req,res)=>{
       }
       const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if(!input||typeof input!=='object'||Array.isArray(input))return send(res,422,{erreur:'Profil invalide'});
+      if(url.pathname.endsWith('/retours'))return send(res,200,require('./foncier-retours-store').echanger(input));
       const op=url.pathname.endsWith('/extraction')?'extract':url.pathname.endsWith('/contours')?'shapes':'search';
       const data=await require('./foncier-service').run(op,input,res);
       if(!res.destroyed)return send(res,200,data);

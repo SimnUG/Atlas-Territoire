@@ -108,6 +108,11 @@ article.has-selection .mapbox{height:52%;min-height:345px}
 .full{width:100%;margin-bottom:10px}
 #selected{border-top:1px solid #dce4ef;background:white;padding:20px clamp(17px,2.1vw,36px);min-height:48%}
 #identity{margin:3px 0 10px;font-variant-numeric:tabular-nums}
+.retour-lot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:10px 0 15px}
+#lotOk{background:var(--green);color:white;border-color:var(--green);font-weight:700}
+#lotOk[aria-pressed=true]{background:#e6f6ef;color:var(--green)}
+#lotHint{max-width:48ch}
+#retoursHistory{border-bottom:1px solid var(--line);margin-bottom:14px;padding-bottom:7px}
 .tabs{gap:14px;border-bottom:1px solid var(--line);margin-bottom:15px}
 .tabs button{min-height:38px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#58657a;padding:6px 1px}
 .tabs [aria-pressed=true]{color:var(--pink);border-color:currentColor}

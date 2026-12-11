@@ -3,6 +3,7 @@ const cad=require('./foncier-index');
 const dpe=require('./recherche-parcelles-dpe');
 const {assemblies,rank}=require('./recherche-parcelles-moteur');
 const {mainBuilding}=require('./public/foncier-facade');
+const {classer}=require('./public/foncier-apprentissage');
 const cache=new Map();
 const error=(msg,status=422)=>Object.assign(Error(msg),{status});
 const has=x=>x!==undefined&&x!==null&&x!=='';
@@ -221,7 +222,8 @@ async function search(input){
     if(n>16500||cache.size>16&&k===cache.keys().next().value||entry.until<Date.now())cache.delete(k);
    }
   }
-  const page=sorted.slice(offset,offset+limit).map((r,i)=>{
+  const classe=classer(sorted,mode,input.retour_classement);
+  const page=classe.slice(offset,offset+limit).map((r,i)=>{
    const d=r.diagnostics[0],components=r.parcelles.map(id=>cad.shape(db,id)).filter(Boolean);
    const address=d?.adresse||r.adresse||null;
    const single=!r.assemblage&&r.parcelles_batiment?.length===1;

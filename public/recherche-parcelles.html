@@ -121,6 +121,10 @@
   <section id="selected" hidden>
    <div class="row spread" id="topChoice"><h2 id="selectedName"></h2><button id="copy">Copier la référence</button></div>
    <p id="identity"></p>
+   <div class="retour-lot">
+    <button id="lotOk" type="button" aria-pressed="false" aria-describedby="lotHint">OK, c’est le bon terrain</button>
+    <span id="lotHint" role="status" class="hint"></span>
+   </div>
    <div class="row tabs" id="tabs"><button data-display="parcel" aria-pressed="true">Parcelle</button><button data-display="proof">Comparaison</button><button data-display="views">Maps et Street View</button><button data-display="data">Bâtiment et ventes</button></div>
    <div id="parcel"><div id="stats"></div><div id="parts"></div><div id="badges"></div></div>
    <div id="proof" hidden></div>
@@ -133,16 +137,20 @@
    </div>
    <div id="data" hidden></div>
    <div class="links row"><a id="graphic" target="_blank" rel="noopener">Étude graphique</a><a id="market" target="_blank" rel="noopener">Étude de marché</a><a id="original" target="_blank" rel="noopener noreferrer" hidden>Voir l’annonce</a></div>
-   <div class="decide row"><button data-status="À vérifier">À vérifier</button><button data-status="Confirmée">Confirmer</button><button data-status="Écartée">Écarter</button><span id="chosenStatus"></span></div>
+   <div class="decide row"><button data-status="À vérifier">À vérifier</button><button data-status="Écartée">Écarter</button><span id="chosenStatus"></span></div>
    <p class="hint">Les adresses sont des hypothèses à contrôler. Les scores ne donnent pas une probabilité d’identification.</p>
   </section>
  </article>
 </main>
-<dialog id="history"><div class="row spread"><h2>Historique des recherches</h2><button id="closeHistory">Fermer</button></div><p class="hint">Recherches et décisions enregistrées sur ce navigateur.</p><div id="records"></div></dialog>
+<dialog id="history"><div class="row spread"><h2>Historique des recherches</h2><button id="closeHistory">Fermer</button></div><section id="retoursHistory"><h3>Retours du Radar</h3><p id="retoursTotal"></p>
+ <div class="row"><button id="exportRetours" type="button">Exporter les retours</button><button id="importRetours" type="button">Restaurer une sauvegarde</button><input id="fichierRetours" type="file" accept=".json,application/json" hidden></div>
+ <p id="retoursEtat" class="hint" role="status"></p></section><p class="hint">Dossiers de ce navigateur</p><div id="records"></div></dialog>
 <dialog id="decision"><form method="dialog"><h2 id="decisionTitle"></h2><p id="decisionRef"></p><label>Note de vérification<textarea id="reason" rows="3" maxlength="450" placeholder="Façade, acte, retour de l’agence…"></textarea></label><div class="row"><button value="cancel">Annuler</button><button value="clear">Effacer le statut</button><button class="dark" value="save">Enregistrer</button></div></form></dialog>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/atlas-map-provider.js"></script>
 <script src="/recherche-parcelles-google.js"></script>
 <script src="/foncier-facade.js"></script>
+<script src="/foncier-apprentissage.js"></script>
+<script src="/foncier-retours.js"></script>
 <script src="/recherche-parcelles-pilote.js"></script>
 </body></html>

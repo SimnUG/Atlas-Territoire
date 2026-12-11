@@ -52,6 +52,29 @@ async function test(){
   console.log('FAÇADE premier et deuxième résultats, photos de l’annonce et retour au premier OK');
   assert.ok(await page.locator('#map .pin').count()>0);
   console.log('NAVIGATEUR lien Ouest-France seul',JSON.stringify({commune:searches[0].code_insee,terrain:searches[0].surface_terrain,habitable:searches[0].surface_habitable,dpe:searches[0].energie??null,premiere:await page.locator('.card.active .idline').textContent(),fiches:await page.locator('.card').count()}));
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().sans),1);
+  const second=await page.locator('.card').nth(1).getAttribute('data-id');
+  await page.click('#next');await page.click('#lotOk');
+  assert.equal(await page.getAttribute('#lotOk','aria-pressed'),'true');
+  await page.click('#prev');await page.click('#lotOk');
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().confirmes),1);
+  await page.click('#lotOk');
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().sans),1);
+  await page.click('#next');await page.click('#lotOk');
+  await page.click('#edit');await page.click('#submit');await page.waitForSelector('.card.active');
+  assert.equal(await page.locator('.card.active').getAttribute('data-id'),second);
+  assert.match(await page.locator('.card.active').textContent(),/Déjà validé/);
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().sans),1);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.AtlasRetours?.bilan().confirmes===1);
+  await page.click('#recent');assert.match(await page.textContent('#retoursTotal'),/1 recherche avec terrain confirmé · 1 sans terrain trouvé/);
+  await page.click('#closeHistory');
+  const autre=await browser.newContext({httpCredentials:{username,password,origin:url}});
+  const vue=await autre.newPage();await vue.goto(url+'/recherche-parcelles.html',{waitUntil:'domcontentloaded'});
+  await vue.waitForFunction(()=>window.AtlasRetours?.bilan().confirmes===1);
+  await autre.close();
+  console.log('RETOURS validation, remplacement, annulation, absence de clic, nouveau classement, rechargement et second navigateur OK');
+  const avantLeboncoin=searches.length;
   await page.click('#reset');
   await page.fill('#listing','https://www.leboncoin.fr/ad/ventes_immobilieres/3325297418');
   await page.click('#readLink');
@@ -60,7 +83,7 @@ async function test(){
   if(await page.isVisible('#textBox')){
    assert.match(await page.textContent('#extractStatus'),/Collez le texte/i);
    assert.equal(await page.isVisible('#clarify'),false);
-   assert.equal(searches.length,1);
+   assert.equal(searches.length,avantLeboncoin);
    await page.fill('#listingText','Maison 110 m² à Nantes (44100). Terrain de 523 m². DPE 417 kWh/m²/an GES 132 kgCO₂/m²/an.');
    await page.click('#readText');await page.waitForSelector('.card.active');
    assert.equal(searches.at(-1).code_insee,'44109');

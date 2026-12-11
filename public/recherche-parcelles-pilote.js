@@ -15,6 +15,8 @@
  const has=v=>v!=null&&v!=='';
  const f=$('search'),googleViewer=window.AtlasParcelGoogle?.create();
  const facade=window.AtlasFacade.create(googleViewer);
+ const apprentissage=window.AtlasApprentissage,retours=window.AtlasRetours;
+ let classement=null,retourDisponible=false,retourComplet=false;
  const phone=()=>matchMedia('(max-width:800px)').matches;
  const aside=document.querySelector('aside');
  let towns=[],partialTowns=false,place=null,entry='url',read=null,referenceUrl='',extractNo=0;
@@ -54,7 +56,11 @@
   extractNo++;$('readText').disabled=$('readLink').disabled=false;
   stop();show('clarify',false);
  }
- all('[data-entry]').forEach(b=>b.onclick=()=>{cancelRead();switchEntry(b.dataset.entry)});
+ all('[data-entry]').forEach(b=>b.onclick=()=>{
+  cancelRead();
+  if(b.dataset.entry==='text'&&entry!=='text'){$('listing').value=referenceUrl='';linkLocation=null}
+  switchEntry(b.dataset.entry);
+ });
  $('listing').oninput=()=>{cancelRead();linkLocation=null;read=null;$('listingText').value='';observations();switchEntry('url')};
  $('listingText').oninput=()=>{cancelRead();read=null;observations();switchEntry('text')};
  function typeChanged(){
@@ -313,11 +319,45 @@
   }catch{set('chosenStatus','Espace de sauvegarde du navigateur insuffisant.')}
  }
  function reportDecision(c){
+  if(choixActuel()===c.id)return 'Confirmée';
   const r=current?.decisions?.[c.id];
   return r?.status||'';
  }
- function restore(r,rerun=false){
-  stop();current=r;place=r.city;city(place);fill(r.p);
+ function choixActuel(){return retours.bilan().sessions.get(current?.enquete)?.action?.lot||null}
+ function actualiserBouton(){
+  const c=selected;if(!c)return;
+  const choix=choixActuel(),actif=choix===c.id;
+  $('lotOk').disabled=!retourDisponible;
+  $('lotOk').setAttribute('aria-pressed',String(actif));
+  set('lotOk',actif?'✓ Terrain confirmé':'OK, c’est le bon terrain');
+  let message='Sans clic, cette recherche compte comme « aucun terrain trouvé ».';
+  if(!retourComplet)message='Recherche partielle. Vous pouvez valider un terrain affiché.';
+  if(choix)message=actif?'Cliquez de nouveau pour annuler cette validation.':'Cette validation remplacera le terrain '+choix.split('+').map(ref).join(' + ')+'.';
+  if(!retourDisponible)message='Validation disponible à la fin de la recherche.';
+  set('lotHint',message);
+ }
+ function relever(complete){
+  retourDisponible=true;retourComplet=complete;
+  retours.voir(current,visible(),complete);actualiserBouton();
+ }
+ $('lotOk').onclick=async()=>{
+  const c=selected,r=current;
+  if(!c||!r||!retourDisponible)return;
+  retours.voir(r,[c],retourComplet);
+  const lot=choixActuel()===c.id?null:c.id;
+  const enregistrement=retours.choisir(r,lot);
+  save();render();select(c,false);
+  await enregistrement;
+  if(current===r&&selected===c&&!retours.etat().stockageLocal&&!retours.etat().distante)
+   set('lotHint','Sauvegarde en attente. Gardez cette page ouverte ou exportez vos retours depuis l’historique.');
+ };
+ async function restore(r,rerun=false){
+  stop();const seq=runId;
+  await retours.pret;
+  const cle=r.cleRetour||await apprentissage.identite(r.listing,'',r.p);
+  if(seq!==runId)return;
+  r={...r,cleRetour:cle,enquete:r.enquete||crypto.randomUUID()};
+  current=r;place=r.city;city(place);fill(r.p);
   $('listing').value=referenceUrl=r.listing||'';$('listingText').value='';
   read=r.source||null;observations();switchEntry(referenceUrl?'url':'manual');
   $('mode').value=r.p.mode;$('tolerance').value=r.p.tolerance;$('scope').value=String(r.scope||0);
@@ -329,17 +369,40 @@
    set('summary','Aperçu enregistré · '+new Date(r.time).toLocaleString('fr-FR'));
    $('info').replaceChildren(node('p','Fiches conservées dans cette session. Relancez pour actualiser les sources, les bâtiments et les rangs.'));
    $('info').append(button('Actualiser les résultats',()=>search(r)));
+   retourDisponible=true;retourComplet=!!retours.bilan().sessions.get(r.enquete)?.complete;
    render();if(visible()[0])select(visible()[0]);else clearSelection();show('more',false);$('sources').open=true;
-  }else search(r);
+  }else search(r,true);
  }
- $('recent').onclick=()=>{
+ function resumeRetours(message){
+  const b=retours.bilan(),pl=(n,s)=>n+' '+s+(n>1?'s':'');
+  set('retoursTotal',pl(b.confirmes,'recherche')+' avec terrain confirmé · '+b.sans+' sans terrain trouvé'+(b.partiels?' · '+b.partiels+' partielle(s)':''));
+  const etat=retours.etat();
+  set('retoursEtat',message||(!etat.stockageLocal?'Sauvegarde du navigateur indisponible. Exportez vos retours pour en garder une copie.':etat.distante?'Retours conservés dans ce navigateur et synchronisés avec le Radar.':'Retours conservés dans ce navigateur. Synchronisation en attente.'));
+ }
+ $('exportRetours').onclick=()=>{
+  const blob=new Blob([retours.exporter()],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');
+  a.href=url;a.download='atlas-radar-retours.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ };
+ $('importRetours').onclick=()=>$('fichierRetours').click();
+ $('fichierRetours').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+   const n=await retours.importer(JSON.parse(await file.text()));
+   resumeRetours(n+' retour(s) ajouté(s).');if(selected){render();select(selected,false)}
+  }catch{resumeRetours('Restauration impossible. Choisissez un export JSON du Radar.')}
+  e.target.value='';
+ };
+ $('recent').onclick=async()=>{
+  await retours.pret;resumeRetours();
   const box=$('records');box.replaceChildren();
   for(const rec of records()){
    const p=rec.p;
    const b=button([rec.city.nom,p.type_bien,p.surface_terrain?area(p.surface_terrain):area(p.surface_habitable)].join(' · '),()=>{
     $('history').close();restore(rec);
    });
-   b.append(node('span',new Date(rec.time).toLocaleString('fr-FR')+' · '+Object.keys(rec.decisions||{}).length+' décision(s)'));
+   const session=retours.bilan().sessions.get(rec.enquete);
+   const retour=session?.action?.lot?'Terrain confirmé · '+session.action.lot:session?.complete?'Aucun terrain trouvé':session?'Recherche partielle':'';
+   b.append(node('span',[new Date(rec.time).toLocaleString('fr-FR'),retour].filter(Boolean).join(' · ')));
    for(const [id,d] of Object.entries(rec.decisions||{}))b.append(node('span',id+' · '+d.status+(d.note?' · '+d.note:'')));
    box.append(b);
   }
@@ -349,12 +412,15 @@
  $('closeHistory').onclick=()=>$('history').close();
  function decide(status){
   const c=selected,prev=current.decisions[c.id],dialog=$('decision');
-  set('decisionTitle',status==='Confirmée'?'Confirmer cette identification':status==='Écartée'?'Écarter cette piste':'Marquer pour vérification');
+  set('decisionTitle',status==='Écartée'?'Écarter cette piste':'Marquer pour vérification');
   set('decisionRef',c.parcelles.join(' + '));$('reason').value=prev?.note||'';dialog.returnValue='';
   dialog.onclose=()=>{
    if(!['save','clear'].includes(dialog.returnValue))return;
    if(dialog.returnValue==='clear')delete current.decisions[c.id];
-   else current.decisions[c.id]={status,note:$('reason').value.trim(),at:Date.now()};
+   else{
+    if(choixActuel()===c.id)retours.choisir(current,null);
+    current.decisions[c.id]={status,note:$('reason').value.trim(),at:Date.now()};
+   }
    save();render();
    if(reportDecision(c)==='Écartée'&&!reveal){
     const next=visible()[0];if(next)select(next);else{clearSelection();notify('Aucune autre fiche visible. Affichez les fiches écartées ou chargez la suite.')}
@@ -363,7 +429,7 @@
   dialog.showModal();
  }
  all('[data-status]').forEach(b=>b.onclick=()=>decide(b.dataset.status));
- $('discarded').onclick=()=>{reveal=!reveal;notify();render();if(!selected||!visible().includes(selected)){if(visible().length)select(visible()[0]);else clearSelection()}};
+ $('discarded').onclick=()=>{reveal=!reveal;notify();render();if(retourDisponible)relever(retourComplet);if(!selected||!visible().includes(selected)){if(visible().length)select(visible()[0]);else clearSelection()}};
  function stop(){
   runId++;controller?.abort();controller=null;notify();
  }
@@ -377,7 +443,7 @@
   aside.scrollTop=0;map?.invalidateSize();if(phone())aside.scrollIntoView();
  }
  $('edit').onclick=()=>edit();
- $('cancel').onclick=()=>{stop();if(!ranked.length)edit();else notify('Recherche arrêtée. Seules les communes déjà chargées sont affichées.')};
+ $('cancel').onclick=()=>{stop();if(!ranked.length)edit();else{relever(retourComplet);save();notify('Recherche arrêtée. Seules les communes déjà chargées sont affichées.')}};
  $('reset').onclick=()=>{
   extractNo++;$('readLink').disabled=$('readText').disabled=false;
   f.reset();$('town').value=$('listing').value=$('listingText').value=referenceUrl='';
@@ -406,14 +472,11 @@
  const visible=()=>ranked.slice(0,count).filter(c=>reveal||reportDecision(c)!=='Écartée');
  function total(){return streams.reduce((s,t)=>s+t.total,0)}
  function merge(){
-  ranked=streams.flatMap(s=>s.rows).sort((a,b)=>{
-   if(current.p.mode!=='pertinence'){const gap=(a.ecart_m2??Infinity)-(b.ecart_m2??Infinity);if(gap)return gap}
-   return b.score-a.score||b.couverture-a.couverture||((a.ecart_m2??Infinity)-(b.ecart_m2??Infinity))||a.id.localeCompare(b.id);
-  });
+  ranked=streams.flatMap(s=>s.rows).sort(apprentissage.comparer(current.p.mode));
   ranked.forEach((c,i)=>c.rang=i+1);
  }
  async function page(town,signal,stream){
-  const d=await request('/api/recherche-fonciere',{...current.p,code_insee:town.code,offset:stream?.next||0,limit:10},signal);
+  const d=await request('/api/recherche-fonciere',{...current.p,code_insee:town.code,offset:stream?.next||0,limit:10,retour_classement:classement},signal);
   if(signal.aborted)return;
   const s=stream||{town,rows:[]};
   const known=new Set(s.rows.map(c=>c.id));
@@ -441,12 +504,17 @@
   const distance=c=>111.195*Math.hypot((c.centre[0]-origin[0])*Math.cos(origin[1]*Math.PI/180),c.centre[1]-origin[1]);
   return [r.city,...towns.filter(c=>c.centre&&c.code!==r.city.code&&distance(c)<=r.scope).sort((a,b)=>distance(a)-distance(b))];
  }
- async function search(r){
+ async function search(r,conserver=false){
   stop();const seq=runId;
+  r={...r,enquete:conserver&&r.enquete?r.enquete:crypto.randomUUID()};
+  retourDisponible=false;retourComplet=false;
   current=r;streams=[];ranked=[];count=10;reveal=false;tab='parcel';clearSelection();pins?.clearLayers();
   controller=new AbortController();const {signal}=controller;
   const cities=neighbours(r),failed=[];
   openList();$('results').replaceChildren();set('summary','');$('info').replaceChildren();show('more',false);show('discarded',false);
+  const politique=await retours.politique(r);
+  if(seq!==runId)return;
+  classement=politique;
   let firstError;
   for(const [i,town] of cities.entries()){
    if(seq!==runId)return;
@@ -461,6 +529,7 @@
   if(seq!==runId)return;
   if(!streams.length){edit(false);notify(firstError?.message||'Recherche indisponible.',false,true);return}
   explain(failed);notify();
+  relever(!failed.length);
   if(!ranked.length)notify('Aucune piste exploitable. Modifiez le périmètre, la surface ou les valeurs du diagnostic.',false,true);
   else if(visible().length){select(visible()[0]);if(phone())$('workspace').scrollIntoView()}
   save();
@@ -492,16 +561,19 @@
    const scope=+$('scope').value;
    if(scope&&partialTowns)warning+=' La liste de communes est partielle. Certaines communes proches ne seront pas explorées.';
    if(scope&&!towns.length)throw Error('Liste des communes indisponible. Relancez avec la commune seule.');
-   const same=current&&JSON.stringify(current.p)===JSON.stringify(p)&&current.scope===scope;
    const listing=$('listing').value.trim();
    const source=read?{...read,photos:(read.photos||[]).filter(s=>typeof s==='string'&&s.startsWith('https://')&&s.length<=1600).slice(0,8)}:null;
-   const existing=records().find(x=>JSON.stringify({...x.p,mode:null})===JSON.stringify({...p,mode:null})&&x.scope===scope);
-   await search({p,city:t,scope,warning,listing,source,id:same?current.id:crypto.randomUUID(),decisions:(same?current:existing)?.decisions||{}});
+   const texte=entry==='text'||read?.statut==='lecture_texte'?$('listingText').value:'';
+   const cleRetour=!listing&&!texte&&read&&read===current?.source&&current.cleRetour?current.cleRetour:await apprentissage.identite(listing,texte,p);
+   if(seq!==runId)return;
+   const memeProfil=x=>x?.cleRetour===cleRetour&&JSON.stringify({...x.p,mode:null})===JSON.stringify({...p,mode:null})&&x.scope===scope;
+   const existing=memeProfil(current)?current:records().find(memeProfil);
+   await search({p,city:t,scope,warning,listing,source,cleRetour,id:crypto.randomUUID(),decisions:{...existing?.decisions}});
   }catch(err){if(seq===runId)notify(err.message,false,true)}
  }
  $('sort').onchange=()=>{
   const mode=$('sort').value;$('mode').value=mode;
-  search({...current,p:{...current.p,mode}});
+  search({...current,p:{...current.p,mode}},true);
  };
  $('more').onclick=async()=>{
   if(!controller)controller=new AbortController();
@@ -513,7 +585,7 @@
     const before=s.next;await page(s.town,signal,s);if(signal.aborted)return;
     if(s.next===before)break;
    }
-   merge();count=required;render();notify();
+   merge();count=required;render();if(retourDisponible)relever(retourComplet);notify();
   }catch(e){if(!signal.aborted)notify(e.message,false,true)}
  };
 function render(){
@@ -529,6 +601,7 @@ function render(){
    b.append(title,node('span',c.parcelles.join(' + '),'idline'),main);
    const tags=node('span',null,'row');
    if(reportDecision(c))tags.append(tag(reportDecision(c),'good'));
+   if(c.deja_confirme&&choixActuel()!==c.id)tags.append(tag('Déjà validé pour cette annonce','good'));
    if(c.ecart_m2!=null)tags.append(tag(c.ecart_m2===0?'Terrain exact':'Écart '+area(c.ecart_m2),c.ecart_m2===0?'good':''));
    const d=c.diagnostics[0];if(d)tags.append(tag('DPE '+(d.classe_dpe||'')+' '+(d.energie??'—')+' · GES '+(d.ges??'—')));
    if(c.divergents.length)tags.append(tag(c.divergents.length+' écart'+(c.divergents.length>1?'s':''),'warn'));
@@ -675,7 +748,7 @@ function render(){
   highlight();
   set('selectedName',c.adresse||short(c)+' · '+c.ville);
   set('identity',c.parcelles.join(' + ')+' · '+(c.adresse?c.ville+' · ':'')+(current.p.reference?'Référence exacte':'Indice '+fmt(c.score)+'/100')+(c.distance_m!=null?' · '+unit(c.distance_m,'m')+' du repère':''));
-  set('copy','Copier la référence');
+  set('copy','Copier la référence');actualiserBouton();
   const q=new URLSearchParams({adresse:c.adresse||c.ville,code_insee:c.code_insee});
   $('market').href='/dashboard.html?'+q;
   q.set('parcelles',c.parcelles.join(','));q.set('commune',c.ville);
