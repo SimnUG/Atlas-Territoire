@@ -49,6 +49,19 @@ FIELDS.update({
 for sector in ('AZ','BE','FZ','GU','OQ'):
     FIELDS['sector'+sector]=('RES_T1','UNIT_LOC_ACTIVITY_'+sector)
 
+# Des mesures séparées permettent de conserver le champ et le millésime de chaque série.
+FIELDS['jobsAll']=('EMP_T6','NBEMP')
+for sex in ('F','M'):
+    FIELDS['under20'+sex]=('POP_T5','POP_SEX_'+sex+'_AGE_Y_LT20')
+for key, typ in [('inactive','3'),('students','33'),('retired','31'),('otherInactive','35T36')]:
+    FIELDS[key]=('EMP_T1','POP_EMPSTA_ENQ_'+typ+'_AGE_Y15T64')
+for key, typ in [('couplesNo','21'),('couplesWith','22')]:
+    FIELDS[key]=('FAM_T3','NBFAM_TFN_'+typ)
+for i,typ in enumerate(('0','1','2','3','_GE4')):
+    FIELDS['children'+str(i)]=('FAM_T5','NBFAM_NCH_CH'+typ+'_Y_LT25')
+for typ in ('MOD_OVER','SEV_OVER','MOD_UNDER','SEV_UNDER','VSEV_UNDER','STD'):
+    FIELDS['occ'+typ]=('LOG_T7','DWELLINGS_OCC_IND_'+typ+'_OCC')
+
 def build(parquet, geographies):
     geos = [r for r in geographies if r.get('codeDepartement') in ('44','85')]
     areas = {r['code']: {'name':r['nom'],'epci':r.get('codeEpci'),'values':{}} for r in geos}
@@ -65,13 +78,13 @@ def build(parquet, geographies):
         JOIN territories t ON t.code=p.GEO AND t.level=p.GEO_OBJECT
         JOIN fields f ON f.tab=p.ID_TAB AND f.measure=p.TAB_MEASURE
         WHERE GEO_REF='2026' AND OBS_STATUS='A' AND COALESCE(CONF_STATUS,'F')='F'
-        AND TIME_PERIOD IN ('1968','1999','2012','2017','2018','2019','2020','2021','2022','2023','2024','2025')
+        AND TIME_PERIOD IN ('1968','1999','2012','2013','2014','2015','2016','2017','2018','2019','2020','2021','2022','2023','2024','2025')
         AND OBS_VALUE IS NOT NULL
     """,[str(parquet)]).fetchall()
     for code, name, key, year, value in rows:
         if not math.isfinite(value): continue
         if key in ('births','deaths') and not 2017<=int(year)<=2022: continue
-        if key not in ('births','deaths','pop','created','establishments','employers','income','poverty') and not key.startswith('sector') and year not in ('2017','2023'):continue
+        if key not in ('births','deaths','pop','created','establishments','employers','income','poverty') and not key.startswith('sector') and year not in ('2012','2017','2023'):continue
         area=areas[code];area.setdefault('name',name)
         series=area['values'].setdefault(key,{})
         if year in series and value!=series[year]:raise ValueError((code,key,year,'doublon'))

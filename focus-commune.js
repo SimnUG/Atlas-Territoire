@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-let index;
+let index, extras;
+const {buildBoards,sourceLinks}=require('./focus-commune-planches');
 const number = (value,digits=0) => Number.isFinite(value)
   ? value.toLocaleString('fr-FR',{minimumFractionDigits:digits,maximumFractionDigits:digits}) : '—';
 const pct = value => Number.isFinite(value)?number(value,1)+' %':'—';
@@ -15,6 +16,7 @@ function get(code) {
   if(!index) index=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'data','focus-commune-44-85.json.gz'))));
   const city=index[code];
   if(code.length!==5 || !city?.values?.pop)return null;
+  if(!extras)extras=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'data','focus-commune-complements.json.gz'))));
   const inter=index[city.epci];
   const val=(area,key,year=2023)=>area?.values?.[key]?.[year]??null;
   const field=key=>(a,y)=>val(a,key,y);
@@ -124,6 +126,6 @@ function get(code) {
     note:'Les créations sont un flux annuel. Le stock d’établissements économiquement actifs et le champ employeur de Flores ont des périmètres distincts.',
     source:'Insee · Recensements, SIDE et Flores · Licence Ouverte 2.0',links:[['emploi','Emploi et activité'],['salaires','Salaires nets']]
   }];
-  return {code,name:city.name,epci:inter?.name??null,sourceUrl:'https://www.insee.fr/fr/statistiques/2011101?geo=COM-'+code,sections};
+  return {code,name:city.name,boards:buildBoards(city,extras[code]),sourceLinks,epci:inter?.name??null,sourceUrl:'https://www.insee.fr/fr/statistiques/2011101?geo=COM-'+code,sections};
 }
 module.exports={get};

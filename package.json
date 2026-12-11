@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "leaflet": "1.9.4",
-    "yauzl": "^3.2.0",
-    "pg": "^8.13.3",
     "csv-parse": "^5.6.0",
-    "tar-stream": "^3.1.7",
     "docx": "^9.5.1",
-    "pdfkit": "^0.17.2"
+    "leaflet": "1.9.4",
+    "pdfkit": "^0.17.2",
+    "pg": "^8.13.3",
+    "svg-to-pdfkit": "^0.1.8",
+    "tar-stream": "^3.1.7",
+    "yauzl": "^3.2.0"
   },
   "description": "Recherche d'adresse et analyse territoriale à partir de sources officielles",
   "scripts": {

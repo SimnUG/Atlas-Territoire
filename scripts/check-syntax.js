@@ -7,6 +7,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const files=[
+  "focus-commune-planches.js",
+  "public/focus-planches.js",
+  "public/focus-commune.js",
+  "focus-commune-pdf.js",
   "foncier-index.js",
   "foncier-service.js",
   "recherche-parcelles-annonce.js",
