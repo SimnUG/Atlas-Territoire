@@ -1,0 +1,31 @@
+name: Recette navigateur de l’étude de Nesmy
+on:
+  push:
+    branches: [recette-marche-nesmy-20261211]
+permissions:
+  contents: read
+jobs:
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - run: python -m pip install playwright -q
+      - run: command -v google-chrome && command -v pdftotext
+      - name: Recherche par adresse, scénarios, données publiques et téléchargements
+        run: python scripts/recette-nesmy.py
+      - name: Relever les temps et les résultats des contrôles
+        if: always()
+        run: |
+          test ! -f qa-output/measurements.json || cat qa-output/measurements.json
+          test ! -f qa-output/server.log || tail -20 qa-output/server.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recette-nesmy
+          path: qa-output/
+          retention-days: 3
