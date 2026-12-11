@@ -42,7 +42,7 @@ with sync_playwright() as pw:
   if u.hostname!='127.0.0.1':return r.abort()
   if not u.path.startswith('/api/'):return r.continue_()
   data={'statut':'disponible'}
-  if u.path=='/api/analyse':data={'localisation':{'adresse':'13 rue du Stade, Nesmy','code_insee':'85160','commune':'Nesmy','latitude':46.6,'longitude':-1.42,'ban_id':'test-nesmy'}}
+  if u.path=='/api/analyse':return r.continue_()
   if u.path=='/api/profil-administratif':data={'commune':{'code':'85160'},'epci':{'code':'248500589','nom':'La Roche-sur-Yon Agglomération'}}
   if u.path=='/api/indicateurs':data={'categories':{}}
   if u.path=='/api/bassin-acquereurs':return r.continue_()
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
    payloads[u.path]=r.request.post_data_json;return r.continue_()
   return r.fulfill(json=data)
  page.route('**/*',route)
- page.goto(base+'/chargement.html?adresse=13+rue+du+Stade&code_insee=85160')
+ page.goto(base+'/chargement.html?adresse=13+rue+du+Stade+85310+Nesmy&code_insee=85160')
  page.click('#marketChoice')
  panel=page.locator('#marketProject .mp-variants')
  panel.locator('[name=target]').fill('10')
@@ -90,7 +90,12 @@ with sync_playwright() as pw:
   with urllib.request.urlopen(req,timeout=timeout) as response:return json.load(response)
  enaf=fetch_api('/api/consommation-enaf?code_insee=85160')
  assert round(enaf['valeurs']['naf11art25'],2)==23.56
- points=[(-1.5538,47.2184),(-1.5892,47.2352)]
+ points=[]
+ for address in ['1 rue de Strasbourg 44000 Nantes','10 boulevard de la Prairie au Duc 44200 Nantes']:
+  loc=fetch_api('/api/analyse?'+urlencode({'code_insee':'44109','adresse':address}))['localisation']
+  assert loc['code_insee']=='44109' and loc['type']!='municipality',loc
+  points.append((loc['longitude'],loc['latitude']))
+  print('Adresse vérifiée',loc['adresse'],flush=True)
  def fetch_iris(pt):
   return fetch_api('/api/quartier-marche?'+urlencode({'code_insee':'44109','lon':pt[0],'lat':pt[1]}))
  from concurrent.futures import ThreadPoolExecutor
