@@ -237,7 +237,7 @@
      const choice=button(label,()=>{$('listing').value=annonce.url;extract(annonce.fiche?.champs.commune&&(annonce.fiche.champs.surface_terrain||annonce.fiche.champs.surface_habitable)?annonce.fiche:null)});
      $('extractStatus').append(document.createElement('br'),choice);
     }
-    const original=node('a','Ouvrir sur Leboncoin');
+    const original=node('a','Ouvrir le lien d’origine');
     original.href=referenceUrl;original.target='_blank';original.rel='noopener noreferrer';
     $('extractStatus').append(document.createElement('br'),original);
     return;

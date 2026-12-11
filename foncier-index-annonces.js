@@ -6,6 +6,12 @@ const {DatabaseSync}=require('node:sqlite');
 const semaine=7*86400000;
 function cle(url){
  const u=new URL(url);
+ if(['www.seloger.com','seloger.com'].includes(u.hostname)){
+  const id=/^\/annonces?\//i.test(u.pathname)&&u.pathname.match(/\/([A-Z0-9]{6,20})(?:\.htm[l]?)?\/?$/i)?.[1];
+  if(id)return 'bien:seloger:'+id.toUpperCase();
+  u.searchParams.sort();
+  return (/^\/(?:recherche|classified-search|list|immobilier)(?:\/|\.|$)/i.test(u.pathname)?'liste:seloger:':'seloger:')+createHash('sha256').update(u.pathname+'?'+u.searchParams.toString()).digest('hex');
+ }
  if(!['www.leboncoin.fr','leboncoin.fr'].includes(u.hostname))return null;
  const id=u.pathname.match(/^\/(?:ad\/)?ventes_immobilieres\/(\d{6,14})(?:\.htm)?\/?$/)?.[1];
  if(id)return 'bien:'+id;
@@ -46,15 +52,17 @@ function ouvrir(file,initial){
   });
   return {statut:'selection_annonce',champs:{},annonces,date_index:date,message:annonces.length?'Choisissez le bien à analyser.':'Aucun bien disponible pour cette recherche.'};
  }
- if(initial&&initial.key?.startsWith('liste:')&&Array.isArray(initial.rows))ecrire(initial.key,{statut:'selection_annonce',annonces:initial.rows},initial.date);
+ for(const lot of [initial].flat()){
+  if(lot?.key?.startsWith('liste:')&&Array.isArray(lot.rows))ecrire(lot.key,{statut:'selection_annonce',annonces:lot.rows},lot.date);
+ }
  return {lire,ecrire,fermer:()=>db.close()};
 }
 let instance;
 function index(){
  if(!instance){
   const folder=path.join(__dirname,'.foncier');fs.mkdirSync(folder,{recursive:true});
-  const env=process.env.ATLAS_INDEX_ANNONCES_INITIAL;
-  const initial=env?JSON.parse(require('node:zlib').gunzipSync(Buffer.from(env,'base64'),{maxOutputLength:1000000}).toString()):null;
+  const sources=[process.env.ATLAS_INDEX_ANNONCES_INITIAL,process.env.ATLAS_INDEX_SELOGER_INITIAL];
+  const initial=sources.filter(Boolean).map(env=>JSON.parse(require('node:zlib').gunzipSync(Buffer.from(env,'base64'),{maxOutputLength:1000000}).toString()));
   instance=ouvrir(process.env.NODE_TEST_CONTEXT?':memory:':path.join(folder,'annonces-public.sqlite'),process.env.NODE_TEST_CONTEXT?null:initial);
  }
  return instance;

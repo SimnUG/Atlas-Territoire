@@ -99,7 +99,8 @@ if(!isMainThread){
   console.info('ATLAS-FONCIER',ok?'OK':'INCOMPLET','communes',town.items.length,'index',data.cadastre_importe,'DPE',data.diagnostics_lus,'liens',data.liaisons,'ms',data.duree_ms);
   if(process.env.ATLAS_RECETTE_RADAR_REVISION===rev&&process.env.ATLAS_RECETTE_RADAR_LISTE){
    const lecture=await run('extract',{url:process.env.ATLAS_RECETTE_RADAR_LISTE});
-   const exemples=(lecture?.annonces||[]).slice(0,5);
+   const cible=process.env.ATLAS_RECETTE_RADAR_FICHE;
+   const exemples=[...(cible?[{url:cible}]:[]),...(lecture?.annonces||[]).filter(a=>!cible||new URL(a.url).pathname!==new URL(cible).pathname)].slice(0,5);
    let confirmes=0;
    for(const annonce of exemples){
     const fiche=await run('extract',{url:annonce.url});
@@ -107,6 +108,7 @@ if(!isMainThread){
     if(!commune)continue;
     const recherche=await run('search',{...fiche.champs,code_insee:commune.code,limit:10});
     if(recherche?.candidats?.length)confirmes++;
+    if(cible===annonce.url)console.info('ATLAS-RECETTE-FICHE',recherche?.candidats?.length||0,'pistes',fiche.date_index?'index':'direct');
    }
    console.info('ATLAS-RECETTE-LIENS',lecture?.annonces?.length||0,'annonces',confirmes,'sur',exemples.length,'avec parcelles');
   }

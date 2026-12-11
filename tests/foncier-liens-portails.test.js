@@ -78,3 +78,14 @@ test('La galerie Ouest-France sélectionne les photos du bien, même avec un log
  const result=await fromUrl(listing,{fetcher:async()=>html(source)});
  assert.deepEqual(result.photos,[image]);
 });
+test('SeLoger conserve les critères de chaque carte et ignore les suggestions',async()=>{
+ const direct='https://www.seloger.com/annonce/achat/la-roche-sur-yon-85000/26746B85REYS';
+ const list='https://www.seloger.com/recherche/achat/maison/la-roche-sur-yon-85000';
+ const card='<div data-testid="serp-core-classified-card-testid"><a href="'+direct+'" title="Maison à vendre - La Roche-sur-Yon - 209 900 € - 4 pièces, 91,5 m², 1 328 m² de terrain" data-testid="card-mfe-covering-link-testid"></a><span data-testid="cardmfe-description-box-address">Ville d’Ornay, La Roche-sur-Yon (85000)</span></div>';
+ const r=await fromUrl(list,{fetcher:async()=>html(card+card.replace('serp-core-classified','serp-core-suggestion').replace('26746B85REYS','26746B85ZZZZ'))});
+ assert.equal(r.annonces.length,1);
+ const fiche=await fromUrl(direct+'?serp_view=list#position',{fetcher:async()=>new Response(null,{status:403})});
+ assert.equal(fiche.champs.surface_terrain,1328);assert.equal(fiche.champs.surface_habitable,91.5);assert.equal(fiche.champs.secteur,'Ville d’Ornay');
+ const miss=await fromUrl(direct.replace('26746B85REYS','26746B85XXXX'),{fetcher:async()=>new Response(null,{status:403})});
+ assert.equal(miss.statut,'acces_refuse');assert.doesNotMatch(miss.message,/texte|Leboncoin/i);
+});
