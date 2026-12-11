@@ -14,7 +14,11 @@ module.exports=async function checkFacade(page){
   return (/^streetviewpixels.*\.googleapis\.com$/.test(u.hostname)||/\.ggpht\.com$/.test(u.hostname))
     &&r.status()===200&&(/image\//.test(r.headers()['content-type']||'')||u.pathname.includes('tile'));
  },{timeout:45000}).catch(()=>null);
+ const search=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/recherche-fonciere'&&r.request().method()==='POST');
+ const approches=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/foncier-vue-rue');
  await page.click('#submit');await page.waitForSelector('#facadeOpen:visible');
+ const candidate=(await (await search).json()).candidats[0],roads=(await (await approches).json()).voies;
+ console.log('FAÇADE cible',candidate.adresse,candidate.surface_m2,candidate.emprise_m2,JSON.stringify(candidate.centre),JSON.stringify(roads.slice(0,6).map(r=>[r.names,Math.round(r.distance)])));
  assert.match(await page.textContent('#identity'),/85194000AK0763/);
  const source=new URL(await page.getAttribute('#facadeFrame','src'));
  const href=await page.getAttribute('#facadeOpen','href'),destination=new URL(href);
@@ -31,8 +35,7 @@ module.exports=async function checkFacade(page){
  console.log('FAÇADE panorama affiché',panoramaText.slice(0,200),'azimut',angle);
  const navigation=page.context().waitForEvent('request',{predicate:req=>req.isNavigationRequest()&&req.url()===href,timeout:14000});
  const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#facadeOpen').click({position:{x:50,y:35}}),navigation]);
- await popup.waitForLoadState('domcontentloaded',{timeout:16000}).catch(()=>{});
- assert.ok(/(^|\.)google\.[a-z.]+$/.test(new URL(popup.url()).hostname),'Le nouvel onglet doit ouvrir Google');
+ assert.equal(await navigation.then(req=>new URL(req.url()).host),'www.google.com');
  await popup.close();
  assert.equal(await page.isVisible('#facadeOpen'),true);
  console.log('FAÇADE clic sur la photo, Google ouvert à part avec le même cadrage, recherche conservée');
