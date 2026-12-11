@@ -211,7 +211,7 @@ http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&url.pathname==='/api/foncier-vue-rue'){
     try{
-      const points=await require('./foncier-vue-rue').roads(Number(url.searchParams.get('lat')),Number(url.searchParams.get('lon')));
+      const points=await require('./foncier-vue-rue').roads(Number(url.searchParams.get('lat')),Number(url.searchParams.get('lon')),url.searchParams.get('adresses')==='1');
       return send(res,200,points);
     }catch(error){return send(res,error.status||503,{voies:[],erreur:error.message})}
   }

@@ -18,7 +18,7 @@ module.exports=async function checkFacade(page){
  const approches=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/foncier-vue-rue');
  await page.click('#submit');await page.waitForSelector('#facadeOpen:visible');
  const candidate=(await (await search).json()).candidats[0],roads=(await (await approches).json()).voies;
- console.log('FAÇADE cible',candidate.adresse,candidate.surface_m2,candidate.emprise_m2,JSON.stringify(candidate.centre),JSON.stringify(roads.slice(0,6).map(r=>[r.names,Math.round(r.distance)])));
+ console.log('FAÇADE cadrage',await page.textContent('#facadeAddress'),await page.textContent('#facadeSource'),candidate.cible_facade?.kind,roads.length+' points de voie');
  assert.match(await page.textContent('#identity'),/85194000AK0763/);
  const source=new URL(await page.getAttribute('#facadeFrame','src'));
  const href=await page.getAttribute('#facadeOpen','href'),destination=new URL(href);

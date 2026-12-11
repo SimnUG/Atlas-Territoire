@@ -28,6 +28,17 @@ test('Assemblage sans bâti et absence de voie : cible du composant lié et orie
  assert.equal(facade.target({}),null);
  assert.equal(new URL(streetLinks(t.point).external).searchParams.has('heading'),false);
 });
+test('La dépendance ne masque pas la maison et les adresses voisines sont exclues',()=>{
+ const geom=x=>({type:'Polygon',coordinates:[[[x,47],[x+.0001,47],[x+.0001,47.001],[x,47]]]});
+ const outlines=[{id:'P',geometry:geom(-1.5)}];
+ const main=facade.mainBuilding([{batiment:geom(-1.51),emprise_m2:8},{batiment:geom(-1.5),emprise_m2:100,logements:1}]);
+ assert.ok(main.point.lng> -1.51);
+ const candidate={composants:outlines};
+ const near={position:[-1.49992,47.0001],label:'181 rue de la Maison',street:'rue de la Maison'};
+ const other={position:[-1.51,47.0001],label:'8 rue Voisine',street:'rue Voisine'};
+ assert.equal(facade.parcelAddress(candidate,[other,near]),near.label);
+ assert.equal(facade.parcelAddress(candidate,[other]),null);
+});
 const candidate={composants:[{geometry:{type:'Polygon',coordinates:[[[1,45],[1,46],[2,46],[2,45],[1,45]]]}},{geometry:{type:'MultiPolygon',coordinates:[[[[2,45],[3,45],[3,46],[2,45]]]]}}]};
 test('Google : sélection des coordonnées depuis les géométries, y compris assemblages',()=>{
  assert.deepEqual(center(candidate),{lat:45.5,lng:2});

@@ -2,6 +2,7 @@
 const cad=require('./foncier-index');
 const dpe=require('./recherche-parcelles-dpe');
 const {assemblies,rank}=require('./recherche-parcelles-moteur');
+const {mainBuilding}=require('./public/foncier-facade');
 const cache=new Map();
 const error=(msg,status=422)=>Object.assign(Error(msg),{status});
 const has=x=>x!==undefined&&x!==null&&x!=='';
@@ -179,13 +180,15 @@ async function compute(db,q,en,meta){
   for(const a of [...byId.values(),...sums]){
    const ids=a.parcelles||[a.id];
    const options=ids.flatMap(id=>linked.get(id)||[]);
+   // Pour la vue de rue uniquement, une dépendance ne doit pas masquer la maison.
+   const facade=options.length?mainBuilding(options):null;
    const first=a.parcelles?one.get(ids[0]):a;
    const pos=[first.x,first.y];
    for(const g of options.length?options:[{}]){
     const distance_m=p.centre?distance(p.centre,pos):null;
     yield {...g,id:a.id,parcelles:ids,surface_m2:a.parcelles?a.surface_m2:a.m,centre:pos,distance_m,
      lien_ambigu:!!(g.lien_ambigu||a.assemblage),dans_zone:p.zone?true:null,
-     parcelle_liee:g.id||null,assemblage:ids.length>1};
+     parcelle_liee:g.id||null,assemblage:ids.length>1,cible_facade:g.diagnostics?.length&&g.batiment?null:facade};
    }
   }
  }

@@ -51,11 +51,24 @@ async function load(lat,lon){
  if(!Array.isArray(data.features))throw Error('Géométrie indisponible');
  return {voies:candidates(data.features,lat,lon)};
 }
-async function roads(lat,lon){
+async function addresses(lat,lon){
+ const url=new URL('https://data.geopf.fr/geocodage/reverse');
+ url.search=new URLSearchParams({lat,lon,index:'address',type:'housenumber',limit:12});
+ try{
+  const response=await fetch(url,{signal:AbortSignal.timeout(2100)});
+  if(!response.ok)return [];
+  const data=await response.json();
+  return (data.features||[]).filter(f=>f.properties?.type==='housenumber'&&f.geometry?.type==='Point').map(f=>({
+   id:f.properties.id,label:f.properties.label,street:f.properties.street,position:f.geometry.coordinates
+  }));
+ }catch{return []}
+}
+async function roads(lat,lon,withAddresses=false){
  if(!inScope(lat,lon))throw Object.assign(Error('Coordonnées hors du périmètre du Radar.'),{status:422});
- const key=lat.toFixed(5)+','+lon.toFixed(5),existing=cache.get(key);
+ const key=[lat.toFixed(5),lon.toFixed(5),withAddresses].join(','),existing=cache.get(key);
  if(existing?.expires>Date.now())return existing.promise;
- const promise=load(lat,lon).catch(()=>{cache.delete(key);return {voies:[],indisponible:true}});
+ const promise=Promise.all([load(lat,lon).catch(()=>({voies:[],indisponible:true})),withAddresses?addresses(lat,lon):[]])
+  .then(([streets,adresses])=>{if(streets.indisponible)cache.delete(key);return {...streets,adresses}});
  if(cache.size>=400)cache.delete(cache.keys().next().value);
  cache.set(key,{promise,expires:Date.now()+3600000});
  return promise;
