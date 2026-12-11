@@ -1,8 +1,9 @@
+import pymupdf
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from time import perf_counter,sleep
 from urllib.parse import urlparse
-import sys,json,os,re,secrets,hashlib,subprocess,urllib.request,zipfile,xml.etree.ElementTree as ET
+import sys,json,shutil,os,re,secrets,hashlib,subprocess,urllib.request,zipfile,xml.etree.ElementTree as ET
 out=Path('qa-output');out.mkdir(exist_ok=True)
 events={}; errors=[]; sources=[]; notices=[]
 def metric(key,start):
@@ -25,14 +26,15 @@ def inspect_file(dest):
   with zipfile.ZipFile(dest) as z:
    root=ET.fromstring(z.read('word/document.xml'))
    return '\n'.join(node.text or '' for node in root.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'))
- else:return subprocess.check_output(['pdftotext','-layout',str(dest),'-'],text=True)
+ else:
+  with pymupdf.open(dest) as doc:return '\n'.join(page.get_text() for page in doc)
 def select_part(page,group,part):
  btn=page.get_by_role('button',name=re.compile('^(?:Déplier|Replier) '+re.escape(group)+'$'))
  if btn.get_attribute('aria-expanded')!='true':btn.click()
  page.get_by_label(part,exact=True).check()
 def run():
  with sync_playwright() as api:
-  browser=api.chromium.launch(executable_path=os.environ.get('CHROME_BIN') or '/usr/bin/google-chrome',args=['--no-sandbox'])
+  browser=api.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
   page=browser.new_page(http_credentials={'username':user,'password':pw,'origin':base},accept_downloads=True)
   page.set_default_timeout(12000)
   page.on('pageerror',lambda e: errors.append(str(e)))
@@ -53,6 +55,11 @@ def run():
   page.locator('#marketProject input[name=target]').wait_for(timeout=65000);metric('ouverture_programmation',t)
   print('ADRESSE',page.locator('#addressLine1').inner_text(),page.locator('#addressLine2').inner_text(),flush=True)
   assert 'Nesmy' in page.locator('#addressLine1').inner_text()
+  try:
+   page.wait_for_function("() => Array.from(document.querySelectorAll('#body .kpi-value')).some(e=>/[0-9]/.test(e.textContent))",timeout=55000)
+   metric('premier_indicateur_chiffre',t)
+   print('INDICATEUR',page.locator('#body .kpi-value').all_text_contents(),flush=True)
+  except Exception:print('INDICATEUR: aucun chiffre visible dans les 55 premières secondes',flush=True)
   for typ,n,s in [('T2',6,45),('T3',15,60),('T4',9,79)]:
    page.get_by_label(typ+' logements',exact=True).fill(str(n));page.get_by_label(typ+' m²',exact=True).fill(str(s))
   page.fill('input[name=target]','30');page.fill('[name=reason]','SCENARIO RECETTE NESMY');page.get_by_text('Enregistrer le scénario',exact=True).click()
@@ -77,7 +84,7 @@ def run():
     ev.value.save_as(dest);metric('export_'+kind,start)
     data=inspect_file(dest);(out/(kind+'.txt')).write_text(data)
     print('EXPORT',kind,dest.stat().st_size,'octets',repr(data[:150]),flush=True)
-    if kind!='docx':print('PAGES',kind,[l for l in subprocess.check_output(['pdfinfo',str(dest)],text=True).splitlines() if l.startswith('Pages:')],flush=True)
+    if kind!='docx':print('PAGES',kind,len(pymupdf.open(dest)),flush=True)
     if kind!='note':
      for word in ['NESMY','SCENARIO RECETTE','QA-T3','4700','300000']:
       hay=re.sub(r'\s+','',data.upper());assert re.sub(r'\s+','',word) in hay,word+' absent du '+kind
