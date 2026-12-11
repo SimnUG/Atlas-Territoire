@@ -9,7 +9,7 @@
  const refPrefix=s=>'atlas-marche-v1/ref/'+s.loc.code_insee+'/';
  const norm=x=>String(x??'').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('fr');
  function read(key){try{return JSON.parse(localStorage.getItem(key))}catch(_){return null}}
- function readPlan(s){return s?.loc?.code_insee?read(projectKey(s,'plan')):null}
+ function readPlan(s){const v=global.AtlasVariantes?.selected(s);if(v)return global.AtlasVariantesCalcul.resume(v);return s?.loc?.code_insee?read(projectKey(s,'plan')):null}
  function finance(s){return {...defaults,...(s?.loc?.code_insee?read(projectKey(s,'finance')):null)}}
  function references(s){
   const prefix=refPrefix(s),rows=[];
@@ -192,6 +192,10 @@
   form.onsubmit=e=>{e.preventDefault();try{save(projectKey(s,'finance'),values());msg.textContent='Hypothèses enregistrées pour cette adresse.';global.dispatchEvent(new Event('atlas-market-saved'))}catch(err){msg.textContent=err.message}};
   render();return render;
  }
+ function prixComparable(s,type){
+  const f={...finance(s),type},prices=sample(references(s),f);
+  return prices.length>=5?Math.round(quantile(prices,{Prudent:.25,Central:.5,Haut:.75}[f.level])):null;
+ }
  function projectText(s,sub){
   if(sub==='scenario'){const p=readPlan(s);if(!p)return ['Aucun scénario enregistré pour cette adresse.'];return ['Scénario validé : '+p.target+' logements.',...types.map((t,i)=>t+' : '+p.counts[i]+' logements · '+fmt(p.sizes[i],2)+' m² en moyenne.'),'Surface totale : '+fmt(p.counts.reduce((a,x,i)=>a+x*p.sizes[i],0),2)+' m².','Justification : '+p.reason,'Demande observée : '+(p.demand||'Non renseignée')]}
   const f=finance(s),v=calculate(f);
@@ -200,7 +204,7 @@
    'Durée '+f.years+' ans · taux '+fmt(f.rate,2)+' % · apport '+fmt(f.deposit)+' € · mensualité '+fmt(v.monthly)+' €.',
    'Revenu mensuel '+fmt(number(f.income))+' € · '+(f.profile||'Saisie manuelle')+' · endettement '+f.debt+' % · autres mensualités '+fmt(f.charges)+' € · budget '+fmt(v.budget)+' €.'];
  }
- function report(s,sub){const box=el('div');if(sub==='comparables'){const rows=references(s);box.append(el('p',rows.length+' relevé(s) dans la commune.'));if(rows.length)box.append(refTable(s,rows))}
+ function report(s,sub){if(['scenario','financement'].includes(sub)){const variant=global.AtlasVariantes?.report(s,sub);if(variant)return variant}const box=el('div');if(sub==='comparables'){const rows=references(s);box.append(el('p',rows.length+' relevé(s) dans la commune.'));if(rows.length)box.append(refTable(s,rows))}
   else for(const line of projectText(s,sub))box.append(el('p',line));return box}
  let active='',refresh;
  function show(host,id,s){
@@ -209,13 +213,13 @@
   const key=projectKey(s,id);if(key===active)return;active=key;host.replaceChildren();
   try{
    if(id==='programmation'){
-    planForm(host,s);
+    if(global.AtlasVariantes)global.AtlasVariantes.mount(host,s,id);else planForm(host,s);
     const refs=references(s),lots=new Map();
     for(const r of refs)if(!lots.has(JSON.stringify(identity(r))))lots.set(JSON.stringify(identity(r)),r);
     host.append(el('h3','Lots concurrents relevés dans la commune'),table([['Typologie','Lots distincts'],...types.map(t=>[t,refs.length?[...lots.values()].filter(r=>r.type===t).length:'—'])]));
    }
-   else{const panel=el('section');if(id==='commercialisation')register(host,s,()=>refresh?.());host.append(panel);refresh=financing(panel,s)}
+   else{const panel=el('section');if(id==='commercialisation'){global.AtlasVariantes?.mount(host,s,id);register(host,s,()=>refresh?.())}host.append(panel);refresh=financing(panel,s)}
   }catch(e){host.append(el('p','Stockage local inaccessible : '+e.message))}
  }
- global.AtlasProjet={show,readPlan,finance,report,borrowing,normalizeRef,net,sample,quantile,calculate,csvParse};
+ global.AtlasProjet={show,readPlan,prixComparable,finance,report,borrowing,normalizeRef,net,sample,quantile,calculate,csvParse};
 })(typeof window==='undefined'?globalThis:window);

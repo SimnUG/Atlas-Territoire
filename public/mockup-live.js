@@ -6,7 +6,7 @@ const selectedCode=/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(searchParams.get('code_i
  ?searchParams.get('code_insee').toUpperCase():'';
 const selectedBan=(searchParams.get('ban_id')||'').slice(0,120);
 const savedHistoryId=(searchParams.get('historique')||'').slice(0,260);
-const state={loc:null,analysis:null,housing:null,rent:null,rentHistoryLoaded:false,rentHistoryRequest:null,planning:null,risk:null,admin:null,extras:null,populationData:null,populationRequest:null,familiesData:null,familiesRequest:null,employmentData:null,employmentRequest:null,salariesData:null,salariesRequest:null,revenusData:null,revenusRequest:null,migrationsData:null,migrationsRequest:null,migrationsDetail:null,migrationsDetailRequest:null,migrationsMelodi:null,migrationsMelodiRequest:null,electionsData:null,electionsRequest:null,electionsBureauxData:null,electionsBureauxRequest:null,electionsPersona:null,electionsPersonaRequest:null,equipementsBpeData:null,equipementsBpeRequest:null,logementsReference:null,logementsReferenceRequest:null,logementsError:null,logementsAttemptEpci:null,socialData:null,socialRequest:null,socialGeoRequest:null,socialGeoDone:false,sruData:null,sruRequest:null,zonageData:null,zonageRequest:null,permisData:null,permisRequest:null,prixData:null,prixRequest:null,prixEpci:null,prixEpciRequest:null,batimentsData:null,batimentsRequest:null,rentEpci:null,rentEpciRequest:null,rentEpciHistory:null,rentEpciHistoryRequest:null,rentYield:null,rentYieldRequest:null,tab:['population','familles','emploi','salaires','revenus','migrations','elections','equipements','logements','social','sru','zonage','permis','prix','loyers','synthese'].includes(new URLSearchParams(location.search).get('onglet'))?new URLSearchParams(location.search).get('onglet'):'programmation'};
+const state={loc:null,analysis:null,housing:null,rent:null,rentHistoryLoaded:false,rentHistoryRequest:null,planning:null,risk:null,admin:null,extras:null,populationData:null,populationRequest:null,familiesData:null,familiesRequest:null,employmentData:null,employmentRequest:null,salariesData:null,salariesRequest:null,revenusData:null,revenusRequest:null,migrationsData:null,migrationsRequest:null,migrationsDetail:null,migrationsDetailRequest:null,migrationsMelodi:null,migrationsMelodiRequest:null,electionsData:null,electionsRequest:null,electionsBureauxData:null,electionsBureauxRequest:null,electionsPersona:null,electionsPersonaRequest:null,equipementsBpeData:null,equipementsBpeRequest:null,logementsReference:null,logementsReferenceRequest:null,logementsError:null,logementsAttemptEpci:null,socialData:null,socialRequest:null,socialGeoRequest:null,socialGeoDone:false,sruData:null,sruRequest:null,zonageData:null,zonageRequest:null,permisData:null,permisRequest:null,prixData:null,prixRequest:null,prixEpci:null,prixEpciRequest:null,batimentsData:null,batimentsRequest:null,rentEpci:null,rentEpciRequest:null,rentEpciHistory:null,rentEpciHistoryRequest:null,rentYield:null,rentYieldRequest:null,tab:['focus','batiments','risques','artificialisation','commercialisation','population','familles','emploi','salaires','revenus','migrations','elections','equipements','logements','social','sru','zonage','permis','prix','loyers','synthese'].includes(new URLSearchParams(location.search).get('onglet'))?new URLSearchParams(location.search).get('onglet'):'programmation'};
 const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 const elem=(tag,cls,value)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(value!==undefined&&value!==null)a.textContent=String(value);return a};
 const append=(parent,...children)=>(parent.append(...children.filter(Boolean)),parent);
@@ -335,7 +335,8 @@ function missingDataContext(root,tab){
 const groups=[
  {name:'Programmation',items:[['programmation','▥','Programmation théorique'],['commercialisation','◈','Commercialisation']]},
  {name:'Socio / Démo',items:[['population','♙','Population'],['familles','♧','Familles et ménages'],['emploi','◫','Emploi et activité'],['salaires','▤','Salaires nets'],['revenus','◇','Revenus disponibles'],['migrations','⇄','Migrations résidentielles'],['elections','▣','Élections'],['equipements','♧','Équipements et transports']]},
- {name:'Immo',items:[['logements','⌂','Logements'],['social','▥','Parc social'],['sru','▤','Loi SRU'],['zonage','◈','Zonage ABC'],['permis','▧','Permis de construire'],['prix','€','Prix (DVF)'],['loyers','◈','Loyers du parc privé'],['synthese','▤','Synthèse des données']]}
+ {name:'Immo',items:[['logements','⌂','Logements'],['social','▥','Parc social'],['sru','▤','Loi SRU'],['zonage','◈','Zonage ABC'],['permis','▧','Permis de construire'],['prix','€','Prix (DVF)'],['loyers','◈','Loyers du parc privé'],['synthese','▤','Synthèse des données']]},
+ {name:'Terrain et quartier',items:[['focus','◎','Focus commune et quartier'],['batiments','⌂','Bâtiments et DPE'],['risques','△','Risques territoriaux'],['artificialisation','▧','Artificialisation']]}
 ];
 
 const tabDescriptions={"programmation":"Analyse résidentielle et programmation fondées sur les données disponibles.","commercialisation":"Prix et transactions du marché immobilier, loyers et revenus publiés.","toutes":"Ensemble des statistiques officiellement récupérées pour le territoire.","focus":"Localisation du terrain et caractéristiques administratives de la commune.","population":"Démographie, évolution et répartition par âge.","familles":"Structure et taille des ménages.","emploi":"Emplois locaux et activité des résidents.","salaires":"Salaires nets et catégories professionnelles.","revenus":"Revenus et niveaux de vie des ménages.","migrations":"Migrations et mobilités résidentielles.","elections":"Données électorales officielles.","equipements":"Équipements, services et infrastructures.","logements":"Composition et typologie du parc résidentiel.","social":"Logements locatifs sociaux.","sru":"Obligations réglementaires de logements sociaux.","zonage":"Classement réglementaire ABC du territoire.","permis":"Logements autorisés et commencés.","prix":"Transactions immobilières issues des bases foncières.","loyers":"Loyers d’annonces estimés et publiés.","batiments":"Bâtiments et diagnostics de performance énergétique.","synthese":"Choisissez les rubriques et sous-rubriques de la future synthèse Word.","eau":"Service et gestion de l’eau potable.","risques":"Risques naturels et technologiques recensés.","chaleur":"Confort thermique et îlots de chaleur.","artificialisation":"Occupation et consommation des sols.","urbanisme":"Zonage d’urbanisme au point de l’adresse.","finances":"Recettes, dépenses et indicateurs budgétaires.","sources":"Sources, millésimes et échelles géographiques des informations."};
@@ -480,7 +481,8 @@ function paintDashboard(){
  }
  window.AtlasProjet?.show($('marketProject'),selected.id,state);
  const root=$('body');root.className='';root.replaceChildren();
- const matched=(selected.id==='population'&&window.AtlasPopulationPage?.render?.(root,state)===true)
+ const matched=window.AtlasContexteMarche?.render(root,selected.id,state)===true
+  ||(selected.id==='population'&&window.AtlasPopulationPage?.render?.(root,state)===true)
   ||(selected.id==='familles'&&window.AtlasFamiliesPage?.render?.(root,state)===true)
   ||(selected.id==='emploi'&&window.AtlasEmploymentPage?.render?.(root,state)===true)
   ||(selected.id==='salaires'&&window.AtlasSalariesPage?.render?.(root,state)===true)
@@ -910,6 +912,15 @@ function mergeBureauxPourSynthese(){
   if(matching&&Array.isArray(tour.bureaux))matching.bureaux=tour.bureaux;
  }
 }
+window.atlasMarcheEpci=async()=>{ensurePrixEpci(state.prixEpci?.statut==='indisponible');await state.prixEpciRequest;redraw()};
+window.atlasMarcheSeries=async()=>{
+ const code=state.loc?.code_insee;
+ if(!code)return [];
+ if(!state.logementsReference)state.logementsError=null;
+ ensureLogementsReference();ensurePrixDvf(state.prixData?.statut==='indisponible');ensurePermisSitadel(state.permisData?.statut==='indisponible');
+ await Promise.allSettled([state.logementsReferenceRequest,state.prixRequest,state.permisRequest]);
+ return state.loc?.code_insee===code?window.AtlasVariantesCalcul.marche(state):[];
+};
 window.AtlasSummaryEnsure=(ids=[])=>{
  if(!state.loc?.code_insee||!state.admin)return;
  const chosen=new Set(ids);

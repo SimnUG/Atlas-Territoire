@@ -113,5 +113,6 @@ test('Le site reste privé et Population / Familles conservent leurs composants'
  assert.match(html,/src="\/emploi-reference\.js"/);
  assert.match(html,/href="\/emploi-reference\.css"/);
  const navGroup=nav.slice(nav.indexOf('const groups=['),nav.indexOf('\n];',nav.indexOf('const groups=[')));
- assert.equal((navGroup.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,18);
+ assert.equal((navGroup.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,22);
 });
+

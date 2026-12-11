@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const expected=[["programmation","▥","Programmation théorique"],["commercialisation","◈","Commercialisation"],["population","♙","Population"],["familles","♧","Familles et ménages"],["emploi","◫","Emploi et activité"],["salaires","▤","Salaires nets"],["revenus","◇","Revenus disponibles"],["migrations","⇄","Migrations résidentielles"],["elections","▣","Élections"],["equipements","♧","Équipements et transports"],["logements","⌂","Logements"],["social","▥","Parc social"],["sru","▤","Loi SRU"],["zonage","◈","Zonage ABC"],["permis","▧","Permis de construire"],["prix","€","Prix (DVF)"],["loyers","◈","Loyers du parc privé"],["synthese","▤","Synthèse des données"]];
+const expected=[["programmation","▥","Programmation théorique"],["commercialisation","◈","Commercialisation"],["population","♙","Population"],["familles","♧","Familles et ménages"],["emploi","◫","Emploi et activité"],["salaires","▤","Salaires nets"],["revenus","◇","Revenus disponibles"],["migrations","⇄","Migrations résidentielles"],["elections","▣","Élections"],["equipements","♧","Équipements et transports"],["logements","⌂","Logements"],["social","▥","Parc social"],["sru","▤","Loi SRU"],["zonage","◈","Zonage ABC"],["permis","▧","Permis de construire"],["prix","€","Prix (DVF)"],["loyers","◈","Loyers du parc privé"],["synthese","▤","Synthèse des données"],["focus","◎","Focus commune et quartier"],["batiments","⌂","Bâtiments et DPE"],["risques","△","Risques territoriaux"],["artificialisation","▧","Artificialisation"]];
 const js=fs.readFileSync('public/mockup-live.js','utf8');
 const html=fs.readFileSync('public/dashboard.html','utf8');
 const css=fs.readFileSync('public/mockup.css','utf8');
@@ -12,8 +12,8 @@ function groupsFrom(text){
  return [...match[0].matchAll(/\['([^']+)','([^']+)','([^']+)'\]/g)]
   .map(m=>[m[1],m[2],m[3]]);
 }
-test('Parité exacte des 18 onglets : identifiants, pictogrammes et titres',()=>{
- assert.equal(expected.length,18);
+test('Parité exacte des 22 onglets : identifiants, pictogrammes et titres',()=>{
+ assert.equal(expected.length,22);
  assert.deepEqual(groupsFrom(js),expected);
 });
 test('Maquette : classes de navigation identiques et structure de page réelle',()=>{
@@ -51,3 +51,4 @@ test('La recherche d’adresse reste disponible dans un outil distinct du nouvea
  assert.match(search,/Rechercher une adresse/);
  assert.match(search,/id="address"/);
 });
+

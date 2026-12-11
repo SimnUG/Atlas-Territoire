@@ -502,6 +502,25 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await inseeMigrations.migrations(code))}
     catch(err){return send(res,503,{erreur:'Fichier INSEE indisponible : '+err.message,statut:'indisponible'})}
   }
+  if(['/api/quartier-marche','/api/consommation-enaf'].includes(url.pathname)){
+    const code=url.searchParams.get('code_insee')||'';
+    if(!scope4485.supported(code))return send(res,422,{erreur:'Commune hors 44/85'});
+    const ref=require('./quartier-marche');
+    try{
+      if(url.pathname==='/api/consommation-enaf')return send(res,200,ref.enaf(code));
+      const lon=Number(url.searchParams.get('lon')),lat=Number(url.searchParams.get('lat'));
+      if(!url.searchParams.get('lon')||!url.searchParams.get('lat')||!Number.isFinite(lon)||!Number.isFinite(lat)||lon< -3||lon>0||lat<46||lat>48)return send(res,400,{erreur:'Coordonnées hors du périmètre étudié'});
+      return send(res,200,await ref.quartier(code,lon,lat));
+    }catch(error){return send(res,503,{erreur:'Données territoriales temporairement indisponibles'})}
+  }
+  if(url.pathname==='/api/bassin-acquereurs'){
+    const code=url.searchParams.get('code_insee')||'';
+    if(!scope4485.supported(code))return send(res,422,{erreur:'Commune hors 44/85'});
+    try{
+      const data=require('./bassin-acquereurs').bassin(code);
+      return data?send(res,200,data):send(res,404,{erreur:'Commune absente du millésime INSEE'});
+    }catch(error){return send(res,503,{erreur:'Index des ménages temporairement indisponible'})}
+  }
   if(url.pathname==='/api/revenus-insee'){
     const code=(url.searchParams.get('code_insee')||'').trim();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code))

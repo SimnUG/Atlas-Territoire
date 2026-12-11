@@ -65,7 +65,7 @@ test('Population : deux territoires se personnalisent selon l’adresse sans don
  assert.deepEqual(titles,['Intercommunalité test','Ville test']);
  assert.ok(byClass(root,'atlas-pop-locality').some(x=>x.textContent==='Ville test'));
 });
-test('Population : seuls ses styles et son composant sont utilisés, la navigation reste à 18 onglets',()=>{
+test('Population : seuls ses styles et son composant sont utilisés, la navigation reste à 22 onglets',()=>{
  assert.match(css,/\.app\.atlas-population-active/);
  assert.match(live,/selected\.id==='population'&&window\.AtlasPopulationPage/);
  assert.match(live,/!\['population','familles','emploi','salaires','revenus'\]\.includes\(selected\.id\)/);
@@ -73,8 +73,9 @@ test('Population : seuls ses styles et son composant sont utilisés, la navigati
   const html=fs.readFileSync(path,'utf8');
   assert.match(html,/href="\/population-reference\.css"/);
   assert.match(html,/src="\/population-reference\.js"/);
-  assert.match(html,/18 onglets/);
+  assert.match(html,/22 onglets/);
  }
  const navSection=live.slice(live.indexOf('const groups=['),live.indexOf('\n];',live.indexOf('const groups=[')));
- assert.equal((navSection.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,18);
+ assert.equal((navSection.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,22);
 });
+

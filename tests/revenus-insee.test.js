@@ -98,5 +98,6 @@ test('Le site conserve les onglets existants et protège l’endpoint avec l’a
  assert.match(html,/href="\/revenus-reference\.css"/);
  assert.ok(server.indexOf('privateAccess.allow(req,res)')<server.indexOf("url.pathname==='/api/revenus-insee'"));
  const navGroup=nav.slice(nav.indexOf('const groups=['),nav.indexOf('\n];',nav.indexOf('const groups=[')));
- assert.equal((navGroup.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,18);
+ assert.equal((navGroup.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,22);
 });
+
