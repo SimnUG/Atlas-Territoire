@@ -213,6 +213,19 @@ async function bodyText(r,max){
  for await(const part of r.body){size+=part.length;if(size>max)throw Error('volume');chunks.push(part)}
  return Buffer.concat(chunks).toString('utf8');
 }
+function selectionLeboncoin(html){
+ const script=html.match(/<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+ let ads;try{ads=JSON.parse(script?.[1]||'{}').props?.pageProps?.searchData?.ads}catch{}
+ const annonces=[];
+ for(const a of Array.isArray(ads)?ads:[]){
+  if(!/^\d{6,14}$/.test(String(a?.list_id))||String(a.category_id)!=='9'||!a.subject)continue;
+  const url='https://www.leboncoin.fr/ad/ventes_immobilieres/'+a.list_id;
+  if(annonces.some(row=>row.url===url))continue;
+  annonces.push({url,titre:String(a.subject).slice(0,170),commune:String(a.location?.city||'').slice(0,80),prix:Number(a.price?.[0])||null});
+  if(annonces.length===35)break;
+ }
+ return {statut:'selection_annonce',annonces,champs:{},message:annonces.length?'Choisissez le bien à analyser dans cette recherche Leboncoin.':'Ouvrez la recherche sur Leboncoin, puis copiez le lien du bien choisi dans le radar.'};
+}
 async function fromUrl(raw,{fetcher=publicFetch}={}){
  let u=safeUrl(raw);
  const signal=AbortSignal.timeout(11500), headers={Accept:'text/html,application/xhtml+xml','User-Agent':'AtlasTerritoires/2.0 (lecture de fiches publiques)'};
@@ -227,16 +240,18 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
   for(let i=0;i<5;i++){
    if(routes.has(u.href))return fail('Le lien redirige en boucle.');
    routes.add(u.href);
-   if(/^\/(?:recherche|search|immobilier\/achat\/liste)(?:\/|$)/i.test(u.pathname))return fail('Ce lien ouvre une liste de biens. Choisissez une annonce individuelle.');
+   const liste=hostname(u)==='leboncoin.fr'&&/^\/recherche\/?$/.test(u.pathname);
+   if(!liste&&/^\/(?:recherche|search|immobilier\/achat\/liste)(?:\/|$)/i.test(u.pathname))return fail('Ce lien ouvre une liste de biens. Choisissez une annonce individuelle.');
    const r=await fetcher(u,{signal,redirect:'manual',headers});
    if(r.status>=300&&r.status<400&&r.headers.get('location')){
     await r.body?.cancel();
     u=safeUrl(new URL(r.headers.get('location'),u).href);continue;
    }
    if(!r.ok||!/(?:text\/html|application\/xhtml\+xml)/i.test(r.headers.get('content-type')||'')){
-    await r.body?.cancel();return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
+    await r.body?.cancel();if(liste)return selectionLeboncoin('');return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
    }
    const html=await bodyText(r,3500000);
+   if(liste)return selectionLeboncoin(html);
    const headline=clean(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||'');
    const title=clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
    if(listOrExpired.test(headline)||listOrExpired.test(title))return fail('La fiche a été retirée ou le portail affiche une liste de biens.');
@@ -261,6 +276,6 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
    return fail('La page ne contient pas les caractéristiques du bien.',true);
   }
   return fail('Trop de redirections.');
- }catch{return fail('Lecture automatique indisponible.',true)}
+ }catch{if(hostname(u)==='leboncoin.fr'&&/^\/recherche\/?$/.test(u.pathname))return selectionLeboncoin('');return fail('Lecture automatique indisponible.',true)}
 }
 module.exports={parseText,safeUrl,fromHtml,fromUrl};

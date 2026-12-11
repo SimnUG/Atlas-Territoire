@@ -229,6 +229,17 @@
    const data=await request('/api/recherche-fonciere/extraction',url?{url:referenceUrl}:{texte:$('listingText').value});
    if(id!==extractNo)return;
    if(url)linkLocation=data.localite_lien||null;
+   if(data.statut==='selection_annonce'){
+    set('extractStatus',data.message);
+    for(const annonce of data.annonces){
+     const label=[annonce.titre,annonce.commune,annonce.prix?fmt(annonce.prix)+' €':''].filter(Boolean).join(' · ');
+     const choice=button(label,()=>{$('listing').value=annonce.url;extract()});
+     $('extractStatus').append(document.createElement('br'),choice);
+    }
+    const original=node('a','Ouvrir la recherche sur Leboncoin');
+    original.href=referenceUrl;original.target='_blank';original.rel='noopener noreferrer';
+    $('extractStatus').append(document.createElement('br'),original);return;
+   }
    if(data.statut==='lecture_indisponible'){switchEntry('text');set('extractStatus',data.message);$('listingText').focus();return}
    read=data;await applyRead(data);
    if(id!==extractNo)return;
