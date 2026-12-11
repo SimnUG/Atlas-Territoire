@@ -13,7 +13,8 @@ header=raw.splitlines()[0]
 reader=csv.DictReader(io.StringIO(raw),delimiter=';' if ';' in header else ',')
 keys=['naf11art25','naf11art21','naf21art25']+[f'art11{k}25' for k in ['hab','act','rou','fer','mix','inc']]+[f'naf{y}art{y+1}' for y in range(11,25)]
 def parse(value):
-    return float(value.replace(',','.')) if value and value not in ('NA','null') else None
+    # Le CSV communal diffuse les surfaces brutes en m². L’interface les affiche en ha.
+    return float(value.replace(',','.'))/10000 if value and value not in ('NA','null') else None
 if not set(keys+['idcom']).issubset(reader.fieldnames):
     raise ValueError(f'Schéma Cerema non reconnu : {reader.fieldnames[:30]}')
 data={r['idcom']:{k:parse(r[k]) for k in keys} for r in reader if r['idcom'].startswith(('44','85'))}
