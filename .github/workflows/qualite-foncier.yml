@@ -38,4 +38,3 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --no-save --no-audit --no-fund --no-package-lock playwright-core@1.56.1
       - run: node scripts/test-foncier-navigateur.js
-      - run: node scripts/test-facade-sources.js

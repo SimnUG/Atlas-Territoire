@@ -14,6 +14,7 @@
  const short=c=>c.parcelles.map(ref).join(' + ');
  const has=v=>v!=null&&v!=='';
  const f=$('search'),googleViewer=window.AtlasParcelGoogle?.create();
+ const facade=window.AtlasFacade.create(googleViewer);
  const phone=()=>matchMedia('(max-width:800px)').matches;
  const aside=document.querySelector('aside');
  let towns=[],partialTowns=false,place=null,entry='url',read=null,referenceUrl='',extractNo=0;
@@ -305,7 +306,7 @@
   try{
    localStorage.setItem(storeKey,JSON.stringify(keep));
    if(snapshots.length){
-    const trimmed=snapshots.map(c=>({...c,batiment:null}));
+    const trimmed=snapshots.map(c=>({...c,cible_facade:window.AtlasFacade.target(c),batiment:null}));
     const data=JSON.stringify(trimmed);
     if(data.length<300000)sessionStorage.setItem('atlas.fiches.'+current.id,data);
    }
@@ -367,7 +368,7 @@
   runId++;controller?.abort();controller=null;notify();
  }
  function clearSelection(){
-  selected=null;googleViewer?.clear();overlay?.clearLayers();show('selected',false);show('pager',false);
+  selected=null;facade.clear();googleViewer?.clear();overlay?.clearLayers();show('selected',false);show('pager',false);show('listingGallery',false);
   $('workspace').classList.remove('has-selection');map?.invalidateSize();
  }
  function edit(manual=true){
@@ -493,7 +494,7 @@
    if(scope&&!towns.length)throw Error('Liste des communes indisponible. Relancez avec la commune seule.');
    const same=current&&JSON.stringify(current.p)===JSON.stringify(p)&&current.scope===scope;
    const listing=$('listing').value.trim();
-   let source=null;if(read)source={...read,photos:[]};
+   const source=read?{...read,photos:(read.photos||[]).filter(s=>typeof s==='string'&&s.startsWith('https://')&&s.length<=1600).slice(0,8)}:null;
    const existing=records().find(x=>JSON.stringify({...x.p,mode:null})===JSON.stringify({...p,mode:null})&&x.scope===scope);
    await search({p,city:t,scope,warning,listing,source,id:same?current.id:crypto.randomUUID(),decisions:(same?current:existing)?.decisions||{}});
   }catch(err){if(seq===runId)notify(err.message,false,true)}
@@ -554,9 +555,9 @@ function render(){
   pins?.eachLayer(m=>m.getElement()?.classList.toggle('chosen',m.atlasId===selected?.id));
   show('pager',i>=0);set('rank',(i+1)+' / '+items.length);$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
  }
- function showCard(c){
+ function showCard(){
   if(phone())return;
-  const b=all('.card').find(x=>x.dataset.id===c.id);if(b)b.scrollIntoView({block:'nearest'});
+  aside.scrollTop=0;
  }
  function step(delta){
   const list=visible(),i=list.findIndex(x=>x.id===selected?.id);
@@ -635,14 +636,25 @@ function render(){
   else for(const s of list.slice(0,12))box.append(node('p',[s.date,s.type,area(s.surface),unit(s.valeur,'€'),s.parcelle].join(' · ')));
   box.append(node('p','DVF 2024 à 2026 selon disponibilité. Une transaction peut concerner un autre local de la même parcelle.','hint'));
  }
- function views(){
-  const photos=$('photos');photos.replaceChildren();
-  const srcs=read?.photos||[];
-  if(srcs.length)for(const url of srcs){
-   if(!/^https:\/\//i.test(url))continue;
+ let galleryKey=null;
+ function listingGallery(){
+  const photos=$('photos'),srcs=(read?.photos||current?.source?.photos||[]).filter(s=>typeof s==='string'&&s.startsWith('https://')).slice(0,8);
+  const listing=$('original').hidden?'':$('original').href;
+  show('listingGallery',true);
+  const key=JSON.stringify([listing,srcs]);
+  if(galleryKey===key)return;
+  galleryKey=key;photos.replaceChildren();show('galleryListing',!!listing);
+  if(listing)$('galleryListing').href=listing;else $('galleryListing').removeAttribute('href');
+  const empty=()=>{if(!photos.children.length)photos.append(node('span',listing?'Photos indisponibles ici. Elles peuvent être consultées dans l’annonce.':'Aucune photo fournie avec ces critères.','hint'))};
+  for(const [index,url] of srcs.entries()){
    const a=node('a'),img=node('img');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
-   img.loading='lazy';img.referrerPolicy='no-referrer';img.src=url;img.alt='Photo de l’annonce';img.onerror=()=>a.remove();a.append(img);photos.append(a);
-  }else photos.append(node('p','Aucune photo récupérée. Utilisez le lien de l’annonce pour comparer la façade et l’accès.','hint'));
+   img.loading='lazy';img.referrerPolicy='no-referrer';img.alt='Photo '+(index+1)+' de l’annonce';
+   img.onerror=()=>{if(key===galleryKey){a.remove();empty()}};
+   a.append(img);photos.append(a);img.src=url;
+  }
+  empty();
+ }
+ function views(){
   const mode=document.querySelector('[data-google-mode][aria-pressed="true"]');
   if(!mode)document.querySelector('[data-google-mode="plan"]').click();
  }
@@ -659,7 +671,7 @@ function render(){
   if(!c)return;
   selected=c;googleViewer?.select(c);
   show('selected');$('workspace').classList.add('has-selection');
-  if(zoom){mode(null);if(tab!=='views'&&tab!=='data')$('workspace').scrollTop=0;focus(c)}
+  if(zoom){mode(null);if(!phone())aside.scrollTop=0;if(tab!=='views'&&tab!=='data')$('workspace').scrollTop=0;focus(c)}
   highlight();
   set('selectedName',c.adresse||short(c)+' · '+c.ville);
   set('identity',c.parcelles.join(' + ')+' · '+(c.adresse?c.ville+' · ':'')+(current.p.reference?'Référence exacte':'Indice '+fmt(c.score)+'/100')+(c.distance_m!=null?' · '+unit(c.distance_m,'m')+' du repère':''));
@@ -676,7 +688,7 @@ function render(){
   const d=current.decisions[c.id];
   set('chosenStatus',d?d.status+' · '+new Date(d.at).toLocaleDateString('fr-FR')+(d.note?' · '+d.note:''):'');
   for(const b of all('[data-status]'))b.setAttribute('aria-pressed',String(b.dataset.status===d?.status));
-  showStats(c);display(tab);
+  facade.select(c);listingGallery();showStats(c);display(tab);
  }
  $('copy').onclick=async()=>{
   if(!selected)return;

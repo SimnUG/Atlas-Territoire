@@ -15,7 +15,7 @@ async function test(){
  try{
   fs.writeFileSync(file,changed);
   child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'37381'},stdio:['ignore','ignore','inherit']});
-  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true});
+  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,args:['--enable-unsafe-swiftshader']});
   for(let i=0;i<30;i++){
    try{const r=await fetch(url);assert.equal(r.status,401);break}catch{await new Promise(r=>setTimeout(r,200))}
   }
@@ -40,6 +40,16 @@ async function test(){
   assert.equal(searches.length,1);assert.equal(searches[0].code_insee,'85081');
   assert.equal(searches[0].surface_terrain,845);
   assert.equal(await page.isVisible('#clarify'),false);
+  await page.waitForSelector('#facadeOpen:visible');
+  const firstView=await page.getAttribute('#facadeOpen','href');
+  assert.equal(await page.isVisible('#listingGallery'),true);
+  assert.ok(await page.locator('#photos img').count()>0);
+  await page.click('#next');
+  await page.waitForFunction(old=>{const a=document.querySelector('#facadeOpen');return !a.hidden&&a.href!==old},firstView);
+  assert.equal(await page.textContent('#facadeRef'),'Résultat 2');
+  await page.click('#prev');
+  await page.waitForFunction(url=>document.querySelector('#facadeOpen').getAttribute('href')===url,firstView);
+  console.log('FAÇADE premier et deuxième résultats, photos de l’annonce et retour au premier OK');
   assert.ok(await page.locator('#map .pin').count()>0);
   console.log('NAVIGATEUR lien Ouest-France seul',JSON.stringify({commune:searches[0].code_insee,terrain:searches[0].surface_terrain,habitable:searches[0].surface_habitable,dpe:searches[0].energie??null,premiere:await page.locator('.card.active .idline').textContent(),fiches:await page.locator('.card').count()}));
   await page.click('#reset');
@@ -112,6 +122,7 @@ async function test(){
   await page.waitForSelector('.card.active');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
   console.log('NAVIGATEUR terrain et résultats mobile OK');
+  await require('./test-facade-sources')(page);
   assert.deepEqual(errors,[]);
  }catch(e){
   if(page)console.log('ÉTAT',await page.evaluate(()=>['extractStatus','status','summary','feedback'].map(id=>document.getElementById(id)?.textContent?.slice(0,180))).catch(()=>[]));

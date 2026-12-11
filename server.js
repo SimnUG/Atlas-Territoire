@@ -209,6 +209,12 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await require('./foncier-service').towns())}
     catch{return send(res,503,{items:[],partiel:true})}
   }
+  if(req.method==='GET'&&url.pathname==='/api/foncier-vue-rue'){
+    try{
+      const points=await require('./foncier-vue-rue').roads(Number(url.searchParams.get('lat')),Number(url.searchParams.get('lon')));
+      return send(res,200,points);
+    }catch(error){return send(res,error.status||503,{voies:[],erreur:error.message})}
+  }
   if(req.method==='GET'&&/^\/vendor\/leaflet\/(?:leaflet\.(js|css)|images\/(?:marker-icon(?:-2x)?|marker-shadow|layers(?:-2x)?)\.png)$/.test(url.pathname)){
     const ext=path.extname(url.pathname);
     const asset=path.join(__dirname,'node_modules','leaflet','dist',ext==='.png'?'images':'',path.basename(url.pathname));

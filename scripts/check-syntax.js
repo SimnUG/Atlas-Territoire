@@ -9,6 +9,8 @@ const vm=require('node:vm');
 const files=[
   "foncier-index.js",
   "foncier-service.js",
+  "foncier-vue-rue.js",
+  "public/foncier-facade.js",
   "recherche-parcelles-annonce.js",
   "recherche-parcelles-dpe.js",
   "recherche-parcelles-moteur.js",
