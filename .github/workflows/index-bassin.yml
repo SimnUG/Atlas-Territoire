@@ -1,0 +1,21 @@
+name: Index communal des ménages mobiles
+on:
+  push:
+    branches: [index-bassin-atlas-20261211]
+    paths: ['scripts/build-bassin-acquereurs.py', '.github/workflows/index-bassin.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/build-bassin-acquereurs.py
+      - name: Conserver l’index vérifié
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/bassin-acquereurs-44-85.json.gz
+          if ! git diff --cached --quiet; then git commit -m "Indexer les ménages mobiles et les revenus pour les études 44/85" && git push; fi
