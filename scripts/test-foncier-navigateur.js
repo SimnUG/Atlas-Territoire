@@ -15,7 +15,7 @@ async function test(){
  try{
   fs.writeFileSync(file,changed);
   child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'37381'},stdio:['ignore','ignore','inherit']});
-  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true});
+  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,args:['--enable-unsafe-swiftshader']});
   for(let i=0;i<30;i++){
    try{const r=await fetch(url);assert.equal(r.status,401);break}catch{await new Promise(r=>setTimeout(r,200))}
   }
@@ -28,18 +28,73 @@ async function test(){
   page.on('response',r=>{if(r.url().startsWith(url+'/api/')&&r.status()>=400)console.log('HTTP_CI',new URL(r.url()).pathname,r.status())});
   await page.goto(url+'/recherche-parcelles.html',{waitUntil:'domcontentloaded'});
   console.log('NAVIGATEUR nombre de communes',(await (await page.request.get(url+'/api/foncier-communes')).json()).items.length);
-  await page.click('[data-entry="text"]');
-  await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m².');
-  await page.click('#readText');
-  await page.waitForFunction(()=>document.querySelector('#extractStatus').textContent.includes('consommation DPE, émissions GES'));
-  console.log('NAVIGATEUR champs manquants OK');
+  assert.equal(await page.isVisible('#search'),false);
+  const searches=[];
+  page.on('request',req=>{
+   if(req.method()==='POST'&&new URL(req.url()).pathname==='/api/recherche-fonciere')searches.push(req.postDataJSON());
+  });
+  const listing='https://www.ouestfrance-immo.com/immobilier/vente/maison/dompierre-sur-yon-85-85081/21099122.htm';
+  await page.fill('#listing',listing);
+  await page.click('#readLink');
+  await page.waitForSelector('.card.active');
+  assert.equal(searches.length,1);assert.equal(searches[0].code_insee,'85081');
+  assert.equal(searches[0].surface_terrain,845);
+  assert.equal(await page.isVisible('#clarify'),false);
+  await page.waitForSelector('#facadeOpen:visible');
+  const firstView=await page.getAttribute('#facadeOpen','href');
+  assert.equal(await page.isVisible('#listingGallery'),true);
+  assert.ok(await page.locator('#photos img').count()>0);
+  await page.click('#next');
+  await page.waitForFunction(old=>{const a=document.querySelector('#facadeOpen');return !a.hidden&&a.href!==old},firstView);
+  assert.equal(await page.textContent('#facadeRef'),'Résultat 2');
+  await page.click('#prev');
+  await page.waitForFunction(url=>document.querySelector('#facadeOpen').getAttribute('href')===url,firstView);
+  console.log('FAÇADE premier et deuxième résultats, photos de l’annonce et retour au premier OK');
+  assert.ok(await page.locator('#map .pin').count()>0);
+  console.log('NAVIGATEUR lien Ouest-France seul',JSON.stringify({commune:searches[0].code_insee,terrain:searches[0].surface_terrain,habitable:searches[0].surface_habitable,dpe:searches[0].energie??null,premiere:await page.locator('.card.active .idline').textContent(),fiches:await page.locator('.card').count()}));
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().sans),1);
+  const second=await page.locator('.card').nth(1).getAttribute('data-id');
+  await page.click('#next');await page.click('#lotOk');
+  assert.equal(await page.getAttribute('#lotOk','aria-pressed'),'true');
+  await page.click('#prev');await page.click('#lotOk');
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().confirmes),1);
+  await page.click('#lotOk');
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().sans),1);
+  await page.click('#next');await page.click('#lotOk');
+  await page.click('#edit');await page.click('#submit');await page.waitForSelector('.card.active');
+  assert.equal(await page.locator('.card.active').getAttribute('data-id'),second);
+  assert.match(await page.locator('.card.active').textContent(),/Déjà validé/);
+  assert.equal(await page.evaluate(()=>AtlasRetours.bilan().sans),1);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.AtlasRetours?.bilan().confirmes===1);
+  await page.click('#recent');assert.match(await page.textContent('#retoursTotal'),/1 recherche avec terrain confirmé · 1 sans terrain trouvé/);
+  await page.click('#closeHistory');
+  const autre=await browser.newContext({httpCredentials:{username,password,origin:url}});
+  const vue=await autre.newPage();await vue.goto(url+'/recherche-parcelles.html',{waitUntil:'domcontentloaded'});
+  await vue.waitForFunction(()=>window.AtlasRetours?.bilan().confirmes===1);
+  await autre.close();
+  console.log('RETOURS validation, remplacement, annulation, absence de clic, nouveau classement, rechargement et second navigateur OK');
+  const avantLeboncoin=searches.length;
+  await page.click('#reset');
+  await page.fill('#listing','https://www.leboncoin.fr/ad/ventes_immobilieres/3325297418');
+  await page.click('#readLink');
+  await page.waitForFunction(()=>!document.querySelector('#textBox').hidden||document.querySelector('.card.active')?.getClientRects().length||!document.querySelector('#clarify').hidden);
+  console.log('NAVIGATEUR lien Leboncoin',await page.textContent('#extractStatus'));
+  if(await page.isVisible('#textBox')){
+   assert.match(await page.textContent('#extractStatus'),/Collez le texte/i);
+   assert.equal(await page.isVisible('#clarify'),false);
+   assert.equal(searches.length,avantLeboncoin);
+   await page.fill('#listingText','Maison 110 m² à Nantes (44100). Terrain de 523 m². DPE 417 kWh/m²/an GES 132 kgCO₂/m²/an.');
+   await page.click('#readText');await page.waitForSelector('.card.active');
+   assert.equal(searches.at(-1).code_insee,'44109');
+   console.log('NAVIGATEUR Leboncoin depuis le texte',await page.locator('.card.active .idline').textContent());
+  }
+  await page.click('#reset');await page.click('[data-entry="text"]');
+  assert.equal(await page.isVisible('#search'),false);
   await page.fill('#listingText','Maison 143 m² 5 pièces Dompierre-sur-Yon (85170). Terrain de 845 m², construction 1978, DPE 123 kWh/m²/an GES 4 kgCO₂/m²/an.');
   await page.click('#readText');
-  await page.waitForFunction(()=>document.querySelector('#surface').value==='845');
-  await page.waitForFunction(()=>document.querySelector('#town').value.includes('Dompierre'));
-  await page.waitForFunction(()=>document.querySelector('#energy').value==='123'&&document.querySelector('#ges').value==='4');
-  assert.doesNotMatch(await page.textContent('#extractStatus'),/À compléter/);
-  await page.click('#submit');await page.waitForSelector('.card.active');
+  await page.waitForSelector('.card.active');
+  assert.equal(searches.at(-1).energie,123);assert.equal(searches.at(-1).ges,4);
   assert.equal(await page.locator('.card').count(),10);
   assert.ok(await page.locator('#map .pin').count()>0);
   assert.ok(await page.locator('#selectedName').textContent());
@@ -75,6 +130,14 @@ async function test(){
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
   console.log('NAVIGATEUR mobile OK');
   await page.click('#reset');
+  await page.click('[data-entry="text"]');
+  await page.fill('#listingText','Maison 3 pièces, terrain de 1200 m².');
+  await page.click('#readText');await page.waitForSelector('#answerTown:visible');
+  assert.equal(await page.isVisible('#answerArea'),false);
+  assert.equal(await page.isVisible('#search'),false);
+  await page.fill('#answerTown','Dompierre-sur-Yon');await page.click('#clarify button');await page.waitForSelector('.card.active');
+  console.log('NAVIGATEUR commune seule demandée en cas d’ambiguïté OK');
+  await page.click('#reset');await page.click('[data-entry="manual"]');
   await page.fill('#town','85081');
   await page.fill('#surface','1200');
   await page.selectOption('#type','terrain');
@@ -82,6 +145,7 @@ async function test(){
   await page.waitForSelector('.card.active');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
   console.log('NAVIGATEUR terrain et résultats mobile OK');
+  await require('./test-facade-sources')(page);
   assert.deepEqual(errors,[]);
  }catch(e){
   if(page)console.log('ÉTAT',await page.evaluate(()=>['extractStatus','status','summary','feedback'].map(id=>document.getElementById(id)?.textContent?.slice(0,180))).catch(()=>[]));

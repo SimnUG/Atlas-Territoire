@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recherche de parcelles · ATLAS Territoires</title>
+<title>Radar foncier · ATLAS Territoires</title>
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/recherche-parcelles.css">
 </head>
 <body>
 <header>
  <a class="brand" href="/" aria-label="Retour à l’accueil Atlas"><b>A</b><span>ATLAS <em>Territoires</em></span></a>
- <h1>Recherche de parcelles</h1>
+ <h1>Radar foncier</h1>
  <div class="row"><button id="recent" type="button"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7M12 7v5l4 2"/></svg>Historique</button><button type="button" class="dark" id="reset">Nouvelle recherche</button></div>
 </header>
 <main>
@@ -18,11 +18,16 @@
   <div id="editor">
    <h2>Retrouver un bien</h2>
    <div id="entry" class="switch" role="group" aria-label="Mode de saisie"><button data-entry="url" aria-pressed="true">Lien d’annonce</button><button data-entry="text">Texte</button><button data-entry="manual">Saisie libre</button></div>
-   <div id="urlBox" class="inline"><input id="listing" type="url" aria-label="Lien d’annonce" placeholder="https://www.leboncoin.fr/…" autocomplete="off"><button type="button" id="readLink" class="dark">Analyser</button></div>
-   <div id="textBox" hidden><label>Texte de l’annonce<textarea id="listingText" rows="4" maxlength="40000" placeholder="Collez le descriptif, les caractéristiques et le diagnostic…"></textarea></label><button id="readText" class="dark">Analyser le texte</button></div>
-   <p class="hint" id="extractStatus" role="status">Une annonce inaccessible peut être analysée à partir de son texte.</p>
+   <div id="urlBox" class="inline"><input id="listing" type="url" aria-label="Lien d’annonce" placeholder="Lien Leboncoin, Bien’ici, SeLoger ou d’une agence…" autocomplete="off"><button type="button" id="readLink" class="dark">Analyser</button></div>
+   <div id="textBox" hidden><a id="openListing" hidden target="_blank" rel="noopener noreferrer">Ouvrir l’annonce</a><label>Texte de l’annonce<textarea id="listingText" rows="4" maxlength="40000" placeholder="Collez le descriptif, les caractéristiques et le diagnostic…"></textarea></label><button id="readText" class="dark">Analyser le texte</button></div>
+   <p class="hint" id="extractStatus" role="status">Collez le lien pour localiser le bien en Loire-Atlantique ou en Vendée.</p>
+   <form id="clarify" hidden>
+    <label id="askTown" hidden>Dans quelle commune se trouve le bien ?<input id="answerTown" list="townList" placeholder="Nom de la commune" autocomplete="off"></label>
+    <label id="askArea" hidden><span id="areaLabel">Surface du terrain en m²</span><input id="answerArea" type="number" step="any" min="1"></label>
+    <button class="primary" type="submit">Localiser le bien</button>
+   </form>
    <details id="observations" hidden><summary>Données de l’annonce</summary><div id="evidence"></div></details>
-   <form id="search">
+   <form id="search" hidden>
     <div class="two">
      <label class="wide">Commune <span class="unit">Loire-Atlantique ou Vendée</span><input id="town" list="townList" required placeholder="Ville, code postal ou INSEE" autocomplete="off"><datalist id="townList"></datalist></label>
      <label class="wide">Quartier, rue ou lieu-dit <span class="unit">Facultatif</span><input id="sector" data-field="secteur" placeholder="Ex. rue de la Paix" maxlength="120"></label>
@@ -76,6 +81,17 @@
   </div>
   <section id="matches" hidden>
    <div class="row spread"><h2 id="matchTown"></h2><button id="edit">Modifier</button></div>
+   <div id="facadeDesktop">
+    <figure id="facadePanel" hidden aria-labelledby="facadeHeading">
+     <figcaption class="row spread"><h3 id="facadeHeading">Façade depuis la rue</h3><span id="facadeRef"></span></figcaption>
+     <div id="facadeMedia">
+      <p id="facadeState" role="status">Recherche du point de vue…</p>
+      <iframe id="facadeFrame" hidden title="Façade depuis Google Street View" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      <a id="facadeOpen" hidden target="_blank" rel="noopener noreferrer" aria-label="Ouvrir cette vue dans Google Street View, dans un nouvel onglet"><span>Voir Google Street View ↗</span></a>
+     </div>
+     <p id="facadeAddress"></p><p id="facadeSource" class="hint"></p>
+    </figure>
+   </div>
    <div id="chips"></div>
    <div class="row spread"><select id="sort" aria-label="Trier les résultats"></select><button id="all" type="button">Vue d’ensemble</button></div>
    <p id="summary"></p>
@@ -90,21 +106,29 @@
   <div class="mapbox">
    <div id="map" aria-label="Carte interactive des parcelles"></div>
    <div class="tools" id="mapTools">
-    <div class="float row"><button id="plan" aria-pressed="true">Plan</button><button id="aerial" aria-pressed="false">Satellite</button><button id="boundaries" aria-pressed="true">Cadastre</button></div>
+    <div class="float row"><button id="plan" aria-pressed="false">Plan</button><button id="aerial" aria-pressed="true">Satellite</button><button id="boundaries" aria-pressed="true">Cadastre</button></div>
     <div class="float row"><button id="locate" title="Définir un repère géographique"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.8"/></svg>Repère</button><button id="draw">Tracer une zone</button><button id="measure">Mesurer</button><button id="clear" hidden>Effacer</button></div>
    </div>
    <div id="mapHint" hidden><span></span><button id="finish" hidden>Terminer</button></div>
-   <div id="guide"><b>Loire-Atlantique et Vendée</b><span>Choisissez une commune pour zoomer sur le secteur.</span></div>
+   <div id="guide"><b>Loire-Atlantique et Vendée</b><span>Les parcelles proposées apparaîtront sur la carte.</span></div>
    <div class="pager float row" hidden id="pager"><button id="prev" aria-label="Résultat précédent">Précédent</button><span id="rank"></span><button id="next" aria-label="Résultat suivant">Suivant</button></div>
   </div>
+  <div id="facadeMobile"></div>
+  <section id="listingGallery" hidden aria-label="Photos de l’annonce">
+   <div class="row spread"><h3>Photos de l’annonce</h3><a id="galleryListing" hidden target="_blank" rel="noopener noreferrer">Ouvrir l’annonce ↗</a></div>
+   <div id="photos"></div>
+  </section>
   <section id="selected" hidden>
    <div class="row spread" id="topChoice"><h2 id="selectedName"></h2><button id="copy">Copier la référence</button></div>
    <p id="identity"></p>
+   <div class="retour-lot">
+    <button id="lotOk" type="button" aria-pressed="false" aria-describedby="lotHint">OK, c’est le bon terrain</button>
+    <span id="lotHint" role="status" class="hint"></span>
+   </div>
    <div class="row tabs" id="tabs"><button data-display="parcel" aria-pressed="true">Parcelle</button><button data-display="proof">Comparaison</button><button data-display="views">Maps et Street View</button><button data-display="data">Bâtiment et ventes</button></div>
    <div id="parcel"><div id="stats"></div><div id="parts"></div><div id="badges"></div></div>
    <div id="proof" hidden></div>
    <div id="views" hidden>
-    <div id="photos"></div>
     <section id="googleViewer" aria-label="Vues Google">
      <div class="row spread"><div class="row"><button data-google-mode="plan">Google Maps</button><button data-google-mode="satellite">Satellite Google</button><button data-google-mode="streetview">Street View</button></div><a id="googleExternal" target="_blank" rel="noopener noreferrer" hidden>Ouvrir dans Google</a></div>
      <div id="googleTarget" class="hint"></div><div id="googleStatus" class="hint" role="status"></div>
@@ -113,15 +137,20 @@
    </div>
    <div id="data" hidden></div>
    <div class="links row"><a id="graphic" target="_blank" rel="noopener">Étude graphique</a><a id="market" target="_blank" rel="noopener">Étude de marché</a><a id="original" target="_blank" rel="noopener noreferrer" hidden>Voir l’annonce</a></div>
-   <div class="decide row"><button data-status="À vérifier">À vérifier</button><button data-status="Confirmée">Confirmer</button><button data-status="Écartée">Écarter</button><span id="chosenStatus"></span></div>
+   <div class="decide row"><button data-status="À vérifier">À vérifier</button><button data-status="Écartée">Écarter</button><span id="chosenStatus"></span></div>
    <p class="hint">Les adresses sont des hypothèses à contrôler. Les scores ne donnent pas une probabilité d’identification.</p>
   </section>
  </article>
 </main>
-<dialog id="history"><div class="row spread"><h2>Historique des recherches</h2><button id="closeHistory">Fermer</button></div><p class="hint">Recherches et décisions enregistrées sur ce navigateur.</p><div id="records"></div></dialog>
+<dialog id="history"><div class="row spread"><h2>Historique des recherches</h2><button id="closeHistory">Fermer</button></div><section id="retoursHistory"><h3>Retours du Radar</h3><p id="retoursTotal"></p>
+ <div class="row"><button id="exportRetours" type="button">Exporter les retours</button><button id="importRetours" type="button">Restaurer une sauvegarde</button><input id="fichierRetours" type="file" accept=".json,application/json" hidden></div>
+ <p id="retoursEtat" class="hint" role="status"></p></section><p class="hint">Dossiers de ce navigateur</p><div id="records"></div></dialog>
 <dialog id="decision"><form method="dialog"><h2 id="decisionTitle"></h2><p id="decisionRef"></p><label>Note de vérification<textarea id="reason" rows="3" maxlength="450" placeholder="Façade, acte, retour de l’agence…"></textarea></label><div class="row"><button value="cancel">Annuler</button><button value="clear">Effacer le statut</button><button class="dark" value="save">Enregistrer</button></div></form></dialog>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/atlas-map-provider.js"></script>
 <script src="/recherche-parcelles-google.js"></script>
+<script src="/foncier-facade.js"></script>
+<script src="/foncier-apprentissage.js"></script>
+<script src="/foncier-retours.js"></script>
 <script src="/recherche-parcelles-pilote.js"></script>
 </body></html>

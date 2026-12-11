@@ -1,12 +1,5 @@
 'use strict';
-const portals=new Set('leboncoin.fr seloger.com bienici.com ouestfrance-immo.com logic-immo.com immobilier.notaires.fr immonot.com pap.fr orpi.com iadfrance.fr century21.fr laforet.com nestenn.com safti.fr optimhome.com capifrance.fr foncia.com guy-hoquet.com squarehabitat.fr era-immobilier.com human-immobilier.fr efficity.com proprietes-privees.com'.split(' '));
-function safeUrl(s){
- let url;
- try{url=new URL(String(s||'').trim())}catch{throw Object.assign(Error('Lien d’annonce invalide.'),{status:422})}
- if(url.protocol!=='https:'||url.port||url.username||url.password||!portals.has(url.hostname.replace(/^www\./,''))||url.pathname==='/'||url.pathname.length>550)
-  throw Object.assign(Error('Ce lien ne peut pas être lu automatiquement. Collez le texte de la fiche.'),{status:422});
- url.search='';url.hash='';return url;
-}
+const {safeUrl,publicFetch,hostname}=require('./foncier-lien-public');
 function decode(s){
  const dict={amp:'&',lt:'<',gt:'>',nbsp:' ',euro:'€',quot:'"',apos:"'",sup2:'²',eacute:'é',egrave:'è',agrave:'à',ocirc:'ô',rsquo:'’'};
  return String(s||'').replace(/&(#x[a-f0-9]+|#[0-9]+|[a-z0-9]+);/gi,(m,k)=>{
@@ -72,13 +65,13 @@ function attrs(tag){
  for(const a of tag.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/gs))out[a[1].toLowerCase()]=decode(a[3]);
  return out;
 }
-function fromHtml(html){
+function fromHtml(html,listingUrl){
  const meta={},photos=[],data={},conflits=[],provenance={};
  const photo=x=>{
   try{const u=new URL(String(x?.url||x));if(u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=1600&&photos.length<8&&!photos.includes(u.href))photos.push(u.href)}catch{}
  };
  for(const [tag] of html.matchAll(/<meta\b[^>]{1,6000}>/gi)){
-  const a=attrs(tag),k=a.property||a.name;
+  const a=attrs(tag),k=String(a.property||a.name||'').toLowerCase();
   if(['og:title','description','og:description','og:image'].includes(k))meta[k]=a.content;
  }
  photo(meta['og:image']);
@@ -92,22 +85,32 @@ function fromHtml(html){
    }
   }
  }
+ if(listingUrl&&['seloger.com','logic-immo.com'].includes(hostname(listingUrl))){
+  const location=html.match(/\bdata-testid=["']cdp-location-address["'][^>]*>([\s\S]{1,1800}?<\/span>)/i);
+  const city=location&&clean(location[1]).match(/^(?:(.+),\s*)?([\p{L}][\p{L} ’'-]+?)\s*\((\d{5})\)$/u);
+  if(city)add({commune:city[2].trim(),code_postal:city[3],secteur:city[1]?.trim()},'Localisation affichée sur la fiche');
+ }
  for(const m of html.matchAll(/<script\b([^>]{1,1500})>([\s\S]*?)<\/script\s*>/gi)){
   if(!/ld\+json|__NEXT_DATA__/i.test(m[1]))continue;
   let json;try{json=JSON.parse(m[2])}catch{continue}
   const ad=json.props?.pageProps?.ad;
   if(ad){
+   const expected=listingUrl&&leboncoinId(listingUrl);
+   if(expected&&ad.list_id!=null&&String(ad.list_id)!==expected)continue;
    const f=Object.fromEntries((Array.isArray(ad.attributes)?ad.attributes:[]).filter(Boolean).map(x=>[x.key,x.value]));
-   add({commune:ad.location?.city,code_postal:ad.location?.zipcode,surface_terrain:n(f.land_plot_surface),surface_habitable:n(f.square),pieces:n(f.rooms),annee:n(f.construction_year),classe_dpe:f.energy_rate,classe_ges:f.ges},'Fiche du portail');
+   add({commune:ad.location?.city,code_postal:ad.location?.zipcode,prix_eur:n(ad.price?.[0]),surface_terrain:n(f.land_plot_surface),surface_habitable:n(f.square),pieces:n(f.rooms),chambres:n(f.bedrooms),annee:n(f.construction_year),classe_dpe:energyClass(f.energy_rate),classe_ges:energyClass(f.ges)},'Fiche du portail');
    add(parseText([ad.subject,ad.body].join('\n')),'Description');
    if(Array.isArray(ad.images?.urls))ad.images.urls.slice(0,8).forEach(photo);
   }
   for(const item of [json].flat().flatMap(obj=>obj?.['@graph']||[obj])){
-   const prop=item?.itemOffered||item?.mainEntity||item;
+   if(!item||typeof item!=='object'||/Organization|ItemList|BreadcrumbList/.test(String(item['@type'])))continue;
+   const prop=item.itemOffered||item.mainEntity||item.about||item;
    if(!prop||!/(Residence|House|Apartment|RealEstate|Accommodation|Product|Land|SingleFamily|Offer)/i.test(String(prop['@type']||item['@type'])))continue;
-   const addr=prop.address||{};
+   const addr=prop.address||prop.location?.address||item.address||item.location?.address||{};
    const land=/land|terrain/i.test(String(prop['@type'])+' '+(prop.name||'').slice(0,28));
-   add({commune:addr.addressLocality,code_postal:addr.postalCode,secteur:addr.streetAddress,annee:n(prop.yearBuilt),
+   const schemaType=String(prop['@type']||'');
+   const type=land?'terrain':/house|singlefamily/i.test(schemaType)?'maison':/apartment/i.test(schemaType)?'appartement':null;
+   add({prix_eur:n(item.offers?.price??prop.offers?.price??item.price),type_bien:type,commune:addr.addressLocality?.name||addr.addressLocality,code_postal:addr.postalCode,secteur:addr.streetAddress,annee:n(prop.yearBuilt),
     pieces:n(prop.numberOfRooms),chambres:n(prop.numberOfBedrooms),[land?'surface_terrain':'surface_habitable']:n(prop.floorSize?.value)},'Données structurées');
    add(parseText([prop.name,prop.description].join('\n')),'Description structurée');
    [prop.image].flat().slice(0,8).forEach(photo);break;
@@ -123,31 +126,126 @@ function fromHtml(html){
  add(parseText(mainText),'Texte de la fiche');
  return {champs:data,conflits,provenance,photos,titre:title.slice(0,220)};
 }
-async function fromUrl(raw,{fetcher=fetch}={}){
- let u=safeUrl(raw);
- const fail=reason=>({statut:'lecture_indisponible',champs:{},source:u.hostname,message:reason+' Collez le texte de l’annonce ou complétez les critères.'});
- try{
-  const signal=AbortSignal.timeout(10500);
-  for(let i=0;i<3;i++){
-   const r=await fetcher(u,{signal,redirect:'manual',headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'AtlasTerritoires/2.0 (lecture de fiches publiques)'}});
-   if(r.status>=300&&r.status<400&&r.headers.get('location')){
-    const next=safeUrl(new URL(r.headers.get('location'),u).href);
-    if(/^\/(?:annonces|recherche|achat)(?:\/|$)/i.test(next.pathname)&&!/^\/annonces\//i.test(u.pathname))return fail('Le portail redirige vers une liste.');
-    if(u.hostname.replace(/^www\./,'')!==next.hostname.replace(/^www\./,''))return fail('Redirection refusée.');
-    u=next;continue;
+function locationInListingUrl(url){
+ const host=url.hostname.replace(/^www\./,'');
+ if(host==='bienici.com'){
+  const m=url.pathname.match(/^\/annonce\/(?:vente|location)\/([a-z][a-z-]+)\/[^/]+\//i);
+  if(m)return {commune:m[1].replace(/-/g,' ')};
+ }
+ if(host==='seloger.com'||host==='logic-immo.com'){
+  const parts=url.pathname.split('/').filter(Boolean);
+  if(/^annonces?$/.test(parts[0])&&parts.length>=4){
+   const place=parts.slice(1,-1).reverse().map(v=>/^([a-z][a-z-]+?)-(\d{5}|44|85)$/i.exec(v)).find(Boolean);
+   if(place&&!['loire-atlantique','vendee'].includes(place[1])){
+    return {commune:place[1].replace(/-/g,' '),...(place[2].length===5?{code_postal:place[2]}:{})};
    }
-   if(!r.ok||!r.headers.get('content-type')?.includes('html'))return fail('Fiche inaccessible (HTTP '+r.status+').');
-   const chunks=[];let size=0;
-   for await(const part of r.body){size+=part.length;if(size>3500000)return fail('Page trop volumineuse.');chunks.push(part)}
-   const html=Buffer.concat(chunks).toString('utf8');
+  }
+ }
+ if(host==='ouestfrance-immo.com'){
+  const place=url.pathname.match(/\/([a-z][a-z-]+)-(44|85)-(\d{5})\/\d+\.htm\/?$/i);
+  if(place&&place[3].startsWith(place[2]))return {commune:place[1].replace(/-/g,' '),code_insee:place[3]};
+ }
+ if(host==='iadfrance.fr'){
+  const place=url.pathname.match(/^\/annonce\/(?:terrain|maison|appartement|studio)-(?:vente|location)-(?:\d+-pieces?-)?([a-z][a-z-]+?)-\d+(?:[.,]\d+)?m2\/r\d+\/?$/i);
+  if(place)return {commune:place[1].replace(/-/g,' ')};
+ }
+ if(host==='orpi.com'){
+  const place=url.pathname.match(/^\/annonce-(?:vente|location)-(?:terrain|maison|appartement)-(?:t\d+-)?([a-z][a-z-]+?)-(\d{5})-/i);
+  if(place)return {commune:place[1].replace(/-/g,' '),code_postal:place[2]};
+ }
+ return null;
+}
+function energyClass(s){return /^[a-g]$/i.test(String(s||''))?String(s).toUpperCase():null}
+function leboncoinId(u){
+ return hostname(u)==='leboncoin.fr'&&u.pathname.match(/^\/(?:ad\/ventes_immobilieres\/|ventes_immobilieres\/)(\d{6,14})(?:\.htm)?\/?$/i)?.[1];
+}
+function bieniciId(u){
+ if(hostname(u)!=='bienici.com'||!/^\/annonce\//i.test(u.pathname))return null;
+ const id=u.pathname.split('/').filter(Boolean).at(-1);
+ return /^[\w-]{3,180}$/.test(id)&&/\d/.test(id)?id:null;
+}
+function listingHints(u){
+ const hint=locationInListingUrl(u),c={};
+ if(hint?.commune)c.commune=hint.commune;
+ if(hint?.code_postal)c.code_postal=hint.code_postal;
+ if(['bienici.com','seloger.com','iadfrance.fr','ouestfrance-immo.com','logic-immo.com','orpi.com'].includes(hostname(u))){
+  const m=u.pathname.match(/(?:\/|-)(maison|appartement|terrain|studio)(?:\/|-)/i);
+  if(m)c.type_bien=m[1]==='studio'?'appartement':m[1];
+  const rooms=u.pathname.match(/(?:\/|-)(\d{1,2})-?pieces?(?:\/|-)/i);
+  if(rooms)c.pieces=Number(rooms[1]);
+  const area=u.pathname.match(/(?:\/|-)(\d+(?:[.,]\d+)?)m2(?:\/|-|$)/i);
+  if(c.type_bien&&area)c[c.type_bien==='terrain'?'surface_terrain':'surface_habitable']=n(area[1]);
+ }
+ return {champs:c,localite_lien:hint,provenance:Object.fromEntries(Object.keys(c).map(k=>[k,'Lien de la fiche']))};
+}
+function fromBienici(ad,id){
+ if(ad?.id!==id||ad.status?.onTheMarket===false||ad.status?.closedByUser===true)return null;
+ const title=String(ad.generatedTitle||ad.title||'').slice(0,220);
+ const c=parseText(title+'\n'+clean(String(ad.description||'')));
+ const provenance=Object.fromEntries(Object.keys(c).filter(k=>c[k]!=null).map(k=>[k,'Description Bien’ici']));
+ const type={house:'maison',flat:'appartement',apartment:'appartement',land:'terrain'}[ad.propertyType]||c.type_bien;
+ const data={prix_eur:n(ad.price),type_bien:type,commune:ad.city,code_postal:ad.postalCode,secteur:ad.displayDistrictName||ad.district?.libelle,
+  surface_habitable:type==='terrain'?null:n(ad.surfaceArea),surface_terrain:n(ad.landSurfaceArea)??(type==='terrain'?n(ad.surfaceArea):null),
+  pieces:n(ad.roomsQuantity),chambres:n(ad.bedroomsQuantity),annee:n(ad.constructionYear),
+  energie:n(ad.energyValue),ges:n(ad.greenhouseGazValue),classe_dpe:energyClass(ad.energyClassification),classe_ges:energyClass(ad.greenhouseGazClassification)};
+ for(const [k,v] of Object.entries(data))if((typeof v==='string'&&v.trim())||Number.isFinite(v)){c[k]=v;provenance[k]='Fiche Bien’ici'}
+ if(type==='terrain')c.surface_habitable=null;
+ const photos=(Array.isArray(ad.photos)?ad.photos:[]).map(p=>p?.url_photo).filter(x=>typeof x==='string'&&/^https:\/\//.test(x)).slice(0,8);
+ return {titre:title,champs:c,provenance,photos,conflits:[]};
+}
+const hasClue=c=>['surface_habitable','surface_terrain','energie','ges','classe_dpe','numero_dpe','annee','secteur'].some(k=>c[k]!=null&&c[k]!=='');
+const listOrExpired=/(?:\d+(?:[ .]\d{3})*\s+(?:biens|annonces|maisons|appartements)\b|annonce (?:expirée|indisponible|supprimée)|plus disponible|page introuvable|^\s*vendu\s*[/|]|^\s*(?:terrains|maisons|appartements) à (?:vendre|louer).*(?:annonces immobili[eè]res))/i;
+async function bodyText(r,max){
+ if(Number(r.headers.get('content-length'))>max){await r.body?.cancel();throw Error('volume')}
+ const chunks=[];let size=0;
+ for await(const part of r.body){size+=part.length;if(size>max)throw Error('volume');chunks.push(part)}
+ return Buffer.concat(chunks).toString('utf8');
+}
+async function fromUrl(raw,{fetcher=publicFetch}={}){
+ let u=safeUrl(raw);
+ const signal=AbortSignal.timeout(11500), headers={Accept:'text/html,application/xhtml+xml','User-Agent':'AtlasTerritoires/2.0 (lecture de fiches publiques)'};
+ const fail=(reason,useHints=false)=>{
+  const hints=listingHints(u);
+  if(useHints&&hasClue(hints.champs)&&hints.localite_lien)return {...hints,statut:'lecture_partielle',source:u.hostname,photos:[],conflits:[],message:reason+' Les critères disponibles proviennent du lien.'};
+  return {statut:'lecture_indisponible',champs:{},source:u.hostname,localite_lien:useHints?hints.localite_lien:null,message:reason+' Collez le texte de l’annonce pour continuer.'};
+ };
+ const success=result=>({...result,statut:'lecture_partielle',source:u.hostname,localite_lien:locationInListingUrl(u),date:new Date().toISOString()});
+ const routes=new Set();
+ try{
+  for(let i=0;i<5;i++){
+   if(routes.has(u.href))return fail('Le lien redirige en boucle.');
+   routes.add(u.href);
+   if(/^\/(?:recherche|search|immobilier\/achat\/liste)(?:\/|$)/i.test(u.pathname))return fail('Ce lien ouvre une liste de biens. Choisissez une annonce individuelle.');
+   const r=await fetcher(u,{signal,redirect:'manual',headers});
+   if(r.status>=300&&r.status<400&&r.headers.get('location')){
+    await r.body?.cancel();
+    u=safeUrl(new URL(r.headers.get('location'),u).href);continue;
+   }
+   if(!r.ok||!r.headers.get('content-type')?.toLowerCase().includes('html')){
+    await r.body?.cancel();return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
+   }
+   const html=await bodyText(r,3500000);
    const headline=clean(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||'');
-   if(/(?:\d+\s+(?:biens|annonces|maisons|appartements)|annonce (?:expirée|indisponible)|plus disponible|page introuvable)/i.test(headline))return fail('Le portail renvoie une liste de biens ou une page expirée.');
-   const data=fromHtml(html);
-   const c=data.champs;
-   if(!c.surface_habitable&&!c.surface_terrain&&!c.energie&&!c.numero_dpe)return fail('Aucune surface ou valeur énergétique fiable trouvée.');
-   return {...data,statut:'lecture_partielle',source:u.hostname,date:new Date().toISOString(),message:'Vérifiez les données de l’annonce avant la recherche.'};
+   const title=clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
+   if(listOrExpired.test(headline)||listOrExpired.test(title))return fail('La fiche a été retirée ou le portail affiche une liste de biens.');
+   if(/captcha|access denied|vérifiez que vous êtes humain|just a moment|accès refusé/i.test(headline+' '+title))return fail('Le portail demande une vérification dans votre navigateur.',true);
+   const parsed=fromHtml(html,u);
+   if(hasClue(parsed.champs))return success(parsed);
+   const id=bieniciId(u);
+   if(id){
+    // La page publique charge sa fiche au format JSON après le démarrage de JavaScript.
+    const detail=new URL('/realEstateAd.json','https://www.bienici.com');detail.searchParams.set('id',id);
+    const response=await fetcher(detail,{signal,redirect:'manual',headers:{...headers,Accept:'application/json'}});
+    if(response.ok&&response.headers.get('content-type')?.includes('json')){
+     const detailData=JSON.parse(await bodyText(response,650000));
+     if(detailData?.id!==id||detailData.status?.onTheMarket===false||detailData.status?.closedByUser===true)return fail('Cette fiche est indisponible.');
+     const ad=fromBienici(detailData,id);
+     if(ad&&hasClue(ad.champs))return success(ad);
+    }else await response.body?.cancel();
+   }
+   return fail('La page ne contient pas les caractéristiques du bien.',true);
   }
   return fail('Trop de redirections.');
- }catch{return fail('Lecture automatique indisponible.')}
+ }catch{return fail('Lecture automatique indisponible.',true)}
 }
 module.exports={parseText,safeUrl,fromHtml,fromUrl};

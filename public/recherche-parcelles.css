@@ -50,6 +50,7 @@ aside{background:white;border-right:1px solid var(--line);padding:24px clamp(18p
 .hint,#summary,#identity,#chosenStatus,#parts,#data{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere;line-height:1.55}
 .hint,#summary,#identity{margin:9px 0 13px}
 #extractStatus{font-size:.82rem}
+#clarify{display:grid;gap:12px;margin:6px 0 16px}
 #editor .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px}
 .wide{grid-column:1/-1}
 details,#diagnostic,#methods{border-top:1px solid var(--line)}
@@ -107,6 +108,11 @@ article.has-selection .mapbox{height:52%;min-height:345px}
 .full{width:100%;margin-bottom:10px}
 #selected{border-top:1px solid #dce4ef;background:white;padding:20px clamp(17px,2.1vw,36px);min-height:48%}
 #identity{margin:3px 0 10px;font-variant-numeric:tabular-nums}
+.retour-lot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:10px 0 15px}
+#lotOk{background:var(--green);color:white;border-color:var(--green);font-weight:700}
+#lotOk[aria-pressed=true]{background:#e6f6ef;color:var(--green)}
+#lotHint{max-width:48ch}
+#retoursHistory{border-bottom:1px solid var(--line);margin-bottom:14px;padding-bottom:7px}
 .tabs{gap:14px;border-bottom:1px solid var(--line);margin-bottom:15px}
 .tabs button{min-height:38px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#58657a;padding:6px 1px}
 .tabs [aria-pressed=true]{color:var(--pink);border-color:currentColor}
@@ -121,8 +127,23 @@ table{width:100%;border-collapse:collapse;font-size:.88rem;text-align:left}
 th,td{padding:9px 5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 th{font-weight:650;background:#f6f8fb}
 #googleFrame{width:100%;height:380px;border:0;border-radius:10px}
-#photos{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
-#photos img{height:145px;border-radius:8px}
+#facadePanel{margin:12px 0 16px}
+#facadePanel figcaption{margin-bottom:7px}
+#facadePanel h3,#listingGallery h3{margin:0;font-size:1rem}
+#facadeRef{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.81rem}
+#facadeMedia{position:relative;isolation:isolate;width:100%;aspect-ratio:16/10;min-height:208px;overflow:hidden;border:1px solid var(--line);border-radius:11px;background:#eff3f7}
+#facadeFrame{width:100%;height:100%;position:absolute;inset:0;border:0}
+#facadeState{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:16px;text-align:center;color:var(--muted);font-size:.86rem}
+/* Les commandes et mentions Google aux bords de l’image restent accessibles. */
+#facadeOpen{position:absolute;inset:44px 42px 32px 0;z-index:1;display:flex;align-items:flex-end;justify-content:flex-end;color:#173355;cursor:zoom-in}
+#facadeOpen span{display:inline-block;margin:0 3px 4px 0;padding:7px 10px;background:white;border-radius:6px;box-shadow:0 1px 5px #142b5040;font-size:.81rem}
+#facadeOpen:focus-visible{outline:3px solid var(--pink);outline-offset:-3px}
+#facadeAddress{margin:8px 0 2px;font-weight:650;font-size:.92rem;overflow-wrap:anywhere}
+#facadeSource{margin:0;font-size:.8rem}
+#listingGallery{padding:10px 15px 12px;border-top:1px solid var(--line);background:#fff}
+#photos{display:flex;gap:7px;overflow-x:auto;scroll-snap-type:x proximity;margin-top:8px}
+#photos a{flex:none;scroll-snap-align:start}
+#photos img{height:clamp(85px,14vh,144px);width:auto;max-width:235px;object-fit:contain;display:block;border-radius:7px}
 .links a{background:#f3f6fb;border:0}
 .decide{border-top:1px solid var(--line);padding-top:14px}
 #data p{margin:6px 0}
@@ -132,6 +153,12 @@ dialog .row{margin-top:8px}
 dialog p,dialog textarea{margin:10px 0}
 #records button{display:block;text-align:left;padding:13px;margin:9px 0;width:100%;overflow-wrap:anywhere}
 #records span{display:block;font-size:.85rem;font-weight:450;color:var(--muted)}
+@media(min-width:801px){
+ body.found main{grid-template-columns:minmax(0,1fr) clamp(350px,30vw,460px)}
+ body.found #workspace{grid-column:1;grid-row:1}
+ body.found aside{grid-column:2;grid-row:1;border:0;border-left:1px solid var(--line)}
+ body.found article.has-selection .mapbox{height:64%;min-height:330px}
+}
 @media(max-width:1050px){header{padding:0 17px;gap:14px}h1{font-size:1rem;padding-left:14px}.tools{justify-content:flex-start}.tabs{gap:8px}.float button{padding:6px 8px}.brand{font-size:1.08rem}}
 @media(max-width:800px){
  header{height:auto;min-height:64px;flex-wrap:wrap;padding:12px;gap:8px}h1{order:3;flex:1 0 100%;border:0;padding:5px 0 0;font-size:1.03rem}.brand b{width:30px;height:30px}.brand{font-size:1.05rem}
@@ -139,6 +166,8 @@ dialog p,dialog textarea{margin:10px 0}
  main{display:flex;flex-direction:column;height:auto}aside,article{overflow:visible}
  aside{padding:17px 15px 0}article{display:flex;flex-direction:column}.mapbox,article.has-selection .mapbox{height:54dvh;min-height:390px}
  body.found article{order:-1}body.found #matches{padding-top:0}
+ #facadeMobile #facadePanel{margin:0;padding:13px 15px;background:#fff}
+ body.found article.has-selection .mapbox{min-height:270px;height:40dvh}
  .tools{inset:8px 7px auto;gap:5px}.float button{font-size:.8rem;padding:6px 7px}
  #selected{padding:15px}#selected h2{font-size:1.1rem}.tabs button{font-size:.83rem}#stats{grid-template-columns:repeat(3,1fr)}
  #feedback{position:fixed;inset:auto 10px 12px;z-index:10}

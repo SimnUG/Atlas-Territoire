@@ -1,9 +1,6 @@
 'use strict';
-/* PARCELLE RADAR — lecture respectueuse de liens publics et de textes d'annonces.
- * Aucune donnée fictive; pas de contournement de protections Leboncoin.
- * Anti-SSRF : seule une URL canonique Leboncoin est autorisée; aucun redirect.
- */
-const MAX_HTML=1_800_000;
+// Format historique de l’API Radar. La lecture des liens est commune aux deux interfaces.
+const listing=require('./recherche-parcelles-annonce');
 const CACHE=new Map(),TTL=15*60*1000;
 const FIELD_NAMES=['commune','code_postal','type_bien','surface_terrain_m2',
  'surface_habitable_m2','pieces','annee_construction','classe_dpe','classe_ges',
@@ -133,51 +130,29 @@ function htmlData(html){
  const fields=Object.entries(merged).filter(([k,v])=>v!==null&&v!==''&&k!=='titre');
  return {champs:merged,nombre_champs:fields.length};
 }
-function validExtracted(data){
- const c=data.champs||blank();
- return Object.fromEntries(FIELD_NAMES.map(k=>[k,c[k]??null]));
-}
 async function fromUrl(raw){
- const target=normalizeUrl(raw);
- const cached=CACHE.get(target.id);
+ const url=listing.safeUrl(raw);
+ const key=url.href;
+ const cached=CACHE.get(key);
  if(cached?.expires>Date.now())return cached.promise;
- const task=(async()=>{
-  let response;
-  try{
-   response=await fetch(target.url,{redirect:'manual',
-    signal:AbortSignal.timeout(10500),
-    headers:{Accept:'text/html,application/xhtml+xml',
-     'User-Agent':'AtlasTerritoires/1.0 (analyse des annonces publiques; pas de contournement)'}});
-  }catch(e){return {statut:'lecture_indisponible',lien:target.url,identifiant:target.id,
-    champs:blank(),message:'Le site d’annonces n’a pas pu être contacté. Collez le texte de la fiche ou saisissez ses critères.'}}
-  if(!response.ok||response.status>=300&&response.status<400)
-   return {statut:'lecture_indisponible',lien:target.url,identifiant:target.id,
-    champs:blank(),message:'Leboncoin refuse ou ne fournit pas la lecture automatique (HTTP '+response.status+'). Collez les caractéristiques de l’annonce ; aucune information ne sera inventée.'};
-  const mime=response.headers.get('content-type')||'';
-  if(!mime.includes('text/html'))return {statut:'lecture_indisponible',lien:target.url,
-    identifiant:target.id,champs:blank(),message:'Le serveur n’a pas renvoyé une page HTML exploitable.'};
-  if(Number(response.headers.get('content-length'))>MAX_HTML)
-   return {statut:'lecture_indisponible',lien:target.url,identifiant:target.id,
-    champs:blank(),message:'La page est trop volumineuse pour une lecture limitée.'};
-  let source;
-  try{const buffer=await response.arrayBuffer();
-   if(buffer.byteLength>MAX_HTML)throw Error('trop volumineuse');
-   source=new TextDecoder('utf-8').decode(buffer);
-  }catch{return {statut:'lecture_indisponible',lien:target.url,identifiant:target.id,
-    champs:blank(),message:'La page ne peut pas être décodée dans la limite autorisée.'}}
-  const parsed=htmlData(source);
-  const fields=validExtracted(parsed);
-  if(!fields.commune&&!fields.surface_terrain_m2&&!fields.surface_habitable_m2)
-   return {statut:'lecture_indisponible',lien:target.url,identifiant:target.id,
-    champs:blank(),message:'La page reçue ne contient pas les caractéristiques vérifiables du bien. Saisie manuelle nécessaire.'};
-  return {statut:'lecture_partielle',lien:target.url,identifiant:target.id,
-   champs:fields,nombre_champs:parsed.nombre_champs,
-   message:'Informations publiques détectées : vérifiez chaque champ. La commune et les surfaces sont à confirmer avant recherche.'};
- })();
- CACHE.set(target.id,{promise:task,expires:Date.now()+65000});
- try{const result=await task;CACHE.set(target.id,{promise:Promise.resolve(result),expires:Date.now()+TTL});
+ const task=listing.fromUrl(key).then(result=>{
+  const c=result.champs;
+  const fields={...blank(),...Object.fromEntries(FIELD_NAMES.filter(k=>c[k]!=null).map(k=>[k,c[k]]))};
+  const aliases={surface_terrain_m2:'surface_terrain',surface_habitable_m2:'surface_habitable',annee_construction:'annee',
+   consommation_kwh_m2_an:'energie',emissions_kgco2_m2_an:'ges',cout_energie_min_eur:'cout_min',cout_energie_max_eur:'cout_max'};
+  for(const [field,source] of Object.entries(aliases))fields[field]=c[source]??null;
+  fields.titre=result.titre||null;
+  let id=null;
+  try{id=normalizeUrl(key).id}catch{}
+  return {statut:result.statut,lien:key,identifiant:id,champs:fields,nombre_champs:Object.values(fields).filter(v=>v!=null).length,
+   message:result.message||'Caractéristiques extraites de la fiche du bien.'};
+ });
+ CACHE.set(key,{promise:task,expires:Date.now()+65000});
+ try{
+  const result=await task;
+  CACHE.set(key,{promise:Promise.resolve(result),expires:Date.now()+(result.statut==='lecture_indisponible'?60000:TTL)});
   while(CACHE.size>30)CACHE.delete(CACHE.keys().next().value);
   return result;
- }catch(error){CACHE.delete(target.id);throw error}
+ }catch(error){CACHE.delete(key);throw error}
 }
 module.exports={normalizeUrl,extractText,htmlData,fromUrl,blank};

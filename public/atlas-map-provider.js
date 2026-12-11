@@ -130,10 +130,11 @@
    if(backup){swap(backup,'secours');return}
    swap(ign(mode),'ign');
   }
-  choose(state.mode);
-  // Ne pas retarder la première carte : un fond gratuit apparait immédiatement.
+  // Le Radar attend Google avant de demander des images à un autre fournisseur.
+  if(!options.preferGoogle)choose(state.mode);
   const ready=google().then(makeGoogle=>{
-   if(!makeGoogle||state.disposed||!map._container)return false;
+   if(state.disposed||!map._container)return false;
+   if(!makeGoogle){if(!state.active)choose(state.mode);return false}
    try{
     const mode=state.mode;
     const layer=makeGoogle({type:mode==='plan'?'roadmap':'satellite',maxZoom,maxNativeZoom:21});
@@ -142,6 +143,7 @@
     onNotice('Fond Google Maps chargé via l’API officielle. Les données cadastrales IGN restent indépendantes.');
     return true;
    }catch(error){
+    if(!state.active)choose(state.mode);
     console.warn('[Atlas Maps] Google indisponible :',error);
     return false;
    }
