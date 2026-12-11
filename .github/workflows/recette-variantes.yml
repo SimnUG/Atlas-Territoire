@@ -1,0 +1,22 @@
+name: Recette des variantes, du quartier et des exports
+on:
+  push:
+    branches: [recette-variantes-atlas-20261211]
+permissions:
+  contents: read
+jobs:
+  parcours:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - run: npm test > /tmp/atlas-tests.log || (tail -120 /tmp/atlas-tests.log && exit 1)
+      - run: tail -10 /tmp/atlas-tests.log
+      - run: python -m pip install playwright pymupdf -q
+      - run: python -u scripts/recette-variantes.py
+      - if: failure()
+        run: test ! -f qa-output/server.log || tail -20 qa-output/server.log
