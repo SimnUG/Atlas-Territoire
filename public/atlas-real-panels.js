@@ -482,7 +482,7 @@ function officialKpi(s,id,label,live){
  }
  if(id==='commercialisation'){
   if(key==='prixmedianancien')return lookup(/medianeprix.*ancien/,/prixmedianancien/);
-  if(key==='prixmoyenneuf')return lookup(/prixmoyenneuf/,/prixmedianneuf/);
+  if(key==='prixmoyenneuf')return lookup(/^prixmoyenneuf(?:aum2|m2)?$/);
   if(key==='transactionsan'&&a.dvf?.exhaustif===true){
    const year=new Date().getUTCFullYear()-1;
    const vals=T.filter(x=>String(x.date||'').startsWith(String(year)));
@@ -625,6 +625,17 @@ function barValues(s,id,slot,labels){
  const blank=labels.map(label=>({label,value:null,unit:''}));
  const l=s.analysis||{};
  const H=houses(s),R=rents(s);
+ if(id==='programmation'){
+  if(slot==='bar1'){
+   const plan=window.AtlasProjet?.readPlan(s);
+   return blank.map((row,i)=>({...row,value:plan?plan.counts[i]:null,unit:'logements'}));
+  }
+  const distribution=rooms(s);
+  return blank.map((row,i)=>{
+   const matches=distribution.filter(x=>Math.min(5,parseInt(x.piece,10))===i+1);
+   return {...row,value:matches.length&&(i!==4||new Set(matches.map(x=>parseInt(x.piece,10))).size>=2)?matches.reduce((n,x)=>n+x.valeur,0):null,unit:'logements'};
+  });
+ }
  if(slot==='bar2')return blank;
  if((id==='logements'||id==='focus')&&slot==='bar1'){
   const match={'principales':'principales','secondaires':'secondaires','vacants':'vacants'};
@@ -698,7 +709,7 @@ function fixedBarPanel(data,id,slot,s){
  }
  p.append(d);
  if(available.length){
-  const src=id==='loyers'?s.rent?.source:id==='logements'||id==='focus'?
+  const src=id==='programmation'?(slot==='bar1'?{nom:'Scénario de l’étude'}:s.housing?.source):id==='loyers'?s.rent?.source:id==='logements'||id==='focus'?
    s.housing?.source:id==='equipements'?s.extras?.ecoles?.source:
    id==='prix'?s.analysis?.dvf?.source: id==='batiments'?
    {nom:'ADEME',url:'https://data.ademe.fr/'}:
@@ -867,7 +878,7 @@ function render(root,id,state){
  if(row.children.length)root.append(row);
  if(template.bar2&&(template.series||template.map))
   root.append(fixedBarPanel(template.bar2,id,'bar2',state));
- if(template.table)root.append(fixedTablePanel(template.table,id,state));
+ if(template.table&&!(state.loc?.code_insee&&['programmation','commercialisation'].includes(id)))root.append(fixedTablePanel(template.table,id,state));
  if(template.insight)root.append(fixedInsight(id,state,live));
  const p=text('div','source-line');
  p.append(text('strong',null,'Sources : '),

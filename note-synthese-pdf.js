@@ -46,7 +46,9 @@ function generate(input){
  const incomeYear=Number.isInteger(income.year)?String(income.year):'non indiqué';
  const rentYear=Number.isInteger(rents.year)?String(rents.year):'non indiqué';
  const permitItems=Array.isArray(permits.years)?permits.years.filter(x=>Number.isInteger(x.year)&&x.year>=2010&&x.year<=2030&&finite(x.count)&&x.count>=0).sort((a,b)=>a.year-b.year).slice(-3):[];
- const permitsAvg=permitItems.length===3?permitItems.reduce((sum,x)=>sum+x.count,0)/3:null;
+ const lastClosedYear=new Date().getFullYear()-1;
+ const fullPeriod=permitItems.length===3&&permitItems.every((x,i)=>x.year===lastClosedYear-2+i);
+ const permitsAvg=fullPeriod?permitItems.reduce((sum,x)=>sum+x.count,0)/3:null;
  const apt=dvf.apartments||{},house=dvf.houses||{};
  function validMedian(t){return finite(t.median)&&t.median>=400&&t.median<=25000&&Number.isInteger(t.count)&&t.count>=5}
  const aptMedian=validMedian(apt)?apt.median:null,houseMedian=validMedian(house)?house.median:null;
@@ -56,14 +58,14 @@ function generate(input){
   ' entre '+popThen.year+' et '+popNow.year+' ('+(growth>0?'+':'')+percent(growth)+').');
  if(finite(one))insights.push('Les ménages d’une personne représentent '+percent(one)+' des ménages (INSEE, '+hYear+').');
  if(finite(vacancy))insights.push('La vacance représente '+percent(vacancy)+' du parc de logements (INSEE, '+housingYear+').');
- if(permitItems.length===3)insights.push('Le nombre de logements autorisés sur '+permitItems[0].year+'-'+permitItems[2].year+
+ if(fullPeriod)insights.push('Le nombre de logements autorisés sur '+permitItems[0].year+'-'+permitItems[2].year+
   ' est en moyenne de '+number(Math.round(permitsAvg))+' par an, sans préjuger des livraisons.');
  if(!insights.length)insights.push('Les sources démographiques et immobilières n’ont pas fourni suffisamment de valeurs pour une lecture automatique fiable.');
  const limitNotes=[];
  if(!finite(median))limitNotes.push('Solvabilité : revenu médian indisponible.');
  if(!finite(vacancy))limitNotes.push('Vacance : part communale indisponible.');
  if(!finite(aptMedian)&&!finite(houseMedian))limitNotes.push('DVF : échantillon absent ou inférieur à 5 ventes par segment.');
- if(permitItems.length!==3)limitNotes.push('Construction : série complète de trois années non disponible.');
+ if(!fullPeriod)limitNotes.push('Construction : série complète de trois années non disponible.');
  const opinion={
   opportunities:[],
   cautions:[]
@@ -163,7 +165,7 @@ function generate(input){
    ['Ménages',number(hTotal),'INSEE '+hYear],
    ['Niveau de vie médian',price(median),'FiLoSoFi '+incomeYear+' / UC / an'],
    ['Parc de logements',number(hCount),'INSEE '+housingYear],
-   ['Logements autorisés/an',permitsAvg!==null?number(Math.round(permitsAvg)):'N/D',permitItems.length===3?permitItems[0].year+'–'+permitItems[2].year:'3 ans requis']
+   ['Logements autorisés/an',permitsAvg!==null?number(Math.round(permitsAvg)):'N/D',fullPeriod?permitItems[0].year+'–'+permitItems[2].year:'3 ans requis']
   ];
   cards.forEach((c,i)=>kpi(M+(i%3)*(cw+gap),226+Math.floor(i/3)*102,cw,91,...c));
   section('Les principaux enseignements',448);
@@ -219,7 +221,7 @@ function generate(input){
     text(String(entry.year),xx-10,base+9,bw+20,{size:9,align:'center'});
    });
   }else{box(M,528,INNER,118);para('Série Sitadel indisponible ou en cours de chargement.',552,M+17,INNER-34,35);}
-  para(permitItems.length===3?'Moyenne des trois années affichées : '+number(Math.round(permitsAvg))+
+  para(fullPeriod?'Moyenne des trois années affichées : '+number(Math.round(permitsAvg))+
    ' logements autorisés par an.':'Une moyenne sur trois années complètes ne peut être calculée.',684,M,INNER,30,{bold:true});
   para('Les permis autorisés ne sont pas les logements commencés ou livrés. Vérifier le rythme des mises en chantier et l’offre neuve concurrente avant toute programmation.',717,M,INNER,42,{size:8.8});
   sourceFoot('INSEE RP '+housingYear+' ; SDES Sitadel - autorisations de construire.',769);footer(3);

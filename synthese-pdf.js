@@ -22,7 +22,7 @@ function pdfContentForGroup(group,part){
    /^(sources?|références?)\s*:/i.test(String(p||'').trim()))
  };
 }
-function generate(input){
+function generate(input,omissions=[]){
  const data=validate(input);
  return new Promise((resolve,reject)=>{
   const doc=new PDFDocument({size:'A4',margin:M,compress:true,
@@ -39,15 +39,16 @@ function generate(input){
   doc.on('pageAdded',()=>{number++;});
   number=1;
   function nextPage(){pageFooter();doc.addPage();}
+  const full=Symbol('page pleine');let limit=H-M-64,imageLimit=350;
   function room(h){
-   if(doc.y+h>H-M-38)nextPage();
+   if(doc.y+h>limit)throw full;
   }
   function body(text,size=9,color=TEXT){
    if(!text)return;
    doc.font('Helvetica').fontSize(size);
-   const h=Math.max(14,doc.heightOfString(text,{width:INNER,align:'left'})+6);
+   const h=Math.max(14,doc.heightOfString(text,{width:INNER,align:'left',lineGap:2})+6);
    room(Math.min(h,H-2*M-40));
-   doc.fillColor(color).text(text,M,doc.y,{width:INNER,align:'left',lineGap:2});
+   doc.fillColor(color).text(text,M,doc.y,{width:INNER,height:Math.max(1,limit-doc.y),align:'left',lineGap:2});
    doc.moveDown(.45);
   }
   function heading(text,level){
@@ -66,7 +67,7 @@ function generate(input){
    const sizes=images.map(im=>{
     const i=imageData(im);if(!i)return null;
     const maxHeight=wide&&Number.isFinite(Number(im.maxHeight))?Math.min(600,Math.max(120,Number(im.maxHeight))):(wide?330:196);
-    const scale=Math.min(area/i.width,maxHeight/i.height,1.3);
+    const scale=Math.min(area/i.width,maxHeight/i.height,imageLimit/i.height,1.3);
     return {image:i,width:i.width*scale,height:i.height*scale};
    });
    const rowH=Math.max(0,...sizes.filter(Boolean).map(x=>x.height));
@@ -92,10 +93,7 @@ function generate(input){
     const normalized=Array.from({length:cols},(_,i)=>safe(cells[i]??'',260));
     const heights=normalized.map(t=>doc.heightOfString(t,{width:width-2*pad,lineGap:1}));
     const h=Math.max(19,...heights.map(x=>x+2*pad));
-    if(doc.y+h>H-M-39){
-     nextPage();
-     if(!isHeader)line(head,-1,true);
-    }
+    room(h);
     const y=doc.y;
     if(isHeader){doc.rect(M,y,INNER,h).fill('#F0F2F6')}
     doc.font(isHeader?'Helvetica-Bold':'Helvetica').fontSize(fontSize).fillColor(TEXT);
@@ -110,17 +108,20 @@ function generate(input){
    items.forEach((row,i)=>line(row,i,i===0));
    doc.moveDown(.9);
   }
-  doc.font('Helvetica-Bold').fontSize(12).fillColor(TEXT).text('ATLAS TERRITOIRES',{align:'center'});
-  doc.moveDown(1);
-  doc.font('Helvetica-Bold').fontSize(20).fillColor(PINK).text('SYNTHÈSE DES DONNÉES',{align:'center'});
-  doc.moveDown(.5);
-  doc.font('Helvetica').fontSize(10).fillColor(MUTED)
-   .text(safe(data.address||data.commune||'Étude territoriale',240),{align:'center'});
-  doc.text('Commune INSEE : '+safe(data.code_insee,10),{align:'center'});
-  doc.moveDown(2);
   for(const [gi,g] of data.groups.entries()){
+   if(gi)nextPage();
+   limit=H-M-66;
+   doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED)
+    .text('ATLAS TERRITOIRES  /  SYNTHÈSE DES DONNÉES',M,M);
+   body(safe(data.address||data.commune,160)+' · INSEE '+data.code_insee,9);
    heading((gi+1)+'. '+safe(g.title,170),1);
+   const omitted=[];
+   const top=doc.y,available=limit-top;
    for(const [pi,originalPart] of g.parts.entries()){
+    limit=top+(pi+1)*available/g.parts.length;
+    const imageCount=originalPart.images?.length||0;
+    imageLimit=Math.max(32,(limit-doc.y-60)/Math.max(1,imageCount)-15);
+    try{
     const part=pdfContentForGroup(g,originalPart);
     heading((gi+1)+'.'+(pi+1)+' '+safe(part.title,240),2);
     // Les autres rubriques conservent leurs graphiques et leur mise en page.
@@ -153,13 +154,18 @@ function generate(input){
     }
     if(!part.images.length&&!(part.tables||[]).length&&!part.paragraphs.length)
      body('Données officielles non disponibles pour cette sous-partie.',8,MUTED);
+    }catch(error){
+     if(error!==full)throw error;
+     omitted.push(originalPart.title);
+    }
+   }
+   if(omitted.length){
+    omissions.push(g.title);
+    doc.font('Helvetica-Oblique').fontSize(8).fillColor(MUTED)
+     .text('Présentation abrégée : '+omitted.join(', ')+'. Détail disponible dans le Word.',M,H-M-56,
+       {width:INNER,height:28,ellipsis:true});
    }
   }
-  room(30);
-  doc.font('Helvetica-Oblique').fontSize(6).fillColor(MUTED)
-   .text('Sources : ATLAS Territoires et référentiels publics indiqués dans chaque section.',M,doc.y,{
-    width:INNER,lineBreak:false
-   });
   pageFooter();
   doc.end();
  });

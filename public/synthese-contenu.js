@@ -329,6 +329,7 @@
  }
  function extract(id,sub,state){
   if(!state?.loc)return fallback(id,sub,state);
+  if(['scenario','comparables','financement'].includes(sub)&&window.AtlasProjet)return window.AtlasProjet.report(state,sub);
   if(!dataReady(id,state))return fallback(id,sub,state);
   if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
   // Les histogrammes BPE sont récupérés depuis le même rendu que l'onglet.

@@ -160,10 +160,12 @@ http.createServer(async(req,res)=>{
     if(!scope4485.supported(input.code_insee))
      return send(res,422,{erreur:'La synthèse concerne actuellement les départements 44 et 85.'});
     const pdf=url.pathname==='/api/synthese-pdf';
-    const buffer=pdf?await synthesePdf.generate(input):await syntheseWord.generate(input);
+    const omissions=[];
+    const buffer=pdf?await synthesePdf.generate(input,omissions):await syntheseWord.generate(input);
     const ext=pdf?'pdf':'docx';
     res.writeHead(200,{
      'Content-Type':pdf?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+     'X-Atlas-Sections-Abregees':encodeURIComponent(omissions.join(', ')),
      'Content-Disposition':'attachment; filename="Atlas-Synthese-'+input.code_insee+'.'+ext+'"',
      'Content-Length':buffer.length,'Cache-Control':'no-store',
      'X-Content-Type-Options':'nosniff'

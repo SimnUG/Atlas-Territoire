@@ -3,17 +3,11 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=file=>fs.readFileSync(file,'utf8');
-test('Recherche : 100 % seulement après préchargement de toutes les données sélectionnables',()=>{
- const preload=source('public/atlas-preload.js');
- assert.match(preload,/id:'localisation'/);
- assert.match(preload,/id:'administratif'/);
- assert.match(preload,/buildDataTasks\(admin\)/);
- assert.match(preload,/await pool\(\)/);
- assert.match(preload,/preloadedUrls\.add\(key\)/);
- assert.match(preload,/phase==='complete'&&problems\.length===0/);
- assert.match(preload,/preloadCache\.put/);
- assert.match(preload,/if\(problems\.length\)\{/);
- assert.match(preload,/goDashboard\(\)/);
+test('La localisation précède le chargement à la demande du tableau de bord',()=>{
+ const js=source('public/atlas-preload.js');
+ assert.match(js,/atlas-localisation-prechargee/);
+ assert.match(js,/code_insee/);
+ assert.doesNotMatch(js,/api\/(prix-dvf|migrations|batiments|indicateurs)/);
 });
 test('Tableau de bord : progression des données indépendante de la géolocalisation',()=>{
  const html=source('public/dashboard.html'),js=source('public/mockup-live.js');

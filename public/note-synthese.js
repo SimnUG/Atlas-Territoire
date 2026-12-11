@@ -21,11 +21,16 @@
   const finalYear=new Date().getFullYear()-1;
   const dossiers=permits?.statut==='disponible'&&permits?.tous_dossiers===true&&Array.isArray(permits.dossiers)?
    permits.dossiers:null;
-  const years=dossiers?[...new Set(dossiers.map(x=>Number(x.annee)).filter(y=>
-    Number.isInteger(y)&&y>=2010&&y<=finalYear))].sort((a,b)=>a-b).slice(-3):[];
-  const permitYears=dossiers?years.map(year=>({year,
-   count:dossiers.filter(x=>x.annee===year&&num(x.nombre)!==null&&x.nombre>=0)
-    .reduce((sum,x)=>sum+x.nombre,0)})):[];
+  const permitYears=[];
+  if(dossiers){
+   for(let year=finalYear-2;year<=finalYear;year++){
+    const rows=dossiers.filter(x=>Number(x.annee)===year);
+    const covered=permits.annees_couvertes?.includes(year)||
+     (!permits.annees_couvertes&&rows.length>0);
+    if(covered&&rows.every(x=>num(x.nombre)!==null&&x.nombre>=0))
+     permitYears.push({year,count:rows.reduce((sum,x)=>sum+x.nombre,0)});
+   }
+  }
   const availableYears=Object.entries(prix?.periodes||{})
    .filter(([y,status])=>/^20[0-9]{2}$/.test(y)&&Number(y)>=2022&&Number(y)<=finalYear&&status==='disponible')
    .map(([y])=>Number(y)).sort((a,b)=>a-b).slice(-4);
@@ -50,7 +55,7 @@
    metrics:{
     population:{commune:city(pop?.series?.commune),epci:city(pop?.series?.epci)},
     households:{
-     year:year(hh?.annee,state.familiesData?.millesime,state.familiesData?.source?.millesime),
+     year:year(hh?.commune?.year,hh?.annee,state.familiesData?.millesime,state.familiesData?.source?.millesime),
      total:num(hh?.commune?.denominator),
      onePersonShare:num(hh?.commune?.rows?.[1]?.share),
      familyShare:num(hh?.commune?.rows?.[0]?.share)

@@ -100,11 +100,12 @@
    for(const [key,label] of profiles){
     for(const d of deciles){
      const monthly=items[key]?.deciles?.[d]?.monthly;
-     const m=mortgage(monthly);
+     const m=window.AtlasProjet?window.AtlasProjet.borrowing(monthly,window.AtlasProjet.finance(state)):mortgage(monthly);
      rows.push([label,d,money(monthly),money(m?.monthly),money(m?.capital)]);
     }
    }
-   return [table(rows)];
+   const f=window.AtlasProjet?.finance(state);
+   return f?[table(rows),table([['Durée','Taux annuel','Endettement','Apport','Autres mensualités'],[f.years+' ans',f.rate+' %',f.debt+' %',money(f.deposit),money(f.charges)]])]:[table(rows)];
   }
   const componentLabels=[
    ['activite','Activité'],['pensions','Pensions et retraites'],

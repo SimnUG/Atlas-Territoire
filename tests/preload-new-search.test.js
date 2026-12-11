@@ -59,32 +59,13 @@ async function settle(f){
  for(let i=0;i<2500&&!f.destinations.length&&!f.node('fallbackButton').onclick;i++)
   await new Promise(resolve=>setImmediate(resolve));
 }
-test('100 % seulement quand les 30 rubriques sont récupérées et prêtes en cache',async()=>{
- const f=fixture({historyError:true});
- await settle(f);
- assert.ok(f.requests.length>=26,'Toutes les rubriques doivent être interrogées');
- for(const endpoint of ['/api/indicateurs?','/api/migrations-detail-insee?',
-  '/api/prix-dvf?','/api/equipements-bpe?','/api/logements-insee-complet?'])
-  assert.ok(f.requests.some(url=>url.includes(endpoint)),endpoint+' absent');
- assert.equal(f.destinations.length,1);
- assert.match(f.destinations[0],/^\/choix-etude\.html\?/);
+test('Après géocodage, ouvrir le choix sans télécharger les statistiques',async()=>{
+ const f=fixture({unavailable:true,historyError:true});await settle(f);
+ assert.equal(f.requests.length,1);assert.match(f.requests[0],/api\/analyse/);
+ assert.equal(f.destinations.length,1);assert.match(f.destinations[0],/code_insee=44109/);
  assert.equal(f.node('progressPercent').textContent,'100 %');
- assert.equal(f.node('retryButton').hidden,true);
- const manifest=JSON.parse(f.session.get('atlas-preload-manifest')||'null');
- assert.equal(manifest.code,'44109');
- assert.ok(manifest.urls.length>=25,'Les réponses réelles doivent être conservées');
- assert.ok(f.stored.size>=25,'Toutes les réponses téléchargées doivent être persistées');
+ assert.equal(JSON.parse(f.session.get('atlas-etude-localisee')).loc.ban_id,'44109_test');
 });
-
-test('Une source indisponible ne peut pas produire un faux 100 %',async()=>{
- const f=fixture({unavailable:true});
- await settle(f);
- assert.equal(f.destinations.length,0,'Ne pas ouvrir le site automatiquement si une source manque');
- assert.notEqual(f.node('progressPercent').textContent,'100 %');
- assert.equal(f.node('retryButton').hidden,false);
- assert.equal(f.node('fallbackButton').hidden,false);
- assert.match(f.node('progressMessage').textContent,/réessayer/i);
- assert.ok(typeof f.node('fallbackButton').onclick==='function');
- f.node('fallbackButton').onclick();
- assert.equal(f.destinations.length,1,'L’utilisateur peut ouvrir les seules données disponibles');
+test('Une adresse localisée est conservée dans son historique',async()=>{
+ const f=fixture();await settle(f);assert.match(f.destinations[0],/historique=test/);
 });

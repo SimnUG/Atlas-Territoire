@@ -11,7 +11,7 @@ window.AtlasMockupLayout = {
       "Revenu médian"
     ],
     "bar1": {
-      "title": "Programmation par typologie (besoin résidentiel)",
+      "title": "Scénario de programmation par typologie",
       "labels": [
         "T1",
         "T2",
@@ -74,7 +74,7 @@ window.AtlasMockupLayout = {
       "count": 5
     },
     "table": {
-      "title": "Programmes concurrents — exemple",
+      "title": "Programmes concurrents",
       "headers": [
         "Programme",
         "Promoteur",
@@ -82,9 +82,7 @@ window.AtlasMockupLayout = {
         "Avancement"
       ],
       "labels": [
-        "Les Terrasses",
-        "Le Jardin Bleu",
-        "L’Écrin"
+
       ]
     },
     "map": false,

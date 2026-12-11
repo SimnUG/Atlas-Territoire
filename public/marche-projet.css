@@ -1,0 +1,7 @@
+#marketProject{background:white;border:1px solid #e1e4eb;border-radius:12px;padding:clamp(16px,2.4vw,30px);margin:14px 0 22px;color:#242939}
+#marketProject h2{font-size:1.18rem;margin:0 0 .45rem}#marketProject section:not(:first-child){border-top:1px solid #e2e4e9;padding-top:1.4rem;margin-top:1.4rem}
+#marketProject p{line-height:1.45;font-size:.92rem;margin:.75rem 0}#marketProject label{display:grid;align-content:start;gap:.3rem;font-size:.85rem;font-weight:600}
+.mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:.75rem;margin:.85rem 0}
+#marketProject input,#marketProject select,#marketProject button{border:1px solid #c6cbd6;border-radius:6px;padding:.52rem .6rem;color:inherit;background:white;font:inherit;min-width:0}
+#marketProject button{cursor:pointer;margin:.25rem .4rem .25rem 0;font-weight:600}#marketProject button[type=submit],#marketProject form>button:last-of-type{background:#242939;color:white}
+.mp-scroll{overflow:auto;max-height:30rem}.mp-scroll table{border-collapse:collapse;width:100%;font-size:.84rem}.mp-scroll th,.mp-scroll td{padding:.52rem;text-align:left;border-bottom:1px solid #e1e4eb}.mp-scroll th{background:#f5f6f9}.mp-scroll input{max-width:8rem;width:100%}#marketProject summary{cursor:pointer;font-weight:650;margin:1rem 0}

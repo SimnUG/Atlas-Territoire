@@ -183,7 +183,16 @@ async function retrieve(code){
  }
  dossiers.sort((a,b)=>b.date_autorisation.localeCompare(a.date_autorisation)||a.id.localeCompare(b.id));
  // Des lignes communales existent sans aucun PC admissible : situation distincte d'une panne.
+ const years=new Set(), uncertain=new Set();
+ for(const row of out.rows){
+  const day=date(first(row,'DATE_REELLE_AUTORISATION'));
+  if(!day)continue;
+  const year=Number(day.slice(0,4));years.add(year);
+  if(String(first(row,'TYPE_DAU')||'').trim()==='PC'&&String(first(row,'ETAT_DAU'))!=='4'&&
+   n(first(row,'NB_LGT_TOT_CREES'))===null)uncertain.add(year);
+ }
  return {statut:'disponible',code_insee:code,dossiers,tous_dossiers:true,
+  annees_couvertes:[...years].filter(year=>!uncertain.has(year)).sort(),
   pages_consultees:out.pages,lignes_source:out.lignes_source,mode_acces:out.mode,
   message:dossiers.length?null:out.rows.length?
    'Le fichier officiel contient des dossiers dans cette commune, mais aucun permis de construire non annulé créant des logements.':

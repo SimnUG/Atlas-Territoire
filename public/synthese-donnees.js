@@ -5,12 +5,12 @@
  // La cartographie de l'onglet Équipements reste masquée ; les autres rubriques conservent leurs sous-parties.
  const CATALOGUE=[
   {id:'programmation',label:'Programmation théorique',group:'Programmation',items:[
-   ['demographie','Indicateurs démographiques et évolution de population'],
+   ['scenario','Scénario de logements et surfaces'],['demographie','Indicateurs démographiques et évolution de population'],
    ['logements','Composition du parc de logements existant'],
    ['permis','Dynamique des permis de construire'],
    ['prix','Indicateurs de prix immobiliers']]},
   {id:'commercialisation',label:'Commercialisation',group:'Programmation',items:[
-   ['prix-marche','Prix du marché immobilier'],['revenus','Revenus et pouvoir d’achat des ménages'],
+   ['comparables','Références de programmes neufs'],['financement','Hypothèses de prix et de solvabilité'],['prix-marche','Prix du marché immobilier'],['revenus','Revenus et pouvoir d’achat des ménages'],
    ['loyers','Loyers du parc privé'],['dvf','Transactions immobilières DVF']]},
   {id:'population',label:'Population',group:'Socio / Démographie',items:[
    ['evolution','Population : évolution en séries longues'],['ages','Population par tranches d’âge'],
@@ -128,7 +128,7 @@
   expandedByStudy.set(storageKey,expanded);
   const header=node('div','sy-intro');
   header.append(node('h2','sy-title','Composer la synthèse des données'),
-    node('p','sy-description','Choisissez les rubriques et sous-rubriques à inclure dans la future synthèse Word. La sélection est enregistrée pour cette adresse.'),
+    node('p','sy-description','Choisissez les rubriques et sous-rubriques à inclure dans la synthèse PDF ou Word. La sélection est enregistrée pour cette adresse.'),
     node('p','sy-note','Les valeurs et graphiques proviennent des onglets Atlas. Les données indisponibles restent signalées.'));
   // Export préconfiguré, indépendant des cases de la synthèse personnalisable.
   const quickNote=node('section','sy-auto-note');
@@ -237,10 +237,19 @@
    paintPreview();
   }
   window.AtlasSyntheseRefresh=refreshData;
+  const omissions=new Set();
+  async function sectionImages(g,item,state){
+   try{
+    const images=await captureOriginalSectionForPdf(g.id,item.id,state);
+    if(!images.length)omissions.add(g.label+' / '+item.label);
+    return images;
+   }catch(_){omissions.add(g.label+' / '+item.label);return []}
+  }
   async function exportWord(format='docx'){
+   omissions.clear();
    if(!['docx','pdf'].includes(format))throw Error('Format non accepté');
    const items=selectedGroups(selected);
-   if(!items.length){window.alert('Cochez au moins une sous-partie avant de créer le document Word.');return}
+   if(!items.length){window.alert('Cochez au moins une sous-partie avant de créer le document '+(format==='pdf'?'PDF':'Word')+'.');return}
    exportButton.disabled=pdfButton.disabled=true;
    const activeButton=format==='pdf'?pdfButton:exportButton;
    activeButton.textContent='Préparation du '+(format==='pdf'?'PDF':'Word')+'…';
@@ -268,7 +277,7 @@
       // Population — évolution : conserver les deux cartes d'origine
       // (titres, courbes, badges et axes), sans les redessiner sur un canvas.
       if(format==='pdf'&&g.id==='population'&&item.id==='evolution'){
-       const images=await captureOriginalSectionForPdf(g.id,item.id,state);
+       const images=await sectionImages(g,item,state);
        result.parts.push({id:item.id,title:item.label,images,tables:[],
         paragraphs:['Source : INSEE — Recensements de la population, millésimes précisés sur le site.']});
        continue;
@@ -284,8 +293,9 @@
         const images=[];
         for(const spec of specs.slice(0,14)){
          const svg=window.AtlasSyntheseGraphiquesPdf?.draw?.(spec);
-         if(!svg)continue;
-         const png=await pngFromSvg(svg);
+         if(!svg){omissions.add(g.label+' / '+item.label);continue}
+         const png=await pngFromSvg(svg).catch(()=>null);
+         if(!png)omissions.add(g.label+' / '+item.label);
          if(png)images.push({...png,fullWidth:true,maxHeight:580});
         }
         const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||'';
@@ -293,7 +303,7 @@
          paragraphs:[...(source?[source]:[]),...(!images.length?['Visuel officiel non disponible pour cette sous-partie.']:[])]});
         continue;
        }
-       const images=await captureOriginalSectionForPdf(g.id,item.id,state);
+       const images=await sectionImages(g,item,state);
        const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||
         'Source : référentiels publics indiqués dans l’onglet Atlas Territoires correspondant.';
        result.parts.push({id:item.id,title:item.label,images,tables:[],
@@ -404,7 +414,7 @@
        // pas uniquement sa courbe SVG isolée.
        for(const card of cards.slice(0,2)){
         try{const img=await pngFromPopulationCard(card);if(img)images.push(img)}
-        catch(e){console.warn('Carte population non exportable',e)}
+        catch(e){omissions.add(g.label+' / '+item.label)}
        }
       }
       if(!images.length){
@@ -412,7 +422,7 @@
        // sensiblement le temps total de génération du Word.
        const svgs=[...data.querySelectorAll('svg')].slice(0,14);
        const converted=await Promise.all(svgs.map(svg=>pngFromSvg(svg).catch(error=>{
-        console.warn('Graphique non exportable',error);return null;
+        omissions.add(g.label+' / '+item.label);return null;
        })));
        images.push(...converted.filter(Boolean));
       }
@@ -444,6 +454,7 @@
      }
      groups.push(result);
     }
+    if(omissions.size&&!window.confirm('Certaines illustrations sont indisponibles : '+[...omissions].join(', ')+'. Télécharger les autres données ?'))return;
     const response=await fetch('/api/synthese-'+(format==='pdf'?'pdf':'word'),{
      method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({address:state?.loc?.adresse||'',commune:state?.loc?.commune||'',
@@ -453,6 +464,8 @@
      const msg=await response.json().catch(()=>({erreur:'Erreur du serveur'}));
      throw Error(msg.erreur||'Génération du document impossible');
     }
+    const abridged=response.headers.get('X-Atlas-Sections-Abregees');
+    if(abridged&&!window.confirm('Pour tenir sur une page, ces rubriques sont abrégées : '+decodeURIComponent(abridged)+'. Le Word conserve les détails. Télécharger le PDF ?'))return;
     const blob=await response.blob(),url=URL.createObjectURL(blob);
     const anchor=document.createElement('a');anchor.href=url;
     anchor.download='Atlas-Synthese-'+(state?.loc?.code_insee||'territoire')+'.'+format;
@@ -519,7 +532,7 @@
      try{
       const image=await pngFromStyledBlock(block);
       if(image)images.push({...image,fullWidth:true,maxHeight:600});
-     }catch(error){console.warn('Bloc visuel Atlas non exportable',group,sub,error)}
+     }catch(error){omissions.add(group+' / '+sub);console.warn('Bloc visuel Atlas non exportable',group,sub,error)}
     }
     return images;
    }finally{stage.remove()}

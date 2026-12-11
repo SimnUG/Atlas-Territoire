@@ -16,7 +16,8 @@ const PROF=[
  {key:'retraites',label:'Retraités',long:'Retraités',uc:null}
 ];
 const DEC=['D3','D4','Médiane','D6','D7','D8','D9'];
-const MONTHS=300,RATE=0.035,DEBT=0.33,APPORT=0;
+const assumptions=s=>window.AtlasProjet?.finance(s)||{years:25,rate:3.5,debt:33,deposit:0,charges:0};
+const description=f=>f.years+' ans · taux '+f.rate+' % · endettement '+f.debt+' % · apport '+f.deposit+' € · autres mensualités '+f.charges+' €';
 const EUR=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const ONE=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1});
 const E=(tag,cls,v)=>{
@@ -31,12 +32,6 @@ const formatPc=n=>finite(n)?ONE.format(n)+' %':'—';
 const datum=(s,key,decile)=>s?.revenusData?.profiles?.[key]?.deciles?.[decile]||null;
 const named=(s,key)=>s?.revenusData?.profiles?.[key]||null;
 const avgRevenue=(s,key,decile)=>datum(s,key,decile)?.monthly??null;
-const mortgage=(income)=>{
- if(!finite(income)||income<0)return null;
- const monthly=income*DEBT;
- const rate=RATE/12,annuity=rate/(1-Math.pow(1+rate,-MONTHS));
- return {monthly:Math.round(monthly),capital:Math.round(monthly/annuity+APPORT)};
-};
 let mode='profil',profile='p2',decile='Médiane',chartMode='matrice',moreMethod=false;
 const elBtn=(label,active,action,extra='')=>{
  const btn=E('button','atlas-rev-choice'+(active?' is-selected':'')+(extra?' '+extra:''),label);
@@ -51,7 +46,7 @@ function info(state){
  const right=E('div','atlas-rev-context-right');
  right.append(E('p',null,'Commune : '+(state?.loc?.commune||state?.admin?.commune?.nom||'—')),
   E('p',null,'Source : FiLoSoFi INSEE 2021'),
-  E('p',null,'Hypothèses de financement : 25 ans · 3,5 % assurance comprise · endettement max 33 % · apport 0 €'));
+  E('p',null,'Hypothèses de financement : '+description(assumptions(state))));
  box.append(left,right);
  return box;
 }
@@ -77,7 +72,7 @@ function heading(mode){
   E('span',null,'Capital empruntable'));
  return tr;
 }
-function incomeRow({title,subtitle,amount,active,maxValue}){
+function incomeRow(state,{title,subtitle,amount,active,maxValue}){
  const el=E('div','atlas-rev-income-row'+(active?' highlighted':''));
  const intro=E('div','atlas-rev-income-label');
  intro.append(E('strong',null,title));
@@ -87,22 +82,23 @@ function incomeRow({title,subtitle,amount,active,maxValue}){
  track.append(fill);
  visual.append(track,E('strong','atlas-rev-amount',formatEuro(amount)));
  el.append(intro,visual);
- const finance=mortgage(amount);
+ const finance=window.AtlasProjet?.borrowing(amount,assumptions(state));
  el.append(E('strong','atlas-rev-amount',formatEuro(finance?.monthly)),
   E('strong','atlas-rev-amount atlas-rev-capital',formatEuro(finance?.capital)));
  return el;
 }
-function financeBox(){
+function financeBox(state){
+ const f=assumptions(state);
  const card=E('section','atlas-rev-finance');
  const top=E('div','atlas-rev-panel-head');
  top.append(E('h3',null,'Conditions de financement'),E('span','atlas-rev-tag','Simulation'));
  card.append(top);
  const grid=E('div','atlas-rev-finance-grid');
  const items=[
-  ['DURÉE','25','ans','soit 300 mensualités'],
-  ['TAUX ASS. COMPRISE','3,5','%','taux annuel, mensualisé'],
-  ['ENDETTEMENT MAX','33','%','capacité maximale de remboursement'],
-  ['APPORT','0','€','ajouté à la capacité d’achat']
+  ['DURÉE',f.years,'ans',(12*f.years)+' mensualités'],
+  ['TAUX ASS. COMPRISE',f.rate,'%','taux annuel, mensualisé'],
+  ['ENDETTEMENT MAX',f.debt,'%','capacité maximale de remboursement'],
+  ['APPORT',f.deposit,'€','fonds propres hors emprunt']
  ];
  for(const [key,num,unit,subtitle] of items){
   const c=E('div','atlas-rev-finance-tile');
@@ -134,7 +130,7 @@ function mainTable(state){
   card.append(heading(mode));
   const monthly=DEC.map(d=>avgRevenue(state,profile,d)).filter(finite);
   const max=Math.max(1,...monthly);
-  for(const d of DEC)card.append(incomeRow({
+  for(const d of DEC)card.append(incomeRow(state,{
    title:d,amount:avgRevenue(state,profile,d),active:d==='Médiane',maxValue:max
   }));
  }else{
@@ -147,7 +143,7 @@ function mainTable(state){
    const v=named(state,p.key),uc=finite(v?.uc)?v.uc:p.uc;
    const population=finite(v?.households)?EUR.format(v.households):'—';
    const depth=finite(v?.marketDepth)?EUR.format(v.marketDepth):'—';
-   card.append(incomeRow({title:p.long,
+   card.append(incomeRow(state,{title:p.long,
     subtitle:'Coefficient UC : '+(finite(uc)?ONE.format(uc):'—')+' · Pop : '+population+' / Prof. de marché : '+depth,
     amount:avgRevenue(state,p.key,decile),active:false,maxValue:max
    }));
@@ -204,7 +200,7 @@ function fixedSummary(state,redraw){
  layout.append(method);
  if(moreMethod){
   const extra=E('div','atlas-rev-method-extra');
-  extra.textContent='Les données FiLoSoFi 2021 correspondent au revenu disponible et au niveau de vie des ménages fiscaux. Les montants par profil sont des niveaux de vie par unité de consommation, convertis en revenu mensuel conventionnel. Les mensualités et capitaux d’emprunt sont des simulations, pas des accords bancaires.';
+  extra.textContent='Les niveaux de vie par unité de consommation issus de FiLoSoFi sont convertis en revenus mensuels conventionnels. Les capacités présentées appliquent les hypothèses enregistrées pour cette adresse.';
   layout.append(extra);
  }
  return layout;
@@ -259,7 +255,7 @@ function footnote(state){
  content.append(E('p',null,
   'Source : INSEE – DGFiP – Cnaf – Cnav – CCMSA, FiLoSoFi 2021. Fichiers localisés : structure et distribution des revenus disponibles par taille et type de ménage (déciles exprimés en niveau de vie / UC), et fichier principal de revenu médian. Secret statistique respecté.'));
  content.append(E('p',null,
-  'Capacité d’emprunt : simulation indicative à 25 ans, taux annuel 3,5 % assurance comprise, endettement 33 %, apport 0 €. Les coefficients d’UC sont conventionnels ; les compositions et revenus réellement publiés prévalent. FiLoSoFi 2 (2023) ne se compare pas directement à FiLoSoFi 2021.'));
+  'Capacité d’emprunt : '+description(assumptions(state))+'. Les coefficients d’UC sont conventionnels ; les compositions et revenus réellement publiés prévalent. FiLoSoFi 2 (2023) ne se compare pas directement à FiLoSoFi 2021.'));
  content.append(E('p',null,'Licence : INSEE — Licence Ouverte 2.0.'));
  node.append(content);return node;
 }
@@ -272,7 +268,7 @@ function render(root,state){
  root.append(info(state));
  const sets=filters(state,rerender);root.append(...sets);
  const main=E('div','atlas-rev-body');
- main.append(mainTable(state),financeBox());
+ main.append(mainTable(state),financeBox(state));
  root.append(main,fixedSummary(state,rerender),median(state,rerender),footnote(state));
  return true;
 }

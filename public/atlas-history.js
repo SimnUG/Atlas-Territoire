@@ -64,7 +64,7 @@
  };
  function isSavable(data){
   return data&&typeof data==='object'&&
-   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide';
+   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide'&&data.statut!=='erreur'&&data.exhaustif!==false;
  }
  async function list(){
   const data=await transaction('readonly',STORE,s=>s.getAll());
@@ -224,7 +224,7 @@
    try{
     const cache=await global.caches.open(PRELOAD_CACHE);
     const cached=await cache.match(new Request(url));
-    if(cached?.ok){
+    if(cached?.ok&&usableResponse(url,await cached.clone().json())){
      return cached.clone();
     }
    }catch(error){console.warn('[Atlas] Préchargement local inaccessible',error)}
