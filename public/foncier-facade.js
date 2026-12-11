@@ -116,7 +116,7 @@
    const params=new URLSearchParams({lat:subject.point.lat.toFixed(6),lon:subject.point.lng.toFixed(6)});
    if(!address)params.set('adresses','1');
    request=new AbortController();
-   const controller=request,timer=setTimeout(()=>controller.abort(),3500);
+   const controller=request,timer=setTimeout(()=>controller.abort(),8000);
    let roads=[];
    try{
     const response=await fetch('/api/foncier-vue-rue?'+params,{signal:controller.signal});

@@ -45,7 +45,7 @@ async function load(lat,lon){
  const dy=100/metres,dx=dy/Math.cos(lat*Math.PI/180),crs='urn:ogc:def:crs:OGC:1.3:CRS84';
  const url=new URL(endpoint);
  url.search=new URLSearchParams({SERVICE:'WFS',VERSION:'2.0.0',REQUEST:'GetFeature',TYPENAMES:'BDTOPO_V3:troncon_de_route',COUNT:'160',SRSNAME:crs,OUTPUTFORMAT:'application/json',BBOX:[lon-dx,lat-dy,lon+dx,lat+dy,crs].join(',')});
- const response=await fetch(url,{signal:AbortSignal.timeout(2800)});
+ const response=await fetch(url,{signal:AbortSignal.timeout(6800)});
  if(!response.ok)throw Error('IGN indisponible');
  const data=await response.json();
  if(!Array.isArray(data.features))throw Error('Géométrie indisponible');
