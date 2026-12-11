@@ -79,7 +79,7 @@ test('Aucune valeur manquante n’est remplacée par zéro',()=>{
  const series=historic([{year:1968,value:1539,d:{POPREF_MEASURE:'PMUN'}}],[]);
  assert.equal(series[0].year,1968);
 });
-test('Le site appelle l’API Population seulement pour cet onglet et garde les 22 onglets',()=>{
+test('Le site appelle l’API Population seulement pour cet onglet et garde les 23 onglets',()=>{
  const server=fs.readFileSync('server.js','utf8');
  const client=fs.readFileSync('public/mockup-live.js','utf8');
  const ui=fs.readFileSync('public/population-reference.js','utf8');
@@ -90,6 +90,6 @@ test('Le site appelle l’API Population seulement pour cet onglet et garde les 
  assert.match(ui,/atlas-pop-matrix/);
  assert.match(ui,/atlas-pop-national/);
  const groups=client.slice(client.indexOf('const groups=['),client.indexOf('\n];',client.indexOf('const groups=[')));
- assert.equal((groups.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,22);
+ assert.equal((groups.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,23);
 });
 

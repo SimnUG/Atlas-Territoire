@@ -502,6 +502,24 @@ http.createServer(async(req,res)=>{
     try{return send(res,200,await inseeMigrations.migrations(code))}
     catch(err){return send(res,503,{erreur:'Fichier INSEE indisponible : '+err.message,statut:'indisponible'})}
   }
+  if(url.pathname==='/api/focus-commune' || url.pathname==='/api/focus-commune/pdf'){
+    const code=url.searchParams.get('code_insee')||'';
+    if(!scope4485.supported(code))return send(res,422,{erreur:'Commune hors 44/85'});
+    try{
+      const study=require('./focus-commune').get(code);
+      if(!study)return send(res,404,{erreur:'Commune absente du millésime INSEE'});
+      if(url.pathname==='/api/focus-commune')return send(res,200,study);
+      const address=(url.searchParams.get('adresse')||'').trim().slice(0,200);
+      const pdf=await require('./focus-commune-pdf').generate(study,address);
+      res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,
+        'Content-Disposition':'attachment; filename="Atlas-Focus-commune-'+code+'.pdf"',
+        'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+      return res.end(pdf);
+    }catch(error){
+      console.error('Focus commune',code,error.message);
+      return send(res,503,{erreur:'Focus commune temporairement indisponible'});
+    }
+  }
   if(['/api/quartier-marche','/api/consommation-enaf'].includes(url.pathname)){
     const code=url.searchParams.get('code_insee')||'';
     if(!scope4485.supported(code))return send(res,422,{erreur:'Commune hors 44/85'});
