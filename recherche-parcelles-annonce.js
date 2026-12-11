@@ -74,7 +74,19 @@ function fromHtml(html,listingUrl){
   const a=attrs(tag),k=String(a.property||a.name||'').toLowerCase();
   if(['og:title','description','og:description','og:image'].includes(k))meta[k]=a.content;
  }
- photo(meta['og:image']);
+ if(listingUrl&&hostname(listingUrl)==='ouestfrance-immo.com'){
+  const id=listingUrl.pathname.match(/\/(\d+)\.htm\/?$/i)?.[1];
+  if(id){
+   const unescaped=html.replace(/\\u002[fF]|\\\//g,'/');
+   const images=new Map();
+   for(const [url] of unescaped.matchAll(/https:\/\/www\.ouestfrance-immo\.com\/photo-[^\s<>"'\\,]+?\.(?:jpg|jpeg|webp)/gi)){
+    const index=url.match(new RegExp('-'+id+'_(\\d+)_'))?.[1];
+    if(index&&(!images.has(index)||/650-487/.test(url)))images.set(index,url);
+   }
+   [...images.values()].slice(0,8).forEach(photo);
+  }
+  if(!/\/img\/og\./i.test(meta['og:image']||''))photo(meta['og:image']);
+ }else photo(meta['og:image']);
  function add(values,origin){
   for(const [k,v] of Object.entries(values)){
    if(v==null||v===''||!['string','number','boolean'].includes(typeof v))continue;
@@ -221,7 +233,7 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
     await r.body?.cancel();
     u=safeUrl(new URL(r.headers.get('location'),u).href);continue;
    }
-   if(!r.ok||!r.headers.get('content-type')?.toLowerCase().includes('html')){
+   if(!r.ok||!/(?:text\/html|application\/xhtml\+xml)/i.test(r.headers.get('content-type')||'')){
     await r.body?.cancel();return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
    }
    const html=await bodyText(r,3500000);
@@ -241,7 +253,10 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
      if(detailData?.id!==id||detailData.status?.onTheMarket===false||detailData.status?.closedByUser===true)return fail('Cette fiche est indisponible.');
      const ad=fromBienici(detailData,id);
      if(ad&&hasClue(ad.champs))return success(ad);
-    }else await response.body?.cancel();
+    }else{
+     await response.body?.cancel();
+     if(response.status===404||response.status===410)return fail('Cette fiche est indisponible.');
+    }
    }
    return fail('La page ne contient pas les caractéristiques du bien.',true);
   }

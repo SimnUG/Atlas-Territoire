@@ -69,3 +69,12 @@ test('Le lecteur accepte les domaines publics et vérifie les adresses de destin
  assert.equal(publicAddress('1.1.1.1'),true);
  for(const local of ['127.0.0.1','::1','192.168.10.1','fe80::1','::ffff:127.0.0.1'])assert.equal(publicAddress(local),false);
 });
+test('La galerie Ouest-France sélectionne les photos du bien, même avec un logo de partage',async()=>{
+ const listing='https://www.ouestfrance-immo.com/immobilier/vente/maison/nesmy-85-85160/12345.htm';
+ const image='https://www.ouestfrance-immo.com/photo-vente-maison-nesmy/207/maison-nesmy-12345_1_100_rcrop_650-487_.jpg';
+ const other=image.replace('12345_1','67890_1');
+ const source='<meta property="og:image" content="https://www.ouestfrance-immo.com/img/og.ouestfrance-immo.jpg">'+
+  '<link rel="preload" as="image" href="'+image+'"><h1>Maison 110 m² à Nesmy (85310)</h1><img src="'+other+'">';
+ const result=await fromUrl(listing,{fetcher:async()=>html(source)});
+ assert.deepEqual(result.photos,[image]);
+});
