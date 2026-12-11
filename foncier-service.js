@@ -97,6 +97,19 @@ if(!isMainThread){
   const [town,data]=await Promise.all([towns(),run('search',{type_bien:'maison',code_insee:'85081',surface_terrain:800,surface_habitable:100,limit:1})]);
   const ok=town.items.length>0&&data.candidats[0]?.composants?.[0]?.geometry;
   console.info('ATLAS-FONCIER',ok?'OK':'INCOMPLET','communes',town.items.length,'index',data.cadastre_importe,'DPE',data.diagnostics_lus,'liens',data.liaisons,'ms',data.duree_ms);
+  if(process.env.ATLAS_RECETTE_RADAR_REVISION===rev&&process.env.ATLAS_RECETTE_RADAR_LISTE){
+   const lecture=await run('extract',{url:process.env.ATLAS_RECETTE_RADAR_LISTE});
+   const exemples=(lecture?.annonces||[]).slice(0,5);
+   let confirmes=0;
+   for(const annonce of exemples){
+    const fiche=await run('extract',{url:annonce.url});
+    const commune=town.items.find(t=>t.nom===fiche?.champs?.commune&&t.cp?.includes(String(fiche?.champs?.code_postal)));
+    if(!commune)continue;
+    const recherche=await run('search',{...fiche.champs,code_insee:commune.code,limit:10});
+    if(recherche?.candidats?.length)confirmes++;
+   }
+   console.info('ATLAS-RECETTE-LIENS',lecture?.annonces?.length||0,'annonces',confirmes,'sur',exemples.length,'avec parcelles');
+  }
   if(ok)fs.writeFileSync(marker,'ok');
   return !!ok;
  }

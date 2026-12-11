@@ -219,6 +219,16 @@ function selectionLeboncoin(html){
 }
 async function fromUrl(raw,{fetcher=publicFetch}={}){
  let u=safeUrl(raw);
+ const catalog=require('./foncier-index-annonces');
+ const key=catalog.cle(u);
+ function archive(value){
+  if(key){try{catalog.index().ecrire(key,value)}catch{}}
+  return value;
+ }
+ function indisponible(){
+  try{const resultat=key&&catalog.index().lire(key);if(resultat)return resultat}catch{}
+  return {statut:'acces_refuse',source:u.hostname,champs:{},message:'Leboncoin ne fournit pas les caractéristiques de ce lien à Atlas. Aucune donnée récente disponible pour cette référence.'};
+ }
  const signal=AbortSignal.timeout(11500), headers={Accept:'text/html,application/xhtml+xml','User-Agent':'AtlasTerritoires/2.0 (lecture de fiches publiques)'};
  const fail=(reason,useHints=false)=>{
   const hints=listingHints(u);
@@ -239,18 +249,28 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
     u=safeUrl(new URL(r.headers.get('location'),u).href);continue;
    }
    if(!r.ok||!/(?:text\/html|application\/xhtml\+xml)/i.test(r.headers.get('content-type')||'')){
-    await r.body?.cancel();if(liste)return selectionLeboncoin('');
-    if(r.status===403&&leboncoinId(u))return {statut:'acces_refuse',source:u.hostname,champs:{},message:'Leboncoin refuse la lecture de cette fiche depuis Atlas.'};
+    await r.body?.cancel();
+    if(key&&[404,410].includes(r.status)){archive(null);return {statut:'acces_refuse',champs:{},message:'Ce lien Leboncoin a été retiré ou est introuvable.'}}
+    if(key)return indisponible();
     return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
    }
    const html=await bodyText(r,3500000);
-   if(liste)return selectionLeboncoin(html);
+   if(liste){
+    const listeLue=selectionLeboncoin(html);
+    if(listeLue.annonces.length)return archive(listeLue);
+    const script=html.match(/<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+    let total;try{total=JSON.parse(script?.[1]||'{}').props?.pageProps?.searchData?.total}catch{}
+    if(total===0){listeLue.message='Leboncoin ne propose actuellement aucun bien pour ces filtres.';return archive(listeLue)}
+    return indisponible();
+   }
    const headline=clean(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||'');
    const title=clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
+   if(key&&(listOrExpired.test(headline)||listOrExpired.test(title))){archive(null);return {statut:'acces_refuse',champs:{},message:'La fiche Leboncoin ne correspond plus à une annonce active.'}}
    if(listOrExpired.test(headline)||listOrExpired.test(title))return fail('La fiche a été retirée ou le portail affiche une liste de biens.');
-   if(/captcha|access denied|vérifiez que vous êtes humain|just a moment|accès refusé/i.test(headline+' '+title))return fail('Le portail demande une vérification dans votre navigateur.',true);
+   if(/captcha|access denied|vérifiez que vous êtes humain|just a moment|accès refusé/i.test(headline+' '+title))return key?indisponible():fail('Le portail demande une vérification dans votre navigateur.',true);
    const parsed=fromHtml(html,u);
-   if(hasClue(parsed.champs))return success(parsed);
+   if(hasClue(parsed.champs))return archive(success(parsed));
+   if(key)return indisponible();
    const id=bieniciId(u);
    if(id){
     // La page publique charge sa fiche au format JSON après le démarrage de JavaScript.
@@ -269,6 +289,6 @@ async function fromUrl(raw,{fetcher=publicFetch}={}){
    return fail('La page ne contient pas les caractéristiques du bien.',true);
   }
   return fail('Trop de redirections.');
- }catch{if(hostname(u)==='leboncoin.fr'&&/^\/recherche\/?$/.test(u.pathname))return selectionLeboncoin('');return fail('Lecture automatique indisponible.',true)}
+ }catch{if(key)return indisponible();return fail('Lecture automatique indisponible.',true)}
 }
 module.exports={parseText,safeUrl,fromHtml,fromUrl};

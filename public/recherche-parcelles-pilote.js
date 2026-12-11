@@ -156,6 +156,7 @@
   const box=$('evidence');box.replaceChildren();show('observations',!!read);
   if(!read)return;
   const table=node('table');box.append(node('p',read.titre||read.source,'hint'),table);
+  if(read.date_index)box.prepend(node('p','Caractéristiques enregistrées le '+new Date(read.date_index).toLocaleDateString('fr-FR')+'.','hint'));
   for(const [k,v] of Object.entries(read.champs||{})){
    if(!has(v)||!names[k]||k==='projet_construction'&&!v)continue;
    const tr=node('tr');tr.append(node('td',names[k]),node('td',textValue(v)),node('td',read.provenance?.[k]||read.source));table.append(tr);
@@ -228,20 +229,9 @@
   try{
    let data=saved?.statut?saved:await request('/api/recherche-fonciere/extraction',url?{url:referenceUrl}:{texte:$('listingText').value});
    if(id!==extractNo)return;
-   if(url&&data.statut==='selection_annonce'&&data.annonces?.length){
-    try{sessionStorage.setItem('atlas-lbc-selection',JSON.stringify({time:Date.now(),rows:data.annonces}))}catch{}
-   }
-   if(url&&data.statut==='acces_refuse'){
-    try{
-     const cache=JSON.parse(sessionStorage.getItem('atlas-lbc-selection')||'null');
-     const target=new URL(referenceUrl);
-     const row=cache&&Date.now()-cache.time<3600000&&cache.rows.find(x=>new URL(x.url).pathname===target.pathname);
-     if(row?.fiche.champs.commune&&(row.fiche.champs.surface_terrain||row.fiche.champs.surface_habitable))data=row.fiche;
-    }catch{}
-   }
    if(url)linkLocation=data.localite_lien||null;
    if(data.statut==='selection_annonce'||data.statut==='acces_refuse'){
-    set('extractStatus',data.message);
+    set('extractStatus',data.message+(data.date_index?' Liste enregistrée le '+new Date(data.date_index).toLocaleDateString('fr-FR')+'.':''));
     for(const annonce of data.annonces||[]){
      const label=[annonce.titre,annonce.commune,annonce.prix?fmt(annonce.prix)+' €':''].filter(Boolean).join(' · ');
      const choice=button(label,()=>{$('listing').value=annonce.url;extract(annonce.fiche?.champs.commune&&(annonce.fiche.champs.surface_terrain||annonce.fiche.champs.surface_habitable)?annonce.fiche:null)});
@@ -250,23 +240,6 @@
     const original=node('a','Ouvrir sur Leboncoin');
     original.href=referenceUrl;original.target='_blank';original.rel='noopener noreferrer';
     $('extractStatus').append(document.createElement('br'),original);
-    if(!data.annonces?.length){
-     const label=node('label','Enregistrez la page ouverte sur Leboncoin (Ctrl+S), puis importez le fichier HTML ici. ');
-     const file=node('input');file.type='file';file.accept='.htm,.html';label.append(file);
-     const info=node('span');$('extractStatus').append(document.createElement('br'),label,info);
-     file.onchange=async()=>{
-      try{
-       const f=file.files[0];if(!f)return;
-       if(f.size>20000000)throw Error('Le fichier dépasse 20 Mo.');
-       const expected=new URL(referenceUrl).pathname.match(/\/(\d+)(?:\.htm)?\/?$/)?.[1];
-       const rows=AtlasLeboncoin.lire(await f.text(),expected);
-       if(id!==extractNo)return;
-       if(!rows.length)throw Error('Aucune fiche correspondante dans cette page. Enregistrez la page de l’annonce ouverte.');
-       if(expected){$('listing').value=rows[0].url;await extract(rows[0].fiche)}
-       else await extract({statut:'selection_annonce',annonces:rows,message:'Choisissez une annonce dans la page importée.'});
-      }catch(err){info.textContent=err.message}
-     };
-    }
     return;
    }
    if(data.statut==='lecture_indisponible'){switchEntry('text');set('extractStatus',data.message);$('listingText').focus();return}
