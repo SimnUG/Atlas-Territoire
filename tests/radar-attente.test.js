@@ -8,7 +8,7 @@ const attente={statut:'indexation_en_cours',retry_after_s:120};
 const annonce={statut:'lecture_partielle',source:'Fluximmo',apprentissage:false,champs:{commune:'Nesmy',surface_terrain:880,type_bien:'maison'}};
 const tour=()=>new Promise(resolve=>setImmediate(resolve));
 
-function radar(reponses){
+function radar(reponses,base){
  const elements={},timers=new Map(),appels=[],recherches=[],retours=[];
  const element=()=>({dataset:{},children:[],options:[],validity:{valid:true},value:'',classList:{add(){},remove(){}},
   append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},
@@ -25,6 +25,7 @@ function radar(reponses){
   AtlasApprentissage:require('../public/foncier-apprentissage'),
   AtlasRetours:{voir:()=>retours.push('vue'),choisir:()=>retours.push('choix'),politique:()=>retours.push('profil'),
    bilan:()=>({sessions:new Map()}),etat:()=>({stockageLocal:true})}};
+ if(base)window.AtlasVeille={creer:()=>base};
  const fetch=async (url,init)=>{
   if(url==='/api/foncier-communes')return Response.json({items:[{nom:'Nesmy',code:'85160',cp:['85310']}]});
   if(url==='/api/recherche-fonciere/extraction'){
@@ -94,4 +95,22 @@ test('Un échec de lecture Leboncoin conserve le mode lien, sans basculer en sai
   assert.equal($('textBox').hidden,true);assert.equal($('urlBox').hidden,false);assert.equal($('listing').value,lien);
   assert.deepEqual(recherches,[]);
  }
+});
+
+test('Une fiche locale récente pour ce numéro lance le Radar sans relire le portail ni Fluximmo',async()=>{
+ const base={bilan:async()=>({actives:1,a_verifier:0}),
+  lire:async url=>url===lien?{...annonce,locale_veille:true}:null,noter:async()=>assert.fail('Pas de réécriture')};
+ const {$,appels,recherches}=radar([],base);
+ await $('readLink').onclick();
+ assert.equal(appels.length,0);
+ assert.equal(recherches[0].surface_terrain,880);
+ assert.equal($('chips').children[0].textContent,'Fiche de ce navigateur');
+});
+test('Un lien absent de la base conserve le parcours de lecture, sans écrasement par une erreur',async()=>{
+ const writes=[];
+ const base={bilan:async()=>({actives:0,a_verifier:0}),lire:async()=>null,noter:async(url,data)=>writes.push([url,data.statut])};
+ const {$,appels,recherches}=radar([annonce],base);
+ await $('readLink').onclick();
+ assert.deepEqual(writes,[[lien,'lecture_partielle']]);assert.equal(appels.length,1);
+ assert.equal(recherches.length,1);
 });

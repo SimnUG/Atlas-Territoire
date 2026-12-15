@@ -21,6 +21,12 @@
    <div id="urlBox" class="inline"><input id="listing" type="url" aria-label="Lien d’annonce" placeholder="Lien Leboncoin, Bien’ici, SeLoger ou d’une agence…" autocomplete="off"><button type="button" id="readLink" class="dark">Analyser</button></div>
    <div id="textBox" hidden><a id="openListing" hidden target="_blank" rel="noopener noreferrer">Ouvrir l’annonce</a><label>Texte de l’annonce<textarea id="listingText" rows="4" maxlength="40000" placeholder="Collez le descriptif, les caractéristiques et le diagnostic…"></textarea></label><button id="readText" class="dark">Analyser le texte</button></div>
    <p class="hint" id="extractStatus" role="status">Collez le lien pour localiser le bien en Loire-Atlantique ou en Vendée.</p>
+   <details id="veille">
+    <summary>Veille Leboncoin · 44 et 85</summary>
+    <p id="veilleLocale" role="status" class="hint"></p>
+    <p class="hint">Les fiches analysées sur cet appareil sont réutilisables pendant 24 h. Le Radar retient les maisons et terrains dès 400 m², hors neuf, projets de construction et DPE A, B ou C. Un DPE absent reste admis.</p>
+    <div id="veilleMarche" aria-live="polite"></div>
+   </details>
    <form id="clarify" hidden>
     <label id="askTown" hidden>Dans quelle commune se trouve le bien ?<input id="answerTown" list="townList" placeholder="Nom de la commune" autocomplete="off"></label>
     <label id="askArea" hidden><span id="areaLabel">Surface du terrain en m²</span><input id="answerArea" type="number" step="any" min="1"></label>
@@ -152,5 +158,7 @@
 <script src="/foncier-facade.js"></script>
 <script src="/foncier-apprentissage.js"></script>
 <script src="/foncier-retours.js"></script>
+<script src="/foncier-leboncoin.js"></script>
+<script src="/veille-fonciere.js"></script>
 <script src="/recherche-parcelles-pilote.js"></script>
 </body></html>

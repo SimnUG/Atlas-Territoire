@@ -208,6 +208,13 @@ http.createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/parcelle-radar.html'){
     res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
   }
+  if(req.method==='GET'&&url.pathname==='/api/foncier-veille'){
+    const [volumes,flux]=await Promise.all([
+      require('./foncier-veille-releves').releve().catch(()=>null),
+      require('./foncier-veille-flux').bilan().catch(()=>null)
+    ]);
+    return send(res,200,{volumes,flux});
+  }
   if(req.method==='GET'&&url.pathname==='/api/foncier-communes'){
     try{return send(res,200,await require('./foncier-service').towns())}
     catch{return send(res,503,{items:[],partiel:true})}
@@ -776,5 +783,7 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
 }).listen(PORT,'0.0.0.0',()=>{
  console.log('ATLAS Territoires — port '+PORT);
+ if(process.env.RENDER==='true'&&process.env.ATLAS_VEILLE_LECTURE)
+  require('./foncier-veille-releves').releve().then(v=>console.info('ATLAS-VEILLE',v?.dernier?.date||'différée')).catch(()=>{});
  if(process.env.RENDER==='true')require('./foncier-service').warm().catch(()=>console.warn('ATLAS-FONCIER initialisation différée'));
 });

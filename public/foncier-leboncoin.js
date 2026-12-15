@@ -20,8 +20,8 @@
    const positive=x=>Number(x)>0&&Number.isFinite(Number(x))?Number(x):null;
    const energy=x=>/^[a-g]$/i.test(x||'')?x.toUpperCase():null;
    const titre=String(a.subject).slice(0,170),commune=String(a.location?.city||'').slice(0,80);
-   const type=/appartement|studio|duplex/i.test(titre)?'appartement':/terrain/i.test(titre)&&!/(maison|villa)/i.test(titre)?'terrain':'maison';
-   const champs={type_bien:type,commune,code_postal:a.location?.zipcode,surface_terrain:positive(f.land_plot_surface)|| (type==='terrain'?positive(f.square):null),
+   const type=({1:'maison',2:'appartement',3:'terrain'})[f.real_estate_type]||(/appartement|studio|duplex/i.test(titre)?'appartement':/terrain/i.test(titre)&&!/(maison|villa)/i.test(titre)?'terrain':'maison');
+   const champs={type_bien:type,commune,code_postal:a.location?.zipcode,neuf:f.property_age==='new'||f.immo_sell_type==='new',surface_terrain:positive(f.land_plot_surface)|| (type==='terrain'?positive(f.square):null),
     surface_habitable:type==='terrain'?null:positive(f.square),pieces:positive(f.rooms),chambres:positive(f.bedrooms),classe_dpe:energy(f.energy_rate),classe_ges:energy(f.ges)};
    const url=urlFiche(id);
    if(!rows.some(x=>x.url===url))rows.push({url,titre,commune,prix:positive(a.price?.[0]),fiche:{titre,champs,source:'Caractéristiques publiées sur Leboncoin',statut:'lecture_partielle',photos:[],conflits:[]}});

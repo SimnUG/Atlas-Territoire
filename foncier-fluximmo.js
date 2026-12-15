@@ -15,7 +15,7 @@ const exploitable=c=>c.surface_terrain>0||c.surface_habitable>0||c.energie>0||c.
 
 function convertir(ad,id){
  if(!id||idFiche(ad?.source?.url)!==id)return nonConcordant();
- if(ad.isOnline!==true)return arret('Cette annonce n’est plus signalée en ligne. Aucune parcelle proposée.');
+ if(ad.isOnline!==true)return {...arret('Cette annonce n’est plus signalée en ligne. Aucune parcelle proposée.'),retiree:ad.isOnline===false};
  const type=types.get(ad.type);
  if(!type||ad.offer?.type&&ad.offer.type!=='OFFER_BUY')
   return arret('Choisissez une annonce de vente de maison, d’appartement ou de terrain.');
@@ -33,7 +33,8 @@ function convertir(ad,id){
   type_bien:type,commune,code_postal:cp,
   surface_terrain:type==='appartement'?null:terrain,surface_habitable:type==='terrain'?null:habitable,
   prix_eur:ad.currency&&ad.currency!=='CURRENCY_EUR'?null:nombre(ad.currentPrice?.value,1e9),
-  projet_construction:indices.projet_construction,secteur:indices.secteur
+  projet_construction:indices.projet_construction,secteur:indices.secteur,
+  neuf:indices.neuf===true||ad.isNew===true||h.propertyCondition?.isNew===true
  };
  if(type!=='terrain')Object.assign(champs,{
   pieces:nombre(h.roomCount,100)??nombre(indices.pieces,100),chambres:nombre(h.bedroomCount,100)??nombre(indices.chambres,100),

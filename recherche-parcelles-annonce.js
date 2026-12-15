@@ -54,6 +54,7 @@ function parseText(input){
   indices:[...s.matchAll(/(?:à\s*)?\d{1,4}(?:[,.]\d)?\s*(?:km|mètres?|min(?:utes?)?|m\b)(?: à pied| en voiture)?\s*(?:du |des |de la |de l['’])?(?:centre[- ]ville|commerces?|écoles?|transports?|mer|plage|gare|tramway|bus)/gi)].slice(0,6).map(m=>m[0]).join(' · ')||null,
   projet_construction:/(?:projet (?:de )?construction|maison à construire|terrain \+ maison|construction à réaliser|projet de maison|modèle de maison|projet de votre maison|constructeur de maisons|terrain non viabilisé.{0,80}maison|maison neuve à bâtir|coût de construction|contrat de construction|prix terrain|nous vous proposons une maison neuve)/i.test(s)
  };
+ if(/\b(?:vefa|programme neuf|immobilier neuf|maison(?: individuelle)? neuve|villa neuve|construction neuve|vendue? sur plan|logement neuf)\b/i.test(s))values.neuf=true;
  if(values.energie>1600)values.energie=num(/(\d{1,3}(?:[.,]\d+)?)\s*kWh\s*\/\s*m[²2]/i);
  if(values.ges>600)values.ges=null;
  return values;
@@ -139,6 +140,7 @@ function fromHtml(html,listingUrl){
    add(texte,'Description');
    if(Array.isArray(ad.images?.urls))ad.images.urls.slice(0,8).forEach(photo);
    if(expected){
+    if(f.property_age==='new'||f.immo_sell_type==='new')data.neuf=true;
     if(!photos.length)photo(meta['og:image']);
     if(type==='terrain')delete data.surface_habitable;
     if(type==='appartement')delete data.surface_terrain;
@@ -294,7 +296,10 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
   return value;
  }
  function indisponible(){
-  try{const resultat=key&&catalog.index().lire(key);if(resultat)return resultat}catch{}
+  try{
+   const resultat=key&&catalog.index().lire(key);
+   if(resultat&&(!originalId||Date.now()-Date.parse(resultat.date_index)<86400000))return resultat;
+  }catch{}
   if(originalId)return {statut:'acces_refuse',source:'Leboncoin',champs:{},motif:'lecture_bloquee',message:'Leboncoin ne fournit pas cette fiche à Atlas. Aucun résultat vérifiable pour cette référence.'};
   return {statut:'acces_refuse',source:u.hostname,champs:{},message:portail()+' ne fournit pas les caractéristiques de ce lien à Atlas. Aucune donnée récente disponible pour cette référence.'};
  }
@@ -303,6 +308,8 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
   // Une fiche récente et exploitable peut être affichée pendant sa vérification.
   // Une fiche retirée sera invalidée par la lecture directe (404, 410 ou retrait).
   const c=saved?.champs,age=Date.now()-Date.parse(saved?.date_index);
+  if(originalId&&age>=0&&age<86400000&&require('./public/veille-fonciere').eligible(saved))
+   return {...saved,veille_serveur:true};
   if(age>=0&&age<5*60000&&c?.commune&&(c.surface_terrain>0||c.surface_habitable>0)){
    if(!verifications.has(key)&&verifications.size<2){
     const check=fromUrl(raw,{fetcher}).catch(()=>{}).finally(()=>verifications.delete(key));
@@ -335,7 +342,7 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
    }
    if(!r.ok||!/(?:text\/html|application\/xhtml\+xml)/i.test(r.headers.get('content-type')||'')){
     await r.body?.cancel();
-    if(key&&[404,410].includes(r.status)){archive(null);return {statut:'acces_refuse',champs:{},message:'Ce lien '+portail()+' a été retiré ou est introuvable.'}}
+    if(key&&[404,410].includes(r.status)){archive(null);return {statut:'acces_refuse',retiree:r.status===410,champs:{},message:'Ce lien '+portail()+' a été retiré ou est introuvable.'}}
     if(key)return indisponible();
     return fail('Fiche inaccessible (HTTP '+r.status+').',r.status!==404&&r.status!==410);
    }
@@ -353,7 +360,7 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
    }
    const headline=clean(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||'');
    const title=clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
-   if(key&&(listOrExpired.test(headline)||listOrExpired.test(title))){archive(null);return {statut:'acces_refuse',champs:{},message:'La fiche '+portail()+' ne correspond plus à une annonce active.'}}
+   if(key&&(listOrExpired.test(headline)||listOrExpired.test(title))){archive(null);return {statut:'acces_refuse',retiree:/annonce (?:expirée|supprimée)/i.test(headline+' '+title),champs:{},message:'La fiche '+portail()+' ne correspond plus à une annonce active.'}}
    if(listOrExpired.test(headline)||listOrExpired.test(title))return fail('La fiche a été retirée ou le portail affiche une liste de biens.');
    if(/captcha|access denied|vérifiez que vous êtes humain|just a moment|accès refusé/i.test(headline+' '+title))return key?indisponible():fail('Le portail demande une vérification dans votre navigateur.',true);
    const parsed=fromHtml(html,u);

@@ -46,6 +46,10 @@ if(!isMainThread){
  const cleFlux=process.env.FLUXIMMO_API_KEY?.trim();
  const lectureFlux=cleFlux&&require('./foncier-fluximmo').creerLecture({cle:cleFlux});
  async function run(op,input,res){
+  if(op==='extract'&&typeof input?.url==='string'&&process.env.ATLAS_VEILLE_FLUX_URL){
+   const fiche=await require('./foncier-veille-flux').rechercher(input.url);
+   if(fiche||res?.destroyed)return fiche;
+  }
   const resultat=await enfile(op,input,res);
   if(lectureFlux&&op==='extract'&&res&&!res.destroyed&&typeof input?.url==='string')
    return lectureFlux(input.url,resultat);

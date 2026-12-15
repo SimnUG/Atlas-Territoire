@@ -22,6 +22,7 @@
  let towns=[],partialTowns=false,place=null,entry='url',read=null,referenceUrl='',extractNo=0;
  let linkLocation=null,lecture=null;
  const locale=source=>source?.apprentissage===false||source?.source==='Fluximmo';
+ const veille=window.AtlasVeille?.creer();
  let current=null,runId=0,controller=null,streams=[],ranked=[],count=10,selected=null,tab='parcel',reveal=false;
  let anchor=null,zone=null,tool=null,path=[],map=null,base=null,cad=null,pins=null,overlay=null,drawings=null;
  const names={type_bien:'Type',secteur:'Secteur',surface_terrain:'Terrain',surface_habitable:'Habitable',pieces:'Pièces',annee:'Année',lots:'Lots',etage:'Étage',energie:'DPE',ges:'GES',classe_dpe:'Classe DPE',classe_ges:'Classe GES',chauffage:'Chauffage',numero_dpe:'N° DPE',cout_min:'Coût min.',cout_max:'Coût max.',date_dpe:'Date DPE',orientation:'Orientation',hauteur:'Hauteur',emprise_m2:'Emprise',chambres:'Chambres',logements:'Logements',niveaux:'Niveaux',reference:'Parcelle',code_postal:'Code postal',commune:'Commune',indices:'Repères',projet_construction:'Projet de construction'};
@@ -46,6 +47,41 @@
   if(r.status===401)throw Error('La connexion à Atlas a expiré. Rechargez la page.');
   const d=await r.json();if(!r.ok)throw Object.assign(Error(d.erreur||'Service momentanément indisponible.'),{status:r.status});
   return d;
+ }
+ async function bilanLocal(){
+  const b=await veille.bilan();
+  set('veilleLocale',b.indisponible?'Stockage de ce navigateur indisponible.':
+   fmt(b.actives)+' fiche'+(b.actives>1?'s':'')+' disponible'+(b.actives>1?'s':'')+' sur cet appareil · '+fmt(b.a_verifier)+' à vérifier');
+ }
+ async function bilanVeille(){
+  const box=$('veilleMarche');
+  box.replaceChildren(node('p','Lecture du dernier relevé…','hint'));
+  void bilanLocal();
+  const {volumes,flux}=await request('/api/foncier-veille').catch(()=>({}));
+  const date=d=>d.split('-').reverse().join('/');
+  box.replaceChildren();
+  if(flux&&!flux.perime)box.append(node('p','Base partagée du '+date(flux.date)+' · '+fmt(flux.actives)+' fiches · '+
+   fmt(flux.nouvelles)+' nouvelles · '+fmt(flux.retirees)+' retirées'));
+  else box.append(node('p',flux?'Flux de fiches en attente de mise à jour.':'Le suivi des nouvelles annonces et des retraits individuels n’est pas connecté.','hint'));
+  if(!volumes){box.append(node('p','Relevé de marché indisponible.','hint'));return}
+  const {dernier,avant,ancien}=volumes;
+  const table=node('table'),entete=node('tr');
+  table.append(node('caption','Volumes Leboncoin du '+date(dernier.date)+(ancien?' · ancien relevé':'')),entete);
+  for(const s of ['Secteur','Maisons','Terrains'])entete.append(node('th',s));
+  for(const dep of ['44','85']){
+   const ligne=node('tr');ligne.append(node('th',dep==='44'?'Loire-Atlantique':'Vendée'));
+   for(const colonne of ['maisons','terrains']){
+    const k=colonne+dep,v=dernier[k],diff=avant?v-avant[k]:0;
+    ligne.append(node('td',fmt(v)+(avant?' ('+(diff>0?'+':'')+fmt(diff)+')':'')));
+   }
+   table.append(ligne);
+  }
+  box.append(table,node('p','Ces volumes indicatifs ne comptent pas les fiches enregistrées. '+
+   (avant?'Les écarts indiquent le solde depuis le '+date(avant.date)+'. ':'')+
+   'Les terrains nus sont recherchés sans filtre DPE.','hint'));
+ }
+ if(veille&&$('veille')){
+  $('veille').ontoggle=()=>{if($('veille').open)void bilanVeille()};
  }
  function switchEntry(id){
   entry=id;
@@ -137,7 +173,7 @@
   const named=mentionedTown(a.commune),linked=towns.find(t=>clean(t.nom)===clean(hint.commune));
   const postcode=String(a.code_postal||hint.code_postal||'');
   if(postcode&&!/^(44|85)\d{3}$/.test(postcode))return null;
-  if(data.source==='Fluximmo'&&hint.code_insee){
+  if((data.source==='Fluximmo'||data.source==='Flux autorisé'||data.locale_veille)&&hint.code_insee){
    const officielle=towns.find(t=>t.code===hint.code_insee);
    if(officielle){
     if(named&&named.code!==officielle.code)return null;
@@ -269,8 +305,18 @@
   $('readText').disabled=$('readLink').disabled=true;
   const job=lecture=new AbortController();
   try{
-   const data=saved?.statut?saved:await lireFiche(url?{url:referenceUrl}:{texte:$('listingText').value},job);
+   const lien=referenceUrl;
+   let data=saved?.statut?saved:null;
+   if(!data&&leboncoin&&veille){
+    set('extractStatus','Recherche dans les fiches enregistrées…');
+    data=await veille.lire(lien);
+    if(id!==extractNo||job.signal.aborted)return;
+   }
+   if(!data)data=await lireFiche(url?{url:lien}:{texte:$('listingText').value},job);
    if(id!==extractNo||!data)return;
+   if(veille&&leboncoin&&!data.locale_veille){
+    void veille.noter(lien,data).then(()=>{if($('veille')?.open)void bilanLocal()});
+   }
    lecture=null;set('extractStatus','');
    if(url)linkLocation=data.localite_lien||null;
    if(data.statut==='selection_annonce'||data.statut==='acces_refuse'){
@@ -380,6 +426,15 @@
 // Conserver les dossiers et annotations dans ce navigateur uniquement.
  const storeKey='atlas.parcelles.dossiers.2';
  function records(){try{const rows=JSON.parse(localStorage.getItem(storeKey)||'[]');return Array.isArray(rows)?rows:[]}catch{return []}}
+ // Reprendre uniquement les lectures datées, jamais les critères corrigés à la main.
+ // L'ouverture d'un dossier historique ne prolonge pas la validité d'une fiche.
+ if(veille&&window.AtlasLeboncoin){
+  const anciennes=records().slice(0,45).filter(r=>r?.source&&!r.source.locale_veille&&
+   window.AtlasLeboncoin.idFiche(r.listing)&&r.source.statut==='lecture_partielle'&&
+   ['www.leboncoin.fr','leboncoin.fr','m.leboncoin.fr','Fluximmo','Caractéristiques publiées sur Leboncoin','Flux autorisé'].includes(r.source.source)&&
+   Date.parse(r.source.date_index||r.source.date)>Date.now()-86400000);
+  void Promise.all(anciennes.map(r=>veille.noter(r.listing,r.source))).then(bilanLocal);
+ }
  function save(){
   if(!current)return;
   const old=records().filter(r=>r.id!==current.id);
@@ -544,7 +599,9 @@
   show('editor',false);show('matches');show('guide',false);document.body.classList.add('found');
   set('matchTown',current.city.nom);$('sort').value=current.p.mode;
   const box=$('chips');box.replaceChildren();
-  if(current.source?.source==='Fluximmo')box.append(tag('Annonce via Fluximmo'));
+  if(current.source?.locale_veille)box.append(tag('Fiche de ce navigateur'));
+  else if(current.source?.veille_serveur||current.source?.source==='Flux autorisé')box.append(tag('Fiche de la base Atlas'));
+  else if(current.source?.source==='Fluximmo')box.append(tag('Annonce via Fluximmo'));
   for(const [k,value] of Object.entries(current.p)){
    if(!fields[k]||!has(value))continue;
    const b=button((k==='type_bien'?'':names[k]+' ')+textValue(value)+(/^surface/.test(k)?' m²':'')+(k==='type_bien'?'':' ×'),()=>{
