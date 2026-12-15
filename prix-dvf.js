@@ -11,6 +11,22 @@ const SOURCE=geo.SOURCE;
 const YEARS=[2019,2020,2021,2022,2023,2024,2025,2026];
 const TYPES=['T1','T2','T3','T4','T5+'];
 const cache=new Map();
+const fs=require('node:fs');
+const path=require('node:path');
+const prepared=new Map();
+// Les instantanés ne contiennent ni vente individuelle, ni adresse.
+// En l'absence de fichier valide, les sources officielles restent interrogées.
+function snapshot(name){
+ if(!prepared.has(name)){
+  let data;
+  try{
+   data=JSON.parse(fs.readFileSync(path.join(__dirname,'data','cache-dvf',name+'.json'),'utf8'));
+  }catch{}
+  prepared.set(name,data?.version===1 ? data : null);
+ }
+ const data=prepared.get(name),age=Date.now()-Date.parse(data?.generatedAt);
+ return age>=0&&age<120*86400000?data:null;
+}
 const num=v=>v===null||v===undefined||String(v).trim()===''?null:Number.isFinite(Number(String(v).trim().replace(/\s/g,'').replace(',','.')))?Number(String(v).trim().replace(/\s/g,'').replace(',','.')):null;
 const median=geo.median;
 const average=ns=>ns.length?ns.reduce((s,n)=>s+n,0)/ns.length:null;
@@ -79,10 +95,14 @@ function extract(rows,year,code){
 function ttl(key,fn,ms=90*60000){
  const previous=cache.get(key);
  if(previous&&previous.until>Date.now())return previous.promise;
- const promise=Promise.resolve().then(fn);
+ const promise=Promise.resolve().then(fn).then(data=>{
+  // Une panne ne devient jamais un résultat de longue durée.
+  if((data?.erreurs?.length||data?.statut==='indisponible')&&cache.get(key)?.promise===promise)cache.delete(key);
+  return data;
+ });
  cache.set(key,{promise,until:Date.now()+ms});
- if(cache.size>420)cache.delete(cache.keys().next().value);
- return promise.catch(e=>{cache.delete(key);throw e});
+ if(cache.size>160)cache.delete(cache.keys().next().value);
+ return promise.catch(e=>{if(cache.get(key)?.promise===promise)cache.delete(key);throw e});
 }
 async function rawFile(year,code){
  if(year===2026){
@@ -190,46 +210,81 @@ function summariseType(items,kind){
  }]));
  return {...summary,types:byType,annees:byYear};
 }
-async function commune(code){
+// Notes sur quatre années civiles intégralement publiées. Calcul sur les
+// transactions éligibles, jamais sur une médiane de médianes annuelles.
+function noteDvf(data){
+ const annees=YEARS.filter(y=>y>=2022&&y<new Date().getFullYear()&&data.periodes[y]==='disponible').slice(-4);
+ if(annees.length!==4)return {annees};
+ const rows=data.ventes.filter(x=>annees.includes(x.annee));
+ return {annees,...Object.fromEntries(['appartements','maisons'].map(kind=>{
+  const stats=summarize(rows.filter(x=>x.type===kind));
+  return [kind,{count:stats.count,median:stats.count>=5?stats.prix_median:null}];
+ }))};
+}
+async function commune(code,params){
+ if(params?.get('detail')==='ventes'){
+  code=String(code||'').trim().toUpperCase();
+  const annee=Number(params.get('annee'));
+  if(!valid(code)||annee<2021||!YEARS.includes(annee))
+   return {statut:'invalide',erreur:'Commune ou millésime DVF invalide'};
+  const file=await yearFile(annee,code);
+  if(!file.disponible)return {statut:'indisponible',code_insee:code,annee,raison:file.motif};
+  return {statut:'disponible',code_insee:code,annee,ventes:file.ventes};
+ }
  const d=await town(code);
  const full=d.ventes;
  // Conserver toutes les ventes pour les statistiques, mais limiter la
  // restitution cartographique à 500 ventes par millésime dans les mégapoles.
  const limitPerYear=500;
  const sampled=YEARS.flatMap(y=>full.filter(x=>x.annee===y).slice(0,limitPerYear));
- return {...d,total_ventes:full.length,ventes:sampled,
+ return {...d,total_ventes:full.length,ventes:sampled,note_dvf:noteDvf(d),partiel:!!d.erreurs.length,
   ventes_geolocalisees_partielles:sampled.length<full.length,
   limite_par_annee:sampled.length<full.length?limitPerYear:null,
   appartements:overlayHistorical(summariseType(full,'appartements'),'appartements',d.historique_agrege),
   maisons:overlayHistorical(summariseType(full,'maisons'),'maisons',d.historique_agrege)};
 }
 async function members(code){
+ const local=require('./loyers-epci').membresPour?.(code);
+ if(local)return local;
  const profile=await admin.profile(code);
  const epci=profile?.epci;
  if(!epci?.code)return {epci:null,communes:[]};
+ return ttl('membres:'+epci.code,async()=>{
  const u='https://geo.api.gouv.fr/epcis/'+encodeURIComponent(epci.code)+'/communes?fields=nom,code,population&format=json';
  const r=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error('API Géo : membres EPCI introuvables (HTTP '+r.status+')');
  const content=await r.json();
  if(!Array.isArray(content)||!content.length)throw Error('Membres EPCI indisponibles');
- return {epci,communes:content.map(x=>({code:x.code,nom:x.nom})).filter(x=>valid(x.code))};
+ const communes=content.map(x=>({code:x.code,nom:x.nom}));
+ if(communes.some(x=>!valid(x.code))||new Set(communes.map(x=>x.code)).size!==communes.length)
+  throw Error('Composition intercommunale invalide');
+ return {epci,communes};
+ },86400000);
 }
 async function epci(code){
  code=String(code||'').trim().toUpperCase();
  if(!valid(code))throw Object.assign(Error('Code INSEE invalide'),{status:400});
+ const index=snapshot('epci');
+ const ready=index?.groups?.[index?.byCode?.[code]];
+ if(ready?.statut==='disponible'&&ready.codes?.includes(code)){
+  const local=require('./loyers-epci').membresPour?.(code);
+  if(!local||local.epci.code===ready.epci.code&&local.communes.length===ready.codes.length&&
+    local.communes.every(c=>ready.codes.includes(c.code))){
+   const {codes,...report}=ready;
+   return {...report,code_insee:code,prepare_le:index.generatedAt};
+  }
+ }
  const {epci:group,communes}=await members(code);
- if(!group)return {statut:'indisponible',code_insee:code,raison:'EPCI non identifié pour cette commune'};
+ if(!group||!communes.some(x=>x.code===code))return {statut:'indisponible',code_insee:code,raison:'EPCI non identifié pour cette commune'};
  const large=communes.length>45;
  const years=large?[2025]:YEARS.filter(y=>y>=2021);
- return ttl('epci:'+group.code+':'+years.join(','),async()=>{
-  const all=[],errors=[],periods={},rawResults=[];
+ // Le premier appel et les communes voisines partagent les mêmes fichiers et
+ // le même calcul. On rattache le code de la commune APRÈS le cache partagé.
+ const shared=await ttl('epci:'+group.code+':'+years.join(','),async()=>{
+  const errors=[],rawResults=[];
   const archivePromise=historical.many(communes.map(c=>c.code))
    .catch(e=>({par_commune:{},erreurs:[{annee:2019,erreur:e.message},{annee:2020,erreur:e.message}],sources:[]}));
   const tasks=communes.flatMap(c=>years.map(y=>({code:c.code,year:y})));
-  // Les lots de 6 lancés successivement retenaient l'ensemble de la
-  // comparaison EPCI jusqu'au retour du plus lent de chaque lot.
-  // Une file de travailleurs bornée limite la concurrence sans bloquer
-  // le lancement de la tâche suivante dès qu'une requête est terminée.
   let cursor=0;
   await Promise.all(Array.from({length:Math.min(6,tasks.length)},async()=>{
    while(cursor<tasks.length){
@@ -238,15 +293,23 @@ async function epci(code){
     catch(error){errors.push({code:t.code,annee:t.year,erreur:String(error?.message||error)})}
    }
   }));
+  return aggregateEpci(group,communes,rawResults,await archivePromise,years,errors);
+ },60*60000);
+ return {...shared,code_insee:code};
+}
+// Même calcul pour la préparation hors ligne et pour le repli en direct.
+function aggregateEpci(group,communes,rawResults,archives,years=YEARS.filter(y=>y>=2021),errors=[]){
+  const large=years.length===1;
+  const all=[],periods={},old={};
   for(const y of years){
    const matched=rawResults.filter(x=>x.annee===y);
-   const complete=matched.length===communes.length&&matched.every(x=>x.disponible);
+   const covered=new Set(matched.filter(x=>x.disponible).map(x=>x.code));
+   const complete=matched.length===communes.length&&communes.every(c=>covered.has(c.code));
    periods[y]=complete?(y===2021?'semestre_2':y===2026?'semestre_1':'disponible'):'incomplet';
    if(!complete)continue;
-   all.push(...matched.flatMap(x=>x.ventes));
+   for(const file of matched)for(const sale of file.ventes)all.push(sale);
   }
   if(large)for(const y of [2021,2022,2023,2024,2026])periods[y]='non_calculé';
-  const archives=await archivePromise,old={};
   for(const year of [2019,2020]){
    const rows=communes.map(c=>archives.par_commune?.[c.code]?.[year]).filter(Boolean);
    if(rows.length!==communes.length){
@@ -265,18 +328,23 @@ async function epci(code){
   // Ne jamais présenter comme zéro vente un EPCI dont aucun millésime
   // complet n'a pu être chargé. L'interface conserve alors l'erreur source.
   if(!all.length&&!Object.keys(old).length&&!Object.values(periods).some(x=>['disponible','semestre_1','semestre_2','agrégé'].includes(x)))
-   return {statut:'indisponible',code_insee:code,epci:group,
+   return {statut:'indisponible',epci:group,
     communes_total:communes.length,periodes:periods,
     raison:'Aucun millésime EPCI complet disponible pour une comparaison fiable.',
     erreurs:[...errors.slice(0,20),...(archives.erreurs||[])]};
-  return {statut:'disponible',code_insee:code,epci:group,
-   communes_total:communes.length,partiel:large,
+  return {statut:'disponible',epci:group,
+   communes_total:communes.length,partiel:large||Object.values(periods).some(x=>x==='incomplet'||x==='erreur'),
    avertissement:large?'EPCI de grande taille : les transactions détaillées sont calculées pour 2025 seulement, avec les archives agrégées 2019–2020 pour l’historique.':null,
    annees:YEARS,periodes:periods,erreurs:[...errors.slice(0,20),...(archives.erreurs||[])],
    historique_agrege:old,sources_historique:archives.sources||[],
    appartements:overlayHistorical(summariseType(all,'appartements'),'appartements',old),
    maisons:overlayHistorical(summariseType(all,'maisons'),'maisons',old),
    source:SOURCE};
- },60*60000);
 }
-module.exports={commune,epci,town,yearFile,extract,summariseType,summarize,members,YEARS,SOURCE};
+async function getMutations(code){
+ const data=snapshot('communes');
+ const town=data?.communes?.[code];
+ if(!town?.exhaustif||![2022,2023,2024,2025].every(y=>town.data?.[y]))return geo.getMutations(code);
+ return {...town,prepare_le:data.generatedAt,source:SOURCE,mode:'DVF géolocalisées DGFiP/Etalab, préparation par commune et année'};
+}
+module.exports={commune,epci,town,yearFile,extract,summariseType,summarize,members,YEARS,SOURCE,aggregateEpci,getMutations};

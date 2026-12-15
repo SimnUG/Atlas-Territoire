@@ -10,7 +10,10 @@ const path=require('node:path');
 const readline=require('node:readline');
 const {Readable}=require('node:stream');
 const {pipeline}=require('node:stream/promises');
-const yauzl=require('yauzl');
+const {promisify}=require('node:util');
+const gunzip=promisify(require('node:zlib').gunzip);
+const {supported}=require('./scope-44-85');
+const PREPARED_DIR=path.join(__dirname,'data','archives-44-85','migrations-2023');
 const URL='https://www.insee.fr/fr/statistiques/fichier/9004805/RP2023_migcom.zip';
 const SOURCE={nom:'INSEE — RP2023, fichier détail MIGCOM',url:'https://www.insee.fr/fr/statistiques/9004805',millesime:2023,ponderation:'IPONDI',geographie:'2025'};
 const CACHE=new Map();
@@ -92,6 +95,7 @@ function output(p){
 return {total:p.total,distributions:rows,...(p.byCsp?{parCsp:Object.fromEntries(Object.entries(p.byCsp).map(([k,v])=>[k,output(v)]))}:{})};
 }
 function openZip(file){
+ const yauzl=require('yauzl');
  return new Promise((resolve,reject)=>yauzl.open(file,{lazyEntries:true,autoClose:true},(e,zip)=>e?reject(e):resolve(zip)));
 }
 function csvEntry(zip){
@@ -112,77 +116,102 @@ function parseRow(line,columns){
  for(const [key,i] of Object.entries(columns))o[key]=vals[i]||'';
  return o;
 }
-async function compileZip(filename,code){
+function aggregate(code,{all,movers,flows,movement}){
+ const origins={};
+ const sorted=[...flows.entries()].sort((a,b)=>b[1].total-a[1].total);
+ for(const [key,value] of sorted)origins[key]=output(value);
+ return {statut:'disponible',source:SOURCE,code_insee:code,total:all.total,
+   memeLogement:movement['1']||0,intra:movement['2']||0,
+   horsOrdinaire:movement['0']||0,
+   repartition:Object.fromEntries(Object.entries(movement).filter(([k])=>/^[0-9]$/.test(k))),
+   mobiles:output(movers),profilsParOrigine:origins,
+   note:'Comptages pondérés des personnes de 1 an ou plus, caractéristiques du ménage observées à la date du recensement. Effectifs arrondis uniquement à l’affichage.'};
+}
+// Les lignes MIGCOM sont triées par commune. Ne conserver les profils que
+// d'une commune à la fois, que l'on traite une adresse ou les deux départements.
+async function* aggregateRows(lines,only=null,minRows=0){
+ let columns,code,stats,count=0;
+ for await(const line of lines){
+  if(!columns){
+   const h=line.replace(/^\uFEFF/,'').split(';');
+   if(!h.includes('COMMUNE')||!h.includes('IPONDI')||!h.includes('IRAN'))continue;
+   columns={};
+   for(const key of ['COMMUNE','DCRAN','IPONDI','IRAN','GSM','TACTM','AGEMEN8','STOCD','NPERR']){
+    columns[key]=h.indexOf(key);if(columns[key]<0)throw Error('Variable INSEE absente : '+key);
+   }
+   continue;
+  }
+  count++;
+  const current=columns.COMMUNE===0?line.slice(0,5):line.split(';',columns.COMMUNE+1)[columns.COMMUNE];
+  if(!current||columns.COMMUNE===0&&line[5]!==';')continue;
+  if(only&&stats&&current>only)break;
+  if(only?current!==only:!supported(current))continue;
+  if(code&&current<code)throw Error('MIGCOM non trié par commune');
+  const f=parseRow(line,columns);
+  const w=Number(f.IPONDI.replace(',','.'));
+  if(!Number.isFinite(w)||w<=0||!/^\d$/.test(f.IRAN))continue;
+  if(code!==current){
+   if(stats)yield aggregate(code,stats);
+   code=current;
+   stats={all:profile(),movers:profile(true),flows:new Map(),movement:{}};
+  }
+  const {all,movers,flows,movement}=stats;
+  addProfile(all,f,w);
+  sum(movement,f.IRAN,w);
+  if(!/^[2-9]$/.test(f.IRAN))continue;
+  addProfile(movers,f,w);
+  const origin=f.IRAN==='2'?code:f.DCRAN;
+  if(!origin)continue;
+  if(!flows.has(origin))flows.set(origin,profile(true));
+  addProfile(flows.get(origin),f,w);
+ }
+ if(!columns||count<minRows)throw Error('MIGCOM tronqué ou schéma illisible');
+ if(stats)yield aggregate(code,stats);
+}
+async function* compileArchive(filename,only=null){
  const zip=await openZip(filename);
  try{
   const stream=await csvEntry(zip);
   const lines=readline.createInterface({input:stream,crlfDelay:Infinity});
-  let columns=null,checked=0,kept=0;
-  const all=profile(),movers=profile(true),flows=new Map(),movement={};
-  const validCode=/^(?:\d{5}|2[AB]\d{3})$/i;
-  for await(const line of lines){
-   if(!columns){
-    const h=line.replace(/^\uFEFF/,'').split(';');
-    if(!h.includes('COMMUNE')||!h.includes('IPONDI')||!h.includes('IRAN'))continue;
-    columns={};
-    for(const key of ['COMMUNE','DCRAN','IPONDI','IRAN','GSM','TACTM','AGEMEN8','STOCD','NPERR']){
-     columns[key]=h.indexOf(key);if(columns[key]<0)throw Error('Variable INSEE absente : '+key);
-    }continue;
-   }
-   checked++;
-   // MIGCOM est officiellement trié par COMMUNE puis DCRAN. Dès que la
-   // commune suivante est atteinte, poursuivre les 17,5 millions de
-   // lignes serait inutile. Comparaison purement lexicographique sur
-   // des codes INSEE de 5 caractères (préserver les 2A / 2B).
-   const firstSep=line.indexOf(';');
-   if(firstSep!==5)continue;
-   const current=line.slice(0,5);
-   if(kept>0&&current>code)break;
-   if(current!==code)continue;
-   const f=parseRow(line,columns);
-   if(f.COMMUNE!==code||!validCode.test(f.COMMUNE))continue;
-   const w=Number(f.IPONDI.replace(',','.'));
-   if(!Number.isFinite(w)||w<=0)continue;
-   
-   if(!/^[0-9]$/.test(f.IRAN))continue; // exclure les personnes nées après date de référence
-   kept++;addProfile(all,f,w);
-   sum(movement,f.IRAN,w);
-   if(!['2','3','4','5','6','7','8','9'].includes(f.IRAN))continue;
-   addProfile(movers,f,w);
-   const origin=f.IRAN==='2'?code:f.DCRAN;
-   if(!origin)continue;
-   if(!flows.has(origin))flows.set(origin,profile(true));
-   addProfile(flows.get(origin),f,w);
-  }
-  if(!columns||checked<10000)throw Error('MIGCOM tronqué ou schéma illisible');
-  if(!kept)throw Error('Aucune observation pour la commune '+code);
-  const origins={};
-  const sorted=[...flows.entries()].sort((a,b)=>b[1].total-a[1].total);
-  for(const [key,value] of sorted)origins[key]=output(value);
-  return {statut:'disponible',source:SOURCE,code_insee:code,total:all.total,
-    memeLogement:movement['1']||0,intra:movement['2']||0,
-    horsOrdinaire:movement['0']||0,
-    repartition:Object.fromEntries(Object.entries(movement).filter(([k])=>/^[0-9]$/.test(k))),
-    mobiles:output(movers),profilsParOrigine:origins,
-    note:'Comptages pondérés des personnes de 1 an ou plus, caractéristiques du ménage observées à la date du recensement. Effectifs arrondis uniquement à l’affichage.'};
+  // L'INSEE annonce 17 515 462 observations pour ce millésime national.
+  // Une compilation intégrale incomplète ne doit jamais être publiée.
+  yield* aggregateRows(lines,only,only?10000:17515462);
  }finally{zip.close()}
+}
+async function compileZip(filename,code){
+ for await(const item of compileArchive(filename,code))return item;
+ throw Error('Aucune observation pour la commune '+code);
+}
+async function prepared(code,directory=PREPARED_DIR){
+ if(!supported(code))return null;
+ try{
+  const packed=await fs.promises.readFile(path.join(directory,code+'.json.gz'));
+  const item=JSON.parse(await gunzip(packed,{maxOutputLength:80*1024*1024}));
+  if(item?.code_insee===code&&item.source?.millesime===SOURCE.millesime&&
+     item.statut==='disponible'&&item.total>0&&item.mobiles&&item.profilsParOrigine)return item;
+ }catch(_){/* L’archive nationale reste utilisable si l’index est absent. */}
+ return null;
 }
 async function detail(code){
  if(!/^(?:\d{5}|2[AB]\d{3})$/i.test(code))throw Error('Commune invalide');
  const saved=precomputed(code);if(saved)return saved;
  const hit=CACHE.get(code);
  if(hit&&hit.until>Date.now())return hit.value;
+ let fromIndex=false;
  const promise=(async()=>{
+  const local=await prepared(code);
+  if(local){fromIndex=true;return local}
   const filename=await sharedZip();
   return compileZip(filename,code);
  })();
  CACHE.set(code,{value:promise,until:Date.now()+180000});
  try{
   const result=await promise;
+  if(fromIndex){CACHE.delete(code);return result}
   CACHE.set(code,{value:result,until:Date.now()+12*3600000});
   await rememberAggregate(code,result);
   if(CACHE.size>10)CACHE.delete(CACHE.keys().next().value);
   return result;
  }catch(e){CACHE.delete(code);throw e}
 }
-module.exports={detail,GROUPS,SOURCE,precomputed,compileZip};
+module.exports={detail,GROUPS,SOURCE,precomputed,compileZip,compileArchive,aggregateRows,prepared,sharedZip};
