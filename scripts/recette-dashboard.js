@@ -8,6 +8,9 @@ const app=require('../dashboard-assets');
 const {createServer}=require('node:http');
 const {once}=require('node:events');
 const queries=[],errors=[],exportsMade=[];
+const ready=fs.existsSync('data/cache-dvf/indicateurs.json');
+const dvf=require('../prix-dvf');
+const rent=require('../rental-data');
 const cities={'85160':'Nesmy','85191':'La Roche-sur-Yon','44109':'Nantes','44184':'Saint-Nazaire'};
 const demo={commune:{denominator:1000,year:2023,rows:[{value:570,share:57},{value:340,share:34},{value:90,share:9}]}};
 const server=createServer(async(req,res)=>{
@@ -43,6 +46,13 @@ const server=createServer(async(req,res)=>{
   if(p==='/api/analyse')value={localisation:{code_insee:code,commune,adresse:url.searchParams.get('adresse'),latitude:46.5,longitude:-1.4}};
   if(p==='/api/profil-administratif')value={commune:{code,nom:commune},epci:{code:'248500589',nom:'Territoire de test'}};
   if(p==='/api/indicateurs')value={categories:{},indicateurs:[],vue:url.searchParams.get('vue')};
+  if(ready&&code==='85160'){
+   if(p==='/api/loyers')value=await rent.rent({code,historique:true});
+   if(p==='/api/loyers-epci')value=await require('../loyers-epci').compare(code,true);
+   if(p==='/api/loyers-rendement')value=await require('../loyers-rendement').rendement(code);
+   if(p==='/api/prix-dvf'&&url.searchParams.get('vue')==='statistiques')value=await dvf.commune(code,url.searchParams);
+   if(p==='/api/prix-dvf-epci')value=await dvf.epci(code);
+  }
   if(p==='/api/familles-insee'){
    await new Promise(resolve=>setTimeout(resolve,650));
    value={statut:'disponible',code_insee:code,sections:{menages:demo,familles:demo,enfants:demo}};
@@ -96,9 +106,22 @@ async function check(){
   console.log('APPELS INITIAUX',queries.filter(x=>x.includes('85160')).slice(0,4).map(x=>x.split('?')[0]));
   await tab('focus-commune');
   await page.waitForFunction(()=>document.getElementById('body').querySelectorAll('svg').length>=1);
+  if(ready){
+   const initial=Date.now();
+   await tab('prix');
+   await page.waitForFunction(()=>state.prixData?.prepare_le&&state.prixEpci?.prepare_le);
+   await page.locator('#dv-synthese').waitFor();
+   console.log('PRIX comparés à Nesmy en ms',Date.now()-initial);
+   assert(!queries.find(x=>x.includes('detail=ventes')));
+  }
+  const clicked=Date.now();
   await tab('loyers');
   await page.waitForFunction(()=>document.querySelector('.rp-root'));
-  await page.waitForTimeout(300);
+  if(ready){
+   await page.waitForFunction(()=>state.rentHistoryLoaded&&state.rentEpci?.statut==='disponible'&&state.rentYield?.statut==='disponible');
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+   console.log('LOYERS comparés à Nesmy en ms',Date.now()-clicked);
+  }else await page.waitForTimeout(300);
   const loyers=queries.filter(x=>x.startsWith('/api/loyers'));
   console.log('LOYERS',loyers);
   assert.equal(loyers.length,3);assert.equal(loyers.filter(x=>x.includes('historique=1')).length,2);

@@ -14,7 +14,7 @@ const mig=require('../migrations-detail-insee');
 const json=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const plans={
  loyers:async code=>[await rental.rent({code,historique:true}),await epci.compare(code,true)],
- dvf:async code=>[await dvf.epci(code),await rentYield.rendement(code)],
+ dvf:async code=>[await dvf.commune(code,new URLSearchParams({vue:'statistiques'})),await dvf.epci(code),await rentYield.rendement(code)],
  bureaux:async code=>[await bureaux.prepared(code)],
  migrations:async code=>[await mig.prepared(code)]
 };
@@ -24,6 +24,14 @@ async function run(keys){
  global.fetch=async()=>{unexpected.push('appel');throw Error('Source externe requise')};
  if(keys.includes('dvf')){
   const {byCode,groups}=json('data/cache-dvf/epci.json');
+  const prepared=Object.keys(json('data/cache-dvf/indicateurs.json').parCommune);
+  for(const code of prepared){
+   const town=await dvf.commune(code,new URLSearchParams({vue:'statistiques'}));
+   assert(town.prepare_le&&town.code_insee===code&&town.ventes.length===0);
+   assert.equal(town.total_ventes,town.maisons.count+town.appartements.count);
+   assert.equal(town.note_dvf.annees.length,4);
+  }
+  console.log('COUVERTURE prix communaux',prepared.length,'communes');
   console.log('COUVERTURE DVF',Object.keys(byCode).length,'communes',Object.keys(groups).length,'EPCI');
  }
  if(keys.includes('loyers'))console.log('COUVERTURE Loyers',json('data/loyers-44-85.json').groups.length,'EPCI');

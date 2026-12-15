@@ -174,18 +174,23 @@ async function town(code){
   const errors=results.map((r,i)=>r.status==='rejected'?
    {annee:contemporary[i],erreur:String(r.reason.message||r.reason)}:null).filter(Boolean);
   const files=results.filter(x=>x.status==='fulfilled').map(x=>x.value);
+  return townData(code,files,archive,errors);
+ },30*60000);
+}
+function townData(code,files,archive,errors=[]){
   const published=files.filter(x=>x.disponible);
   const old=archive.par_commune?.[code]||{};
   if(!published.length&&!Object.keys(old).length)
    throw Error('Aucun historique de ventes DVF accessible pour cette commune. Aucune valeur n’est inventée : certaines communes ne disposent pas de transactions publiées.');
-  const sales=published.flatMap(x=>x.ventes).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  const sales=published.flatMap(x=>x.ventes);
+  if(sales[0]?.date)sales.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
   const periods={};
   for(const y of YEARS){
    if(y<=2020){
     periods[y]=old[y]?'agrégé':archive.erreurs?.some(x=>x.annee===y)?'erreur':'non_publié';
    }else{
-    const found=results[contemporary.indexOf(y)];
-    periods[y]=found.status==='rejected'?'erreur':found.value.disponible?
+    const found=files.find(file=>file.annee===y);
+    periods[y]=errors.some(err=>err.annee===y)?'erreur':found?.disponible?
      y===2021?'semestre_2':y===2026?'semestre_1':'disponible':'non_publié';
    }
   }
@@ -194,7 +199,6 @@ async function town(code){
    historique_agrege:old,sources_historique:archive.sources||[],
    volumes:Object.fromEntries(YEARS.map(y=>[y,y<=2020?(old[y]?.mutations??null):sales.filter(s=>s.annee===y).length])),
    source:SOURCE,maj:'Ventes individuelles géolocalisées 2021–2026 ; 2019 et 2020 issus des indicateurs communaux historiques agrégés (Boris Mericskay, ODbL). Les prix par typologie ne sont pas publiés pour 2019 et 2020.'};
- },30*60000);
 }
 function overlayHistorical(series,kind,hist){
  for(const year of [2019,2020]){
@@ -246,11 +250,23 @@ async function commune(code,params){
   if(!file.disponible)return {statut:'indisponible',code_insee:code,annee,raison:file.motif};
   return {statut:'disponible',code_insee:code,annee,ventes:file.ventes};
  }
- const d=await town(code);
+ if(params?.get('vue')==='statistiques'&&/^(44|85)\d{3}$/.test(code)){
+  const index=snapshot('indicateurs');
+  const bytes=index?.parCommune?.[code];
+  if(bytes){
+   try{
+    const data=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(bytes,'base64'),{maxOutputLength:256000}));
+    if(data.code_insee===code&&data.statut==='disponible'&&data.note_dvf&&data.appartements&&data.maisons)
+     return {...data,prepare_le:index.generatedAt};
+   }catch{/* Index illisible : récupération habituelle commune par commune. */}
+  }
+ }
+ return statistics(await town(code));
+}
+function statistics(d,limitPerYear=500){
  const full=d.ventes;
  // Conserver toutes les ventes pour les statistiques, mais limiter la
  // restitution cartographique à 500 ventes par millésime dans les mégapoles.
- const limitPerYear=500;
  const sampled=YEARS.flatMap(y=>full.filter(x=>x.annee===y).slice(0,limitPerYear));
  return {...d,total_ventes:full.length,ventes:sampled,note_dvf:noteDvf(d),partiel:!!d.erreurs.length,
   ventes_geolocalisees_partielles:sampled.length<full.length,
@@ -362,4 +378,4 @@ async function getMutations(code){
  if(!town?.exhaustif||![2022,2023,2024,2025].every(y=>town.data?.[y]))return geo.getMutations(code);
  return {...town,prepare_le:data.generatedAt,source:SOURCE,mode:'DVF géolocalisées DGFiP/Etalab, préparation par commune et année'};
 }
-module.exports={commune,epci,town,yearFile,extract,summariseType,summarize,members,YEARS,SOURCE,aggregateEpci,getMutations};
+module.exports={commune,epci,town,yearFile,extract,summariseType,summarize,members,YEARS,SOURCE,aggregateEpci,getMutations,townData,statistics};

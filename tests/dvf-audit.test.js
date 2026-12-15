@@ -15,6 +15,7 @@ function load(t,snapshots={}){
  delete require.cache[require.resolve('../prix-dvf')];
  const read=fs.readFileSync;
  t.mock.method(fs,'readFileSync',(file,...args)=>{
+  if(String(file).endsWith('/cache-dvf/indicateurs.json'))return JSON.stringify(snapshots.indicateurs||null);
   if(String(file).endsWith('/cache-dvf/epci.json'))return JSON.stringify(snapshots.epci||null);
   if(String(file).endsWith('/cache-dvf/communes.json'))return JSON.stringify(snapshots.towns||null);
   return read(file,...args);
@@ -155,4 +156,22 @@ test('DVF 2026 : pagination bornée et vérifiée même quand les réponses arri
  await assert.rejects(stock.load('85099'),/modifié/);
  bad=false;
  assert.equal((await stock.load('85099')).total_lignes,13);
+});
+test('Les synthèses communales hors ligne omettent les ventes individuelles et conservent les prix exacts',async t=>{
+ const output={byYear:new Map(),communes:{}};
+ for(const year of [2021,2022,2023,2024,2025,2026]){
+  prepare.includeRows(output,new Map([['44001',sample(year,'44001',1001)]]),year);
+ }
+ const parCommune=prepare.indicators(['44001','44002'],output,noArchives);
+ assert.deepEqual(Object.keys(parCommune),['44001']);
+ const dvf=load(t,{indicateurs:{version:1,generatedAt:new Date().toISOString(),parCommune}});
+ t.mock.method(global,'fetch',async()=>{throw Error('L’index suffit')});
+ const summary=await dvf.commune('44001',new URLSearchParams({vue:'statistiques'}));
+ assert.deepEqual(summary.ventes,[]);
+ assert.equal(summary.limite_par_annee,0);
+ assert.equal(summary.ventes_geolocalisees_partielles,true);
+ assert.equal(summary.total_ventes,6006);
+ assert.equal(summary.note_dvf.appartements.median,2900);
+ assert.equal(summary.note_dvf.appartements.count,4004);
+ assert.equal(global.fetch.mock.callCount(),0);
 });

@@ -826,7 +826,7 @@ function ensurePrixDvf(force=false){
   if(force)state.prixData=null;
   const code=state.loc.code_insee;
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),125000);
-  state.prixRequest=fetch('/api/prix-dvf?code_insee='+encodeURIComponent(code),{
+  state.prixRequest=fetch('/api/prix-dvf?vue=statistiques&code_insee='+encodeURIComponent(code),{
     signal:controller.signal,headers:{Accept:'application/json'}
   }).then(async r=>{
     const data=await r.json().catch(()=>({statut:'indisponible',erreur:'Réponse DVF communale non valide'}));
