@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
+const {idFiche}=require('./public/foncier-leboncoin');
 const semaine=7*86400000;
 function cle(url){
  const u=new URL(url);
@@ -12,9 +13,9 @@ function cle(url){
   u.searchParams.sort();
   return (/^\/(?:recherche|classified-search|list|immobilier)(?:\/|\.|$)/i.test(u.pathname)?'liste:seloger:':'seloger:')+createHash('sha256').update(u.pathname+'?'+u.searchParams.toString()).digest('hex');
  }
- if(!['www.leboncoin.fr','leboncoin.fr'].includes(u.hostname))return null;
- const id=u.pathname.match(/^\/(?:ad\/)?ventes_immobilieres\/(\d{6,14})(?:\.htm)?\/?$/)?.[1];
+ const id=idFiche(u);
  if(id)return 'bien:'+id;
+ if(!['www.leboncoin.fr','leboncoin.fr','m.leboncoin.fr'].includes(u.hostname))return null;
  if(!/^\/recherche\/?$/.test(u.pathname))return null;
  u.searchParams.sort();
  return 'liste:'+createHash('sha256').update(u.searchParams.toString()).digest('hex');

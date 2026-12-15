@@ -41,7 +41,17 @@ if(!isMainThread){
   w.ref();w.once('message',message);w.once('error',stop);w.once('exit',stop);
   w.postMessage({op:item.op,input:item.input});
  }
- function run(op,input,res){
+ // L'attente de Fluximmo ne doit pas immobiliser le worker du cadastre.
+ // Les contrôles de démarrage (sans requête utilisateur) n'utilisent aucun crédit.
+ const cleFlux=process.env.FLUXIMMO_API_KEY?.trim();
+ const lectureFlux=cleFlux&&require('./foncier-fluximmo').creerLecture({cle:cleFlux});
+ async function run(op,input,res){
+  const resultat=await enfile(op,input,res);
+  if(lectureFlux&&op==='extract'&&res&&!res.destroyed&&typeof input?.url==='string')
+   return lectureFlux(input.url,resultat);
+  return resultat;
+ }
+ function enfile(op,input,res){
   if(queue.length>=8)return Promise.reject(Object.assign(Error('Des recherches sont déjà en cours. Réessayez dans un instant.'),{status:429}));
   return new Promise((resolve,reject)=>{
    const item={op,input,resolve,reject};

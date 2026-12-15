@@ -20,7 +20,8 @@
  const phone=()=>matchMedia('(max-width:800px)').matches;
  const aside=document.querySelector('aside');
  let towns=[],partialTowns=false,place=null,entry='url',read=null,referenceUrl='',extractNo=0;
- let linkLocation=null;
+ let linkLocation=null,lecture=null;
+ const locale=source=>source?.apprentissage===false||source?.source==='Fluximmo';
  let current=null,runId=0,controller=null,streams=[],ranked=[],count=10,selected=null,tab='parcel',reveal=false;
  let anchor=null,zone=null,tool=null,path=[],map=null,base=null,cad=null,pins=null,overlay=null,drawings=null;
  const names={type_bien:'Type',secteur:'Secteur',surface_terrain:'Terrain',surface_habitable:'Habitable',pieces:'Pièces',annee:'Année',lots:'Lots',etage:'Étage',energie:'DPE',ges:'GES',classe_dpe:'Classe DPE',classe_ges:'Classe GES',chauffage:'Chauffage',numero_dpe:'N° DPE',cout_min:'Coût min.',cout_max:'Coût max.',date_dpe:'Date DPE',orientation:'Orientation',hauteur:'Hauteur',emprise_m2:'Emprise',chambres:'Chambres',logements:'Logements',niveaux:'Niveaux',reference:'Parcelle',code_postal:'Code postal',commune:'Commune',indices:'Repères',projet_construction:'Projet de construction'};
@@ -60,16 +61,21 @@
   set('extractStatus',id==='manual'?'Renseignez les critères connus.':id==='text'?'Collez le titre et le descriptif du bien pour le localiser.':'Collez le lien pour localiser le bien en Loire-Atlantique ou en Vendée.');
  }
  function cancelRead(){
-  extractNo++;$('readText').disabled=$('readLink').disabled=false;
+  extractNo++;lecture?.abort();lecture=null;$('readText').disabled=$('readLink').disabled=false;
   stop();show('clarify',false);
+ }
+ function oublierFiche(){
+  // Ne pas réutiliser les critères d'une fiche privée en saisie libre après effacement du lien.
+  if(locale(read)){f.reset();place=anchor=zone=null;typeChanged();mode(null)}
+  read=null;observations();
  }
  all('[data-entry]').forEach(b=>b.onclick=()=>{
   cancelRead();
   if(b.dataset.entry==='text'&&entry!=='text'){$('listing').value=referenceUrl='';linkLocation=null}
   switchEntry(b.dataset.entry);
  });
- $('listing').oninput=()=>{cancelRead();linkLocation=null;read=null;$('listingText').value='';observations();switchEntry('url')};
- $('listingText').oninput=()=>{cancelRead();read=null;observations();switchEntry('text')};
+ $('listing').oninput=()=>{cancelRead();linkLocation=null;$('listingText').value='';oublierFiche();switchEntry('url')};
+ $('listingText').oninput=()=>{cancelRead();oublierFiche();switchEntry('text')};
  function typeChanged(){
   for(const x of all('[data-hides]')){
    x.hidden=x.dataset.hides.split(' ').includes($('type').value);
@@ -131,6 +137,13 @@
   const named=mentionedTown(a.commune),linked=towns.find(t=>clean(t.nom)===clean(hint.commune));
   const postcode=String(a.code_postal||hint.code_postal||'');
   if(postcode&&!/^(44|85)\d{3}$/.test(postcode))return null;
+  if(data.source==='Fluximmo'&&hint.code_insee){
+   const officielle=towns.find(t=>t.code===hint.code_insee);
+   if(officielle){
+    if(named&&named.code!==officielle.code)return null;
+    return !postcode||!officielle.cp?.length||officielle.cp.includes(postcode)?officielle:null;
+   }
+  }
   if(named&&linked&&named.code!==linked.code)return null;
   if(linked&&hint.code_insee&&hint.code_insee!==linked.code)return null;
   const match=named||linked;
@@ -211,9 +224,36 @@
   }
   await locateRead();
  };
+ async function lireFiche(payload,job){
+  const {signal}=job;
+  function progression(message){
+   set('extractStatus',message);
+   if(payload.url)$('extractStatus').append(' ',button('Arrêter',()=>{cancelRead();set('extractStatus','Analyse arrêtée.')}));
+  }
+  for(let essai=0;!signal.aborted;essai++){
+   progression(essai?'Nouvelle vérification de la fiche…':'Analyse de la fiche…');
+   // La collecte d'une nouvelle annonce peut prendre 45 s, en plus de la lecture directe.
+   const timer=setTimeout(()=>job.abort(),payload.url?70000:18000);
+   let data;
+   try{data=await request('/api/recherche-fonciere/extraction',payload,signal)}finally{clearTimeout(timer)}
+   if(signal.aborted)return;
+   if(data.statut!=='indexation_en_cours')return data;
+   const secondes=Math.ceil(Number(data.retry_after_s));
+   if(!payload.url||essai>=2||!(secondes>0&&secondes<=600)){
+    set('extractStatus','Cette fiche est encore en cours de préparation. Réessayez plus tard avec le même lien.');
+    return;
+   }
+   progression('Annonce en cours de préparation. Nouvelle vérification automatique dans '+secondes+' s.');
+   await new Promise(resolve=>{
+    const timer=setTimeout(resolve,secondes*1000);
+    signal.addEventListener('abort',()=>{clearTimeout(timer);resolve()},{once:true});
+   });
+  }
+ }
  async function extract(saved){
+  if($('readLink').disabled)return;
   const id=++extractNo,url=entry==='url';
-  stop();read=null;observations();show('clarify',false);$('clarify').reset();
+  stop();oublierFiche();show('clarify',false);$('clarify').reset();
   referenceUrl=$('listing').value.trim();
   if(url){
    linkLocation=null;
@@ -225,10 +265,13 @@
    }
    if(!referenceUrl||!$('listing').validity.valid){set('extractStatus','Collez le lien complet de l’annonce.');$('listing').focus();return}
   }
-  set('extractStatus','Analyse de la fiche…');$('readText').disabled=$('readLink').disabled=true;
+  const leboncoin=url&&/^https?:\/\/(?:www\.|m\.)?leboncoin\.fr(?:[/?#:]|$)/i.test(referenceUrl);
+  $('readText').disabled=$('readLink').disabled=true;
+  const job=lecture=new AbortController();
   try{
-   let data=saved?.statut?saved:await request('/api/recherche-fonciere/extraction',url?{url:referenceUrl}:{texte:$('listingText').value});
-   if(id!==extractNo)return;
+   const data=saved?.statut?saved:await lireFiche(url?{url:referenceUrl}:{texte:$('listingText').value},job);
+   if(id!==extractNo||!data)return;
+   lecture=null;set('extractStatus','');
    if(url)linkLocation=data.localite_lien||null;
    if(data.statut==='selection_annonce'||data.statut==='acces_refuse'){
     set('extractStatus',data.message+(data.date_index?' Liste enregistrée le '+new Date(data.date_index).toLocaleDateString('fr-FR')+'.':''));
@@ -242,14 +285,22 @@
     $('extractStatus').append(document.createElement('br'),original);
     return;
    }
-   if(data.statut==='lecture_indisponible'){switchEntry('text');set('extractStatus',data.message);$('listingText').focus();return}
+   if(data.statut==='lecture_indisponible'){
+    if(leboncoin){set('extractStatus','Impossible de vérifier cette annonce. Réessayez avec son lien individuel.');return}
+    switchEntry('text');set('extractStatus',data.message);$('listingText').focus();return;
+   }
    read=data;await applyRead(data);
    if(id!==extractNo)return;
    const zip=String(data.champs?.code_postal||linkLocation?.code_postal||'');
    if(/^\d{5}$/.test(zip)&&!/^(44|85)/.test(zip)){set('extractStatus','Ce bien se situe hors de Loire-Atlantique et de Vendée, les deux départements couverts.');return}
    await locateRead();
-  }catch(e){if(id===extractNo){if(url&&e.status===422){switchEntry('text');$('listingText').focus()}set('extractStatus',e.message)}}
-  finally{if(id===extractNo)$('readText').disabled=$('readLink').disabled=false}
+  }catch(e){
+   if(id!==extractNo)return;
+   if(url&&!leboncoin&&e.status===422){switchEntry('text');$('listingText').focus()}
+   if(job.signal.aborted)set('extractStatus','Le délai de lecture est dépassé. Réessayez dans quelques instants.');
+   else set('extractStatus',e.message);
+  }
+  finally{if(id===extractNo){lecture=null;$('readText').disabled=$('readLink').disabled=false}}
  }
  $('readLink').onclick=$('readText').onclick=extract;
  $('listing').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();extract()}};
@@ -349,7 +400,14 @@
   const r=current?.decisions?.[c.id];
   return r?.status||'';
  }
- function choixActuel(){return retours.bilan().sessions.get(current?.enquete)?.action?.lot||null}
+ function choixActuel(r=current){
+  return locale(r?.source)?r.lotLocal||null:retours.bilan().sessions.get(r?.enquete)?.action?.lot||null;
+ }
+ function valider(r,lot){
+  if(!locale(r.source))return retours.choisir(r,lot);
+  r.lotLocal=lot;
+  if(lot&&r.decisions[lot]?.status==='Écartée')delete r.decisions[lot];
+ }
  function actualiserBouton(){
   const c=selected;if(!c)return;
   const choix=choixActuel(),actif=choix===c.id;
@@ -358,32 +416,36 @@
   set('lotOk',actif?'✓ Terrain confirmé':'OK, c’est le bon terrain');
   let message='Sans clic, cette recherche compte comme « aucun terrain trouvé ».';
   if(!retourComplet)message='Recherche partielle. Vous pouvez valider un terrain affiché.';
+  if(locale(current.source))message='La validation reste dans ce navigateur et ne sert pas à l’apprentissage.';
   if(choix)message=actif?'Cliquez de nouveau pour annuler cette validation.':'Cette validation remplacera le terrain '+choix.split('+').map(ref).join(' + ')+'.';
+  if(choix&&locale(current.source))message='Validation locale, sans apprentissage. '+message;
   if(!retourDisponible)message='Chargement de la fiche en cours.';
   set('lotHint',message);
  }
  function relever(complete){
   retourDisponible=true;retourComplet=complete;
-  retours.voir(current,visible(),complete);actualiserBouton();
+  if(!locale(current.source))retours.voir(current,visible(),complete);
+  actualiserBouton();
  }
  $('lotOk').onclick=async()=>{
   const c=selected,r=current;
   if(!c||!r||!retourDisponible)return;
   const shown=visible();
-  retours.voir(r,shown.includes(c)?shown:[...shown,c],retourComplet);
+  if(!locale(r.source))retours.voir(r,shown.includes(c)?shown:[...shown,c],retourComplet);
   const lot=choixActuel()===c.id?null:c.id;
-  const enregistrement=retours.choisir(r,lot);
+  const enregistrement=valider(r,lot);
   save();render();select(c,false);
+  if(locale(r.source))return;
   await enregistrement;
   if(current===r&&selected===c&&!retours.etat().stockageLocal&&!retours.etat().distante)
    set('lotHint','Sauvegarde en attente. Gardez cette page ouverte ou exportez vos retours depuis l’historique.');
  };
  async function restore(r,rerun=false){
-  stop();const seq=runId;
+  cancelRead();const seq=runId;
   await retours.pret;
-  const cle=r.cleRetour||await apprentissage.identite(r.listing,'',r.p);
+  const cle=locale(r.source)?null:r.cleRetour||await apprentissage.identite(r.listing,'',r.p);
   if(seq!==runId)return;
-  r={...r,cleRetour:cle,enquete:r.enquete||crypto.randomUUID()};
+  r={...r,cleRetour:cle,enquete:locale(r.source)?null:r.enquete||crypto.randomUUID()};
   current=r;place=r.city;city(place);fill(r.p);
   $('listing').value=referenceUrl=r.listing||'';$('listingText').value='';
   read=r.source||null;observations();switchEntry(referenceUrl?'url':'manual');
@@ -396,7 +458,7 @@
    set('summary','Aperçu enregistré · '+new Date(r.time).toLocaleString('fr-FR'));
    $('info').replaceChildren(node('p','Fiches conservées dans cette session. Relancez pour actualiser les sources, les bâtiments et les rangs.'));
    $('info').append(button('Actualiser les résultats',()=>search(r)));
-   retourDisponible=true;retourComplet=!!retours.bilan().sessions.get(r.enquete)?.complete;
+   retourDisponible=true;retourComplet=!locale(r.source)&&!!retours.bilan().sessions.get(r.enquete)?.complete;
    render();if(visible()[0])select(visible()[0]);else clearSelection();show('more',false);$('sources').open=true;
   }else search(r,true);
  }
@@ -428,7 +490,8 @@
     $('history').close();restore(rec);
    });
    const session=retours.bilan().sessions.get(rec.enquete);
-   const retour=session?.action?.lot?'Terrain confirmé · '+session.action.lot:session?.complete?'Aucun terrain trouvé':session?'Recherche partielle':'';
+   const lot=choixActuel(rec);
+   const retour=lot?'Terrain confirmé · '+lot:session?.complete?'Aucun terrain trouvé':session?'Recherche partielle':'';
    b.append(node('span',[new Date(rec.time).toLocaleString('fr-FR'),retour].filter(Boolean).join(' · ')));
    for(const [id,d] of Object.entries(rec.decisions||{}))b.append(node('span',id+' · '+d.status+(d.note?' · '+d.note:'')));
    box.append(b);
@@ -445,7 +508,7 @@
    if(!['save','clear'].includes(dialog.returnValue))return;
    if(dialog.returnValue==='clear')delete current.decisions[c.id];
    else{
-    if(choixActuel()===c.id)retours.choisir(current,null);
+    if(choixActuel()===c.id)valider(current,null);
     current.decisions[c.id]={status,note:$('reason').value.trim(),at:Date.now()};
    }
    save();render();
@@ -472,7 +535,7 @@
  $('edit').onclick=()=>edit();
  $('cancel').onclick=()=>{stop();if(!ranked.length)edit();else{relever(retourComplet);save();notify('Recherche arrêtée. Seules les communes déjà chargées sont affichées.')}};
  $('reset').onclick=()=>{
-  extractNo++;$('readLink').disabled=$('readText').disabled=false;
+  cancelRead();
   f.reset();$('town').value=$('listing').value=$('listingText').value=referenceUrl='';
   read=current=place=anchor=zone=linkLocation=null;streams=[];ranked=[];f.querySelectorAll('details').forEach(d=>d.open=false);
   switchEntry('url');observations();typeChanged();mode(null);edit(false);map?.setView([46.93,-1.49],9);show('guide');$('listing').focus();
@@ -481,6 +544,7 @@
   show('editor',false);show('matches');show('guide',false);document.body.classList.add('found');
   set('matchTown',current.city.nom);$('sort').value=current.p.mode;
   const box=$('chips');box.replaceChildren();
+  if(current.source?.source==='Fluximmo')box.append(tag('Annonce via Fluximmo'));
   for(const [k,value] of Object.entries(current.p)){
    if(!fields[k]||!has(value))continue;
    const b=button((k==='type_bien'?'':names[k]+' ')+textValue(value)+(/^surface/.test(k)?' m²':'')+(k==='type_bien'?'':' ×'),()=>{
@@ -541,13 +605,13 @@
  }
  async function search(r,conserver=false){
   stop();const seq=runId;
-  r={...r,enquete:conserver&&r.enquete?r.enquete:crypto.randomUUID()};
+  r={...r,enquete:locale(r.source)?null:conserver&&r.enquete?r.enquete:crypto.randomUUID()};
   retourDisponible=false;retourComplet=false;
   current=r;streams=[];ranked=[];count=10;reveal=false;tab='parcel';clearSelection();pins?.clearLayers();
   controller=new AbortController();const {signal}=controller;
   const cities=neighbours(r),failed=[];
   openList();$('results').replaceChildren();set('summary','');$('info').replaceChildren();show('more',false);show('discarded',false);
-  const politique=await retours.politique(r);
+  const politique=locale(r.source)?null:await retours.politique(r);
   if(seq!==runId)return;
   classement=politique;
   let firstError;
@@ -578,6 +642,7 @@
  }
  f.onsubmit=e=>{e.preventDefault();return startSearch(false)};
  async function startSearch(automatic){
+  if(lecture)cancelRead();
   stop();const seq=runId;
   const value=$('town').value.trim();
   notify('Vérification de la commune…',true);
@@ -606,11 +671,11 @@
    const listing=$('listing').value.trim();
    const source=read?{...read,photos:(read.photos||[]).filter(s=>typeof s==='string'&&s.startsWith('https://')&&s.length<=1600).slice(0,8)}:null;
    const texte=entry==='text'||read?.statut==='lecture_texte'?$('listingText').value:'';
-   const cleRetour=!listing&&!texte&&read&&read===current?.source&&current.cleRetour?current.cleRetour:await apprentissage.identite(listing,texte,p);
+   const cleRetour=locale(source)?null:!listing&&!texte&&read&&read===current?.source&&current.cleRetour?current.cleRetour:await apprentissage.identite(listing,texte,p);
    if(seq!==runId)return;
-   const memeProfil=x=>x?.cleRetour===cleRetour&&JSON.stringify({...x.p,mode:null})===JSON.stringify({...p,mode:null})&&x.scope===scope;
+   const memeProfil=x=>x?.cleRetour===cleRetour&&(!locale(source)||locale(x.source)&&x.listing===listing)&&JSON.stringify({...x.p,mode:null})===JSON.stringify({...p,mode:null})&&x.scope===scope;
    const existing=memeProfil(current)?current:records().find(memeProfil);
-   await search({p,city:t,scope,warning,listing,source,cleRetour,id:crypto.randomUUID(),decisions:{...existing?.decisions}});
+   await search({p,city:t,scope,warning,listing,source,cleRetour,lotLocal:existing?.lotLocal,id:crypto.randomUUID(),decisions:{...existing?.decisions}});
   }catch(err){if(seq===runId)notify(err.message,false,true)}
  }
  $('sort').onchange=()=>{

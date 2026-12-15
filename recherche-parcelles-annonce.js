@@ -1,5 +1,6 @@
 'use strict';
 const {safeUrl,publicFetch,hostname}=require('./foncier-lien-public');
+const {idFiche:leboncoinId,urlFiche}=require('./public/foncier-leboncoin');
 function decode(s){
  const dict={amp:'&',lt:'<',gt:'>',nbsp:' ',euro:'€',quot:'"',apos:"'",sup2:'²',eacute:'é',egrave:'è',agrave:'à',ocirc:'ô',rsquo:'’'};
  return String(s||'').replace(/&(#x[a-f0-9]+|#[0-9]+|[a-z0-9]+);/gi,(m,k)=>{
@@ -67,11 +68,23 @@ function attrs(tag){
 }
 function fromHtml(html,listingUrl){
  const meta={},photos=[],data={},conflits=[],provenance={};
+ const expected=listingUrl&&leboncoinId(listingUrl);
+ function controleLien(href){
+  if(!href)return;
+  let id;
+  try{id=leboncoinId(new URL(href,listingUrl))}catch{}
+  if(id!==expected)throw Error('Référence Leboncoin différente');
+ }
+ if(expected)for(const [tag] of html.matchAll(/<link\b[^>]{1,6000}>/gi)){
+  const a=attrs(tag);
+  if(a.rel?.toLowerCase()==='canonical')controleLien(a.href);
+ }
  const photo=x=>{
   try{const u=new URL(String(x?.url||x));if(u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=1600&&photos.length<8&&!photos.includes(u.href))photos.push(u.href)}catch{}
  };
  for(const [tag] of html.matchAll(/<meta\b[^>]{1,6000}>/gi)){
   const a=attrs(tag),k=String(a.property||a.name||'').toLowerCase();
+  if(expected&&k==='og:url')controleLien(a.content);
   if(['og:title','description','og:description','og:image'].includes(k))meta[k]=a.content;
  }
  if(listingUrl&&hostname(listingUrl)==='ouestfrance-immo.com'){
@@ -86,7 +99,7 @@ function fromHtml(html,listingUrl){
    [...images.values()].slice(0,8).forEach(photo);
   }
   if(!/\/img\/og\./i.test(meta['og:image']||''))photo(meta['og:image']);
- }else photo(meta['og:image']);
+ }else if(!expected)photo(meta['og:image']);
  function add(values,origin){
   for(const [k,v] of Object.entries(values)){
    if(v==null||v===''||!['string','number','boolean'].includes(typeof v))continue;
@@ -102,22 +115,44 @@ function fromHtml(html,listingUrl){
   const city=location&&clean(location[1]).match(/^(?:(.+),\s*)?([\p{L}][\p{L} ’'-]+?)\s*\((\d{5})\)$/u);
   if(city)add({commune:city[2].trim(),code_postal:city[3],secteur:city[1]?.trim()},'Localisation affichée sur la fiche');
  }
- for(const m of html.matchAll(/<script\b([^>]{1,1500})>([\s\S]*?)<\/script\s*>/gi)){
+ const scripts=html.matchAll(/<script\b([^>]{1,1500})>([\s\S]*?)<\/script\s*>/gi);
+ // D'abord le bien rattaché au numéro demandé, avant les données de suggestions.
+ const ordre=expected?[...scripts].filter(m=>/ld\+json|__NEXT_DATA__/i.test(m[1]))
+  .sort((a,b)=>Number(/__NEXT_DATA__/i.test(b[1]))-Number(/__NEXT_DATA__/i.test(a[1]))):scripts;
+ for(const m of ordre){
   if(!/ld\+json|__NEXT_DATA__/i.test(m[1]))continue;
   let json;try{json=JSON.parse(m[2])}catch{continue}
-  const ad=json.props?.pageProps?.ad;
+  const page=json?.props?.pageProps;
+  let ad=page?.ad;
+  if(expected&&!ad&&Array.isArray(page?.searchData?.ads)){
+   ad=page.searchData.ads.find(row=>String(row?.list_id)===expected);
+   if(!ad)throw Error('Fiche Leboncoin absente de cette liste');
+  }
   if(ad){
-   const expected=listingUrl&&leboncoinId(listingUrl);
-   if(expected&&ad.list_id!=null&&String(ad.list_id)!==expected)continue;
+   // Ne jamais réutiliser le titre, le résumé ou les suggestions d'un autre bien.
+   if(expected&&(String(ad.list_id)!==expected||ad.category_id!=null&&String(ad.category_id)!=='9'))
+    throw Error('Fiche Leboncoin non concordante');
    const f=Object.fromEntries((Array.isArray(ad.attributes)?ad.attributes:[]).filter(Boolean).map(x=>[x.key,x.value]));
-   add({commune:ad.location?.city,code_postal:ad.location?.zipcode,prix_eur:n(ad.price?.[0]),surface_terrain:n(f.land_plot_surface),surface_habitable:n(f.square),pieces:n(f.rooms),chambres:n(f.bedrooms),annee:n(f.construction_year),classe_dpe:energyClass(f.energy_rate),classe_ges:energyClass(f.ges)},'Fiche du portail');
-   add(parseText([ad.subject,ad.body].join('\n')),'Description');
+   const texte=parseText([ad.subject,ad.body].join('\n'));
+   const type=expected&&({1:'maison',2:'appartement',3:'terrain'})[f.real_estate_type]||texte.type_bien;
+   add({type_bien:type,commune:ad.location?.city,code_postal:ad.location?.zipcode,prix_eur:n(ad.price?.[0]),surface_terrain:n(f.land_plot_surface)??(type==='terrain'?n(f.square):null),surface_habitable:type==='terrain'?null:n(f.square),pieces:n(f.rooms),chambres:n(f.bedrooms),annee:n(f.construction_year),classe_dpe:energyClass(f.energy_rate),classe_ges:energyClass(f.ges)},'Fiche du portail');
+   add(texte,'Description');
    if(Array.isArray(ad.images?.urls))ad.images.urls.slice(0,8).forEach(photo);
+   if(expected){
+    if(!photos.length)photo(meta['og:image']);
+    if(type==='terrain')delete data.surface_habitable;
+    if(type==='appartement')delete data.surface_terrain;
+    return {champs:data,conflits,provenance,photos,titre:String(ad.subject||meta['og:title']||'').slice(0,220)};
+   }
   }
   for(const item of [json].flat().flatMap(obj=>obj?.['@graph']||[obj])){
    if(!item||typeof item!=='object'||/Organization|ItemList|BreadcrumbList/.test(String(item['@type'])))continue;
    const prop=item.itemOffered||item.mainEntity||item.about||item;
    if(!prop||!/(Residence|House|Apartment|RealEstate|Accommodation|Product|Land|SingleFamily|Offer)/i.test(String(prop['@type']||item['@type'])))continue;
+   if(expected){
+    const liens=[item.url,prop.url,item.offers?.url,prop.offers?.url].filter(Boolean);
+    for(const lien of liens)controleLien(lien);
+   }
    const addr=prop.address||prop.location?.address||item.address||item.location?.address||{};
    const land=/land|terrain/i.test(String(prop['@type'])+' '+(prop.name||'').slice(0,28));
    const schemaType=String(prop['@type']||'');
@@ -128,6 +163,7 @@ function fromHtml(html,listingUrl){
    [prop.image].flat().slice(0,8).forEach(photo);break;
   }
  }
+ if(expected&&!photos.length)photo(meta['og:image']);
  const title=meta['og:title']||clean(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
  add(parseText([title,meta['og:description']||meta.description].join('\n')),'Titre et résumé');
  // La première carte de suggestions n’est jamais la description du bien principal.
@@ -168,9 +204,6 @@ function locationInListingUrl(url){
  return null;
 }
 function energyClass(s){return /^[a-g]$/i.test(String(s||''))?String(s).toUpperCase():null}
-function leboncoinId(u){
- return hostname(u)==='leboncoin.fr'&&u.pathname.match(/^\/(?:ad\/ventes_immobilieres\/|ventes_immobilieres\/)(\d{6,14})(?:\.htm)?\/?$/i)?.[1];
-}
 function bieniciId(u){
  if(hostname(u)!=='bienici.com'||!/^\/annonce\//i.test(u.pathname))return null;
  const id=u.pathname.split('/').filter(Boolean).at(-1);
@@ -244,7 +277,8 @@ function selectionSeloger(html){
 }
 const verifications=new Map();
 async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
- let u=safeUrl(raw);
+ const originalId=leboncoinId(raw);
+ let u=safeUrl(originalId?urlFiche(originalId):raw);
  const catalog=require('./foncier-index-annonces');
  let key=catalog.cle(u);
  const portail=()=>hostname(u)==='seloger.com'?'SeLoger':'Leboncoin';
@@ -261,6 +295,7 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
  }
  function indisponible(){
   try{const resultat=key&&catalog.index().lire(key);if(resultat)return resultat}catch{}
+  if(originalId)return {statut:'acces_refuse',source:'Leboncoin',champs:{},motif:'lecture_bloquee',message:'Leboncoin ne fournit pas cette fiche à Atlas. Aucun résultat vérifiable pour cette référence.'};
   return {statut:'acces_refuse',source:u.hostname,champs:{},message:portail()+' ne fournit pas les caractéristiques de ce lien à Atlas. Aucune donnée récente disponible pour cette référence.'};
  }
  if(cacheRecent&&key?.startsWith('bien:')){
@@ -286,7 +321,7 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
  const routes=new Set();
  try{
   for(let i=0;i<5;i++){
-   if(routes.has(u.href))return fail('Le lien redirige en boucle.');
+   if(routes.has(u.href))return originalId?indisponible():fail('Le lien redirige en boucle.');
    routes.add(u.href);
    const listeSeloger=key?.startsWith('liste:seloger:');
    const liste=listeSeloger||hostname(u)==='leboncoin.fr'&&/^\/recherche\/?$/.test(u.pathname);
@@ -294,7 +329,9 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
    const r=await fetcher(u,{signal,redirect:'manual',headers});
    if(r.status>=300&&r.status<400&&r.headers.get('location')){
     await r.body?.cancel();
-    u=safeUrl(new URL(r.headers.get('location'),u).href);key=catalog.cle(u);continue;
+    const cible=safeUrl(new URL(r.headers.get('location'),u).href);
+    if(originalId&&leboncoinId(cible)!==originalId)return indisponible();
+    u=cible;key=catalog.cle(u);continue;
    }
    if(!r.ok||!/(?:text\/html|application\/xhtml\+xml)/i.test(r.headers.get('content-type')||'')){
     await r.body?.cancel();
@@ -339,7 +376,7 @@ async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
    }
    return fail('La page ne contient pas les caractéristiques du bien.',true);
   }
-  return fail('Trop de redirections.');
+  return originalId?indisponible():fail('Trop de redirections.');
  }catch{if(key)return indisponible();return fail('Lecture automatique indisponible.',true)}
 }
 module.exports={parseText,safeUrl,fromHtml,fromUrl};
