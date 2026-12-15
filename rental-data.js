@@ -38,11 +38,15 @@ function readIndex(data){
    byCity.set(city.code,group);
   }
  }
+ const isolees=new Set(data.isolees||[]);
+ for(const code of isolees){
+  if(code!=='85113'||byCity.has(code))throw Error('Commune isolée invalide');
+ }
  for(const year of years)for(const kind of groups){
   const series=data.series?.[year+':'+kind];
   if(!series?.rows||!series.source)throw Error('Série ANIL absente : '+year+' '+kind);
   let covered=0;
-  for(const code of byCity.keys()){
+  for(const code of [...byCity.keys(),...isolees]){
    const row=series.rows[code];
    if(row===null)continue; // Commune absente de ce millésime (changement de périmètre)
    if(!Array.isArray(row)||row.length!==7||!(row[0]>0&&row[0]<150)||
@@ -51,9 +55,9 @@ function readIndex(data){
    covered++;
   }
   // Tolérer les quelques changements de géographie sans accepter une source tronquée.
-  if(covered<0.95*byCity.size)throw Error('Couverture ANIL insuffisante : '+year+' '+kind);
+  if(covered<0.95*(byCity.size+isolees.size))throw Error('Couverture ANIL insuffisante : '+year+' '+kind);
  }
- return {byCity,series:data.series};
+ return {byCity,isolees,series:data.series};
 }
 function index(){
  if(prepared===undefined){
@@ -293,7 +297,7 @@ function observation(year,kind,loyer,level,observations,r2,borne_basse,borne_hau
  };
 }
 async function one(code,y,kind,historique){
- if(membresPour(code)){
+ if(membresPour(code)||index()?.isolees.has(code)){
   const item=index().series[y+':'+kind].rows[code];
   if(item)return observation(y,kind,...item);
   return {type:kind,annee:y,loyer:null,erreur:'Aucune estimation ANIL pour cette commune à ce millésime'};

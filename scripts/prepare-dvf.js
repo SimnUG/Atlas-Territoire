@@ -100,8 +100,8 @@ function aggregate(groups,output,historical){
  return {epci,communes};
 }
 async function prepare(){
- const groups=await require('./prepare-loyers').membres44_85();
- const codes=new Set(groups.flatMap(g=>g.communes.map(c=>c.code)));
+ const isolees=[],groups=await require('./prepare-loyers').membres44_85(isolees);
+ const codes=new Set(groups.flatMap(g=>g.communes.map(c=>c.code)).concat(isolees));
  const regionalCodes=[...codes].filter(regional);
  if(regionalCodes.length<400)throw Error('Périmètre administratif 44/85 incomplet');
  const depts=new Set([...codes].map(geo.department));

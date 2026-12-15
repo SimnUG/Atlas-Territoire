@@ -33,7 +33,11 @@ jobs:
           node scripts/prepare-dvf.js & dvf=$!
           node scripts/prepare-loyers.js & loyers=$!
           node scripts/prepare-archives.js bureaux & bureaux=$!
-          node scripts/prepare-archives.js migrations & migrations=$!
+          (
+            export MIGCOM_ZIP="$RUNNER_TEMP/atlas-migcom.zip"
+            curl --fail --location --show-error --silent --max-time 480 --max-filesize 335544320 --connect-timeout 25 --retry 1 --retry-max-time 500 --output "$MIGCOM_ZIP" https://www.insee.fr/fr/statistiques/fichier/9004805/RP2023_migcom.zip
+            node scripts/prepare-archives.js migrations
+          ) & migrations=$!
           failed=0
           if wait "$dvf"; then git add -f data/cache-dvf/{communes,epci}.json; else failed=1; fi
           if wait "$loyers"; then git add -f data/loyers-44-85.json; else failed=1; fi

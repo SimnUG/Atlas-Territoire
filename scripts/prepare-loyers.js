@@ -6,7 +6,7 @@ const path=require('node:path');
 const rental=require('../rental-data');
 const {epciMembers}=require('../loyers-epci');
 
-async function membres44_85(){
+async function membres44_85(isolees=[]){
  const links=new Map(),intercommunalites=new Map();
  for(const dep of ['44','85']){
   const url='https://geo.api.gouv.fr/departements/'+dep+'/communes?fields=code,codeEpci,epci&format=json';
@@ -15,6 +15,9 @@ async function membres44_85(){
   const items=await reply.json();
   if(!Array.isArray(items)||!items.length)throw Error('Communes du '+dep+' absentes');
   for(const {code,codeEpci,epci} of items){
+   // L’Île-d’Yeu figure au recensement communal sans EPCI. Ne pas
+   // inventer de rattachement ni priver les autres communes de données.
+   if(code==='85113'&&!codeEpci&&!epci?.code){isolees.push(code);continue}
    if(!/^\d{5}$/.test(code)||!code.startsWith(dep)||!/^\d{9}$/.test(codeEpci)||
       !epci?.nom||epci.code!==codeEpci||links.has(code))throw Error('Rattachement non vérifié pour '+code);
    links.set(code,codeEpci);
@@ -35,8 +38,8 @@ async function membres44_85(){
  return groups;
 }
 async function prepare(destination=rental.indexPath){
- const groups=await membres44_85();
- const codes=groups.flatMap(g=>g.communes.map(c=>c.code)).sort();
+ const isolees=[],groups=await membres44_85(isolees);
+ const codes=groups.flatMap(g=>g.communes.map(c=>c.code)).concat(isolees).sort();
  const series={};
  for(const y of rental.years){
   const files=await rental.manifest(y);
@@ -51,7 +54,7 @@ async function prepare(destination=rental.indexPath){
    series[y+':'+kind]={source:files[kind].url,rows};
   }
  }
- const result={version:1,groups,series};
+ const result={version:1,groups,isolees,series};
  const json=JSON.stringify(result);
  rental.readIndex(JSON.parse(json));
  fs.mkdirSync(path.dirname(destination),{recursive:true});
