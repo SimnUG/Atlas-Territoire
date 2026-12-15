@@ -19,7 +19,7 @@ function report(selected){
    children,dataset:{},style:{},classList:{add(){},contains(){return false}},
    get lastChild(){return children.at(-1)},
    append(...nodes){children.push(...nodes)},replaceChildren(...nodes){children.splice(0,children.length,...nodes)},
-   setAttribute(){},remove(){},click(){},querySelectorAll(){return []}
+   setAttribute(){},remove(){},click(){},querySelector(){return null},querySelectorAll(){return []}
   };
   elements.push(el);
   return el;

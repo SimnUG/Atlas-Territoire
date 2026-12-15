@@ -133,10 +133,10 @@
  };
  const graphicGroups=new Set(['migrations','elections','equipements','logements',
   'social','sru','zonage','permis','prix','loyers','batiments']);
- const drawn=(group,part)=>(group==='elections'&&part==='portrait')||
-  (group==='equipements'&&part==='structurants');
- const captureNeeded=(group,part)=>group==='population'&&part==='evolution'||
-  graphicGroups.has(group)&&!drawn(group,part);
+ const drawn=(g,item)=>(g.id==='elections'&&item.id==='portrait')||
+  (g.id==='equipements'&&item.id==='structurants');
+ const captureNeeded=(g,item)=>g.id==='population'&&item.id==='evolution'||
+  graphicGroups.has(g.id)&&!drawn(g,item);
  async function exportSnapshot(live,items,format,key){
   if(!live.loc?.code_insee||studyKey(live)!==key)throw Error('Sélectionnez une adresse pour l’étude.');
   const ids=items.map(g=>g.id);
@@ -145,11 +145,12 @@
   if(selected.has('social.carte'))names.add('socialGeo');
   if(selected.has('loyers.rendement'))names.add('rentYield');
   if(['synthese','evolution','details'].some(part=>selected.has('prix.'+part)))names.add('prixEpci');
-  const capture=items.some(g=>g.items.some(part=>captureNeeded(g.id,part.id)));
-  await Promise.all([
-   window.AtlasSummaryEnsure(ids,{wait:true,items}),
-   format==='pdf'?window.AtlasLoadPdfAssets?.({capture}):null
-  ]);
+  const work=[window.AtlasSummaryEnsure(ids,{wait:true,items})];
+  if(format==='pdf'){
+   const capture=items.some(g=>g.items.some(part=>captureNeeded(g,part)));
+   work.push(window.AtlasLoadPdfAssets?.({capture}));
+  }
+  await Promise.all(work);
   // Les requêtes d'adresse et de rubrique ont chacune leur propre délai.
   // Une deuxième passe attend les appels enchaînés, par exemple la carte
   // du parc social, déclenchée uniquement après réception du parc.
@@ -348,7 +349,7 @@
       // Exceptions déjà validées : Personae (1 dominant + 1 dynamique),
       // équipements structurants (top 3) et rubriques explicitement en tableaux.
       if(format==='pdf'&&graphicGroups.has(g.id)){
-       if(drawn(g.id,item.id)){
+       if(drawn(g,item)){
         const specs=window.AtlasSyntheseGraphiquesPdf?.build?.(g.id,item.id,state)||[];
         const images=[];
         for(const spec of specs.slice(0,14)){
@@ -386,6 +387,11 @@
       // Reconstituer uniquement ce bloc, indépendamment de l'aperçu en
       // cours. Le DOM connecté permet de lire les styles réels des SVG.
       const data=window.AtlasSyntheseContenu.extract(g.id,item.id,state);
+      if(format==='docx'&&(!data||data.querySelector('.sy-data-wait'))){
+       result.parts.push({id:item.id,title:item.label,images:[],tables:[],
+        paragraphs:['Les données de cette rubrique ne sont pas disponibles pour cet export.']});
+       continue;
+      }
       if(!data||data.classList.contains('sy-data-unavailable')){
        result.parts.push({id:item.id,title:item.label,images:[],tables:[],
         paragraphs:['Données officielles non disponibles pour cette sous-partie.']});

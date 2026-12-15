@@ -999,6 +999,10 @@ window.atlasMarcheSeries=async()=>{
 };
 window.AtlasSummaryEnsure=async(ids=[],{wait=false,items=[],note=false}={})=>{
  if(!state.loc?.code_insee)return;
+ if(ids.length&&typeof ids[0]==='object'){
+  items=ids;
+  ids=items.map(group=>group.id);
+ }
  const chosen=new Set(ids);
  const selected=new Set(items.flatMap(g=>g.items.map(part=>g.id+'.'+part.id)));
  const needs=(id,sub)=>!items.length||selected.has(id+'.'+sub);
@@ -1142,7 +1146,9 @@ function ensureOverview(){
  if(state.analysis?.categories&&!state.analysis.vue)return Promise.resolve();
  if(!state.analysisRequest){
   const q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,code_postal:l.code_postal||'',ban_id:l.ban_id||''});
-  state.analysisRequest=loadOverviewData(q).finally(()=>{state.analysisRequest=null});
+  state.analysisRequest=(async()=>{
+   try{await loadOverviewData(q)}finally{state.analysisRequest=null}
+  })();
  }
  return state.analysisRequest;
 }
@@ -1267,11 +1273,11 @@ async function load(){
     if(!state.admin)state.admin={};
     if(!state.admin.epci?.code)atlasMark('/api/profil-administratif','indisponible');
     if(state.tab==='synthese'){
-      const items=window.AtlasSynthesePage?.selectedGroups?.(state)||[];
-      window.AtlasSummaryEnsure?.(items.map(group=>group.id),{items});
+      const selected=window.AtlasSynthesePage?.selectedGroups?.(state)||[];
+      window.AtlasSummaryEnsure?.(selected);
     }
     const id=state.tab;
-    if(id==='logements')ensureLogementsReference();
+    if(state.tab==='logements')ensureLogementsReference();
     if(id==='population'||id==='elections')ensurePopulation();
     if(id==='familles')ensureFamilies();
     if(id==='emploi'||id==='elections')ensureEmployment();

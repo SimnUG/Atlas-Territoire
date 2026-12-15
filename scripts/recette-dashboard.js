@@ -89,9 +89,8 @@ async function check(){
   console.log('LOYERS',loyers);
   assert.equal(loyers.length,3);assert.equal(loyers.filter(x=>x.includes('historique=1')).length,2);
   await tab('synthese');
-  await page.evaluate(()=>{localStorage.setItem('atlas-synthese-selection-v1:85160:13 rue du Stade à Nesmy',JSON.stringify({selected:['familles.menages']}))});
-  await tab('programmation');
-  await tab('synthese');
+  await page.getByRole('button',{name:'Déplier Familles et ménages'}).click();
+  await page.locator('.sy-child-row input').first().check();
   for(const selector of ['.sy-export-button:not(.sy-export-pdf)','.sy-export-pdf','.sy-auto-note-button']){
    const download=page.waitForEvent('download');
    await page.locator(selector).click();
