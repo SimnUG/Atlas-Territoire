@@ -110,24 +110,35 @@
   social:{occupation:0,typologie:1,age:2,evolution:3,mobilite:4,financements:5,loyers:6}
  };
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n};
- function dataReady(id,state){
+ function dataReady(id,state,sub){
+  const valid=data=>!!data&&!['indisponible','erreur','invalide'].includes(data.statut);
+  const hasSection=data=>valid(data)&&!!data.sections&&(!sub||
+   ['commune','epci','departement'].some(level=>data.sections[sub]?.[level]?.rows?.some(row=>Number.isFinite(row?.value))));
+  // Une rubrique indisponible peut contenir le squelette de ses tableaux.
+  // Ne pas confondre ce squelette avec des chiffres réellement présents.
   const check={
-   population:!!state.populationData?.series?.commune?.some(x=>Number.isFinite(x.value)),
-   familles:!!state.familiesData?.sections,
-   emploi:!!state.employmentData?.sections,
-   salaires:!!state.salariesData?.sections,
-   revenus:!!state.revenusData,
-   migrations:!!(state.migrationsData||state.migrationsDetail||state.migrationsMelodi),
-   elections:!!state.electionsData,
+   population:sub&&sub!=='evolution'?hasSection(state.populationData):
+    valid(state.populationData)&&!!state.populationData.series?.commune?.some(x=>Number.isFinite(x.value)),
+   familles:hasSection(state.familiesData),
+   emploi:sub==='concentration'?valid(state.employmentData)&&['epci','commune'].some(level=>
+    Object.values(state.employmentData.concentration?.[level]||{}).some(row=>Number.isFinite(row?.value))):
+    hasSection(state.employmentData),
+   salaires:hasSection(state.salariesData),
+   revenus:valid(state.revenusData),
+   migrations:[state.migrationsData,state.migrationsDetail,state.migrationsMelodi].some(valid),
+   elections:sub==='portrait'?[state.electionsPersona,state.populationData,state.employmentData].some(valid):
+    valid(state.electionsData),
    equipements:!!state.equipementsBpeData?.domains?.length,
    logements:!!state.logementsReference,
-   social:!!state.socialData,
-   sru:!!state.sruData,
-   zonage:!!state.zonageData,
-   permis:!!state.permisData,
-   prix:!!state.prixData,
-   loyers:!!(state.rent||state.rentEpci||state.rentYield),
-   batiments:!!(state.batimentsData||state.analysis?.energie),
+   social:valid(state.socialData),
+   sru:valid(state.sruData),
+   zonage:valid(state.zonageData),
+   permis:valid(state.permisData),
+   prix:valid(state.prixData),
+   loyers:sub==='rendement'?valid(state.rentYield):
+    sub==='epci'?[state.rentEpci,state.rentEpciHistory].some(valid):
+    sub?valid(state.rent):[state.rent,state.rentEpci,state.rentEpciHistory,state.rentYield].some(valid),
+   batiments:valid(state.batimentsData)&&(sub!=='ademe'||!!state.analysis?.dpe?.enregistrements?.some(x=>x?.numero)),
    programmation:!!state.analysis,
    commercialisation:!!state.analysis
   };
@@ -135,7 +146,7 @@
  }
  function fallback(id,item,state,reason){
   const box=el('div','sy-data-unavailable');
-  const message=!dataReady(id,state)
+  const message=!dataReady(id,state,item)
    ?'Les observations officielles de cette rubrique ne sont pas encore chargées ou sont indisponibles pour cette commune.'
    :reason||'Aucune donnée vérifiée correspondante n’est actuellement affichée dans cette partie de la plateforme.';
   box.append(el('span',null,'Données indisponibles'),el('p',null,message));
@@ -168,8 +179,7 @@
   // Les cartes Leaflet ont besoin d'un DOM connecté et pourront être
   // représentées dans le document par les données/listes récupérées.
   try{
-   const success=id==='elections'&&api.renderForSummary?api.renderForSummary(host,state,sub):
-    id==='equipements'&&api.renderForSummary?api.renderForSummary(host,state,sub):
+   const success=api.renderForSummary?api.renderForSummary(host,state,sub):
     id==='batiments'?api.render(host,state,{synthese:true}):api.render(host,state);
    if(success!==true)return null;
    return host;
@@ -299,7 +309,8 @@
     ['nombre','Logements'],['destination','Destination']];
    title='Opérations autorisées / commencées, données Sitadel';
   }else if(id==='prix'&&['historique','transactions'].includes(sub)){
-   rows=Array.isArray(state.prixData?.ventes)?state.prixData.ventes:[];
+   const sales=window.AtlasPrixPage?.sales?.(state)??state.prixData?.ventes;
+   rows=Array.isArray(sales)?sales:[];
    columns=[['date','Date'],['adresse','Adresse'],['typologie','Type'],
     ['valeur','Valeur (€)'],['surface','Surface (m²)'],['prix_m2','Prix (€/m²)']];
    title='Mutations DVF géolocalisées publiées';
@@ -323,14 +334,16 @@
    tbody.append(line);
   }
   table.append(tbody);n.append(table);
-  if(rows.length>visible.length)n.append(el('p','sy-source-line',
-   'Aperçu de '+visible.length+' éléments sur '+rows.length+' ; l’inventaire intégral est consultable dans l’onglet d’origine.'));
+  const total=id==='prix'&&Number.isInteger(state.prixData?.total_ventes)?
+   Math.max(rows.length,state.prixData.total_ventes):rows.length;
+  if(total>visible.length)n.append(el('p','sy-source-line',
+   'Aperçu de '+visible.length+' éléments sur '+total+'. Consultez le détail dans l’onglet d’origine.'));
   return n;
  }
  function extract(id,sub,state){
   if(!state?.loc)return fallback(id,sub,state);
   if(['scenario','comparables','financement'].includes(sub)&&window.AtlasProjet)return window.AtlasProjet.report(state,sub);
-  if(!dataReady(id,state))return fallback(id,sub,state);
+  if(!dataReady(id,state,sub))return fallback(id,sub,state);
   if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
   // Les histogrammes BPE sont récupérés depuis le même rendu que l'onglet.
   // Une carte interactive Leaflet ne peut pas toujours être copiée

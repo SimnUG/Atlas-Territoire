@@ -12,8 +12,26 @@ const ratio = (a,b,scale=1) => Number.isFinite(a)&&Number.isFinite(b)&&b>0 ? a*s
 const difference = (a,b) => Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
 const signed = (v,unit='') => Number.isFinite(v)?(v>0?'+':'')+number(v,unit===' %'?1:0)+unit:'—';
 const period = '2017–2023';
-function get(code) {
+function loadIndex() {
   if(!index) index=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'data','focus-commune-44-85.json.gz'))));
+}
+function reperes(){
+  loadIndex();
+  const result={};
+  for(const [code,city] of Object.entries(index)){
+    if(!/^(44|85)\d{3}$/.test(code))continue;
+    const values=city?.values;
+    const read=(key,year=2023)=>{
+      const v=values?.[key]?.[year];
+      return Number.isFinite(v)&&v>=0?Math.round(v):null;
+    };
+    const pop=read('pop');
+    if(pop!==null)result[code]=[pop,read('pop',2017),read('households'),read('housing')];
+  }
+  return result;
+}
+function get(code) {
+  loadIndex();
   const city=index[code];
   if(code.length!==5 || !city?.values?.pop)return null;
   if(!extras)extras=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'data','focus-commune-complements.json.gz'))));
@@ -128,4 +146,4 @@ function get(code) {
   }];
   return {code,name:city.name,boards:buildBoards(city,extras[code]),sourceLinks,epci:inter?.name??null,sourceUrl:'https://www.insee.fr/fr/statistiques/2011101?geo=COM-'+code,sections};
 }
-module.exports={get};
+module.exports={get,reperes};

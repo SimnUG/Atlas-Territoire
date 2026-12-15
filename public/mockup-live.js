@@ -452,6 +452,25 @@ function redraw(){
   paintDashboard();
  });
 }
+const waitingAssets=new Set();
+function panelReady(root,id){
+ const assets=window.AtlasAssets;
+ if(!assets||assets.ready(id))return true;
+ const promise=assets.load(id);
+ if(assets.ready(id))return true;
+ root.append(elem('p','source','Ouverture de la rubrique…'));
+ if(waitingAssets.has(id))return false;
+ waitingAssets.add(id);
+ promise.then(()=>{
+  if(state.tab===id)redraw();
+ },()=>{
+  if(state.tab!==id)return;
+  const retry=elem('button','ghost','Réessayer');
+  retry.onclick=redraw;
+  root.replaceChildren(elem('p','source','La rubrique n’a pas pu être chargée.'),retry);
+ }).finally(()=>waitingAssets.delete(id));
+ return false;
+}
 function paintDashboard(){
  buildNav();
  const selected=tabs.find(t=>t.id===state.tab)||tabs[0];state.tab=selected.id;
@@ -482,6 +501,7 @@ function paintDashboard(){
  }
  window.AtlasProjet?.show($('marketProject'),selected.id,state);
  const root=$('body');root.className='';root.replaceChildren();
+ if(!panelReady(root,selected.id))return;
  const matched=(selected.id==='focus-commune' && window.AtlasFocusCommune?.show(root,state,pick)===true)
   ||window.AtlasContexteMarche?.render(root,selected.id,state)===true
   ||(selected.id==='population'&&window.AtlasPopulationPage?.render?.(root,state)===true)
@@ -525,8 +545,8 @@ function paintDashboard(){
  $('viewAll').classList.toggle('active',!compact);
  $('viewCompact').classList.toggle('active',compact);
 }
-function ensurePopulation(){
- if(!state.loc?.code_insee||!state.admin||state.populationData||state.populationRequest)return;
+function ensurePopulation(force=false){
+ if(!state.loc?.code_insee||!state.admin||(!force&&state.populationData)||state.populationRequest)return;
  const query=new URLSearchParams({code_insee:state.loc.code_insee});
  if(/^[0-9]{9}$/.test(state.admin?.epci?.code||'')){
   query.set('code_epci',state.admin.epci.code);
@@ -534,44 +554,44 @@ function ensurePopulation(){
  state.populationRequest=get('/api/population-insee?'+query,48000)
   .then(data=>{
    if(data?.sections?.ages||data?.sections?.csp||data?.sections?.origines){
-    state.populationData=data;
+    if(data.statut!=='indisponible'||!state.populationData)state.populationData=data;
     if(['population','elections'].includes(state.tab))redraw();
    }
   }).finally(()=>{state.populationRequest=null});
 }
 
-function ensureFamilies(){
- if(!state.loc?.code_insee||!state.admin||state.familiesData||state.familiesRequest)return;
+function ensureFamilies(force=false){
+ if(!state.loc?.code_insee||!state.admin||(!force&&state.familiesData)||state.familiesRequest)return;
  const params=new URLSearchParams({code_insee:state.loc.code_insee});
  const familyEpci=state.admin?.epci?.code||state.admin?.commune?.code_epci||'';
  if(/^[0-9]{9}$/.test(familyEpci))params.set('code_epci',familyEpci);
  state.familiesRequest=get('/api/familles-insee?'+params,60000)
   .then(data=>{
    if(data?.sections?.menages&&data?.sections?.familles&&data?.sections?.enfants){
-    state.familiesData=data;
+    if(data.statut!=='indisponible'||!state.familiesData)state.familiesData=data;
     if(state.tab==='familles')redraw();
    }
   })
   .finally(()=>{state.familiesRequest=null});
 }
 
-function ensureEmployment(){
- if(!state.loc?.code_insee||!state.admin||state.employmentData||state.employmentRequest)return;
+function ensureEmployment(force=false){
+ if(!state.loc?.code_insee||!state.admin||(!force&&state.employmentData)||state.employmentRequest)return;
  const params=new URLSearchParams({code_insee:state.loc.code_insee});
  const epciCode=state.admin?.epci?.code||state.admin?.commune?.code_epci||'';
  if(/^[0-9]{9}$/.test(epciCode))params.set('code_epci',epciCode);
  state.employmentRequest=get('/api/emploi-insee?'+params,62000)
   .then(data=>{
    if(data?.sections?.activite&&data?.sections?.chomage&&data?.sections?.inactifs&&data?.concentration){
-    state.employmentData=data;
+    if(data.statut!=='indisponible'||!state.employmentData)state.employmentData=data;
     if(['emploi','elections'].includes(state.tab))redraw();
    }
   })
   .finally(()=>{state.employmentRequest=null});
 }
 
-function ensureSalaries(){
- if(!state.loc?.code_insee||!state.admin||state.salariesData||state.salariesRequest)return;
+function ensureSalaries(force=false){
+ if(!state.loc?.code_insee||!state.admin||(!force&&state.salariesData)||state.salariesRequest)return;
  const query=new URLSearchParams({code_insee:state.loc.code_insee});
  const epci=state.admin?.epci?.code||state.admin?.commune?.code_epci||'';
  if(/^[0-9]{9}$/.test(epci))query.set('code_epci',epci);
@@ -580,20 +600,20 @@ function ensureSalaries(){
  state.salariesRequest=get('/api/salaires-insee?'+query,83000)
   .then(data=>{
    if(data?.sections?.moyen&&data?.sections?.csp&&data?.sections?.age){
-    state.salariesData=data;
+    if(data.statut!=='indisponible'||!state.salariesData)state.salariesData=data;
     if(state.tab==='salaires')redraw();
    }
   })
   .finally(()=>{state.salariesRequest=null});
 }
 
-function ensureRevenus(){
- if(!state.loc?.code_insee||state.revenusData||state.revenusRequest)return;
+function ensureRevenus(force=false){
+ if(!state.loc?.code_insee||(!force&&state.revenusData)||state.revenusRequest)return;
  const query=new URLSearchParams({code_insee:state.loc.code_insee});
  state.revenusRequest=get('/api/revenus-insee?'+query,87000)
   .then(data=>{
    if(data?.profiles&&data?.median){
-    state.revenusData=data;
+    if(data.statut!=='indisponible'||!state.revenusData)state.revenusData=data;
     if(state.tab==='revenus'||state.tab==='commercialisation')redraw();
    }
   }).finally(()=>{state.revenusRequest=null});
@@ -832,29 +852,24 @@ function ensurePrixDvf(force=false){
   .finally(()=>{clearTimeout(timeout);state.prixEpciRequest=null});
  }
  window.atlasReloadPrix=()=>{if(state.prixData?.statut!=='disponible')ensurePrixDvf(true);if(state.prixEpci?.statut!=='disponible')ensurePrixEpci(true)};
- function ensureLoyersReference(){
+ function ensureLoyersReference({epci=true,rendement=true}={}){
   if(!state.loc?.code_insee)return;
   const code=encodeURIComponent(state.loc.code_insee);
   if(!state.rentHistoryLoaded&&!state.rentHistoryRequest){
     state.rentHistoryRequest=get('/api/loyers?historique=1&code_insee='+code,115000)
       .then(d=>{
         if(arr(d?.types).some(t=>arr(t.serie).some(y=>typeof y.loyer==='number'))){
-          state.rent=d;state.rentHistoryLoaded=true;
-          if(state.tab==='loyers')redraw();
+          state.rent=d;state.rentHistoryLoaded=!d.partiel;
+          if(['loyers','commercialisation'].includes(state.tab))redraw();
         }
       }).finally(()=>{state.rentHistoryRequest=null});
   }
-  if(!state.rentEpci&&!state.rentEpciRequest){
-    state.rentEpciRequest=get('/api/loyers-epci?code_insee='+code,90000)
-      .then(d=>{state.rentEpci=d||{statut:'indisponible',communes:[]};if(state.tab==='loyers')redraw()})
-      .finally(()=>{state.rentEpciRequest=null});
-  }
-  if(!state.rentEpciHistory&&!state.rentEpciHistoryRequest){
+  if(epci&&!state.rentEpciHistory&&!state.rentEpciHistoryRequest){
     state.rentEpciHistoryRequest=get('/api/loyers-epci?historique=1&code_insee='+code,120000)
-      .then(d=>{state.rentEpciHistory=d||{statut:'indisponible',communes:[]};if(state.tab==='loyers')redraw()})
+      .then(d=>{state.rentEpciHistory=d||{statut:'indisponible',communes:[]};state.rentEpci=state.rentEpciHistory;if(state.tab==='loyers')redraw()})
       .finally(()=>{state.rentEpciHistoryRequest=null});
   }
-  if(!state.rentYield&&!state.rentYieldRequest){
+  if(rendement&&!state.rentYield&&!state.rentYieldRequest){
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),115000);
     state.rentYieldRequest=fetch('/api/loyers-rendement?code_insee='+code,{
@@ -878,11 +893,70 @@ function pick(id){
  if(!tabs.some(t=>t.id===id))return;
  if(id!=='batiments')window.AtlasBatimentsPage?.closePanel?.();
  state.tab=id;
+ refreshOverviewStatus();
  if(window.AtlasHistorique?.active)window.AtlasHistorique.rememberTab(id).catch(()=>{});
- redraw();if(id==='population')ensurePopulation();if(id==='familles')ensureFamilies();if(id==='emploi')ensureEmployment();if(id==='salaires')ensureSalaries();if(id==='revenus'||id==='commercialisation')ensureRevenus();if(id==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(id==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment();}if(id==='equipements')ensureEquipements();if(id==='logements')ensureLogementsReference();if(id==='social')ensureSocialRpls();if(id==='sru')ensureSru();if(id==='zonage')ensureZonageABC();if(id==='permis')ensurePermisSitadel();if(id==='prix'){ensurePrixDvf();ensurePrixEpci()}if(id==='loyers')ensureLoyersReference();if(id==='batiments')ensureBatiments();if($('sidebar').classList.contains('open'))toggleSidebar(false);
+ redraw();
+ ensureTab(id);
+ if($('sidebar').classList.contains('open'))toggleSidebar(false);
  window.scrollTo({top:0,behavior:'smooth'});
 }
+function ensureTab(id){
+ if(!state.loc?.code_insee)return;
+ ensureContext(id);
+ if(id==='population')ensurePopulation();
+ if(id==='familles')ensureFamilies();
+ if(id==='emploi')ensureEmployment();
+ if(id==='salaires')ensureSalaries();
+ if(id==='revenus'||id==='commercialisation')ensureRevenus();
+ if(id==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}
+ if(id==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment();}
+ if(id==='equipements')ensureEquipements();
+ if(id==='logements')ensureLogementsReference();
+ if(id==='social')ensureSocialRpls();
+ if(id==='sru')ensureSru();
+ if(id==='zonage')ensureZonageABC();
+ if(id==='permis')ensurePermisSitadel();
+ if(id==='prix'){ensurePrixDvf();ensurePrixEpci()}
+ if(id==='loyers')ensureLoyersReference();
+ if(id==='batiments')ensureBatiments();
+}
 
+// Une promesse par ressource. Un changement d'onglet n'écrase ni une carte
+// ouverte ni une saisie en cours quand la requête précédente se termine.
+function contextData(key,path,ms,visible){
+ if(state[key])return Promise.resolve(state[key]);
+ const request=key+'Request';
+ if(!state[request]){
+  state[request]=get(path,ms).then(d=>{
+   if(d&&d.statut!=='indisponible'&&!d.partiel)state[key]=d;
+   if(key==='context'&&d){state.risk=d.risques;state.planning=d.urbanisme}
+   if(visible.includes(state.tab))redraw();
+   return d;
+  }).finally(()=>{state[request]=null});
+ }
+ return state[request];
+}
+function ensureContext(id){
+ const l=state.loc;
+ if(!l)return [];
+ const code=encodeURIComponent(l.code_insee),work=[];
+ if(id==='programmation'){
+  work.push(contextData('housing','/api/logements-detail?code_insee='+code,65000,['programmation']));
+  if((!state.analysis||state.analysis.vue==='programmation'&&state.analysis.partiel)&&!overviewInFlight){
+   work.push(contextData('programme','/api/indicateurs?vue=programmation&code_insee='+code,35000,[])
+    .then(d=>{
+     if(d?.categories&&(!state.analysis||state.analysis.vue==='programmation'))state.analysis=d;
+     if(state.tab==='programmation'){if(!d?.categories)overviewAttempted=true;refreshOverviewStatus();redraw()}
+    }));
+  }
+ }
+ if(id==='commercialisation')ensureLoyersReference({epci:false,rendement:false});
+ if(['commercialisation','batiments'].includes(id))work.push(ensureOverview());
+ if(id==='risques'&&Number.isFinite(l.longitude)&&Number.isFinite(l.latitude)){
+  work.push(contextData('context','/api/contexte-foncier?code_insee='+code+'&lon='+l.longitude+'&lat='+l.latitude,24000,['risques']));
+ }
+ return work;
+}
 
 // Déduplication de requêtes identiques entre onglets et cache court
 // en mémoire du navigateur. Les échecs ne sont jamais conservés.
@@ -894,19 +968,19 @@ function refreshSummaryAfterFetch(){
  clearTimeout(syntheseRefreshTimer);
  syntheseRefreshTimer=setTimeout(()=>window.AtlasSynthesePage?.refresh?.(),220);
 }
-let syntheseBureauxRequest=null;
+
 function ensureElectionsBureauxPourSynthese(){
  const code=state.loc?.code_insee;
- if(!code||syntheseBureauxRequest)return;
+ if(!code||state.electionsBureauxRequest)return;
  if(state.electionsBureauxData?.tours?.length){
   mergeBureauxPourSynthese();
   return;
  }
- syntheseBureauxRequest=get('/api/elections-bureaux?code_insee='+encodeURIComponent(code),105000)
+ state.electionsBureauxRequest=get('/api/elections-bureaux?code_insee='+encodeURIComponent(code),105000)
   .then(data=>{
-   if(data?.tours?.length)state.electionsBureauxData=data;
+   state.electionsBureauxData=data?.tours?.length?data:{statut:'indisponible',tours:[]};
    mergeBureauxPourSynthese();
-  }).finally(()=>{syntheseBureauxRequest=null;refreshSummaryAfterFetch()});
+  }).finally(()=>{state.electionsBureauxRequest=null;refreshSummaryAfterFetch()});
 }
 function mergeBureauxPourSynthese(){
  for(const tour of state.electionsBureauxData?.tours||[]){
@@ -923,9 +997,27 @@ window.atlasMarcheSeries=async()=>{
  await Promise.allSettled([state.logementsReferenceRequest,state.prixRequest,state.permisRequest]);
  return state.loc?.code_insee===code?window.AtlasVariantesCalcul.marche(state):[];
 };
-window.AtlasSummaryEnsure=(ids=[])=>{
- if(!state.loc?.code_insee||!state.admin)return;
+window.AtlasSummaryEnsure=async(ids=[],{wait=false,items=[],note=false}={})=>{
+ if(!state.loc?.code_insee)return;
  const chosen=new Set(ids);
+ const selected=new Set(items.flatMap(g=>g.items.map(part=>g.id+'.'+part.id)));
+ const needs=(id,sub)=>!items.length||selected.has(id+'.'+sub);
+ const work=[];
+ if(!note&&window.AtlasAssets){
+  const missing=ids.filter(id=>!window.AtlasAssets.ready(id));
+  if(missing.length){
+   const assets=Promise.all(missing.map(window.AtlasAssets.load)).then(refreshSummaryAfterFetch);
+   if(wait)work.push(assets);else assets.catch(()=>console.warn('Rubrique indisponible dans l’aperçu'));
+  }
+ }
+ if(!state.admin){
+  if(!wait)return;
+  await state.adminRequest;
+ }
+ if(chosen.has('programmation'))work.push(...ensureContext('programmation'));
+ if(chosen.has('commercialisation'))work.push(...ensureContext('commercialisation'));
+ if(chosen.has('batiments')&&needs('batiments','ademe'))work.push(ensureOverview());
+ if(chosen.has('programmation')&&(needs('programmation','prix')||needs('programmation','demographie')))work.push(ensureOverview());
  if(chosen.has('population'))ensurePopulation();
  if(chosen.has('familles'))ensureFamilies();
  if(chosen.has('emploi'))ensureEmployment();
@@ -942,9 +1034,17 @@ window.AtlasSummaryEnsure=(ids=[])=>{
  if(chosen.has('sru'))ensureSru();
  if(chosen.has('zonage'))ensureZonageABC();
  if(chosen.has('permis'))ensurePermisSitadel();
- if(chosen.has('prix')){ensurePrixDvf();ensurePrixEpci()}
- if(chosen.has('loyers'))ensureLoyersReference();
+ if(chosen.has('prix')){
+  ensurePrixDvf();
+  if(!note&&['synthese','evolution','details'].some(part=>needs('prix',part)))ensurePrixEpci();
+ }
+ if(chosen.has('loyers'))ensureLoyersReference({epci:!note&&needs('loyers','epci'),rendement:!note&&needs('loyers','rendement')});
  if(chosen.has('batiments'))ensureBatiments();
+ if(wait){
+  if(chosen.has('elections'))work.push(Promise.allSettled([state.electionsBureauxRequest,state.electionsRequest]).then(mergeBureauxPourSynthese));
+  if(chosen.has('commercialisation'))work.push(state.rentHistoryRequest,state.revenusRequest);
+  await Promise.all(work);
+ }
 };
 // File d'attente bornée : éviter que 15 API saturent simultanément
 // le service gratuit et le navigateur. Les requêtes d'adresse/EPCI restent prioritaires.
@@ -963,9 +1063,9 @@ function updateAtlasStatus(){
  el.classList.toggle('has-errors',errors>0);
 }
 const sourceActions={
- 'population-insee':['Population',ensurePopulation], 'familles-insee':['Familles',ensureFamilies],
- 'emploi-insee':['Emploi',ensureEmployment], 'salaires-insee':['Salaires',ensureSalaries],
- 'revenus-insee':['Revenus',ensureRevenus],
+ 'population-insee':['Population',()=>ensurePopulation(true)], 'familles-insee':['Familles',()=>ensureFamilies(true)],
+ 'emploi-insee':['Emploi',()=>ensureEmployment(true)], 'salaires-insee':['Salaires',()=>ensureSalaries(true)],
+ 'revenus-insee':['Revenus',()=>ensureRevenus(true)],
  'migrations-insee':['Migrations',()=>{state.migrationsData=null;ensureMigrations()}],
  'migrations-melodi':['Flux migratoires',()=>{state.migrationsMelodi=null;ensureMigrationsMelodi()}],
  'migrations-detail-insee':['Migrations détaillées',()=>ensureMigrationsDetail(true)],
@@ -1000,15 +1100,7 @@ function atlasSchedule(work,priority=0){
  return new Promise(resolve=>{
   atlasPending.push({work,priority,seq:atlasSeq++,resolve});
   atlasPending.sort((a,b)=>b.priority-a.priority||a.seq-b.seq);
-  while(atlasInFlight<3&&atlasPending.length){
-   const next=atlasPending.shift();atlasInFlight++;
-   Promise.resolve().then(next.work).then(next.resolve,()=>next.resolve(null))
-   .finally(()=>{atlasInFlight--;const pending=atlasPending.splice(0);for(const q of pending)atlasPending.push(q);
-     atlasPending.sort((a,b)=>b.priority-a.priority||a.seq-b.seq);
-     // Alimenter la file dès la libération d'un créneau.
-     atlasPump();
-   });
-  }
+  atlasPump();
  });
 }
 function atlasPump(){
@@ -1030,19 +1122,29 @@ function refreshOverviewStatus(){
  retry.hidden=true;
  if(!state.loc){
   label.textContent='Identification de la commune avant la récupération des données de marché…';
- }else if(state.analysis?.categories){
-  box.classList.add('ready');
-  const remaining=Array.isArray(state.analysis.erreurs)?state.analysis.erreurs.length:0;
-  label.textContent='Indicateurs généraux récupérés pour '+(state.loc.commune||'la commune')+
-   (remaining?' · '+remaining+' source(s) partiellement indisponible(s).':' · Consulte les onglets pour charger les données détaillées.');
- }else if(overviewInFlight||!overviewAttempted){
-  label.textContent='Adresse identifiée : chargement des premiers indicateurs officiels pour '+
-   (state.loc.commune||'la commune')+'…';
  }else{
-  box.classList.add('failed');
-  label.textContent='Les indicateurs généraux n’ont pas pu être récupérés. Les autres rubriques restent accessibles.';
-  retry.hidden=false;
+  const c=state.reperes;
+  const info=['Adresse identifiée · '+(state.loc.commune||state.loc.code_insee)];
+  if(c){
+   info.push('INSEE 2023',num(c.pop,'habitants'));
+   if(c.previous>0)info.push(num(100*(c.pop/c.previous-1),'% depuis 2017'));
+   if(Number.isFinite(c.menages))info.push(num(c.menages,'ménages'));
+   if(Number.isFinite(c.logements))info.push(num(c.logements,'logements'));
+  }
+  if(!overviewInFlight&&(overviewAttempted&&(!state.analysis?.categories||state.analysis.vue)||state.tab==='programmation'&&state.analysis?.partiel)){
+   box.classList.add('failed');retry.hidden=false;info.push('Certains indicateurs sont indisponibles');
+  }else if(state.analysis?.categories||c)box.classList.add('ready');
+  label.textContent=info.join(' · ');
  }
+}
+function ensureOverview(){
+ const l=state.loc;
+ if(state.analysis?.categories&&!state.analysis.vue)return Promise.resolve();
+ if(!state.analysisRequest){
+  const q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,code_postal:l.code_postal||'',ban_id:l.ban_id||''});
+  state.analysisRequest=loadOverviewData(q).finally(()=>{state.analysisRequest=null});
+ }
+ return state.analysisRequest;
 }
 async function loadOverviewData(query){
  if(overviewInFlight||!state.loc?.code_insee)return;
@@ -1055,7 +1157,7 @@ async function loadOverviewData(query){
   else console.warn('[Atlas] Indicateurs généraux absents pour '+state.loc.code_insee);
  }finally{
   overviewInFlight=false;overviewAttempted=true;
-  refreshOverviewStatus();redraw();
+  refreshOverviewStatus();if(['batiments','programmation','commercialisation'].includes(state.tab))redraw();
  }
 }
 
@@ -1085,7 +1187,8 @@ async function get(url,ms=65000){
     }
     const data=await response.json();
     const valid=!!data&&typeof data==='object'&&data.statut!=='indisponible'&&
-      data.statut!=='erreur'&&data.statut!=='invalide'&&!data.erreur&&data.exhaustif!==false;
+      data.statut!=='erreur'&&data.statut!=='invalide'&&!data.erreur&&data.exhaustif!==false&&data.partiel!==true&&
+      !data.errors?.length&&!data.erreurs_sources?.length;
     atlasMark(url,valid?'disponible':'indisponible');
     if(valid&&(!url.startsWith('/api/profil-administratif')||data.epci?.code)&&!/migrations-detail-insee|batiments-bdnb|parc-social-rpls-points/.test(url)){
      atlasAnswers.delete(url);
@@ -1132,19 +1235,24 @@ async function load(){
   await get('/api/analyse?'+locationQuery,18000);
  if(!geo?.localisation){location.assign('/recherche-adresse.html');return}
  state.loc=geo.localisation;
+ try{
+  const quick=JSON.parse($('atlasReperes')?.textContent||'{}')[state.loc.code_insee];
+  if(quick&&Number.isFinite(quick[0])){
+   const [pop,previous,menages,logements]=quick;
+   state.reperes={pop,previous,menages,logements};
+  }
+ }catch(_){}
+ if(savedHistory?.lastTab&&tabs.some(t=>t.id===savedHistory.lastTab))state.tab=savedHistory.lastTab;
  refreshOverviewStatus();
+ redraw();
+ if(state.reperes)requestAnimationFrame(()=>performance.mark?.('atlas-premiers-indicateurs'));
  if(window.AtlasHistorique){
   try{await window.AtlasHistorique.remember(state.loc,requested)}catch(e){
    console.warn('Historique local indisponible :',e.message);
   }
  }
- if(savedHistory?.lastTab&&tabs.some(t=>t.id===savedHistory.lastTab))state.tab=savedHistory.lastTab;
- if(state.tab==='synthese')setTimeout(()=>window.AtlasSummaryEnsure?.(window.AtlasSynthesePage?.selectedGroups?.(state).map(x=>x.id)||[]),150);
- redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='social')ensureSocialRpls();if(state.tab==='sru')ensureSru();if(state.tab==='zonage')ensureZonageABC();if(state.tab==='permis')ensurePermisSitadel();if(state.tab==='prix'){ensurePrixDvf();ensurePrixEpci()}if(state.tab==='loyers')ensureLoyersReference();if(state.tab==='batiments')ensureBatiments();if(state.tab==='elections'){ensureElections();ensureElectionsPersona();ensurePopulation();ensureEmployment()}if(state.tab==='equipements')ensureEquipements();
- const l=state.loc,q=new URLSearchParams({code_insee:l.code_insee,adresse:l.adresse||requested,code_postal:l.code_postal||'',ban_id:l.ban_id||''});
- await Promise.all([
-  (async()=>{await loadOverviewData(q)})(),
-  (async()=>{
+ const l=state.loc;
+ state.adminRequest=(async()=>{
     // La commune INSEE de l'adresse est la source de vérité pour toutes
     // les statistiques commune/EPCI, même si la recherche porte sur une maison.
     // Ne pas mémoriser un échec transitoire comme un EPCI vide.
@@ -1159,21 +1267,19 @@ async function load(){
     if(!state.admin)state.admin={};
     if(!state.admin.epci?.code)atlasMark('/api/profil-administratif','indisponible');
     if(state.tab==='synthese'){
-      const selected=window.AtlasSynthesePage?.selectedGroups?.(state)?.map(group=>group.id)||[];
-      window.AtlasSummaryEnsure?.(selected);
+      const items=window.AtlasSynthesePage?.selectedGroups?.(state)||[];
+      window.AtlasSummaryEnsure?.(items.map(group=>group.id),{items});
     }
-    refreshOverviewStatus();
-    redraw();if(state.tab==='logements')ensureLogementsReference();if(state.tab==='population')ensurePopulation();if(state.tab==='familles')ensureFamilies();if(state.tab==='emploi')ensureEmployment();if(state.tab==='salaires')ensureSalaries();if(state.tab==='revenus'||state.tab==='commercialisation')ensureRevenus();if(state.tab==='migrations'){ensureMigrations();ensureMigrationsMelodi();ensureMigrationsDetail()}if(state.tab==='elections'){ensureElections();ensurePopulation();ensureEmployment()}})(),
-  (async()=>{state.extras=await get('/api/etude-complements?code_insee='+encodeURIComponent(l.code_insee),33000);redraw()})(),
-  (async()=>{state.housing=await get('/api/logements-detail?code_insee='+encodeURIComponent(l.code_insee),65000);redraw()})(),
-  (async()=>{const data=await get('/api/loyers?code_insee='+encodeURIComponent(l.code_insee),60000);if(!state.rentHistoryLoaded)state.rent=data;redraw()})(),
-  (async()=>{
-   if(!Number.isFinite(l.longitude)||!Number.isFinite(l.latitude))return;
-   const data=await get('/api/contexte-foncier?code_insee='+encodeURIComponent(l.code_insee)+'&lon='+l.longitude+'&lat='+l.latitude,24000);
-   state.planning=data?.urbanisme||null;state.risk=data?.risques||null;redraw()
-  })()
- ]);
- if(state.tab==='loyers'&&!state.rentHistoryLoaded)ensureLoyersReference();
+    const id=state.tab;
+    if(id==='logements')ensureLogementsReference();
+    if(id==='population'||id==='elections')ensurePopulation();
+    if(id==='familles')ensureFamilies();
+    if(id==='emploi'||id==='elections')ensureEmployment();
+    if(id==='salaires')ensureSalaries();
+    if(['population','familles','emploi','salaires','revenus','logements','focus'].includes(id))redraw();
+ })().finally(()=>{state.adminRequest=null});
+ ensureTab(state.tab);
+ await state.adminRequest;
 }
 $('atlasRetryLoading').onclick=()=>{
  if(!state.loc?.code_insee)return;
@@ -1194,7 +1300,7 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('atlas-market-saved',redraw);
 $('print').onclick=()=>window.print();
-$('reset').onclick=()=>{state.tab='programmation';redraw();window.scrollTo({top:0,behavior:'smooth'})};
+$('reset').onclick=()=>pick('programmation');
 $('openGraphic').onclick=()=>{
  const loc=state.loc;
  if(!loc?.code_insee){

@@ -1,10 +1,12 @@
 'use strict';
 /* Sauvegarde/ restauration d'Atlas Contacts sans serveur et sans abonnement.
  * On conserve les photos en base64, contrairement à l'export XLSX.
- * L'import est non destructif (fusion par identifiant), jamais d'écrasement automatique.
+ * La date du fichier ne dit rien sur la date de modification d'une fiche.
+ * Une sauvegarde antérieure au suivi des modifications reste lisible.
  */
 (function(){
  const MAX_CONTACTS=10000,MAX_SIZE=45*1024*1024;
+ const stamp=c=>Number.isSafeInteger(c.updatedAt)&&c.updatedAt>0&&c.updatedAt<=Date.now()+60000?c.updatedAt:0;
  function validate(items){
   if(!Array.isArray(items)||items.length>MAX_CONTACTS)throw Error('Liste de contacts invalide ou trop volumineuse.');
   const result=[];
@@ -23,6 +25,7 @@
     throw Error('Une fiche est incomplète (identifiant, nom, commune, département).');
    if(contact.photo&&!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(contact.photo))
     throw Error('Photo de sauvegarde invalide.');
+   if(stamp(entry))contact.updatedAt=entry.updatedAt;
    if(ids.has(contact.id))throw Error('Identifiant de contact en double dans la sauvegarde.');
    ids.add(contact.id);result.push(contact);
   }
@@ -47,9 +50,22 @@
   return validate(obj.contacts);
  }
  function merge(current,archived){
-  const existing=new Set(current.map(x=>x.id));
-  const added=archived.filter(x=>!existing.has(x.id));
-  return {contacts:[...current,...added],added:added.length,ignored:archived.length-added.length};
+  const contacts=current.slice(),positions=new Map(current.map((x,i)=>[x.id,i]));
+  let added=0,updated=0;
+  for(const entry of archived){
+   if(!positions.has(entry.id)){
+    positions.set(entry.id,contacts.length);contacts.push(entry);added++;continue;
+   }
+   const i=positions.get(entry.id),local=contacts[i];
+   if(stamp(entry)<=stamp(local))continue;
+   // Un champ vide dans une sauvegarde ne supprime pas une donnée locale.
+   const next={...local,updatedAt:entry.updatedAt};
+   for(const k of ['nom','organisation','commune','departement','email','telephone','information','photo']){
+    if(entry[k])next[k]=entry[k];
+   }
+   contacts[i]=next;updated++;
+  }
+  return {contacts,added,updated,ignored:archived.length-added-updated};
  }
  window.AtlasContactsBackup={download,read,merge,validate};
 })();

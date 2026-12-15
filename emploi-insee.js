@@ -1,4 +1,5 @@
 'use strict';
+const {qualify}=require('./insee-etat');
 /*
  * ATLAS — Emploi et activité / INSEE Melodi.
  *
@@ -101,6 +102,11 @@ async function query(dataset,geo){
   if(!response.ok)throw Error('INSEE HTTP '+response.status+' — '+dataset);
   const data=await response.json();
   const rows=rowsFrom(data,geo);
+  const useful=dataset===DATASETS.travail?
+   YEARS.some(year=>readLT(rows,year)!==null):
+   YEARS.some(year=>readLR(rows,year,'1','Y_GE15')!==null)||
+    ['activite','chomage','inactifs'].some(name=>section(rows,name).rows.some(r=>r.value!==null));
+  if(!useful)throw Error('Aucune observation exploitable');
   CACHE.set(key,{rows,expiry:Date.now()+12*60*60*1000});
   if(CACHE.size>500)CACHE.delete(CACHE.keys().next().value);
   return rows;
@@ -133,6 +139,6 @@ async function employment({commune,epci}){
    else result.errors.push(area+' : indice de concentration non disponible');
   }
  }));
- return result;
+ return qualify(result);
 }
 module.exports={employment,rowsFrom,get,entry,section,concentration,readLR,readLT,SOURCE};

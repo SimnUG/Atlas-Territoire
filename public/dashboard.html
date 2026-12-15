@@ -4,23 +4,6 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ATLAS Territoires — Analyse territoriale</title>
 <link rel="stylesheet" href="/mockup.css">
-<link rel="stylesheet" href="/population-reference.css">
-<link rel="stylesheet" href="/emploi-reference.css">
-<link rel="stylesheet" href="/salaires-reference.css">
-<link rel="stylesheet" href="/revenus-reference.css">
-<link rel="stylesheet" href="/migrations-reference.css">
-<link rel="stylesheet" href="/elections-reference.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/equipements-reference.css">
-<link rel="stylesheet" href="/logements-reference.css">
-<link rel="stylesheet" href="/social-reference.css">
-<link rel="stylesheet" href="/sru-reference.css">
-<link rel="stylesheet" href="/zonage-reference.css">
-<link rel="stylesheet" href="/permis-reference.css">
-<link rel="stylesheet" href="/prix-reference.css">
-<link rel="stylesheet" href="/loyers-reference.css">
-<link rel="stylesheet" href="/batiments-reference.css">
-<link rel="stylesheet" href="/synthese-donnees.css">
 </head>
 <body>
 <div class="app">
@@ -50,41 +33,104 @@
 </div>
 </div>
 <link rel="stylesheet" href="/marche-projet.css">
-<link rel="stylesheet" href="/focus-commune.css">
-<script src="/focus-planches.js" defer></script>
-<script src="/focus-commune.js" defer></script>
-<script src="/contexte-marche.js" defer></script>
 <script src="/variantes-calcul.js" defer></script>
 <script src="/variantes-projet.js" defer></script>
 <script src="/marche-projet.js" defer></script>
 <script src="/atlas-history.js" defer></script>
 <script src="/mockup-layout-data.js" defer></script>
 <script src="/atlas-real-panels.js" defer></script>
+<!-- atlas-reperes -->
+<template id="assets-population">
+<link rel="stylesheet" href="/population-reference.css">
 <script src="/population-reference.js" defer></script>
-<script src="/familles-reference.js" defer></script>
+</template>
+<template id="assets-emploi">
+<link rel="stylesheet" href="/emploi-reference.css">
 <script src="/emploi-reference.js" defer></script>
+</template>
+<template id="assets-salaires">
+<link rel="stylesheet" href="/salaires-reference.css">
 <script src="/salaires-reference.js" defer></script>
+</template>
+<template id="assets-revenus">
+<link rel="stylesheet" href="/revenus-reference.css">
 <script src="/revenus-reference.js" defer></script>
+</template>
+<template id="assets-migrations">
+<link rel="stylesheet" href="/migrations-reference.css">
 <script src="/migrations-reference.js" defer></script>
+</template>
+<template id="assets-elections">
+<link rel="stylesheet" href="/elections-reference.css">
 <script src="/elections-map-points.js" defer></script>
 <script src="/elections-reference.js" defer></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+</template>
+<template id="assets-cartes">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<script src="/vendor/leaflet/leaflet.js" defer></script>
 <script src="/atlas-map-provider.js" defer></script>
 <script src="/atlas-google-embed.js" defer></script>
+</template>
+<template id="assets-equipements">
+<link rel="stylesheet" href="/equipements-reference.css">
 <script src="/equipements-reference.js" defer></script>
+</template>
+<template id="assets-logements">
+<link rel="stylesheet" href="/logements-reference.css">
 <script src="/logements-reference.js" defer></script>
+</template>
+<template id="assets-social">
+<link rel="stylesheet" href="/social-reference.css">
 <script src="/social-reference.js" defer></script>
+</template>
+<template id="assets-sru">
+<link rel="stylesheet" href="/sru-reference.css">
 <script src="/sru-reference.js" defer></script>
+</template>
+<template id="assets-zonage">
+<link rel="stylesheet" href="/zonage-reference.css">
 <script src="/zonage-reference.js" defer></script>
+</template>
+<template id="assets-permis">
+<link rel="stylesheet" href="/permis-reference.css">
 <script src="/permis-reference.js" defer></script>
+</template>
+<template id="assets-prix">
+<link rel="stylesheet" href="/prix-reference.css">
 <script src="/prix-reference.js" defer></script>
+</template>
+<template id="assets-loyers">
+<link rel="stylesheet" href="/loyers-reference.css">
 <script src="/loyers-reference.js" defer></script>
+</template>
+<template id="assets-batiments">
+<link rel="stylesheet" href="/batiments-reference.css">
 <script src="/batiments-reference.js" defer></script>
+</template>
+<template id="assets-synthese">
+<link rel="stylesheet" href="/synthese-donnees.css">
 <script src="/synthese-contenu.js" defer></script>
 <script src="/note-synthese.js" defer></script>
+<script src="/synthese-donnees.js" defer></script>
+</template>
+<template id="assets-focus-commune">
+<link rel="stylesheet" href="/focus-commune.css">
+<script src="/focus-planches.js" defer></script>
+<script src="/focus-commune.js" defer></script>
+</template>
+<template id="assets-contexte-marche">
+<script src="/contexte-marche.js" defer></script>
+</template>
+<template id="assets-familles">
+<script src="/familles-reference.js" defer></script>
+</template>
+<template id="assets-pdf">
 <script src="/synthese-pdf-tableaux.js" defer></script>
 <script src="/synthese-pdf-graphiques.js" defer></script>
+</template>
+<template id="assets-capture">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
-<script src="/synthese-donnees.js" defer></script>
+</template>
+<script src="/atlas-assets.js" defer></script>
 <script src="/mockup-live.js" defer></script>
 </body></html>

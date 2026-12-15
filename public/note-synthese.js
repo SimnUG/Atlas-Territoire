@@ -116,18 +116,12 @@
    // Lancement des mêmes appels INSEE, Sitadel, DVF que les onglets ;
    // ne pas déclencher les modules sans localité administrative prête.
    const keys=['population','familles','revenus','logements','permis','prix','loyers','equipements'];
-   let waited=0;
-   while(!state.admin?.epci?.code&&waited<5000){
-    await new Promise(resolve=>setTimeout(resolve,250));waited+=250;
-   }
-   window.AtlasSummaryEnsure?.(keys);
-   // Les modules DVF / Sitadel peuvent être longs ; une note partielle
-   // mentionne N/D au lieu de créer un faux résultat si la source tarde.
-   const limit=Date.now()+28000;
-   while(ready(state)<8&&Date.now()<limit){
-    await new Promise(resolve=>setTimeout(resolve,500));
-    if(status)status.textContent='Récupération des données vérifiées : '+ready(state)+'/8 rubriques chargées…';
-   }
+   await window.AtlasSummaryEnsure?.(keys,{wait:true,note:true});
+   const keysInFlight=['population','families','revenus','logementsReference','permis','prix','rentHistory','equipementsBpe'];
+   await Promise.allSettled(keysInFlight.map(key=>state[key+'Request']).filter(Boolean)
+    .map(request=>Promise.resolve(request).finally(()=>{
+      if(status)status.textContent='Préparation de la note · '+ready(state)+'/8 rubriques chargées…';
+    })));
    const response=await fetch('/api/note-synthese',{method:'POST',
     headers:{'Content-Type':'application/json','Accept':'application/pdf'},
     body:JSON.stringify(payload(state))});

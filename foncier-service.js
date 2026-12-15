@@ -9,7 +9,7 @@ if(!isMainThread){
    let value;
    if(op==='shapes')value=await engine.shapes(input);
    else if(op==='extract'){
-    if(typeof input.url==='string')value=await listing.fromUrl(input.url);
+    if(typeof input.url==='string')value=await listing.fromUrl(input.url,{cacheRecent:true});
     else if(typeof input.texte==='string'&&input.texte.trim().length>=8)
      value={statut:'lecture_texte',champs:listing.parseText(input.texte),source:'Texte collé',date:new Date().toISOString(),message:'Vérifiez les critères extraits avant la recherche.'};
     else throw Object.assign(Error('Collez le texte de la fiche du bien.'),{status:422});

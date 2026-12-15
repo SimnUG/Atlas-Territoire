@@ -1,0 +1,20 @@
+name: Recette isolée du tableau de bord
+on:
+  push:
+    branches: [atlas/recette-correctifs-20261215]
+permissions:
+  contents: read
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
+      - run: node scripts/check-syntax.js
+      - run: node scripts/recette-dashboard.js
+      - if: always()
+        run: npm test

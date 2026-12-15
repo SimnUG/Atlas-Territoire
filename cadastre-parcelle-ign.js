@@ -10,7 +10,7 @@ const sourceGPU={nom:'IGN — API Carto, module GPU (zonage des documents publi�
  url:'https://apicarto.ign.fr/api/doc/gpu'};
 const valid=(code,lon,lat)=>/^(44|85)[0-9]{3}$/.test(code)&&
  Number.isFinite(lon)&&Number.isFinite(lat)&&lon>=-3.5&&lon<=-.5&&lat>=45.7&&lat<=48.3;
-const round=n=>Math.round(Number(n)*1e5)/1e5;
+const round=n=>Math.round(Number(n)*1e6)/1e6;
 function areaRing(ring){
  if(!Array.isArray(ring)||ring.length<4)return 0;
  const R=6378137,toRad=Math.PI/180;
@@ -43,7 +43,8 @@ function extractParcel(json,code){
  const p=parcel.properties||{};
  const section=String(p.section||p.code_section||'').slice(0,12);
  const numero=String(p.numero||p.num_parcelle||'').slice(0,12);
- const id=String(p.id||p.idu||p.parcelle_id||'').slice(0,50);
+ const refs=[p.idu,p.id_parcelle,p.parcelle_id,p.id].filter(Boolean).map(v=>String(v).trim().toUpperCase());
+ const id=refs.find(v=>/^[A-Z0-9]{14}$/.test(v)&&v.startsWith(code))||String(p.id||refs[0]||'').slice(0,50);
  return {id,section,numero,geometry:parcel.geometry,surface_graphique_m2:surface(parcel.geometry),
   contenance_officielle_m2:Number.isFinite(Number(p.contenance))&&Number(p.contenance)>0?
    Number(p.contenance):null,
@@ -83,7 +84,7 @@ async function queryPoint(code,lon,lat){
   const result=await request('gpu/zone-urba',pt);
   zonages=extractZones(result);
  }catch(e){gpuErreur=String(e.message||'GPU inaccessible').slice(0,150)}
- return {statut:'disponible',code_insee:code,parcelle,zonages,
+ return {statut:'disponible',code_insee:code,parcelle:parcel,zonages,
   gpu:{source:sourceGPU,statut:gpuErreur?'indisponible':'disponible',erreur:gpuErreur},
   avertissement:'Surface graphique approximative, non équivalente à un bornage. Zonages GPU au point cliqué ; vérifier le règlement, les servitudes et la date du PLU avant toute faisabilité.'};
 }
@@ -94,7 +95,9 @@ async function get(code,lon,lat){
  if(hit?.expires>Date.now())return hit.promise;
  const promise=queryPoint(code,lon,lat);
  CACHE.set(key,{promise,expires:Date.now()+90000});
- try{const result=await promise;CACHE.set(key,{promise:Promise.resolve(result),expires:Date.now()+TTL});
+ try{const result=await promise;
+  if(result.gpu?.statut==='indisponible'||result.statut!=='disponible')CACHE.delete(key);
+  else CACHE.set(key,{promise:Promise.resolve(result),expires:Date.now()+TTL});
   while(CACHE.size>80)CACHE.delete(CACHE.keys().next().value);
   return result;
  }catch(error){CACHE.delete(key);throw error}

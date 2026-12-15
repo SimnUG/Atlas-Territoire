@@ -1,0 +1,108 @@
+'use strict';
+// Parcours sur serveur de test local, sans appels aux portails ni au site public.
+// Playwright est une dépendance facultative réservée à cette recette.
+const fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright-core');
+const app=require('../dashboard-assets');
+const {createServer}=require('node:http');
+const {once}=require('node:events');
+const queries=[],errors=[],exportsMade=[];
+const cities={'85160':'Nesmy','85191':'La Roche-sur-Yon','44109':'Nantes','44184':'Saint-Nazaire'};
+const demo={commune:{denominator:1000,year:2023,rows:[{value:570,share:57},{value:340,share:34},{value:90,share:9}]}};
+const server=createServer(async(req,res)=>{
+ try{
+  const url=new URL(req.url,'http://127.0.0.1');
+  const p=url.pathname;
+  if(app.serve(req,res,url))return;
+  if(p.startsWith('/vendor/leaflet/')){
+   const file=path.basename(p);
+   if(file==='leaflet.js'||file==='leaflet.css'){
+    res.setHeader('content-type',file.endsWith('.js')?'application/javascript':'text/css');
+    return res.end(fs.readFileSync(require.resolve('leaflet/dist/'+file)));
+   }
+  }
+  if(!p.startsWith('/api/')){res.writeHead(404);res.end();return}
+  queries.push(p+url.search);
+  const code=url.searchParams.get('code_insee'),commune=cities[code];
+  if(req.method==='POST'){
+   const generator={'/api/synthese-pdf':'synthese-pdf','/api/synthese-word':'synthese-word','/api/note-synthese':'note-synthese-pdf'}[p];
+   if(!generator)throw Error('Export inattendu');
+   const chunks=[];for await(const data of req)chunks.push(data);
+   const payload=JSON.parse(Buffer.concat(chunks).toString());
+   const binary=await require('../'+generator).generate(payload,[]);
+   const doc=generator==='synthese-word';
+   assert.equal(binary.subarray(0,doc?2:4).toString(),doc?'PK':'%PDF');
+   assert(binary.length>1000);
+   if(generator!=='note-synthese-pdf')assert(JSON.stringify(payload).includes('570'),'La valeur tardive manque dans '+generator);
+   exportsMade.push([generator,binary.length]);
+   res.setHeader('content-type',doc?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf');
+   return res.end(binary);
+  }
+  let value={statut:'indisponible'};
+  if(p==='/api/analyse')value={localisation:{code_insee:code,commune,adresse:url.searchParams.get('adresse'),latitude:46.5,longitude:-1.4}};
+  if(p==='/api/profil-administratif')value={commune:{code,nom:commune},epci:{code:'248500589',nom:'Territoire de test'}};
+  if(p==='/api/indicateurs')value={categories:{},indicateurs:[],vue:url.searchParams.get('vue')};
+  if(p==='/api/familles-insee'){
+   await new Promise(resolve=>setTimeout(resolve,650));
+   value={statut:'disponible',code_insee:code,sections:{menages:demo,familles:demo,enfants:demo}};
+  }
+  if(p==='/api/focus-commune')value=require('../focus-commune').get(code);
+  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(value));
+ }catch(e){errors.push(e.stack);console.error(e);res.writeHead(500);res.end()}
+});
+async function check(){
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const base='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true});
+ try{
+  const page=await browser.newPage({acceptDownloads:true});
+  page.setDefaultTimeout(12000);
+  page.on('pageerror',e=>{errors.push(e.stack);console.error(e.stack)});
+  page.on('dialog',async d=>{console.log('Dialogue',d.message());if(d.type()==='alert')errors.push(d.message());await d.accept()});
+  page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,220))});
+  await page.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
+  const tab=async id=>{
+   await page.locator('#nav [data-id="'+id+'"]').click();
+   await page.waitForFunction(k=>window.AtlasAssets?.ready(k),id);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  };
+  for(const [code,commune] of Object.entries(cities)){
+   const address=code==='85160'?'13 rue du Stade à Nesmy':commune;
+   const path=base+'/dashboard.html?'+new URLSearchParams({adresse:address,code_insee:code});
+   await page.goto(path);
+   await page.waitForFunction(()=>document.querySelector('#atlasBootMessage')?.innerText.includes('habitants'));
+   await page.locator('.kpi-value').first().waitFor();
+   assert.notEqual(await page.locator('.kpi-value').first().innerText(),'—');
+   console.log('REPÈRES',commune,await page.evaluate(()=>[document.getElementById('atlasBootMessage').innerText,performance.getEntriesByName('atlas-premiers-indicateurs')[0]?.startTime]));
+   assert(!queries.find(x=>/loyers|prix-dvf|contexte-foncier|etude-complements/.test(x)));
+  }
+  await page.goto(base+'/dashboard.html?code_insee=85160&adresse=13%20rue%20du%20Stade%20%C3%A0%20Nesmy');
+  await page.waitForFunction(()=>document.querySelector('#atlasBootMessage').innerText.includes('Nesmy'));
+  console.log('APPELS INITIAUX',queries.filter(x=>x.includes('85160')).map(x=>x.split('?')[0]));
+  await tab('focus-commune');
+  await page.waitForFunction(()=>document.getElementById('body').querySelectorAll('svg').length>=1);
+  await tab('loyers');
+  await page.waitForFunction(()=>document.querySelector('.rp-root'));
+  await page.waitForTimeout(300);
+  const loyers=queries.filter(x=>x.startsWith('/api/loyers'));
+  console.log('LOYERS',loyers);
+  assert.equal(loyers.length,3);assert.equal(loyers.filter(x=>x.includes('historique=1')).length,2);
+  await tab('synthese');
+  await page.evaluate(()=>{localStorage.setItem('atlas-synthese-selection-v1:85160:13 rue du Stade à Nesmy',JSON.stringify({selected:['familles.menages']}))});
+  await tab('programmation');
+  await tab('synthese');
+  for(const selector of ['.sy-export-button:not(.sy-export-pdf)','.sy-export-pdf','.sy-auto-note-button']){
+   const download=page.waitForEvent('download');
+   await page.locator(selector).click();
+   await (await download).delete();
+  }
+  console.log('EXPORTS',exportsMade);
+  assert.equal(exportsMade.length,3);
+  const ids=await page.locator('#nav [data-id]').evaluateAll(els=>els.map(el=>el.dataset.id));
+  for(const id of ids){await tab(id);assert((await page.locator('#body').innerText()).trim().length>0,'Onglet vide '+id)}
+  console.log('ONGLETS',ids.length);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+}
+check().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{server.closeAllConnections();server.close()});

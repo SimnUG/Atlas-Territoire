@@ -155,5 +155,31 @@
    updateWhenIdle:true,...options
   });
  }
- return {project,prep,tileBounds,tileIncluded,touchesTile,makeLayer};
+ // Milieu d'une section intérieure. Le centre du rectangle englobant peut
+ // tomber sur le voisin ou dans une enclave. Chaque trou inverse la parité.
+ function interiorPoint(geometry){
+  const polygons=geometry?.type==='Polygon'?[geometry.coordinates]:geometry?.type==='MultiPolygon'?geometry.coordinates:[];
+  let best=null,width=0;
+  for(const rings of polygons){
+   if(!rings?.[0]?.length)continue;
+   let min=Infinity,max=-Infinity;
+   for(const [,y] of rings[0]){min=Math.min(min,y);max=Math.max(max,y)}
+   for(const share of [.5,.25,.75,.125,.875]){
+    const lat=min+(max-min)*share,cuts=[];
+    for(const ring of rings){
+     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [x0,y0]=ring[j],[x1,y1]=ring[i];
+      if((y0>lat)!==(y1>lat))cuts.push(x0+(x1-x0)*(lat-y0)/(y1-y0));
+     }
+    }
+    cuts.sort((a,b)=>a-b);
+    for(let i=1;i<cuts.length;i+=2){
+     const w=cuts[i]-cuts[i-1];
+     if(w>width){width=w;best={lat,lng:(cuts[i]+cuts[i-1])/2}}
+    }
+   }
+  }
+  return best;
+ }
+ return {project,prep,tileBounds,tileIncluded,touchesTile,makeLayer,interiorPoint};
 });

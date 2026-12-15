@@ -1,6 +1,5 @@
 'use strict';
-/* Sélection des rubriques de l'étude. Le document Word sera implémenté plus tard.
-   Les identifiants sont stables pour permettre l'export sans migration future. */
+/* Sélection, aperçu et export des rubriques de l'étude. */
 (function(){
  // La cartographie de l'onglet Équipements reste masquée ; les autres rubriques conservent leurs sous-parties.
  const CATALOGUE=[
@@ -121,6 +120,69 @@
    items:g.items.filter(([id])=>selected.has(g.id+'.'+id)).map(([id,label])=>({id,label}))
   })).filter(g=>g.items.length);
  }
+ // L'aperçu se reconstruit au fil des réponses. Sa présence dans le DOM ne
+ // garantit ni la fin des requêtes ni la fraîcheur des chiffres exportés.
+ const requestsByGroup={
+  population:['population'],familles:['families'],emploi:['employment'],salaires:['salaries'],
+  revenus:['revenus'],commercialisation:['revenus'],equipements:['equipementsBpe'],
+  migrations:['migrations','migrationsDetail','migrationsMelodi'],
+  elections:['elections','electionsBureaux','electionsPersona','population','employment'],
+  logements:['logementsReference'],social:['social'],sru:['sru'],zonage:['zonage'],
+  permis:['permis'],prix:['prix'],loyers:['rentHistory','rentEpci','rentEpciHistory'],
+  batiments:['batiments']
+ };
+ const graphicGroups=new Set(['migrations','elections','equipements','logements',
+  'social','sru','zonage','permis','prix','loyers','batiments']);
+ const drawn=(group,part)=>(group==='elections'&&part==='portrait')||
+  (group==='equipements'&&part==='structurants');
+ const captureNeeded=(group,part)=>group==='population'&&part==='evolution'||
+  graphicGroups.has(group)&&!drawn(group,part);
+ async function exportSnapshot(live,items,format,key){
+  if(!live.loc?.code_insee||studyKey(live)!==key)throw Error('Sélectionnez une adresse pour l’étude.');
+  const ids=items.map(g=>g.id);
+  const names=new Set(ids.flatMap(id=>requestsByGroup[id]||[]));
+  const selected=new Set(items.flatMap(g=>g.items.map(part=>g.id+'.'+part.id)));
+  if(selected.has('social.carte'))names.add('socialGeo');
+  if(selected.has('loyers.rendement'))names.add('rentYield');
+  if(['synthese','evolution','details'].some(part=>selected.has('prix.'+part)))names.add('prixEpci');
+  const capture=items.some(g=>g.items.some(part=>captureNeeded(g.id,part.id)));
+  await Promise.all([
+   window.AtlasSummaryEnsure(ids,{wait:true,items}),
+   format==='pdf'?window.AtlasLoadPdfAssets?.({capture}):null
+  ]);
+  // Les requêtes d'adresse et de rubrique ont chacune leur propre délai.
+  // Une deuxième passe attend les appels enchaînés, par exemple la carte
+  // du parc social, déclenchée uniquement après réception du parc.
+  const seen=new Set();
+  for(;;){
+   const pending=[...names].map(name=>live[name+'Request'])
+    .filter(p=>p&&typeof p.then==='function'&&!seen.has(p));
+   if(!pending.length)break;
+   pending.forEach(p=>seen.add(p));
+   await Promise.allSettled(pending);
+  }
+  if(studyKey(live)!==key)throw Error('L’adresse a changé pendant la préparation. Relancez l’export.');
+  // Figer l'étude sans les promesses du navigateur. Les rendus des pages
+  // suivantes restent cohérents si un appel de fond finit pendant une capture.
+  const values=Object.fromEntries(Object.entries(live).filter(([k,v])=>
+   !k.endsWith('Request')&&typeof v!=='function'&&typeof v?.then!=='function'));
+  if(!ids.includes('prix')){delete values.prixData;delete values.prixEpci}
+  if(!ids.includes('batiments'))delete values.batimentsData;
+  if(!ids.includes('migrations'))delete values.migrationsDetail;
+  if(!ids.includes('social'))delete values.socialData;
+  const snapshot=structuredClone(values);
+  if((selected.has('prix.transactions')||selected.has('prix.historique'))&&
+     snapshot.prixData?.statut==='disponible'&&snapshot.prixData.ventes_geolocalisees_partielles){
+   // La liste complète est immuable et mise en cache par objet prixData.
+   // Réutiliser celle de la carte, sans relire tous les millésimes par export.
+   snapshot.prixData.ventes=await window.AtlasPrixPage.ensureSales(live);
+   snapshot.prixData.ventes_geolocalisees_partielles=false;
+  }
+  return snapshot;
+ }
+ // Un rafraîchissement du tableau de bord peut recréer les boutons pendant
+ // la préparation. Garder leur verrou jusqu'à la fin du téléchargement.
+ let exporting=null,updateControls;
  function render(root,state){
   root.classList.add('atlas-summary-page');
   const storageKey=studyKey(state),selected=read(storageKey);
@@ -163,6 +225,12 @@
   exportButton.type=pdfButton.type='button';
   exportButton.onclick=()=>exportWord('docx');
   pdfButton.onclick=()=>exportWord('pdf');
+  updateControls=()=>{
+   exportButton.disabled=pdfButton.disabled=!!exporting;
+   exportButton.textContent=exporting==='docx'?'Préparation du Word…':'Télécharger le Word (.docx)';
+   pdfButton.textContent=exporting==='pdf'?'Préparation du PDF…':'Télécharger le PDF (.pdf)';
+  };
+  updateControls();
   commands.append(selectAll,clearAll,exportButton,pdfButton);
   editor.append(selectionHead,commands);
   const tree=node('div','sy-tree');editor.append(tree);
@@ -172,7 +240,6 @@
   const sheet=node('div','sy-paper');
   preview.append(sheet);
   let generation=0,previewTimer=null;
-  const contentMemo=new Map();
   function paintPreview(){
    const current=++generation;
    if(previewTimer)clearTimeout(previewTimer);
@@ -227,13 +294,12 @@
    selectionHead.lastChild.textContent=selected.size+' / '+allKeys.size+' sous-rubriques';
   }
   function ensureSelection(){
-   const groupIds=selectedGroups(selected).map(g=>g.id);
-   window.AtlasSummaryEnsure?.(groupIds);
+   const items=selectedGroups(selected);
+   window.AtlasSummaryEnsure?.(items.map(g=>g.id),{items});
   }
   function refreshData(){
    // Les modules INSEE remplissent l'état après leurs appels API :
    // reconstituer le document uniquement quand une donnée a changé.
-   contentMemo.clear();
    paintPreview();
   }
   window.AtlasSyntheseRefresh=refreshData;
@@ -246,32 +312,28 @@
    }catch(_){omissions.add(g.label+' / '+item.label);return []}
   }
   async function exportWord(format='docx'){
+   if(exporting)return;
    omissions.clear();
    if(!['docx','pdf'].includes(format))throw Error('Format non accepté');
    const items=selectedGroups(selected);
    if(!items.length){window.alert('Cochez au moins une sous-partie avant de créer le document '+(format==='pdf'?'PDF':'Word')+'.');return}
-   exportButton.disabled=pdfButton.disabled=true;
-   const activeButton=format==='pdf'?pdfButton:exportButton;
-   activeButton.textContent='Préparation du '+(format==='pdf'?'PDF':'Word')+'…';
+   exporting=format;
+   updateControls();
+   const live=state;
+   const stage=node('div','sy-document-data');
+   stage.setAttribute('aria-hidden','true');
+   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;pointer-events:none;clip-path:inset(100%);';
    try{
-    // Word : ne pas attendre jusqu’à 35 secondes la prévisualisation.
-    // Les blocs sont rendus à la demande à partir du même état territorial.
-    // Le PDF conserve son mode de rendu pour garantir les images originales.
-    if(format==='pdf'){
-     const started=Date.now();
-     while(sheet.querySelector('.sy-data-wait')&&Date.now()-started<10000)
-      await new Promise(resolve=>setTimeout(resolve,80));
-    }
+    const state=await exportSnapshot(live,items,format,storageKey);
+    document.body.append(stage);
     const groups=[];
     for(const g of items){
      const result={title:g.label,parts:[]};
      for(const item of g.items){
-      const key=g.id+'.'+item.id;
-      const body=[...sheet.querySelectorAll('.sy-document-subpart')].find(x=>x.dataset.reportKey===key);
-      if(!body){
-       // Une sous-partie cochée ne disparaît jamais silencieusement.
+      if(window.AtlasSyntheseContenu.dataReady(g.id,state,item.id)===false&&
+        !['scenario','comparables','financement'].includes(item.id)){
        result.parts.push({id:item.id,title:item.label,images:[],tables:[],
-        paragraphs:['Données officielles non chargées pour cette sous-partie.']});
+        paragraphs:['Données officielles indisponibles pour cette sous-partie.']});
        continue;
       }
       // Population — évolution : conserver les deux cartes d'origine
@@ -285,10 +347,8 @@
       // Le PDF reprend les composants graphiques originaux du site.
       // Exceptions déjà validées : Personae (1 dominant + 1 dynamique),
       // équipements structurants (top 3) et rubriques explicitement en tableaux.
-      if(format==='pdf'&&['migrations','elections','equipements','logements',
-       'social','sru','zonage','permis','prix','loyers','batiments'].includes(g.id)){
-       if((g.id==='elections'&&item.id==='portrait')||
-          (g.id==='equipements'&&item.id==='structurants')){
+      if(format==='pdf'&&graphicGroups.has(g.id)){
+       if(drawn(g.id,item.id)){
         const specs=window.AtlasSyntheseGraphiquesPdf?.build?.(g.id,item.id,state)||[];
         const images=[];
         for(const spec of specs.slice(0,14)){
@@ -323,19 +383,15 @@
        });
        continue;
       }
-      // Word : génération indépendante du temps d'affichage de l’aperçu.
-      // Si le panneau n'a pas encore été rendu, extraire directement le
-      // composant de l'étude, sans relancer la recherche des données.
-      let data=body.querySelector('.sy-document-data');
-      if(format==='docx'&&(!data||data.querySelector('.sy-data-wait'))){
-       const extracted=window.AtlasSyntheseContenu?.extract?.(g.id,item.id,state);
-       if(extracted)data=extracted;
-      }
-      if(!data){
+      // Reconstituer uniquement ce bloc, indépendamment de l'aperçu en
+      // cours. Le DOM connecté permet de lire les styles réels des SVG.
+      const data=window.AtlasSyntheseContenu.extract(g.id,item.id,state);
+      if(!data||data.classList.contains('sy-data-unavailable')){
        result.parts.push({id:item.id,title:item.label,images:[],tables:[],
         paragraphs:['Données officielles non disponibles pour cette sous-partie.']});
        continue;
       }
+      stage.replaceChildren(data);
       const paragraphs=[];
       const sources={
        population:'INSEE — Recensements successifs de la population, millésimes précisés sur les graphiques.',
@@ -473,9 +529,9 @@
     setTimeout(()=>URL.revokeObjectURL(url),120000);
    }catch(e){window.alert('Impossible de générer le document '+(format==='pdf'?'PDF':'Word')+' : '+(e.message||e))}
    finally{
-    exportButton.disabled=pdfButton.disabled=false;
-    exportButton.textContent='Télécharger le Word (.docx)';
-    pdfButton.textContent='Télécharger le PDF (.pdf)';
+    stage.remove();
+    exporting=null;
+    updateControls();
    }
   }
   // Une seule méthode de capture pour les rubriques graphiques :

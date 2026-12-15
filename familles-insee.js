@@ -1,4 +1,5 @@
 'use strict';
+const {qualify}=require('./insee-etat');
 /* Données officielles INSEE Melodi pour l'onglet "Familles et ménages".
  *
  * Sources :
@@ -91,6 +92,9 @@ async function request(dataset,geo){
   if(!response.ok)throw Error('Melodi HTTP '+response.status);
   const json=await response.json();
   const rows=rowsFrom(json,geo);
+  const sections=dataset===DATASETS.menages?['menages']:['familles','enfants'];
+  if(!sections.some(kind=>getSection(rows,kind).rows.some(row=>Number.isFinite(row.value))))
+   throw Error('Aucune observation exploitable');
   CACHE.set(key,{data:rows,until:Date.now()+12*3600000});
   if(CACHE.size>600)CACHE.delete(CACHE.keys().next().value);
   return rows;
@@ -123,6 +127,6 @@ async function families({commune,epci}){
    }
   }catch(error){output.errors.push(level+' '+dataset+' : '+error.message)}
  })));
- return output;
+ return qualify(output);
 }
 module.exports={families,rowsFrom,one,point,getSection,emptySections,SOURCE,DATASETS,LABELS};

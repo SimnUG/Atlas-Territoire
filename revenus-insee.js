@@ -1,4 +1,5 @@
 'use strict';
+const {qualify}=require('./insee-etat');
 /*
  * FiLoSoFi 2021 : fichier officiel INSEE de structure et de distribution
  * des revenus disponibles des ménages fiscaux, à l'échelle communale.
@@ -84,6 +85,30 @@ function csvRecord(csv,code){
 function parseCsvBuffer(buf,code){
  return csvRecord(Buffer.isBuffer(buf)?buf.toString('utf8'):String(buf),code);
 }
+// Décompresser une fois par millésime et par période de cache. On copie
+// uniquement les lignes des départements prioritaires, sans conserver le
+// grand buffer de l’archive nationale en mémoire.
+function regionalReader(file){
+ const bytes=file.read(),end=bytes.indexOf(10);
+ if(end<0)throw Error('En-tête FiLoSoFi absent');
+ const header=bytes.toString('utf8',0,end+1),lines=new Map();
+ for(const dep of ['44','85']){
+  const prefix=Buffer.from('\n'+dep);
+  for(let i=bytes.indexOf(prefix,end);i!==-1;i=bytes.indexOf(prefix,i+1)){
+   const code=bytes.toString('ascii',i+1,i+6);
+   if(bytes[i+6]!==59||!/^\d{5}$/.test(code))continue;
+   const next=bytes.indexOf(10,i+1);
+   lines.set(code,bytes.toString('utf8',i+1,next<0?bytes.length:next));
+  }
+ }
+ // Contrôler le format avant de mettre l’archive en cache.
+ csvRecord(header,'44109');
+ if(!lines.size)throw Error('Archive FiLoSoFi sans communes du 44 ou du 85');
+ return code=>{
+  if(!/^(?:44|85)/.test(code))return parseCsvBuffer(file.read(),code);
+  return lines.has(code)?csvRecord(header+lines.get(code),code):null;
+ };
+}
 async function archive(){
  const now=Date.now();
  if(ARCHIVE&&ARCHIVE_UNTIL>now)return ARCHIVE;
@@ -98,8 +123,8 @@ async function archive(){
   if(compressed.length>23000000)throw Error('Archive FiLoSoFi trop volumineuse');
   const files=zipEntries(compressed),file=files.get(FILE_NAME);
   if(!file)throw Error('Fichier FiLoSoFi communal introuvable');
-  ARCHIVE=file;ARCHIVE_UNTIL=Date.now()+SIX_HOURS;
-  return file;
+  ARCHIVE=regionalReader(file);ARCHIVE_UNTIL=Date.now()+SIX_HOURS;
+  return ARCHIVE;
  })();
  try{return await ARCHIVE_PENDING}
  finally{ARCHIVE_PENDING=null}
@@ -144,12 +169,13 @@ async function revenues({commune}){
  if(!/^(?:\d{5}|2[AB]\d{3})$/i.test(commune||''))throw Error('Code commune invalide');
  const existing=CACHE.get(commune);
  if(existing&&existing.until>Date.now())return existing.value;
- const zip=await archive();
- const raw=parseCsvBuffer(zip.read(),commune);
- const result=resultFromRow(raw,commune);
+ const read=await archive();
+ const raw=read(commune);
+ const result=qualify(resultFromRow(raw,commune));
+ if(result.statut==='indisponible')return result;
  CACHE.set(commune,{value:result,until:Date.now()+SIX_HOURS});
  if(CACHE.size>200)CACHE.delete(CACHE.keys().next().value);
  return result;
 }
-module.exports={revenues,number,csvRecord,parseCsvBuffer,composition,
+module.exports={revenues,number,csvRecord,parseCsvBuffer,regionalReader,composition,
  profileFromRow,resultFromRow,DECILES,GROUPS,PARTS,SOURCE};

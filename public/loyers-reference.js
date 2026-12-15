@@ -110,7 +110,7 @@
   if(growth)title.append(el('b','rp-growth',growth));
   p.append(title);
   const early=valueFor(kind.id,2024)?.loyer;
-  if(any(last)&&any(early)&&early>0){
+  if(any(last)&&any(early)&&early>0&&valueFor(kind.id,2024)?.comparaison_autorisee&&valueFor(kind.id,2025)?.comparaison_autorisee){
    p.append(el('span','rp-delta',((last/early-1)*100>=0?'+':'')+decimal((last/early-1)*100)+' % vs 2024'));
   }
   const refs=[2022,2023,2024,2025].map(y=>comparison(kind.id,y));
@@ -132,7 +132,7 @@
    if(!current?.rentYield){
     p.append(el('p','rp-missing','Chargement des transactions DVF géolocalisées…'));
    }else if(current.rentYield.statut==='indisponible'){
-    p.append(el('p','rp-missing','La consultation des fichiers DVF géolocalisés n’a pas abouti.'));
+    p.append(el('p','rp-missing','Les données nécessaires au rendement sont indisponibles.'));
    }else{
     const samples=years.map((y,i)=>String(y)+' : '+(any(data[i]?.ventes)?data[i].ventes+' vente'+(data[i].ventes>1?'s':''):'ventes indisponibles')).join(' · ');
     p.append(el('p','rp-missing','Aucune année ne réunit cinq ventes exploitables et un loyer connu dans cette catégorie.'));
@@ -179,7 +179,7 @@
   root.append(main);
  }
  function epciSection(root){
-  const epci=current?.rentEpci?.statut==='disponible'?current.rentEpci:(current?.rentEpciHistory?.statut==='disponible'?current.rentEpciHistory:(current?.rentEpci||current?.rentEpciHistory));
+  const epci=current?.rentEpciHistory?.statut==='disponible'?current.rentEpciHistory:(current?.rentEpci||current?.rentEpciHistory);
   const details=epci?.epci;
   const title=details?.nom?'Position dans '+details.nom:'Position dans l’intercommunalité';
   const p=box(title,'Classement des communes par loyer d’annonce 2025, du plus élevé au plus faible.');
