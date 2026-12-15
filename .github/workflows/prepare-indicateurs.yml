@@ -31,18 +31,8 @@ jobs:
           set -uo pipefail
           # Conserver les anciens fichiers en cas de panne d'une source.
           node scripts/prepare-dvf.js & dvf=$!
-          node scripts/prepare-loyers.js & loyers=$!
-          node scripts/prepare-archives.js bureaux & bureaux=$!
-          (
-            export MIGCOM_ZIP="$RUNNER_TEMP/atlas-migcom.zip"
-            curl --fail --location --show-error --silent --max-time 480 --max-filesize 335544320 --connect-timeout 25 --retry 1 --retry-max-time 500 --output "$MIGCOM_ZIP" https://www.insee.fr/fr/statistiques/fichier/9004805/RP2023_migcom.zip
-            node scripts/prepare-archives.js migrations
-          ) & migrations=$!
           failed=0
-          if wait "$dvf"; then git add -f data/cache-dvf/{communes,epci}.json; else failed=1; fi
-          if wait "$loyers"; then git add -f data/loyers-44-85.json; else failed=1; fi
-          if wait "$bureaux"; then git add -f data/archives-44-85/bureaux-2026/*.json.gz; else failed=1; fi
-          if wait "$migrations"; then git add -f data/archives-44-85/migrations-2023/*.json.gz; else failed=1; fi
+          if wait "$dvf"; then git add -f data/cache-dvf/{communes,epci,indicateurs}.json; else failed=1; fi
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Actualiser les agrégats communaux validés du 44 et du 85"
             git push origin "HEAD:$GITHUB_REF"

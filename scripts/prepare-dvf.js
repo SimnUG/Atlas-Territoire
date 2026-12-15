@@ -99,6 +99,19 @@ function aggregate(groups,output,historical){
  }
  return {epci,communes};
 }
+function indicators(codes,output,historical){
+ // Ne publier que les distributions, les volumes et les médianes.
+ // Les ventes unitaires restent chargées à la demande sur la carte.
+ const parCommune={};
+ for(const code of codes){
+  const files=years.map(y=>output.byYear.get(code+':'+y));
+  if(!files.every(file=>file?.disponible))continue;
+  const data=dvf.statistics(dvf.townData(code,files,historical),0);
+  if(data.ventes.length||data.note_dvf.annees.length!==4)continue;
+  parCommune[code]=zlib.gzipSync(JSON.stringify(data)).toString('base64');
+ }
+ return parCommune;
+}
 async function prepare(){
  const isolees=[],groups=await require('./prepare-loyers').membres44_85(isolees);
  const codes=new Set(groups.flatMap(g=>g.communes.map(c=>c.code)).concat(isolees));
@@ -133,10 +146,13 @@ async function prepare(){
  const {epci,communes}=aggregate(groups,output,historical);
  if(Object.keys(epci.byCode).length<regionalCodes.length*0.9||Object.keys(communes).length<regionalCodes.length*0.9)
   throw Error('Couverture finale DVF insuffisante');
+ const parCommune=indicators(regionalCodes,output,historical);
+ if(Object.keys(parCommune).length<regionalCodes.length*0.9)throw Error('Couverture des prix communaux insuffisante');
+ console.log('Prix communaux',Object.keys(parCommune).length);
  const dir=path.join(__dirname,'..','data','cache-dvf');
  await fs.mkdir(dir,{recursive:true});
  const generatedAt=new Date().toISOString();
- for(const [name,content] of Object.entries({epci,communes:{communes}})){
+ for(const [name,content] of Object.entries({epci,communes:{communes},indicateurs:{parCommune}})){
   const file=path.join(dir,name+'.json');
   const json=JSON.stringify({version:1,generatedAt,...content});
   await fs.writeFile(file+'.tmp',json);
@@ -145,5 +161,5 @@ async function prepare(){
  }
  console.log('Comparaisons',Object.keys(epci.groups).length,'EPCI ; rendements',Object.keys(communes).length,'communes');
 }
-module.exports={includeRows,aggregate,prepare};
+module.exports={includeRows,aggregate,prepare,indicators};
 if(require.main===module)prepare().catch(e=>{console.error(e.message);process.exitCode=1});
