@@ -28,7 +28,19 @@ async function run(keys){
   for(const code of prepared){
    const town=await dvf.commune(code,new URLSearchParams({vue:'statistiques'}));
    assert(town.prepare_le&&town.code_insee===code&&town.ventes.length===0);
-   assert.equal(town.total_ventes,town.maisons.count+town.appartements.count);
+   // Les volumes historiques 2019 et 2020 ne contiennent pas de ventes
+   // individuelles. Le contrôle porte sur les mêmes années que la carte.
+   let individual=0;
+   for(const y of dvf.YEARS.filter(year=>year>=2021)){
+    const volume=town.maisons.annees[y].count+town.appartements.annees[y].count;
+    assert.equal(town.volumes[y],volume);
+    individual+=volume;
+   }
+   assert.equal(town.total_ventes,individual);
+   for(const category of ['maisons','appartements']){
+    const count=town.note_dvf.annees.reduce((sum,y)=>sum+town[category].annees[y].count,0);
+    assert.equal(town.note_dvf[category].count,count);
+   }
    assert.equal(town.note_dvf.annees.length,4);
   }
   console.log('COUVERTURE prix communaux',prepared.length,'communes');
