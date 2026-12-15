@@ -23,8 +23,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --omit=dev --no-audit --no-fund
-      - name: Tester les calculs
-        run: node --test tests/loyers-audit.test.js tests/dvf-audit.test.js
+      - name: Valider les calculs et les lecteurs des index
+        run: node --test tests/loyers-audit.test.js tests/dvf-audit.test.js tests/archives-audit.test.js
       - name: Préparer chaque source séparément
         shell: bash
         run: |

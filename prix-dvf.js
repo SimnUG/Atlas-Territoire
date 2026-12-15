@@ -94,15 +94,30 @@ function extract(rows,year,code){
 }
 function ttl(key,fn,ms=90*60000){
  const previous=cache.get(key);
- if(previous&&previous.until>Date.now())return previous.promise;
- const promise=Promise.resolve().then(fn).then(data=>{
+ if(previous&&previous.until>Date.now()){
+  cache.delete(key);cache.set(key,previous);
+  return previous.promise;
+ }
+ const entry={until:Date.now()+ms,rows:0};
+ entry.promise=Promise.resolve().then(fn).then(data=>{
+  if(cache.get(key)!==entry)return data;
   // Une panne ne devient jamais un résultat de longue durée.
-  if((data?.erreurs?.length||data?.statut==='indisponible')&&cache.get(key)?.promise===promise)cache.delete(key);
+  if(data?.erreurs?.length||data?.statut==='indisponible'){cache.delete(key);return data}
+  entry.rows=data?.ventes?.length||0;
+  // Les grandes villes peuvent réunir des dizaines de milliers de ventes.
+  // Conserver au maximum 65 000 références ; les agrégats restent légers.
+  let count=0;
+  for(const item of cache.values())count+=item.rows;
+  if(count>65000)for(const [id,item] of cache){
+   if(!item.rows)continue;
+   cache.delete(id);count-=item.rows;
+   if(count<=65000)break;
+  }
   return data;
- });
- cache.set(key,{promise,until:Date.now()+ms});
- if(cache.size>160)cache.delete(cache.keys().next().value);
- return promise.catch(e=>{if(cache.get(key)?.promise===promise)cache.delete(key);throw e});
+ }).catch(error=>{if(cache.get(key)===entry)cache.delete(key);throw error});
+ cache.set(key,entry);
+ if(cache.size>420)cache.delete(cache.keys().next().value);
+ return entry.promise;
 }
 async function rawFile(year,code){
  if(year===2026){

@@ -34,8 +34,13 @@ function csv(rows){
  const header=Object.keys(rows[0]);
  return [header,...rows.map(row=>Object.values(row))].map(a=>a.join(',')).join('\n');
 }
+function node(){
+ const children=[];
+ return {children,get lastChild(){return children.at(-1)},style:{},classList:{add(){}},setAttribute(){},append(...nodes){children.push(...nodes)},
+  replaceChildren(){children.length=0},labels(){return [this.textContent,...children.flatMap(child=>child.labels())].filter(Boolean)}};
+}
 function browser(fetch){
- const scope={window:{},AbortSignal,URLSearchParams,fetch,setTimeout:()=>{}};
+ const scope={window:{},document:{createElement:node},AbortSignal,URLSearchParams,fetch,setTimeout:()=>{}};
  for(const file of ['public/note-synthese.js','public/prix-reference.js']){
   const js=fs.readFileSync(require.resolve('../'+file),'utf8');
   vm.runInNewContext(js,scope);
@@ -54,7 +59,7 @@ test('DVF : la note compte les 4 004 ventes, la carte charge les années tronqu�
  assert.equal(data.total_ventes,4007);
  assert.equal(data.ventes.length,2003);
  assert.deepEqual(data.note_dvf.appartements,{count:4004,median:2900});
- const state={prixData:data,loc:{code_insee:'44001'}};
+ const state={prixData:data,loc:{code_insee:'44001',latitude:46.5,longitude:-1.4}};
  let requests=0;
  const {AtlasNoteSynthese:note,AtlasPrixPage:page}=browser(async input=>{
   const params=new URL(input,'https://example.org/').searchParams;
@@ -74,6 +79,13 @@ test('DVF : la note compte les 4 004 ventes, la carte charge les années tronqu�
  // Les 501 ventes les plus proches ne figurent pas dans l'aperçu cartographique.
  assert.equal(rows.filter(x=>x.annee===2025&&x.latitude===46.5).length,501);
  assert.equal(data.ventes.filter(x=>x.annee===2025&&x.latitude===46.5).length,0);
+ const root=node();
+ assert.ok(page.renderForSummary(root,state,'transactions'));
+ const labels=root.labels();
+ const nearby=labels.findIndex(l=>l.includes('rayon de 400 m'));
+ assert.ok(nearby>0);
+ assert.equal(labels[nearby+1],'501 transaction(s) analysée(s).');
+ assert.match(labels[nearby+3],/2\s900 €.*m²/);
  const failure=browser(async()=>({ok:true,json:()=>({statut:'disponible',code_insee:'85001',ventes:[]})})).AtlasPrixPage;
  await assert.rejects(failure.ensureSales(state),/incomplètes/);
  assert.equal(failure.sales(state),null);

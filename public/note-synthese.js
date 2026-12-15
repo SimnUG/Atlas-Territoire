@@ -35,9 +35,15 @@
    .filter(([y,status])=>/^20[0-9]{2}$/.test(y)&&Number(y)>=2022&&Number(y)<=finalYear&&status==='disponible')
    .map(([y])=>Number(y)).sort((a,b)=>a-b).slice(-4);
   const completeYears=availableYears.length===4;
-  const availableVentes=prix?.statut==='disponible'&&Array.isArray(prix.ventes)&&completeYears?
+  const prepared=prix?.statut==='disponible'&&prix.note_dvf?.annees?.join(',')===availableYears.join(',')?prix.note_dvf:null;
+  // Anciennes études : ne jamais recalculer un indicateur sur des repères cartographiques partiels.
+  const availableVentes=!prepared&&prix?.statut==='disponible'&&Array.isArray(prix.ventes)&&completeYears&&
+   !prix.ventes_geolocalisees_partielles&&!(prix.total_ventes>prix.ventes.length)?
    prix.ventes.filter(x=>availableYears.includes(x.annee)):null;
   const segment=type=>{
+   const stats=prepared?.[type];
+   if(Number.isInteger(stats?.count)&&stats.count>=0)
+    return {median:stats.count>=5?num(stats.median):null,count:stats.count};
    if(!availableVentes)return {median:null,count:null};
    const vals=availableVentes.filter(x=>x.type===type&&num(x.prix_m2)!==null
     &&x.prix_m2>=400&&x.prix_m2<=25000).map(x=>x.prix_m2);

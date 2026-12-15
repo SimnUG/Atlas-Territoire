@@ -323,8 +323,49 @@
   link.download='Atlas-Prix-DVF-'+(current.loc?.code_insee||'commune')+'-'+ui.kind+'.csv';
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
  }
+ // Les statistiques de proximité exigent toutes les mutations. Le détail
+ // reste en mémoire pour cette étude, uniquement si la carte est demandée.
+ const detail=new WeakMap();
+ function sales(state){
+  const data=state?.prixData;
+  if(!data||data.statut!=='disponible'||!Array.isArray(data.ventes))return null;
+  if(!data.ventes_geolocalisees_partielles&&!(data.total_ventes>data.ventes.length))return data.ventes;
+  return detail.get(data)?.rows||null;
+ }
+ async function ensureSales(state){
+  const loaded=sales(state);
+  if(loaded)return loaded;
+  const data=state?.prixData,code=state?.loc?.code_insee;
+  if(!code||data?.statut!=='disponible'||data.code_insee!==code)throw Error('Ventes DVF indisponibles pour cette commune.');
+  const saved=detail.get(data);
+  if(saved?.promise)return saved.promise;
+  const entry={};
+  detail.set(data,entry);
+  entry.promise=(async()=>{
+   const yearsToLoad=years.filter(y=>y>=2021&&data.volumes?.[y]>data.limite_par_annee);
+   const rows=data.ventes.filter(row=>!yearsToLoad.includes(row.annee));
+   // Deux millésimes au plus en parallèle. Chaque réponse est vérifiée
+   // avant d'afficher les prix : aucune estimation sur un lot incomplet.
+   for(let i=0;i<yearsToLoad.length;i+=2){
+    await Promise.all(yearsToLoad.slice(i,i+2).map(async year=>{
+     const params=new URLSearchParams({code_insee:code,detail:'ventes',annee:String(year)});
+     const res=await fetch('/api/prix-dvf?'+params,{signal:AbortSignal.timeout(60000)});
+     if(!res.ok)throw Error('Ventes DVF '+year+' indisponibles.');
+     const page=await res.json();
+     if(page.statut!=='disponible'||page.code_insee!==code||page.annee!==year||!Array.isArray(page.ventes)||
+      page.ventes.length!==data.volumes[year]||page.ventes.some(row=>row.annee!==year))
+       throw Error('Les ventes '+year+' ont changé ou sont incomplètes. Actualiser l’étude.');
+     for(const row of page.ventes)rows.push(row);
+    }));
+   }
+   if(rows.length!==data.total_ventes)throw Error('Ventes DVF incomplètes. Actualiser l’étude.');
+   entry.rows=rows.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+   return entry.rows;
+  })().catch(error=>{entry.error=error;entry.promise=null;throw error});
+  return entry.promise;
+ }
  function filterSales(){
-  let records=(current.prixData?.ventes||[]).filter(s=>s.type===ui.kind);
+  let records=(sales(current)||[]).filter(s=>s.type===ui.kind);
   if(ui.mapTypology!=='Toutes')records=records.filter(s=>s.typologie===ui.mapTypology);
   if(ui.mapYear!=='all')records=records.filter(s=>String(s.annee)===ui.mapYear);
   if(ui.mapSemester!=='full')records=records.filter(s=>String(s.semestre)===ui.mapSemester);
@@ -406,12 +447,12 @@
  function escapeText(text){
   return String(text??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  }
- function saleDetailNode(sale){
+ function saleDetailNode(sale,forSummary=false){
   const root=elt('div','dv-sale-detail');
   if(!sale){root.append(elt('p','dv-muted','Clique sur un point de la carte pour consulter les ventes et l’immeuble associé.'));return root}
   root.append(elt('h3',null,'Historique des ventes à l’adresse'),
    elt('p','dv-muted',sale.adresse||'Parcelle cadastrale '+safe(sale.parcelle)));
-  const records=(current.prixData?.ventes||[]).filter(x=>sale.adresse?x.adresse===sale.adresse:x.parcelle===sale.parcelle);
+  const records=(sales(current)||[]).filter(x=>sale.adresse?x.adresse===sale.adresse:sale.parcelle?x.parcelle===sale.parcelle:x.id===sale.id);
   const badges=elt('div','dv-sale-stats');
   badges.append(metric('Ventes à l’adresse',n(records.length)),metric('Prix médian',euro(median(records.map(x=>x.prix_m2)))+'/m²'));
   root.append(badges);
@@ -421,6 +462,7 @@
   const body=elt('tbody');records.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{
    const tr=elt('tr');[x.annee,x.typologie||x.type,x.dependances,euro(x.valeur),n(x.surface)+' m²',euro(x.prix_m2)+'/m²'].forEach(v=>tr.append(elt('td',null,v)));body.append(tr);
   });table.append(body);scroll.append(table);root.append(scroll);
+  if(forSummary)return root;
   const b=panel(null,null,'dv-building');
   b.append(elt('h3',null,'L’IMMEUBLE — '+(sale.adresse||safe(sale.parcelle))));
   const info=elt('div','dv-bdnb');
@@ -492,7 +534,7 @@
    item.append(column,elt('small',null,i===0?'<1 000':i===6?'≥7 000':bins[i][0]+'–'+bins[i][1]));graph.append(item);
   });box.append(graph);root.append(box);
  }
- function geolocated(root){
+ function geolocated(root,forSummary=false){
   sectionTitle(root,'transactions géolocalisées','Exploration des adresses et détail des mutations, par adresse et parcelle.','4','geoloc','VENTES GÉOLOCALISÉES');
   const box=panel('Critères sélectionnables',null,'dv-map-section');
   chipRow(box,'Typologies',[['Toutes','Toutes'],...LABELS.map(t=>[t,t])],'mapTypology');
@@ -504,9 +546,26 @@
   ],'mapPrice');
   chipRow(box,'Rayon de marché',[['none','Aucun'],['400','Environ 5 min à pied'],['800','Environ 10 min à pied'],
    ['1200','Environ 15 min à pied'],['2400','Environ 30 min à pied']],'mapRadius');
+  if(!sales(current)){
+   const data=current.prixData;
+   const error=detail.get(data)?.error;
+   if(error){
+    box.append(elt('p','dv-warning',error.message||'Ventes non disponibles.'),
+     toggle('Réessayer',false,()=>{detail.delete(data);render(root,current)},'dv-light-button'));
+   }else{
+    box.append(elt('p','dv-loading','Chargement des ventes complètes pour calculer les prix de proximité…'));
+    const draw=drawIndex;
+    const refresh=()=>{
+     if(draw===drawIndex&&root.isConnected&&root.contains(box)&&current?.prixData===data&&ui.mode==='geoloc')
+      render(root,current);
+    };
+    ensureSales(current).then(refresh,refresh);
+   }
+   root.append(box);return;
+  }
   const records=filterSales();
-  if(current.prixData?.ventes_geolocalisees_partielles)
-   box.append(elt('p','dv-warning','Carte allégée pour une grande ville : affichage limité à '+current.prixData.limite_par_annee+' ventes par millésime ; les indicateurs statistiques sont calculés sur la totalité des ventes retenues.'));
+  if(records.filter(x=>Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)).length>1000)
+   box.append(elt('p','dv-warning','Carte limitée à 1 000 repères. Les indicateurs incluent toutes les ventes correspondant aux filtres.'));
   box.append(elt('div','dv-address-note','Adresse étudiée : '+(current.loc?.adresse||current.loc?.commune||'Commune')));
   const mapWrap=elt('div','dv-map');box.append(mapWrap);
   box.append(elt('p','dv-muted',(current.loc?.commune||'Commune')+' — '+n(records.length)+' transaction(s) retenue(s), dont '+
@@ -520,16 +579,19 @@
   root.append(grids);
   const selection=elt('div','dv-selected-sale');selection.id='dv-sale-selection';
   const chosen=records.find(x=>x.id===ui.selectedId)||records.find(x=>x.parcelle&&Number.isFinite(x.latitude));
-  if(chosen)selection.append(saleDetailNode(chosen));else selection.append(elt('p','dv-muted','Aucune transaction sélectionnable pour ces filtres.'));
+  if(chosen)selection.append(saleDetailNode(chosen,forSummary));else selection.append(elt('p','dv-muted','Aucune transaction sélectionnable pour ces filtres.'));
   root.append(selection);
   root.append(elt('p','dv-footline','Source DVF géolocalisées, DGFiP / Etalab. Coordonnées au centre des parcelles cadastrales ; le prix de mutation est retenu uniquement lorsque le logement vendu peut être isolé sans ambiguïté.'));
-  setTimeout(()=>{if(mapWrap.isConnected)mapSales(mapWrap,records)},0);
+  if(!forSummary)setTimeout(()=>{if(mapWrap.isConnected)mapSales(mapWrap,records)},0);
  }
- function render(root,appState){
+ function render(root,appState,forSummary=false){
   if(!appState?.loc?.code_insee)return false;
   rootRef=root;current=appState;
-  if(activeMap){try{activeMap.remove()}catch(_){}activeMap=null}
-  ++drawIndex;root.replaceChildren();root.classList.add('dv-root');
+  if(!forSummary){
+   if(activeMap){try{activeMap.remove()}catch(_){}activeMap=null}
+   ++drawIndex;
+  }
+  root.replaceChildren();root.classList.add('dv-root');
   titleBlock(root);nav(root);
   if(!appState.prixData){
    const p=panel('Lecture DVF en cours','Les fichiers de ventes sont chargés directement par code INSEE pour cette commune.');
@@ -555,12 +617,17 @@
   }
   if(appState.prixEpci?.statut==='indisponible')root.append(elt('p','dv-warning','Comparaison EPCI indisponible : '+(appState.prixEpci.erreur||appState.prixEpci.raison||'source non accessible')));
   if(ui.mode==='dashboard'){summary(root);evolution(root);detailTable(root)}
-  else geolocated(root);
+  else geolocated(root,forSummary);
   root.append(elt('p','dv-source','Source : DGFiP (DVF géolocalisées publiées par Etalab) — Licence Ouverte 2.0. '));
   root.lastChild.append(anchor('Consulter les fichiers officiels',SOURCE));
   root.append(elt('p','dv-source','Historique communal agrégé 2019–2020 : Boris Mericskay (licence ODbL). Données 2021–2026 : DGFiP / Etalab (Licence Ouverte 2.0). 2026 est provisoire. '));
   root.lastChild.append(anchor('Source des archives 2019–2020',ARCHIVE_URL));
   return true;
  }
- window.AtlasPrixPage={render};
+ function renderForSummary(root,state,sub){
+  const before=ui.mode,previousRoot=rootRef,previousState=current;
+  ui.mode=['transactions','historique'].includes(sub)?'geoloc':'dashboard';
+  try{return render(root,state,true)}finally{ui.mode=before;rootRef=previousRoot;current=previousState}
+ }
+ window.AtlasPrixPage={render,renderForSummary,ensureSales,sales};
 })();
