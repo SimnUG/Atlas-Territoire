@@ -67,7 +67,7 @@ test('Word attend les requêtes des seules rubriques cochées, même en cas de n
  };
  window.AtlasSyntheseContenu.extract=(_group,_item,data)=>({
   classList:{contains:()=>false},
-  querySelectorAll:selector=>selector.startsWith('h1,')?
+  querySelector:()=>null,querySelectorAll:selector=>selector.startsWith('h1,')?
    [{textContent:'Points '+data.socialData.geo.points,closest:()=>false}]:[]
  });
  const done=render().word.onclick();

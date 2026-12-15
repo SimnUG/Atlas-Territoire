@@ -15,6 +15,8 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
       - run: node scripts/check-syntax.js
-      - run: node scripts/recette-dashboard.js
+      - run: node scripts/controle-index.js
+      - if: always()
+        run: node scripts/recette-dashboard.js
       - if: always()
         run: npm test

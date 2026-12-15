@@ -1,0 +1,50 @@
+'use strict';
+// Lecture des seuls fichiers de publication. Un repli réseau serait un
+// faux positif, donc le test le signale et ne contacte aucune API.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {performance}=require('node:perf_hooks');
+const focus=require('../focus-commune').reperes();
+const rental=require('../rental-data');
+const epci=require('../loyers-epci');
+const dvf=require('../prix-dvf');
+const rentYield=require('../loyers-rendement');
+const bureaux=require('../elections-bureaux-2026');
+const mig=require('../migrations-detail-insee');
+const json=file=>JSON.parse(fs.readFileSync(file,'utf8'));
+const plans={
+ loyers:async code=>[await rental.rent({code,historique:true}),await epci.compare(code,true)],
+ dvf:async code=>[await dvf.epci(code),await rentYield.rendement(code)],
+ bureaux:async code=>[await bureaux.prepared(code)],
+ migrations:async code=>[await mig.prepared(code)]
+};
+async function run(keys){
+ if(!keys.length)keys=Object.keys(plans);
+ const unexpected=[];
+ global.fetch=async()=>{unexpected.push('appel');throw Error('Source externe requise')};
+ if(keys.includes('dvf')){
+  const {byCode,groups}=json('data/cache-dvf/epci.json');
+  console.log('COUVERTURE DVF',Object.keys(byCode).length,'communes',Object.keys(groups).length,'EPCI');
+ }
+ if(keys.includes('loyers'))console.log('COUVERTURE Loyers',json('data/loyers-44-85.json').groups.length,'EPCI');
+ for(const key of keys){
+  assert(Object.hasOwn(plans,key));
+  for(const code of ['85160','85191','44109','44184']){
+   const start=performance.now();
+   const results=await plans[key](code);
+   for(const result of results){
+    assert.equal(result?.statut,'disponible',key+' absent, code '+code);
+    if(result.code_insee)assert.equal(result.code_insee,code);
+    if(key==='dvf'&&result.periodes)console.log('PÉRIODES',code,JSON.stringify(result.periodes));
+   }
+   assert(!unexpected.length,'Accès réseau inattendu pour '+code+' · '+key);
+   console.log('LECTURE',key,code,Math.ceil(performance.now()-start),'ms');
+  }
+  if(key==='migrations'||key==='bureaux'){
+   let n=0;
+   for(const code of Object.keys(focus))if((await plans[key](code))[0]?.statut==='disponible')n++;
+   console.log('COUVERTURE',key,n,'communes');assert(n>=435);
+  }
+ }
+}
+run(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1});

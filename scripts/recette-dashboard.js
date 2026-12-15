@@ -70,16 +70,30 @@ async function check(){
   for(const [code,commune] of Object.entries(cities)){
    const address=code==='85160'?'13 rue du Stade à Nesmy':commune;
    const path=base+'/dashboard.html?'+new URLSearchParams({adresse:address,code_insee:code});
-   await page.goto(path);
-   await page.waitForFunction(()=>document.querySelector('#atlasBootMessage')?.innerText.includes('habitants'));
-   await page.locator('.kpi-value').first().waitFor();
-   assert.notEqual(await page.locator('.kpi-value').first().innerText(),'—');
-   console.log('REPÈRES',commune,await page.evaluate(()=>[document.getElementById('atlasBootMessage').innerText,performance.getEntriesByName('atlas-premiers-indicateurs')[0]?.startTime]));
+   let savedId;
+   const metrics={ouverture:[],historique:[]};
+   for(const name of Object.keys(metrics)){
+    for(let i=0;i<10;i++){
+     if(name==='historique')assert(savedId);
+     const requests=queries.length;
+     await page.goto(path+(name==='historique'?'&historique='+encodeURIComponent(savedId):''));
+     await page.waitForFunction(()=>performance.getEntriesByName('atlas-premiers-indicateurs').length>0);
+     await page.locator('.kpi-value').first().waitFor();
+     assert.notEqual(await page.locator('.kpi-value').first().innerText(),'—');
+     await page.waitForFunction(()=>window.AtlasHistorique.active);
+     savedId=await page.evaluate(()=>window.AtlasHistorique.active);
+     if(name==='historique')assert(!queries.slice(requests).some(q=>q.startsWith('/api/analyse?')));
+     const timing=await page.evaluate(()=>performance.getEntriesByName('atlas-premiers-indicateurs')[0].startTime);
+     metrics[name].push(Math.round(timing));
+    }
+    const sorted=metrics[name].sort((a,b)=>a-b);
+    console.log('REPÈRES',commune,name,'ms, p90',sorted[8],'max',sorted[9]);
+   }
    assert(!queries.find(x=>/loyers|prix-dvf|contexte-foncier|etude-complements/.test(x)));
   }
   await page.goto(base+'/dashboard.html?code_insee=85160&adresse=13%20rue%20du%20Stade%20%C3%A0%20Nesmy');
   await page.waitForFunction(()=>document.querySelector('#atlasBootMessage').innerText.includes('Nesmy'));
-  console.log('APPELS INITIAUX',queries.filter(x=>x.includes('85160')).map(x=>x.split('?')[0]));
+  console.log('APPELS INITIAUX',queries.filter(x=>x.includes('85160')).slice(0,4).map(x=>x.split('?')[0]));
   await tab('focus-commune');
   await page.waitForFunction(()=>document.getElementById('body').querySelectorAll('svg').length>=1);
   await tab('loyers');
