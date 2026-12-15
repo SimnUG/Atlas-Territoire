@@ -333,7 +333,7 @@
   if(!current)return;
   const old=records().filter(r=>r.id!==current.id);
   const rec={...current,time:Date.now(),listing:current.listing?.slice(0,1200),source:current.source};
-  const snapshots=ranked.slice(0,10);
+  const snapshots=withChoice(10);
   const keep=[rec,...old].slice(0,45);
   try{
    localStorage.setItem(storeKey,JSON.stringify(keep));
@@ -359,7 +359,7 @@
   let message='Sans clic, cette recherche compte comme « aucun terrain trouvé ».';
   if(!retourComplet)message='Recherche partielle. Vous pouvez valider un terrain affiché.';
   if(choix)message=actif?'Cliquez de nouveau pour annuler cette validation.':'Cette validation remplacera le terrain '+choix.split('+').map(ref).join(' + ')+'.';
-  if(!retourDisponible)message='Validation disponible à la fin de la recherche.';
+  if(!retourDisponible)message='Chargement de la fiche en cours.';
   set('lotHint',message);
  }
  function relever(complete){
@@ -369,7 +369,8 @@
  $('lotOk').onclick=async()=>{
   const c=selected,r=current;
   if(!c||!r||!retourDisponible)return;
-  retours.voir(r,[c],retourComplet);
+  const shown=visible();
+  retours.voir(r,shown.includes(c)?shown:[...shown,c],retourComplet);
   const lot=choixActuel()===c.id?null:c.id;
   const enregistrement=retours.choisir(r,lot);
   save();render();select(c,false);
@@ -495,7 +496,15 @@
   if(current.scope)box.append(tag('Voisines · '+current.scope+' km'));
   aside.scrollTop=0;map?.invalidateSize();
  }
- const visible=()=>ranked.slice(0,count).filter(c=>reveal||reportDecision(c)!=='Écartée');
+ function withChoice(limit){
+  const rows=ranked.slice(0,limit),confirmed=choixActuel();
+  if(confirmed&&!rows.some(c=>c.id===confirmed)){
+   const chosen=ranked.find(c=>c.id===confirmed);
+   if(chosen)rows.push(chosen);
+  }
+  return rows;
+ }
+ const visible=()=>withChoice(count).filter(c=>reveal||reportDecision(c)!=='Écartée');
  function total(){return streams.reduce((s,t)=>s+t.total,0)}
  function merge(){
   ranked=streams.flatMap(s=>s.rows).sort(apprentissage.comparer(current.p.mode));
@@ -549,6 +558,9 @@
     await page(town,signal);
     if(seq!==runId)return;
     merge();explain(failed);render();
+    // Un clic peut valider dès la première commune. Seul le bilan final
+    // peut comptabiliser une recherche complète sans confirmation.
+    if(!retourDisponible&&visible().length)retourDisponible=true;
     if(!selected&&visible().length)select(visible()[0]);
    }catch(e){if(signal.aborted)return;firstError??=e;failed.push(town.nom)}
   }
@@ -557,7 +569,11 @@
   explain(failed);notify();
   relever(!failed.length);
   if(!ranked.length)notify('Aucune piste exploitable. Modifiez le périmètre, la surface ou les valeurs du diagnostic.',false,true);
-  else if(visible().length){select(visible()[0]);if(phone())$('workspace').scrollIntoView()}
+  else if(visible().length){
+   const chosen=choixActuel(),target=visible().find(c=>c.id===chosen)||visible()[0];
+   if(selected!==target)select(target);
+   if(phone())$('workspace').scrollIntoView();
+  }
   save();
  }
  f.onsubmit=e=>{e.preventDefault();return startSearch(false)};
@@ -634,7 +650,7 @@ function render(){
    if(c.assemblage)tags.append(tag(c.parcelles.length+' parcelles'));
    b.append(tags);target.append(b);
   }
-  show('more',streams.length&&count<total());
+  show('more',streams.length&&withChoice(count).length<total());
   const hidden=ranked.slice(0,count).filter(c=>reportDecision(c)==='Écartée').length;
   show('discarded',hidden>0);set('discarded',reveal?'Masquer les fiches écartées':'Afficher les fiches écartées ('+hidden+')');
   if(map){
@@ -707,7 +723,8 @@ function render(){
   }
   if(c.preuves.length)box.append(table);
   if(c.manquants.length)box.append(node('p','Sans comparaison · '+c.manquants.join(', '),'hint'));
-  if(read?.date)box.append(node('p','Profil lu le '+new Date(read.date).toLocaleString('fr-FR')+' · '+(read.source||'annonce'),'hint'));
+  if(read?.date_index)box.append(node('p','Fiche enregistrée le '+new Date(read.date_index).toLocaleString('fr-FR')+' · Vérifie la disponibilité sur le portail.','hint'));
+  else if(read?.date)box.append(node('p','Profil lu le '+new Date(read.date).toLocaleString('fr-FR')+' · '+(read.source||'annonce'),'hint'));
   if(current.p.indices)box.append(node('p','À vérifier sur la carte · '+current.p.indices,'hint'));
  }
  async function enrichment(c){

@@ -42,18 +42,14 @@ function prepare(raw,code){
 }
 
 async function compute(code){
- let land;
- try{land=await dvf.getMutations(code)}
- catch(e){
-  return {statut:'indisponible',code_insee:code,annees:{},source:SOURCE,
-   raison:'Les fichiers DVF géolocalisés officiels n’ont pas pu être téléchargés : '+String(e.message||e)};
- }
- let rent;
- try{rent=await rentals.rent({code,historique:true})}
- catch(e){
-  return {statut:'indisponible',code_insee:code,annees:{},source:SOURCE,
-   raison:'Les loyers ANIL n’ont pas pu être consultés : '+String(e.message||e)};
- }
+ // Les comparaisons DVF partagent ces agrégats. Aucun téléchargement
+ // supplémentaire lorsque les deux index régionaux sont disponibles.
+ const readPrices=require('./prix-dvf').getMutations||dvf.getMutations;
+ const [sales,prices]=await Promise.allSettled([readPrices(code),rentals.rent({code,historique:true})]);
+ const unavailable=raison=>({statut:'indisponible',code_insee:code,annees:{},source:SOURCE,raison});
+ if(sales.status==='rejected')return unavailable('DVF géolocalisées indisponibles : '+sales.reason?.message);
+ if(prices.status==='rejected'||prices.value?.statut==='indisponible')return unavailable('Loyers ANIL indisponibles');
+ const land=sales.value,rent=prices.value;
  const types=['appartements','petits','grands','maisons'];
  const annual={};
  for(const year of [2022,2023,2024,2025]){
@@ -74,6 +70,7 @@ async function compute(code){
  }
  return {
   statut:'disponible',code_insee:code,annees:annual,source:SOURCE,
+  partiel:!!(rent.partiel||land.erreurs_annees?.length),
   mode:land.mode,erreurs_annees:land.erreurs_annees||[],
   note:'Rendement brut indicatif : médiane des prix DVF de ventes de logements uniques, au minimum cinq ventes par année et segment, et loyer d’annonce ANIL mensuel charges comprises. Appartements T1/T2 ou T3+ classés par nombre de pièces principal renseigné dans DVF. Hors charges de propriété, vacance, frais d’acquisition et fiscalité.'
  };
@@ -94,7 +91,8 @@ async function rendement(raw){
  try{
   const result=await promise;
   // Ne pas mémoriser deux heures un incident réseau (la relance doit fonctionner).
-  memo.set(code,{until:Date.now()+(result.statut==='disponible'?7200000:30000),promise:Promise.resolve(result)});
+  if(result.statut==='disponible'&&!result.partiel)memo.set(code,{until:Date.now()+7200000,promise:Promise.resolve(result)});
+  else memo.delete(code);
   return result;
  }catch(e){memo.delete(code);throw e}
 }

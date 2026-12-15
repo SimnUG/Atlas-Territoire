@@ -65,6 +65,18 @@ async function request(url){
  }
  throw Error('API tabulaire DVF 2026 indisponible après trois tentatives');
 }
+// Les pages d'une grande ville sont indépendantes après validation de la
+// première réponse. Limite commune à toutes les recherches, y compris EPCI.
+const queue=[];
+let pendingPages=0;
+async function requestPage(url){
+ if(pendingPages>=4)await new Promise(resolve=>queue.push(resolve));
+ else pendingPages++;
+ try{return await request(url)}finally{
+  const next=queue.shift();
+  if(next)next();else pendingPages--;
+ }
+}
 async function load(code){
  code=String(code||'').trim().toUpperCase();
  if(!/^(?:\d{5}|2[AB]\d{3})$/.test(code))throw Error('Code INSEE invalide');
@@ -72,29 +84,44 @@ async function load(code){
  if(old?.until>Date.now())return old.promise;
  const promise=(async()=>{
   const id=await resource(),root='https://tabular-api.data.gouv.fr/api/resources/'+id+'/data/';
-  let page=1,pageSize=200,all=[],lastTotal=null;
-  while(true){
+  const pageSize=200;
+  async function getPage(page){
    const u=new URL(root);
    u.searchParams.set('code_commune__exact',code);
    u.searchParams.set('page_size',String(pageSize));
    u.searchParams.set('page',String(page));
-   const j=await request(u);
-   const total=Number(j.meta.total);
-   if(total>60000)throw Error('Plus de 60 000 lignes DVF 2026 dans cette commune : extraction complète non disponible dans ce mode');
-   if(lastTotal!==null&&total!==lastTotal)throw Error('Contenu DVF 2026 modifié pendant la pagination : requête à renouveler');
-   lastTotal=total;
-   const rows=j.data.filter(r=>String(r.code_commune||'').trim().toUpperCase()===code);
-   if(rows.length!==j.data.length)throw Error('Le filtre code commune DVF 2026 a renvoyé des enregistrements hors commune');
-   all.push(...rows);
-   if(all.length>=total)break;
-   if(!j.data.length||page>=300)throw Error('Pagination DVF 2026 incomplète pour '+code+' ('+all.length+'/'+total+')');
-   page++;
+   const j=await requestPage(u);
+   if(j.data.some(r=>String(r.code_commune||'').trim().toUpperCase()!==code))
+    throw Error('Le filtre code commune DVF 2026 a renvoyé des enregistrements hors commune');
+   return {total:Number(j.meta.total),rows:j.data};
   }
+  const first=await getPage(1),total=first.total;
+  if(!Number.isInteger(total)||total<0||total>60000)
+   throw Error('Volume DVF 2026 invalide ou supérieur à 60 000 lignes');
+  const pages=total?Math.ceil(total/first.rows.length):1;
+  if(pages>300||first.rows.length>total)throw Error('Pagination DVF 2026 incomplète pour '+code);
+  const all=first.rows.slice();
+  for(let page=2;page<=pages;page+=4){
+   const block=await Promise.all(Array.from({length:Math.min(4,pages-page+1)},(_,i)=>getPage(page+i)));
+   for(const part of block){
+    if(part.total!==total)throw Error('Contenu DVF 2026 modifié pendant la pagination : requête à renouveler');
+    if(part.rows.length!==Math.min(total-all.length,first.rows.length))
+     throw Error('Pagination DVF 2026 incomplète pour '+code);
+    for(const row of part.rows)all.push(row);
+   }
+  }
+  if(all.length!==total)throw Error('Pagination DVF 2026 incomplète pour '+code);
   return {annee:2026,code,lignes:all,disponible:true,source:SOURCE,
    couverture:'semestre_1',total_lignes:all.length};
  })();
  memory.set(key,{promise,until:Date.now()+3600000});
- if(memory.size>250)memory.delete(memory.keys().next().value);
- try{return await promise}catch(e){memory.delete(key);throw e}
+ if(memory.size>40)memory.delete(memory.keys().next().value);
+ try{
+  const result=await promise;
+  // Le module prix-dvf conserve les ventes normalisées ; ne pas conserver
+  // simultanément des milliers de lignes tabulaires brutes pendant une heure.
+  if(result.total_lignes>500&&memory.get(key)?.promise===promise)memory.delete(key);
+  return result;
+ }catch(e){if(memory.get(key)?.promise===promise)memory.delete(key);throw e}
 }
 module.exports={load,resource,SOURCE,FIXED};

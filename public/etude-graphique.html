@@ -131,7 +131,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 6h18M3 12h18M3 18h18M8 3v18"/></svg>Zonage PLU / PLUi<span class="chevron">▾</span></button>
 <div class="section-body"><span class="status" id="pluStatus">Zonage au point à vérifier</span>
-<p class="description">Les zonages publiés sur le Géoportail de l’urbanisme sont consultés au point cliqué lorsqu'une parcelle est sélectionnée. Une zone ne vaut pas règlement de constructibilité.</p>
+<p class="description">Le Géoportail de l’urbanisme est interrogé au point cliqué ou à un point intérieur de chaque parcelle issue du Radar. Une même parcelle peut recouper plusieurs zones.</p>
 <div id="pluZones" class="selected-parcels">Sélectionne une parcelle pour consulter les zonages disponibles.</div>
 <a class="quicklink" href="https://www.geoportail-urbanisme.gouv.fr/" target="_blank" rel="noopener noreferrer">Géoportail de l’urbanisme ↗</a>
 </div></section>
@@ -225,15 +225,19 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  }
  function showPlu(){
   const target=$('pluZones');target.replaceChildren();
-  const values=[...new Set([...parcels.values()].flatMap(x=>(x.zonages||[]).map(z=>z.libelle)))];
-  if(!parcels.size){target.textContent='Sélectionne une parcelle pour consulter les zonages disponibles.';return}
-  if(!values.length){
-   target.textContent='Aucun zonage GPU disponible au point sélectionné ou service temporairement indisponible.';
-   $('pluStatus').textContent='Source à vérifier';return;
+  if(!parcels.size){$('pluStatus').textContent='Zonage au point à vérifier';target.textContent='Sélectionne une parcelle pour consulter les zonages disponibles.';return}
+  let pending=0,found=0;
+  for(const item of parcels.values()){
+   const row=document.createElement('div'),p=item.parcelle;
+   const labels=item.zonages.map(z=>z.libelle).filter(Boolean);
+   if(item.pending)pending++;
+   if(labels.length)found++;
+   const ref=[p.section,p.numero].filter(Boolean).join(' ')||p.id;
+   row.textContent=ref+' · '+(item.pending?'Vérification en cours…':labels.join(', ')||'Zonage à vérifier sur la carte');
+   target.append(row);
   }
-  $('pluStatus').textContent='Zonages trouvés au point cliqué';
-  for(const z of values){const row=document.createElement('div');row.textContent='• '+z;target.append(row)}
-  const note=document.createElement('small');note.textContent='Zonage informatif au point : vérifier le PLU opposable, les servitudes et toutes les prescriptions.';
+  $('pluStatus').textContent=found+' / '+parcels.size+' parcelle(s) avec zonage'+(pending?' · Chargement…':'');
+  const note=document.createElement('small');note.textContent='Résultat indicatif au point consulté. Clique ailleurs sur le terrain en mode sélection pour vérifier un autre point. Consulte le règlement, les servitudes et les prescriptions du PLU.';
   target.append(note);
  }
  function clearParcels(){
@@ -316,23 +320,53 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
   }
  }
 
+ async function lookupParcel(code,latlng){
+  const q=new URLSearchParams({code_insee:code,lon:String(latlng.lng),lat:String(latlng.lat)});
+  const r=await fetch('/api/parcelle-cadastre?'+q,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(30000)});
+  const result=await r.json();
+  if(!r.ok)throw Error(result.erreur||'Service IGN indisponible');
+  return result;
+ }
+ async function checkImported(item,code){
+  const p=item.parcelle;
+  try{
+   const point=window.AtlasCadastreZone.interiorPoint(p.geometry);
+   if(!point)return;
+   const result=await lookupParcel(code,point);
+   // Ne jamais affecter le zonage de la parcelle voisine, ni remplacer une
+   // sélection plus récente (retrait, autre étude ou clic manuel).
+   if(item.pending&&parcels.get(p.id)===item&&result.statut==='disponible'&&result.parcelle?.id===p.id){
+    item.zonages=result.zonages||[];
+   }
+  }catch{/* Le contour reste exploitable, le zonage peut être redemandé au clic. */}
+  finally{
+   if(item.pending&&parcels.get(p.id)===item){item.pending=false;showPlu()}
+  }
+ }
  async function selectParcel(latlng){
   if(!selectionMode||!activeCommune||!map)return;
   if(map.getZoom()<15){$('selectionStatus').textContent='Zoome au niveau 15 pour sélectionner précisément une parcelle.';return}
   const code=activeCommune.code,token=++parcelToken;
   $('selectionStatus').textContent='Recherche de la parcelle et du zonage IGN…';
   try{
-   const q=new URLSearchParams({code_insee:code,lon:String(latlng.lng),lat:String(latlng.lat)});
-   const r=await fetch('/api/parcelle-cadastre?'+q,{headers:{Accept:'application/json'}});
-   const result=await r.json();
+   const result=await lookupParcel(code,latlng);
    if(token!==parcelToken||activeCommune?.code!==code)return;
-   if(!r.ok||result.statut!=='disponible'||!result.parcelle){
+   if(result.statut!=='disponible'||!result.parcelle){
     $('selectionStatus').textContent=result.avertissement||result.erreur||'Aucune parcelle trouvée au point choisi.';
     return;
    }
    const p=result.parcelle;
    const key=p.id||[p.section,p.numero,p.surface_graphique_m2].join(':');
-   if(parcels.has(key)){$('selectionStatus').textContent='Cette parcelle est déjà sélectionnée.';return}
+   if(parcels.has(key)){
+    const item=parcels.get(key);
+    if(result.zonages?.length){
+     item.pending=false;
+     item.zonages=[...new Map([...item.zonages,...result.zonages].map(z=>[z.libelle,z])).values()];
+     showPlu();
+     $('selectionStatus').textContent='Zonage vérifié au point cliqué. La surface de cette parcelle reste comptée une seule fois.';
+    }else $('selectionStatus').textContent='Aucun zonage disponible au point cliqué. Vérifie le document sur le Géoportail de l’urbanisme.';
+    return;
+   }
    if(parcels.size>=30){$('selectionStatus').textContent='Limite de 30 parcelles sélectionnées.';return}
    const layer=L.geoJSON(p.geometry,{style:{color:'#d50071',weight:3,fillColor:'#f56eae',fillOpacity:.25}}).addTo(map);
    parcels.set(key,{parcelle:p,zonages:result.zonages||[],layer});
@@ -403,14 +437,15 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
      if(!references.includes(a.id)||!a.geometry)continue;
      const layer=L.geoJSON(a.geometry,{style:{weight:3,fillOpacity:.2,color:'#d50071'}});
      const p={id:a.id,section:a.id.slice(8,10),numero:a.id.slice(-4),contenance_officielle_m2:a.surface_m2,geometry:a.geometry};
-     group.addLayer(layer);items.push({parcelle:p,zonages:[],layer});
+     group.addLayer(layer);items.push({parcelle:p,zonages:[],pending:true,layer});
     }
     const bounds=group.getBounds(),center=bounds.getCenter();
     displayStudy({adresse:requested,commune:(params.get('commune')||selectedCode).slice(0,100),code_insee:selectedCode,latitude:center.lat,longitude:center.lng,foncier:true});
     marker?.remove();
     for(const item of items){parcels.set(item.parcelle.id,item);item.layer.addTo(map)}
     showParcels();showPlu();map.fitBounds(bounds,{maxZoom:19,padding:[65,85]});
-    $('selectionStatus').textContent=items.length+' / '+references.length+' parcelle(s) de la recherche. Vérifiez le zonage de chaque terrain.';
+    $('selectionStatus').textContent=items.length+' / '+references.length+' parcelle(s) de la recherche. Consulte le zonage dans la rubrique PLU / PLUi.';
+    for(const item of items)void checkImported(item,selectedCode);
     return;
    }catch{status('Contours indisponibles. Recherche de l’adresse…')}
   }

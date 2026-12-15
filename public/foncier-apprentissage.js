@@ -17,6 +17,8 @@
   let id;
   if((host==='leboncoin.fr'||host==='m.leboncoin.fr')&&(id=path.match(/\/(\d{6,})(?:\.htm)?$/)))return 'leboncoin.fr/'+id[1];
   if(host==='ouestfrance-immo.com'&&(id=path.match(/\/(\d+)\.htm$/)))return host+'/'+id[1];
+  // Même identité que l’index des fiches, y compris depuis une liste de résultats.
+  if(host==='seloger.com'&&/^\/annonces?\//i.test(path)&&(id=path.match(/\/([A-Z0-9]{6,20})(?:\.html?)?$/i)))return host+'/'+id[1].toUpperCase();
   for(const k of [...u.searchParams.keys()])if(/^(?:utm_.*|fbclid|gclid|msclkid|xtor)$/i.test(k))u.searchParams.delete(k);
   u.searchParams.sort();
   const query=u.searchParams.toString();

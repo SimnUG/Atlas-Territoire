@@ -81,7 +81,7 @@ async function melodi(dataset, code, extra={}) {
  Object.entries(extra).forEach(([k,v])=>u.searchParams.set(k,v));
  return memo('melodi:'+u.search,()=>json(u.toString()),1800000);
 }
-async function population(code){
+async function population(code,medianOnly=false){
  // Trois séries Melodi indépendantes : les lancer ensemble plutôt
  // qu'attendre trois appels successifs (anciennement jusqu'à 3×8,5 s).
  const jobs=[
@@ -111,7 +111,7 @@ async function population(code){
   }
  ];
  const labels=['Population municipale','Niveau de vie médian','Taux de pauvreté'];
- const parts=await Promise.all(jobs.map((job,i)=>job().catch(e=>({items:[],errors:[labels[i]+' : '+e.message]}))));
+ const parts=await Promise.all((medianOnly?[jobs[1]]:jobs).map((job,i)=>job().catch(e=>({items:[],errors:[labels[medianOnly?1:i]+' : '+e.message]}))));
  return {indicateurs:parts.flatMap(p=>p.items),erreurs:parts.flatMap(p=>p.errors)};
 }
 
@@ -307,4 +307,18 @@ async function analyze({code_insee,adresse,code_postal,ban_id}){
    avertissement:'Les indicateurs agrégés portent sur la commune, pas sur le seul immeuble. Un DPE ne correspond à l’adresse que lorsque son identifiant BAN ou son adresse normalisée coïncide exactement.'
  };
 }
-module.exports={analyze,asObservations,dpeRecord,normalized};
+// Les cartes « ménages » et « logements » sont alimentées par le RP local.
+// Pour les deux autres, éviter DVF, DPE, OFGL et les séries non affichées.
+async function programmation(code_insee){
+ const [revenus,sitadel]=await Promise.all([
+  population(code_insee,true),
+  deadline(()=>market.sitadel(code_insee),26000,{statut:'indisponible',indicateurs:[],erreurs:['Sitadel indisponible']})
+ ]);
+ const categories={revenus:revenus.indicateurs,permis:sitadel.indicateurs||[]};
+ const erreurs=[...revenus.erreurs,...(sitadel.erreurs||[])];
+ const indicateurs=[...categories.revenus,...categories.permis];
+ return {code_insee,vue:'programmation',categories,indicateurs,sitadel,erreurs,
+  partiel:erreurs.length>0||!categories.revenus.length||!categories.permis.length,
+  statut:indicateurs.length?'disponible':'indisponible'};
+}
+module.exports={programmation,analyze,asObservations,dpeRecord,normalized};

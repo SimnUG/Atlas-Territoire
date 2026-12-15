@@ -20,9 +20,12 @@ const PATHS=new Set([
  '/api/elections-bureaux','/api/elections-persona-insee'
 ]);
 const scope=require('./scope-44-85');
+const {hasFigures}=require('./insee-etat');
+const INSEE=/^\/api\/(?:population|familles|emploi|salaires|revenus)-insee\?/;
 let size=0;
 function keyOf(url){
- if(!PATHS.has(url.pathname))return null;
+ const programme=url.pathname==='/api/indicateurs'&&url.searchParams.get('vue')==='programmation';
+ if(!programme&&!PATHS.has(url.pathname))return null;
  const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
  if(!scope.supported(code))return null;
  // Préserver tous les paramètres de millésime et de géographie.
@@ -45,7 +48,11 @@ function put(key,status,body,type){
  if(bytes>MAX_BYTES)return false;
  let data;
  try{data=typeof body==='string'?JSON.parse(body):body}catch(_){return false}
- if(!data||typeof data!=='object'||data.statut==='indisponible'||data.statut==='invalide'||data.erreur)return false;
+ if(!data||typeof data!=='object'||['indisponible','invalide','erreur'].includes(data.statut)||data.erreur)return false;
+ // Une erreur d’accès à Melodi n’est pas une publication partielle de la
+ // source. Il faut pouvoir relancer immédiatement les requêtes manquantes.
+ if(INSEE.test(key)&&(data.errors?.length||data.partiel===true||
+   (!hasFigures(data)&&data.couverture!=='partielle')))return false;
  if(key.startsWith('/api/profil-administratif')&&(!data.commune?.code||!data.epci?.code))return false;
  // Les résultats explicitement partiels restent signalés comme partiels,
  // mais sont conservés seulement dix minutes pour faciliter leur relance.

@@ -7,6 +7,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const files=[
+  "dashboard-assets.js",
+  "public/atlas-assets.js",
+  "public/note-synthese.js",
+  "insee-etat.js",
+  "scripts/prepare-archives.js",
+  "scripts/prepare-loyers.js",
+  "scripts/prepare-dvf.js",
   "focus-commune-planches.js",
   "public/focus-planches.js",
   "public/focus-commune.js",

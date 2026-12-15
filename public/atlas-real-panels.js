@@ -475,8 +475,9 @@ function officialKpi(s,id,label,live){
  const rentType=type=>dated(R.find(x=>x.id===type));
  const counts=()=>new Set(kpis.map(x=>x.source?.nom).filter(Boolean)).size;
  if(id==='programmation'){
-  if(key==='menages')return lookup(/^nombrede menages$/, /^menages$/);
-  if(key==='logementsexistants')return exactTotal();
+  const repere=(value,unit)=>numeric(value)?record(label,value,unit,{nom:'INSEE · RP'},2023):null;
+  if(key==='menages')return repere(s.reperes?.menages,'ménages')||lookup(/^nombredemenages$/, /^menages$/);
+  if(key==='logementsexistants')return repere(s.reperes?.logements,'logements')||exactTotal();
   if(key==='logementsautorises')return lookup(/logementsautorises/,/autorisationsdelogements/);
   if(key==='revenumedian')return lookup(/niveaudeviemedian/,/revenumedian/);
  }

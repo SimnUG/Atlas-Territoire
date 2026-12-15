@@ -312,11 +312,14 @@ el('exportExcel').addEventListener('click',()=>{
   try{
    const imported=await window.AtlasContactsBackup.read(file);
    const result=window.AtlasContactsBackup.merge(contacts,imported);
-   if(!confirm('Récupérer '+result.added+' contact(s) nouveaux sur '+imported.length+' dans cette sauvegarde ? Les contacts déjà présents ne seront pas supprimés.'))return;
+   if(!result.added&&!result.updated){el('storageNotice').textContent='Aucun nouveau contact ni modification plus récente dans cette sauvegarde.';return}
+   const detail=result.updated?' Les champs renseignés des fiches plus récentes remplaceront les valeurs locales, y compris sur les anciennes fiches sans date. Une sauvegarde des contacts actuels sera téléchargée avant la fusion.':'';
+   if(!confirm('Ajouter '+result.added+' contact(s) et mettre à jour '+result.updated+' fiche(s) ?'+detail))return;
+   if(result.updated)window.AtlasContactsBackup.download(contacts);
    const previous=contacts;contacts=result.contacts;
    if(!save()){contacts=previous;return}
    render();
-   el('storageNotice').textContent=result.added+' contact(s) restauré(s) ; '+result.ignored+' déjà présent(s). Les contacts existants ont été conservés.';
+   el('storageNotice').textContent=result.added+' contact(s) ajouté(s), '+result.updated+' fiche(s) actualisée(s) et '+result.ignored+' déjà présente(s) sans modification.';
   }catch(e){alert('Restauration impossible : '+e.message)}
   finally{input.value=''}
  });
@@ -355,6 +358,7 @@ el('editForm').addEventListener('submit',e=>{e.preventDefault();
  // Ne pas effacer d'anciennes valeurs présentes dans les sauvegardes ;
  // le champ historique n'est désormais ni affiché, ni édité, ni exporté.
  if(existing&&Object.prototype.hasOwnProperty.call(existing,'categorie'))c.categorie=existing.categorie;
+ c.updatedAt=Math.max(Date.now(),(existing?.updatedAt||0)+1);
  if(!c.nom||!c.commune)return;
  const prev=contacts;if(editing)contacts=contacts.map(x=>x.id===editing?c:x);else contacts.unshift(c);
  if(!save()){contacts=prev;return}closeForm();render();

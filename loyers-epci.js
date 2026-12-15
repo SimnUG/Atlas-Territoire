@@ -8,6 +8,22 @@ const administrative=require('./administrative-profile');
 const SOURCE='https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025';
 const groups=['appartements','petits','grands','maisons'];
 const cache=new Map();
+const membresPour=rental.membresPour;
+async function shared(key,fn){
+ const old=cache.get(key);
+ if(old?.until>Date.now())return old.promise;
+ const item={promise:Promise.resolve().then(fn),until:Date.now()+3600000};
+ cache.set(key,item);
+ if(cache.size>96)cache.delete(cache.keys().next().value);
+ try{
+  const value=await item.promise;
+  if((value?.statut==='indisponible'||value?.partiel)&&cache.get(key)===item)cache.delete(key);
+  return value;
+ }catch(e){
+  if(cache.get(key)===item)cache.delete(key);
+  throw e;
+ }
+}
 function median(values){
  const s=values.filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>0).sort((a,b)=>a-b);
  if(!s.length)return null;
@@ -51,12 +67,7 @@ function extractYear(rent,annee){
  }
  return result;
 }
-async function build(code,historique){
- const profile=await administrative.profile(code),epci=profile?.epci;
- if(!epci?.code||!/^\d{9}$/.test(epci.code))
-  return {statut:'indisponible',code_insee:code,raison:'EPCI non identifié dans le référentiel administratif',communes:[]};
- const members=await epciMembers(epci.code);
- if(!members.some(x=>x.code===code))throw Error('Le code INSEE n’appartient pas à l’EPCI retourné');
+async function build(epci,members,historique){
  const dates=historique?[2022,2023,2024,2025]:[2025];
  const tasks=dates.flatMap(year=>groups.map(type=>({year,type})));
  const codes=members.map(member=>member.code);
@@ -80,7 +91,7 @@ async function build(code,historique){
  });
  const successful=rows.filter(member=>dates.some(y=>groups.some(type=>Number.isFinite(member.annees[y]?.[type]?.valeur))));
  if(!successful.length)
-  return {statut:'indisponible',code_insee:code,epci:{code:epci.code,nom:epci.nom},communes:[],
+  return {statut:'indisponible',epci:{code:epci.code,nom:epci.nom},communes:[],
    raison:missed.length?'Sources ANIL indisponibles : '+missed.slice(0,4).join('; '):
     'Aucune valeur de la carte des loyers disponible pour les communes de cet EPCI'};
  const references={};
@@ -91,7 +102,7 @@ async function build(code,historique){
    references[y][type]={mediane:median(vals),nombre_communes:vals.length};
   }
  }
- return {statut:'disponible',code_insee:code,epci:{code:epci.code,nom:epci.nom},
+ return {statut:'disponible',partiel:missed.length>0,epci:{code:epci.code,nom:epci.nom},
   annees:dates,communes:successful,communes_total:members.length,communes_avec_donnees:successful.length,
   references,erreurs_sources:missed,source:{nom:'Carte des loyers — ANIL/DGALN + découpage administratif API Géo',
     url:SOURCE,reference:'Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin'},
@@ -100,11 +111,14 @@ async function build(code,historique){
 async function compare(code,historique=false){
  code=String(code||'').trim().toUpperCase();
  if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))throw Error('Code INSEE communal invalide');
- const key=code+':'+historique,old=cache.get(key);
- if(old&&old.until>Date.now())return old.promise;
- const promise=build(code,historique);
- cache.set(key,{promise,until:Date.now()+3600000});
- try{const value=await promise;cache.set(key,{promise:Promise.resolve(value),until:Date.now()+3600000});return value}
- catch(e){cache.delete(key);throw e}
+ const saved=membresPour(code);
+ const epci=saved?.epci||(await administrative.profile(code))?.epci;
+ if(!epci?.code||!/^\d{9}$/.test(epci.code))
+  return {statut:'indisponible',code_insee:code,raison:'EPCI non identifié dans le référentiel administratif',communes:[]};
+ const members=saved?.communes||await shared('members:'+epci.code,()=>epciMembers(epci.code));
+ if(!members.some(x=>x.code===code))throw Error('Le code INSEE n’appartient pas à l’EPCI retourné');
+ // Seul le rattachement de la réponse à la commune est spécifique à l’adresse.
+ const report=await shared('rents:'+epci.code+':'+historique,()=>build(epci,members,historique));
+ return {...report,code_insee:code};
 }
-module.exports={compare,median,epciMembers,extractYear};
+module.exports={compare,median,epciMembers,extractYear,membresPour};

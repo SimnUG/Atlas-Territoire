@@ -42,6 +42,7 @@ const parcelleRadar=require('./parcelle-radar-search');
 const annonceRadar=require('./parcelle-radar-annonce');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
+const dashboardAssets = require('./dashboard-assets');
 const syntheseWord = require('./synthese-word');
 const synthesePdf = require('./synthese-pdf');
 const noteSynthesePdf = require('./note-synthese-pdf');
@@ -374,7 +375,7 @@ http.createServer(async(req,res)=>{
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
       return send(res,400,{statut:'invalide',erreur:'Code INSEE communal invalide'});
-    try{return send(res,200,await prixDvf.commune(code))}
+    try{return send(res,200,await prixDvf.commune(code,url.searchParams))}
     catch(e){return send(res,503,{statut:'indisponible',code_insee:code,erreur:e.message})}
   }
   if(url.pathname==='/api/prix-dvf-epci'){
@@ -656,6 +657,10 @@ http.createServer(async(req,res)=>{
       const code_postal=(url.searchParams.get('code_postal')||'').trim();
       const ban_id=(url.searchParams.get('ban_id')||'').trim();
       if(adresse.length>180 || ban_id.length>100)return send(res,400,{erreur:'Paramètres invalides'});
+      if(url.searchParams.get('vue')==='programmation'){
+        if(!scope4485.supported(code_insee))return send(res,422,{erreur:'Commune hors 44/85'});
+        return send(res,200,await official.programmation(code_insee));
+      }
       const result=await official.analyze({code_insee,adresse,code_postal,ban_id});
       return send(res,200,result);
     }catch(e){return send(res,400,{erreur:e.message||'Analyse impossible'})}
@@ -745,6 +750,12 @@ http.createServer(async(req,res)=>{
         avertissement:'Seule la localisation est actuellement alimentée par une source officielle. Aucune statistique immobilière ou territoriale n’est inventée.'
       });
     } catch(e){return send(res,e.status||502,{erreur:e.message||'Service indisponible'});}
+  }
+  try{
+    if(dashboardAssets.serve(req,res,url))return;
+  }catch(error){
+    if(res.headersSent)return res.end();
+    console.warn('Atlas : recours aux fichiers statiques',error.message);
   }
   const pathname=url.pathname==='/'?'/index.html':url.pathname;
   const pathnameDecoded=decodeURIComponent(pathname);

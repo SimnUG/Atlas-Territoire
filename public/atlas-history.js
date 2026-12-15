@@ -58,13 +58,17 @@
   try{
    const u=new URL(String(url),global.location.href);
    if(u.origin!==global.location.origin||!u.pathname.startsWith('/api/')||skip.has(u.pathname))return null;
+   // Liste annuelle complète utilisée pour le calcul de proximité. Ne pas
+   // cloner ce flux dans le cache de préchargement ni dans IndexedDB.
+   if(u.pathname==='/api/prix-dvf'&&u.searchParams.get('detail')==='ventes')return null;
    const p=[...u.searchParams.entries()].sort(([a,av],[b,bv])=>a.localeCompare(b)||av.localeCompare(bv));
    return u.pathname+'?'+new URLSearchParams(p);
   }catch(_){return null}
  };
  function isSavable(data){
   return data&&typeof data==='object'&&
-   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide'&&data.statut!=='erreur'&&data.exhaustif!==false;
+   !data.erreur&&data.statut!=='indisponible'&&data.statut!=='invalide'&&data.statut!=='erreur'&&data.exhaustif!==false&&
+   data.partiel!==true&&data.couverture!=='partielle'&&!data.erreurs_sources?.length;
  }
  async function list(){
   const data=await transaction('readonly',STORE,s=>s.getAll());
@@ -116,8 +120,29 @@
   await transaction('readwrite',STORE,s=>s.put(item));
   return item;
  }
+ // Les anciennes versions conservaient aussi les tableaux entièrement
+ // vides. Les écarter à la lecture sans supprimer les études de cet appareil.
+ function legacyInseeFigures(data){
+  const numeric=row=>Number.isFinite(row?.value);
+  return Object.values(data.sections||{}).some(s=>Object.values(s||{}).some(area=>area?.rows?.some(numeric)))||
+   Object.values(data.series||{}).some(series=>series?.some(numeric))||
+   Object.values(data.concentration||{}).some(area=>Object.values(area||{}).some(numeric))||
+   Number.isFinite(data.median?.annual)||Object.values(data.composition||{}).some(Number.isFinite)||
+   Object.values(data.profiles||{}).some(profile=>
+    Object.values(profile?.deciles||{}).some(d=>Number.isFinite(d?.monthly))||
+    Object.values(profile?.composition||{}).some(Number.isFinite));
+ }
  function usableResponse(url,data){
   if(!isSavable(data))return false;
+  if(/^\/api\/(?:population|familles|emploi|salaires|revenus)-insee\?/.test(url)&&
+    (data.errors?.length||!legacyInseeFigures(data)))return false;
+  if(/^\/api\/prix-dvf(?:-epci)?\?/.test(url)){
+   const code=new URL(url,global.location.href).searchParams.get('code_insee');
+   if(data.code_insee!==code||data.erreurs?.length)return false;
+   if(url.startsWith('/api/prix-dvf?')&&!data.note_dvf&&
+     (data.ventes_geolocalisees_partielles||data.total_ventes>data.ventes?.length||
+      data.limite_par_annee!=null))return false;
+  }
   if(url.startsWith('/api/profil-administratif?')&&
     (!data.commune?.code||!data.epci?.code))return false;
   return true;
@@ -138,7 +163,8 @@
  function shareable(urlKey){
   try{
    const u=new URL(urlKey,global.location.href);
-   if(!SHAREABLE.has(u.pathname))return false;
+   const programme=u.pathname==='/api/indicateurs'&&u.searchParams.get('vue')==='programmation';
+   if((!programme&&!SHAREABLE.has(u.pathname))||(u.pathname==='/api/prix-dvf'&&u.searchParams.get('detail')==='ventes'))return false;
    if(!/^(?:\d{5}|2[AB]\d{3})$/i.test(u.searchParams.get('code_insee')||''))return false;
    return !['adresse','ban_id','lon','lat','latitude','longitude','parcelle','id'].some(x=>u.searchParams.has(x));
   }catch(_){return false}

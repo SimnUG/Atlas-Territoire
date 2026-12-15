@@ -242,18 +242,39 @@ function selectionSeloger(html){
  }
  return {statut:'selection_annonce',annonces,champs:{},message:'Choisissez le bien à analyser dans cette recherche SeLoger.'};
 }
-async function fromUrl(raw,{fetcher=publicFetch}={}){
+const verifications=new Map();
+async function fromUrl(raw,{fetcher=publicFetch,cacheRecent=false}={}){
  let u=safeUrl(raw);
  const catalog=require('./foncier-index-annonces');
  let key=catalog.cle(u);
  const portail=()=>hostname(u)==='seloger.com'?'SeLoger':'Leboncoin';
  function archive(value){
-  if(key){try{catalog.index().ecrire(key,value)}catch{}}
+  if(key){try{
+   const index=catalog.index();
+   index.ecrire(key,value);
+   if(value?.statut==='selection_annonce'){
+    const saved=index.lire(key);
+    if(saved?.annonces)return {...value,annonces:saved.annonces,message:value.annonces.length&&!saved.annonces.length?saved.message:value.message};
+   }
+  }catch{}}
   return value;
  }
  function indisponible(){
   try{const resultat=key&&catalog.index().lire(key);if(resultat)return resultat}catch{}
   return {statut:'acces_refuse',source:u.hostname,champs:{},message:portail()+' ne fournit pas les caractéristiques de ce lien à Atlas. Aucune donnée récente disponible pour cette référence.'};
+ }
+ if(cacheRecent&&key?.startsWith('bien:')){
+  let saved;try{saved=catalog.index().lire(key)}catch{}
+  // Une fiche récente et exploitable peut être affichée pendant sa vérification.
+  // Une fiche retirée sera invalidée par la lecture directe (404, 410 ou retrait).
+  const c=saved?.champs,age=Date.now()-Date.parse(saved?.date_index);
+  if(age>=0&&age<5*60000&&c?.commune&&(c.surface_terrain>0||c.surface_habitable>0)){
+   if(!verifications.has(key)&&verifications.size<2){
+    const check=fromUrl(raw,{fetcher}).catch(()=>{}).finally(()=>verifications.delete(key));
+    verifications.set(key,check);
+   }
+   return saved;
+  }
  }
  const signal=AbortSignal.timeout(11500), headers={Accept:'text/html,application/xhtml+xml','User-Agent':'AtlasTerritoires/2.0 (lecture de fiches publiques)'};
  const fail=(reason,useHints=false)=>{

@@ -1,0 +1,55 @@
+name: Préparer les statistiques communales du 44 et du 85
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/prepare-*.js'
+      - 'data/focus-commune-44-85.json.gz'
+      - 'data/focus-commune-complements.json.gz'
+permissions:
+  contents: read
+concurrency:
+  group: prepare-indicateurs-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  index:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[index inclus]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --omit=dev --no-audit --no-fund
+      - name: Tester les calculs et les lecteurs
+        run: node --test tests/loyers-audit.test.js tests/dvf-audit.test.js tests/archives-audit.test.js
+      - name: Préparer les quatre sources et contrôler leur couverture
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/prepare-dvf.js & dvf=$!
+          node scripts/prepare-loyers.js & loyers=$!
+          node scripts/prepare-archives.js bureaux & bureaux=$!
+          (
+            export MIGCOM_ZIP="$RUNNER_TEMP/atlas-migcom.zip"
+            curl --fail --location --show-error --silent --max-time 480 --max-filesize 335544320 --connect-timeout 25 --retry 1 --retry-max-time 500 --output "$MIGCOM_ZIP" https://www.insee.fr/fr/statistiques/fichier/9004805/RP2023_migcom.zip
+            node scripts/prepare-archives.js migrations
+          ) & migrations=$!
+          wait "$dvf"
+          wait "$loyers"
+          wait "$bureaux"
+          wait "$migrations"
+          node scripts/controle-index.js
+          npm test
+      - name: Publier ensemble les seuls agrégats validés
+        run: |
+          git add -f data/cache-dvf/{communes,epci,indicateurs}.json data/loyers-44-85.json
+          git add -f data/archives-44-85/{bureaux-2026,migrations-2023}/*.json.gz
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Actualiser les agrégats communaux validés du 44 et du 85"
+            git push origin "HEAD:$GITHUB_REF"
+          fi

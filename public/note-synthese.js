@@ -35,9 +35,15 @@
    .filter(([y,status])=>/^20[0-9]{2}$/.test(y)&&Number(y)>=2022&&Number(y)<=finalYear&&status==='disponible')
    .map(([y])=>Number(y)).sort((a,b)=>a-b).slice(-4);
   const completeYears=availableYears.length===4;
-  const availableVentes=prix?.statut==='disponible'&&Array.isArray(prix.ventes)&&completeYears?
+  const prepared=prix?.statut==='disponible'&&prix.note_dvf?.annees?.join(',')===availableYears.join(',')?prix.note_dvf:null;
+  // Anciennes études : ne jamais recalculer un indicateur sur des repères cartographiques partiels.
+  const availableVentes=!prepared&&prix?.statut==='disponible'&&Array.isArray(prix.ventes)&&completeYears&&
+   !prix.ventes_geolocalisees_partielles&&!(prix.total_ventes>prix.ventes.length)?
    prix.ventes.filter(x=>availableYears.includes(x.annee)):null;
   const segment=type=>{
+   const stats=prepared?.[type];
+   if(Number.isInteger(stats?.count)&&stats.count>=0)
+    return {median:stats.count>=5?num(stats.median):null,count:stats.count};
    if(!availableVentes)return {median:null,count:null};
    const vals=availableVentes.filter(x=>x.type===type&&num(x.prix_m2)!==null
     &&x.prix_m2>=400&&x.prix_m2<=25000).map(x=>x.prix_m2);
@@ -110,18 +116,12 @@
    // Lancement des mêmes appels INSEE, Sitadel, DVF que les onglets ;
    // ne pas déclencher les modules sans localité administrative prête.
    const keys=['population','familles','revenus','logements','permis','prix','loyers','equipements'];
-   let waited=0;
-   while(!state.admin?.epci?.code&&waited<5000){
-    await new Promise(resolve=>setTimeout(resolve,250));waited+=250;
-   }
-   window.AtlasSummaryEnsure?.(keys);
-   // Les modules DVF / Sitadel peuvent être longs ; une note partielle
-   // mentionne N/D au lieu de créer un faux résultat si la source tarde.
-   const limit=Date.now()+28000;
-   while(ready(state)<8&&Date.now()<limit){
-    await new Promise(resolve=>setTimeout(resolve,500));
-    if(status)status.textContent='Récupération des données vérifiées : '+ready(state)+'/8 rubriques chargées…';
-   }
+   await window.AtlasSummaryEnsure?.(keys,{wait:true,note:true});
+   const keysInFlight=['population','families','revenus','logementsReference','permis','prix','rentHistory','equipementsBpe'];
+   await Promise.allSettled(keysInFlight.map(key=>state[key+'Request']).filter(Boolean)
+    .map(request=>Promise.resolve(request).finally(()=>{
+      if(status)status.textContent='Préparation de la note · '+ready(state)+'/8 rubriques chargées…';
+    })));
    const response=await fetch('/api/note-synthese',{method:'POST',
     headers:{'Content-Type':'application/json','Accept':'application/pdf'},
     body:JSON.stringify(payload(state))});

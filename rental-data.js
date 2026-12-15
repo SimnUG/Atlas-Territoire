@@ -2,6 +2,8 @@
 /** Indicateurs publics de loyers du ministère chargé du logement / ANIL,
  *  référencés sur data.gouv.fr. Les colonnes ou ressources non vérifiables
  *  sont laissées indisponibles, sans valeur simulée. */
+const fs=require('node:fs');
+const path=require('node:path');
 const root='https://www.data.gouv.fr/api/1/datasets/';
 const source={nom:'Ministère de la Transition écologique — Carte des loyers (estimations ANIL)',url:'https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025',niveau:'commune'};
 const years=[2022,2023,2024,2025];
@@ -17,7 +19,58 @@ const verified2025={
  grands:'5e3b28a4-cf56-43a3-ae79-43cceeb27f8c',
  maisons:'129f764d-b613-44e4-952c-5ff50a8c9b73'
 };
+const groups=types.map(t=>t.id);
 const memo=new Map();
+const indexPath=path.join(__dirname,'data','loyers-44-85.json');
+const regional=/^(44|85)\d{3}$/;
+let prepared;
+
+// L'index est optionnel. Une absence ou une version illisible ne bloque pas
+// les recherches en direct. Les EPCI incluent leurs communes hors 44/85.
+function readIndex(data){
+ if(data?.version!==1||!Array.isArray(data.groups)||!data.groups.length)throw Error('Index ANIL invalide');
+ const byCity=new Map();
+ for(const group of data.groups){
+  if(!/^\d{9}$/.test(group?.epci?.code)||!group.epci.nom||!Array.isArray(group.communes)||!group.communes.length)
+   throw Error('EPCI invalide');
+  for(const city of group.communes){
+   if(!/^\d{5}$/.test(city.code)||!city.nom||byCity.has(city.code))throw Error('Rattachement communal invalide');
+   byCity.set(city.code,group);
+  }
+ }
+ const isolees=new Set(data.isolees||[]);
+ for(const code of isolees){
+  if(code!=='85113'||byCity.has(code))throw Error('Commune isolée invalide');
+ }
+ for(const year of years)for(const kind of groups){
+  const series=data.series?.[year+':'+kind];
+  if(!series?.rows||!series.source)throw Error('Série ANIL absente : '+year+' '+kind);
+  let covered=0;
+  for(const code of [...byCity.keys(),...isolees]){
+   const row=series.rows[code];
+   if(row===null)continue; // Commune absente de ce millésime (changement de périmètre)
+   if(!Array.isArray(row)||row.length!==7||!(row[0]>0&&row[0]<150)||
+      ![row[0],...row.slice(2,6)].every(v=>v===null||Number.isFinite(v)))
+    throw Error('Valeur ANIL invalide pour '+code+' '+year+' '+kind);
+   covered++;
+  }
+  // Tolérer les quelques changements de géographie sans accepter une source tronquée.
+  if(covered<0.95*(byCity.size+isolees.size))throw Error('Couverture ANIL insuffisante : '+year+' '+kind);
+ }
+ return {byCity,isolees,series:data.series};
+}
+function index(){
+ if(prepared===undefined){
+  try{prepared=readIndex(JSON.parse(fs.readFileSync(indexPath,'utf8')))}
+  catch(e){
+   if(e.code!=='ENOENT')console.warn('[ATLAS] Index ANIL ignoré : '+e.message);
+   prepared=null;
+  }
+ }
+ return prepared;
+}
+function membresPour(code){return index()?.byCity.get(code)||null}
+
 async function cached(key,fn,ttl=6*3600000){
  const e=memo.get(key);if(e&&e.expires>Date.now())return e.value;
  const promise=Promise.resolve().then(fn);
@@ -151,25 +204,63 @@ function rowFor(csv,code){
  }
  return {row:null,keys,issue:'Aucune ligne pour le code INSEE dans ce fichier'};
 }
-// Chargement groupé pour les classements EPCI : lire un CSV national une
-// seule fois, puis extraire les communes demandées. Cela remplace jusqu'à
-// 16 × N téléchargements/API tabulaires par 16 fichiers au maximum.
-async function many(codes,y,kind){
- const wanted=new Set(codes.map(x=>String(x).toUpperCase()).filter(x=>/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(x)));
- if(!wanted.size)return {};
- const files=await manifest(y),res=files[kind];
- if(!res?.url)throw Error('Fichier officiel ANIL '+y+' de type '+kind+' non identifié');
- const csv=await cached('rentfile:'+res.id,()=>get(res.url,40000),86400000);
- const {keys,delim,lines}=parseRecords(csv);
- const ix=keys.map(norm).findIndex(k=>['insee','inseec','codeinsee','codinsee','codecommune','comcode','codgeo','inseecom','codcom'].includes(k));
- if(ix<0)throw Error('Colonne INSEE manquante dans le fichier ANIL '+y+' '+kind);
+// Au repli réseau, un seul téléchargement par ressource en cours, partagé par
+// la commune, le rendement et tous les EPCI. On conserve les seules lignes
+// utiles, jamais les 16 fichiers nationaux. Deux CSV en mémoire au maximum.
+const filesInFlight=new Map(),regionalFiles=new Map(),queue=[];
+let active=0;
+async function limited(fn){
+ if(active>=2)await new Promise(resolve=>queue.push(resolve));
+ else active++;
+ try{return await fn()}
+ finally{if(queue.length)queue.shift()();else active--}
+}
+async function liveMany(codes,year,kind){
+ const res=(await manifest(year))[kind];
+ if(!res?.url)throw Error('Fichier officiel ANIL '+year+' de type '+kind+' non identifié');
+ const key=year+':'+kind+':'+res.url;
+ const saved=regionalFiles.get(key);
+ if(saved?.expires>Date.now()&&codes.every(code=>saved.covered.has(code)||regional.test(code)))return saved.rows;
+ const pending=filesInFlight.get(key);
+ if(pending){
+  codes.forEach(code=>pending.wanted.add(code));
+  return pending.promise;
+ }
+ const wanted=new Set(codes);
+ const promise=limited(async()=>{
+  const {keys,delim,lines}=parseRecords(await get(res.url,40000));
+  const ix=keys.map(norm).findIndex(k=>['insee','inseec','codeinsee','codinsee','codecommune','comcode','codgeo','inseecom','codcom'].includes(k));
+  if(ix<0)throw Error('Colonne INSEE manquante dans le fichier ANIL '+year+' '+kind);
+  const rows={};
+  for(let i=1;i<lines.length;i++){
+   const parts=parseLine(lines[i],delim);
+   const code=String(parts[ix]||'').trim().toUpperCase();
+   if((!wanted.has(code)&&!regional.test(code))||Object.hasOwn(rows,code))continue;
+   rows[code]=interpret(Object.fromEntries(keys.map((k,j)=>[k,parts[j]||null])),year,kind);
+  }
+  if(!Object.values(rows).some(r=>r.loyer!==null))throw Error('Aucun loyer ANIL exploitable pour '+year+' '+kind);
+  if(wanted.size<=1200){
+   regionalFiles.set(key,{rows,covered:wanted,expires:Date.now()+6*3600000});
+   if(regionalFiles.size>16)regionalFiles.delete(regionalFiles.keys().next().value);
+  }
+  return rows;
+ });
+ filesInFlight.set(key,{wanted,promise});
+ try{return await promise}finally{filesInFlight.delete(key)}
+}
+async function many(codes,y,kind,{live=false}={}){
+ const wanted=[...new Set(codes.map(x=>String(x).toUpperCase()).filter(x=>/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(x)))];
+ if(!wanted.length)return {};
+ const preparedFile=!live&&index()?.series[y+':'+kind];
  const result={};
- for(let i=1;i<lines.length;i++){
-  const parts=parseLine(lines[i],delim);
-  const code=String(parts[ix]||'').trim().toUpperCase();
-  if(!wanted.has(code)||Object.hasOwn(result,code))continue;
-  const row=Object.fromEntries(keys.map((k,j)=>[k,parts[j]||null]));
-  result[code]=interpret(row,y,kind);
+ if(preparedFile&&wanted.every(code=>Object.hasOwn(preparedFile.rows,code))){
+  for(const code of wanted){
+   const item=preparedFile.rows[code];
+   if(item)result[code]=observation(y,kind,...item);
+  }
+ }else{
+  const rows=await liveMany(wanted,y,kind);
+  for(const code of wanted)if(rows[code])result[code]=rows[code];
  }
  return result;
 }
@@ -193,45 +284,52 @@ function interpret(row,year,kind){
  const r2=colValue(row,[/^r2adj$/, /^r2$/, /^r2ajuste$/]);
  const lo=colValue(row,[/^lwripm2$/, /^loypredm2min$/, /^loybasse$/, /^low$/, /^ipbas/, /^borneinf/]);
  const hi=colValue(row,[/^upripm2$/, /^loypredm2max$/, /^loyhaute$/, /^high$/, /^iphaut/, /^bornesup/]);
- const level=String(geo.value||'').trim();
+ return observation(year,kind,n!==null&&n>0&&n<150?n:null,String(geo.value||'').trim()||null,
+  nval(obs.value),nval(r2.value),nval(lo.value),nval(hi.value),val.key||null);
+}
+function observation(year,kind,loyer,level,observations,r2,borne_basse,borne_haute,indicateur_colonne){
  return {
-  type:kind,annee:year,loyer:n!==null&&n>0&&n<150?n:null,unite:'€/m²/mois',
-  source,producteur:'Ministère de la Transition écologique',estimation:'ANIL',
-  niveau_prediction:level||null,observations:nval(obs.value),r2:nval(r2.value),
-  borne_basse:nval(lo.value),borne_haute:nval(hi.value),
-  indicateur_colonne:val.key||null,
+  type:kind,annee:year,loyer,unite:'€/m²/mois',source,
+  producteur:'Ministère de la Transition écologique',estimation:'ANIL',
+  niveau_prediction:level,observations,r2,borne_basse,borne_haute,indicateur_colonne,
   comparaison_autorisee:/^(commune|communale|com)$/i.test(level)?true:null,
-  fiabilite:nval(obs.value)!==null&&nval(obs.value)<30?'Nombre d’annonces inférieur à 30':nval(r2.value)!==null&&nval(r2.value)<.5?'R² inférieur à 0,5':null
+  fiabilite:observations!==null&&observations<30?'Nombre d’annonces inférieur à 30':r2!==null&&r2<.5?'R² inférieur à 0,5':null
  };
 }
-async function one(code,y,kind){
- const files=await manifest(y);
- const res=files[kind];
- if(!res)return {type:kind,annee:y,loyer:null,erreur:'Fichier de typologie non identifié dans le jeu officiel '+y};
- const u=res.url;
- if(!u)return {type:kind,annee:y,loyer:null,erreur:'URL source absente'};
- let row=null,queryError=null;
- try{row=await getTabular(res,code)}
- catch(e){queryError=e.message}
- if(!row){
-  // Repli officiel CSV si l'API tabulaire ne prend pas en charge la ressource.
-  try{
-   const content=await cached('rentfile:'+res.id,()=>get(u,32000),86400000);
-   const hit=rowFor(content,code);
-   if(!hit.row)return {type:kind,annee:y,loyer:null,erreur:hit.issue,colonne_disponibles:hit.keys.slice(0,40)};
-   row=hit.row;
-  }catch(e){return {type:kind,annee:y,loyer:null,erreur:'API tabulaire '+(queryError||'indisponible')+' ; CSV : '+e.message}}
+async function one(code,y,kind,historique){
+ if(membresPour(code)||index()?.isolees.has(code)){
+  const item=index().series[y+':'+kind].rows[code];
+  if(item)return observation(y,kind,...item);
+  return {type:kind,annee:y,loyer:null,erreur:'Aucune estimation ANIL pour cette commune à ce millésime'};
  }
- const i=interpret(row,y,kind);
- if(i.loyer===null)i.erreur='Colonne de loyer reconnue indisponible ou valeur hors domaine';
- return i;
+ // Le détail historique et le classement demandent les mêmes séries.
+ // La demande isolée du dernier millésime privilégie l’API tabulaire légère.
+ return cached('loyer:'+code+':'+y+':'+kind,async()=>{
+  const res=(await manifest(y))[kind];
+  if(!res?.url)throw Error('Ressource ANIL non identifiée pour '+y+' '+kind);
+  const bulk=historique&&regional.test(code);
+  const byCsv=async()=> (await many([code],y,kind))[code];
+  const byTable=async()=>{
+   const row=await getTabular(res,code);
+   return row&&interpret(row,y,kind);
+  };
+  let message='';
+  for(const read of bulk?[byCsv,byTable]:[byTable,byCsv]){
+   try{
+    const record=await read();
+    if(record?.loyer>0)return record;
+   }catch(e){message=e.message}
+  }
+  throw Error(message||'Aucune estimation ANIL pour cette commune à ce millésime');
+ });
 }
 async function rent({code,historique=false}){
  if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(code||''))throw Error('Code INSEE invalide');
+ code=String(code).toUpperCase();
  const periods=historique?years:[2025];
  const entries=periods.flatMap(y=>types.map(t=>[y,t.id]));
  const results=await Promise.all(entries.map(async([y,t])=>{
-  try{return await one(code,y,t)}catch(e){return {type:t,annee:y,loyer:null,erreur:e.message}}
+  try{return await one(code,y,t,historique)}catch(e){return {type:t,annee:y,loyer:null,erreur:e.message}}
  }));
  const charts=types.map(t=>{
   const rows=results.filter(x=>x.type===t.id).sort((a,b)=>a.annee-b.annee);
@@ -241,10 +339,11 @@ async function rent({code,historique=false}){
    historique_comparable:comparable&&rows.filter(x=>x.loyer!==null).length>=2,
    note:!comparable?'Comparaison interannuelle déconseillée : niveau communal non prouvé pour chaque millésime.':null};
  });
- return {code_insee:code,source,reference:'Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin',
+ const usable=results.filter(item=>item.loyer>0).length;
+ return {code_insee:code,statut:usable?'disponible':'indisponible',partiel:usable<results.length,source,reference:'Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin',
   couverture:'France hors Mayotte, données de loyers d’annonces non meublées charges comprises',
   millesime_courant:2025,types:charts,
   avertissement:'Le loyer est une estimation pour un bien type, pas celui du bien recherché. Les chiffres 2022-2025 ne sont comparables que si la prédiction est communale à chaque millésime.',
   date_recherche:new Date().toISOString()};
 }
-module.exports={rent,many,parseRecords,rowFor,interpret,category,getTabular,manifest};
+module.exports={rent,many,membresPour,indexPath,readIndex,years,groups,parseRecords,rowFor,interpret,category,getTabular,manifest};

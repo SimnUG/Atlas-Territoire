@@ -1,4 +1,5 @@
 'use strict';
+const {qualify}=require('./insee-etat');
 /*
  * INSEE — Bases Tous salariés 2022 / DADS 2016.
  * Fichiers historiques officiels, au lieu de résidence ; les valeurs
@@ -195,6 +196,7 @@ async function base(year){
     data[type]=csvRows(file.read().toString('utf8'));
    }
   }else Object.assign(data,parse2016(zip));
+  if(Object.values(data).some(table=>!table.size))throw Error('Feuille INSEE vide');
   CACHE.set(year,{value:data,until:Date.now()+CACHE_DURATION});
   return data;
  })();
@@ -226,14 +228,14 @@ async function salaries({commune,epci,departement}){
  const [a,b]=await Promise.allSettled([base(2022),base(2016)]);
  const current=a.status==='fulfilled'?a.value:null;
  const before=b.status==='fulfilled'?b.value:null;
- if(!current){result.errors.push('Fichier INSEE 2022 indisponible');return result}
+ if(!current){result.errors.push('Fichier INSEE 2022 indisponible');return qualify(result)}
  if(!before)result.errors.push('Fichier INSEE 2016 indisponible : évolutions masquées');
  for(const [level,type,code] of [['commune','COM',commune],['epci','EPCI',epci],['departement','DEP',departement]]){
   if(!code)continue;
   const now=current[type]?.get(code)||null,past=before?.[type]?.get(code)||null;
   for(const key of Object.keys(GROUPS))result.sections[key][level]=sectionFor(now,past,key);
  }
- return result;
+ return qualify(result);
 }
 module.exports={salaries,salaryItem,sectionFor,zipEntries,csvRows,sharedStrings,
  xlsxRows,workbookPaths,parse2016,xmlDecode,GROUPS,SOURCE};

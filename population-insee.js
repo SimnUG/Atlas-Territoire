@@ -1,4 +1,5 @@
 'use strict';
+const {qualify}=require('./insee-etat');
 /*
  * API officielle INSEE Melodi — population, août 2026.
  * Pas de données simulées : chaque nombre est extrait d'une seule observation
@@ -134,7 +135,7 @@ async function request(dataset,geo,filters={},max=700){
  const data=await resp.json();
  return rowsFrom(data,geo);
 }
-async function getGeo(kind,code){
+async function loadGeo(kind,code){
  const geo=kind+'-'+code;
  const loaders=[
   ['ages',()=>request('DS_RP_POPULATION_PRINC',geo,{},150)],
@@ -147,7 +148,10 @@ async function getGeo(kind,code){
  if(kind==='EPCI')loaders.push(['epci-history',()=>epciHistorique.get(code)]);
  const result={},errors=[];
  await Promise.all(loaders.map(async([name,fn])=>{
-  try{result[name]=await fn()}catch(e){result[name]=[];errors.push(name+' : '+e.message)}
+  try{
+   result[name]=await fn();
+   if(!result[name]?.length)throw Error('Aucune observation exploitable');
+  }catch(e){result[name]=[];errors.push(name+' : '+e.message)}
  }));
  const princ=result.ages||[];
  const timeline=kind==='COM'?historic(result.history||[],princ):
@@ -161,14 +165,29 @@ async function getGeo(kind,code){
   errors
  };
 }
-function blank(){return{timeline:[],ages:null,csp:null,origines:null,errors:[]}}
+// Une commune voisine réutilise la même référence France et le même EPCI.
+// Garder uniquement les tableaux calculés, jamais les observations brutes.
+async function getGeo(kind,code){
+ const key=kind+'-'+code,prev=CACHE.get(key);
+ if(prev?.until>Date.now())return prev.payload;
+ const work=loadGeo(kind,code);
+ CACHE.set(key,{payload:work,until:Date.now()+60000});
+ try{
+  const area=await work;
+  const usable=area.timeline.length||[area.ages,area.csp,area.origines].some(
+   section=>section?.rows?.some(row=>Number.isFinite(row.value)));
+  if(!usable)area.errors.push('Aucune donnée exploitable');
+  if(CACHE.get(key)?.payload===work){
+   if(area.errors.length)CACHE.delete(key);
+   else CACHE.set(key,{payload:area,until:Date.now()+21600000});
+  }
+  while(CACHE.size>240)CACHE.delete(CACHE.keys().next().value);
+  return area;
+ }catch(error){if(CACHE.get(key)?.payload===work)CACHE.delete(key);throw error}
+}
 async function population({commune,epci}){
  if(!/^(?:\d{5}|2[AB]\d{3})$/i.test(commune||''))throw Error('Code commune invalide');
  if(epci && !/^\d{9}$/.test(epci))throw Error('Code EPCI invalide');
- const cacheKey=commune+':'+(epci||'');
- const prev=CACHE.get(cacheKey);
- if(prev&&prev.until>Date.now())return prev.payload;
- const promise=(async()=>{
   const out={source:SOURCE,code_insee:commune,code_epci:epci||null,
    years:{ages:2023,csp:2023,origines:2023},
    series:{commune:[],epci:[]},
@@ -189,15 +208,7 @@ async function population({commune,epci}){
     out.errors.push(...data.errors.map(e=>name+' '+e));
    }catch(e){out.errors.push(name+' '+e.message)}
   }));
-  return out;
- })();
- CACHE.set(cacheKey,{payload:promise,until:Date.now()+3600000});
- try{
-  const result=await promise;
-  CACHE.set(cacheKey,{payload:result,until:Date.now()+21600000});
-  if(CACHE.size>200)CACHE.delete(CACHE.keys().next().value);
-  return result;
- }catch(e){CACHE.delete(cacheKey);throw e}
+  return qualify(out);
 }
 module.exports={population,rowsFrom,one,point,extractTable,totalFromAge,
  historic,nationality,immigrated,extractOrigins,SOURCE};

@@ -34,7 +34,9 @@ function ouvrir(file,initial){
     for(const row of data.annonces){
      const id=cle(row.url);if(!id?.startsWith('bien:'))continue;
      refs.push({url:row.url,titre:row.titre,commune:row.commune,prix:row.prix});
-     put.run(id,date,JSON.stringify(row.fiche));
+     // Ne jamais rafraîchir la date d'une fiche détaillée avec un simple
+     // extrait. Les deux sources expirent indépendamment après sept jours.
+     if(row.fiche?.champs)put.run('carte:'+id,date,JSON.stringify(row.fiche));
     }
     put.run(key,date,JSON.stringify(refs));
    }else put.run(key,date,data?JSON.stringify(data):null);
@@ -43,12 +45,33 @@ function ouvrir(file,initial){
  }
  function lire(key){
   const cutoff=Date.now()-semaine;
+  function fiche(id){
+   const direct=get.get(id,cutoff),card=get.get('carte:'+id,cutoff);
+   // Un retrait confirmé sur le portail prévaut sur une liste encore en ligne.
+   if(direct&&!direct.contenu)return null;
+   const detail=direct&&JSON.parse(direct.contenu);
+   const extrait=card?.contenu&&JSON.parse(card.contenu);
+   if(!detail&&!extrait)return null;
+   // Avant la séparation, les extraits étaient stockés sous la clé « bien ».
+   const ancienExtrait=['Résultat SeLoger','Caractéristiques publiées sur Leboncoin'].includes(detail?.source);
+   const principal=extrait&&(!detail||ancienExtrait&&card.date>direct.date)?extrait:detail;
+   const result={...principal,date_index:new Date(principal===extrait?card.date:direct.date).toISOString()};
+   if(principal===detail&&result.champs&&extrait){
+    for(const [k,v] of Object.entries(extrait.champs||{})){
+     if(v==null||v===''||result.champs[k]!=null&&result.champs[k]!=='')continue;
+     result.champs[k]=v;
+     result.provenance={...result.provenance,[k]:extrait.source||'Liste de résultats'};
+    }
+   }
+   return result;
+  }
+  if(key?.startsWith('bien:'))return fiche(key);
   const entry=get.get(key,cutoff);if(!entry?.contenu)return null;
   const data=JSON.parse(entry.contenu),date=new Date(entry.date).toISOString();
   if(!Array.isArray(data))return {...data,date_index:date};
   const annonces=data.flatMap(row=>{
-   const ad=get.get(cle(row.url),cutoff);
-   return ad?.contenu?[{...row,fiche:{...JSON.parse(ad.contenu),date_index:new Date(ad.date).toISOString()}}]:[];
+   const ad=fiche(cle(row.url));
+   return ad?[{...row,fiche:ad}]:[];
   });
   return {statut:'selection_annonce',champs:{},annonces,date_index:date,message:annonces.length?'Choisissez le bien à analyser.':'Aucun bien disponible pour cette recherche.'};
  }
