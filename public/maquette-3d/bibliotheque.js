@@ -1,12 +1,13 @@
 /* « Mes maquettes » : les maquettes enregistrées dans ce navigateur, et leur fichier de sauvegarde.
  * Une maquette par clé, sans liste à part : deux onglets ouverts ne peuvent pas se la voler.
  * Les parcelles et bâtiments voisins sont rangés à côté : s'il manque de place, eux seuls sont retirés,
- * car Atlas sait les relire. Un dessin n'est jamais retiré. */
+ * car Atlas sait les relire. Un dessin n'est jamais retiré.
+ * Les plans 2D ont aussi leur clé, une par maquette : le format du dessin ne change pas. */
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO}=node?require('./calculs'):root.MaquetteCalculs;
- const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',DERNIERE='atlas-maquette-3d-derniere';
+ const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO}=node?require('./calculs'):root.MaquetteCalculs,L=node?require('./plans'):root.PlanProjet;
+ const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
  const FORMAT='atlas-maquette-3d',VERSION=1;
 
@@ -39,19 +40,21 @@
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio)};
  }
- /* Relire une maquette venue d'un fichier : seuls les champs connus et corrects passent. null si elle est abîmée. */
- function controler(f){
+ /* Relire une maquette venue d'un fichier : seuls les champs connus et corrects passent. null si elle est abîmée.
+  * Un plan 2D abîmé est laissé de côté et signalé : le bâtiment 3D et les autres plans restent. */
+ function controler(f,signaler=()=>{}){
   const S=f?.S;if(!S||!Array.isArray(S.objs)||S.objs.length>5000)return null;
   const objs=S.objs.map(objet),vrai=S.site!==undefined;
   if(objs.includes(null)||new Set(objs.map(o=>o.id)).size!==objs.length)return null;
   if(vrai&&!(typeof S.site==='string'&&/^\d[\dAB]\d{3}:/.test(S.site)&&S.site.slice(6).split(',').every(estRef)))return null;
   const mes=Array.isArray(S.mes)?S.mes:[];if(!mes.every(m=>point(m?.a,3)&&point(m?.b,3)))return null;
   const parc=vrai||!Array.isArray(S.parc)?[]:S.parc.filter(i=>Number.isInteger(i)&&i>=0&&i<D.PARC.length);
+  const plans=f.plans==null?null:L.controler(f.plans,objs.filter(o=>o.kind==='bat').map(o=>o.id),signaler);
   const a=f.adresse,adresse=texte(a?.texte,200)?{texte:texte(a.texte,200),commune:texte(a.commune,80)||'',code_postal:texte(a.code_postal,5),code_insee:texte(a.code_insee,5),type:texte(a.type,30),longitude:a.longitude,latitude:a.latitude}:null;
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio)}};
+   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio)},...(plans?{plans}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */
@@ -87,7 +90,14 @@
     }
    }
   }
-  const ecrire=f=>stocker(PROJET+f.id,JSON.stringify(f),f.id);
+  const ecrire=({plans,...f})=>stocker(PROJET+f.id,JSON.stringify(f),f.id);
+  /* Les plans d'une maquette, sous forme de texte. null : aucun plan. */
+  const lirePlans=id=>{try{return stockage().getItem(PLANS+id)}catch{return null}};
+  function ecrirePlans(id,plans){if(plans)return stocker(PLANS+id,typeof plans==='string'?plans:JSON.stringify(plans),id);retirer(PLANS+id);return lirePlans(id)===null}
+  /* La maquette avec ses plans, telle qu'elle part dans un fichier. */
+  const complete=f=>{const plans=f.plans===undefined?json(PLANS+f.id):f.plans;return plans?{...f,plans}:f};
+  /* Enregistrer une maquette et ses plans, ou rien du tout. */
+  function ecrireTout(f){if(ecrire(f)&&(!f.plans||ecrirePlans(f.id,f.plans)))return true;supprimer(f.id);return false}
   const ecrireTerrain=(id,t)=>stocker(TERRAIN+id,JSON.stringify(t),id);
   const neuve=champs=>({id:maintenant().getTime().toString(36)+Math.random().toString(36).slice(2,8).padEnd(6,'0'),nom:null,adresse:null,commune:null,centre:null,cree:heure(),modifie:heure(),...champs});
   const marquer=id=>stocker(DERNIERE,id);
@@ -104,29 +114,30 @@
    return id&&lire(id)||toutes()[0]||null;
   }
   function renommer(id,n){const f=lire(id);if(!f)return false;f.nom=texte(n,120);if(f.nom===nom({...f,nom:null}))f.nom=null;return ecrire(f)}
-  /* Une copie du dessin, à modifier de son côté. */
+  /* Une copie du dessin et de tous ses plans, à modifier de son côté. */
   function variante(f){
    const base=nom(f).replace(/, variante \d+$/,''),pris=toutes().map(nom).filter(n=>n.startsWith(base+', variante ')).map(n=>Number(n.slice(base.length+11))||0);
-   const c=neuve({nom:base+', variante '+Math.max(2,...pris.map(n=>n+1)),adresse:f.adresse,commune:f.commune,centre:f.centre,nid:f.nid,S:f.S}),t=terrain(f.id);
-   if(!ecrire(c))return null;
+   const c=neuve({nom:base+', variante '+Math.max(2,...pris.map(n=>n+1)),adresse:f.adresse,commune:f.commune,centre:f.centre,nid:f.nid,S:f.S,plans:complete(f).plans}),t=terrain(f.id);
+   if(!ecrireTout(c))return null;
    if(t)ecrireTerrain(c.id,t);
    return c;
   }
-  function supprimer(id){retirer(PROJET+id);retirer(TERRAIN+id)}
+  function supprimer(id){retirer(PROJET+id);retirer(TERRAIN+id);retirer(PLANS+id)}
 
   /* Ajouter les maquettes d'un fichier. Rien n'est remplacé : une maquette différente s'ajoute à côté. */
   function importer(contenu){
    let d=null;try{d=JSON.parse(contenu)}catch{}
    if(d?.format!==FORMAT||!Array.isArray(d.maquettes))throw Error('Ce fichier n’est pas une sauvegarde de maquettes Atlas.');
    if(d.version!==VERSION)throw Error('Ce fichier vient d’une autre version d’Atlas et ne peut pas être lu.');
-   const r={ajoutees:[],deja:0,abimees:0,pleines:0},REPRISE=', reprise du fichier';
-   const connues=toutes().map(controler).filter(Boolean),meme=(a,b)=>(nom(a)===nom(b)||nom(a)===nom(b)+REPRISE)&&JSON.stringify(a.S)===JSON.stringify(b.S);
+   const r={ajoutees:[],deja:0,abimees:0,pleines:0,plans:[]},REPRISE=', reprise du fichier';
+   const connues=toutes().map(f=>controler(complete(f))).filter(Boolean),plans=f=>JSON.stringify(f.plans?.variantes||null);
+   const meme=(a,b)=>(nom(a)===nom(b)||nom(a)===nom(b)+REPRISE)&&JSON.stringify(a.S)===JSON.stringify(b.S)&&plans(a)===plans(b);
    for(const brut of d.maquettes){
-    const f=controler(brut);if(!f){r.abimees++;continue}
+    let abime=false;const f=controler(brut,()=>{abime=true});if(!f){r.abimees++;continue}
     if(connues.some(x=>meme(x,f))){r.deja++;continue}
     const ici=f.id&&lire(f.id);
     if(ici||!f.id){f.id=neuve().id;if(ici)f.nom=nom(f)+REPRISE}
-    if(ecrire(f)){r.ajoutees.push(f);connues.push(f)}else r.pleines++;
+    if(ecrireTout(f)){r.ajoutees.push(f);connues.push(f);if(abime)r.plans.push(nom(f))}else r.pleines++;
    }
    return r;
   }
@@ -143,10 +154,10 @@
    marquer(f.id);retirer(ANCIEN.projet);retirer(ANCIEN.terrain);
   }
   reprendreAncienne();
-  return{heure,neuve,lire,terrain,ecrire,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
+  return{heure,neuve,lire,lirePlans,complete,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
  }
 
- const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,ANCIEN};
+ const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,ANCIEN};
  if(node)module.exports=api;
  else root.MaquetteBibliotheque=api;
 })(typeof window==='undefined'?globalThis:window);

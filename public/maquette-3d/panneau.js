@@ -52,7 +52,7 @@
   }
   const actif=document.activeElement?.id;$('props').innerHTML=h;if(o?.kind==='bat')$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
   const t=totaux(E.S.objs,ratio()),pc=x=>x===null?'':' · '+fr(x,0)+' %';
-  $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Surface de plancher',enM2(t.plancher))+li('Surface habitable',enM2(t.habitable))+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+li('Stationnement',t.places+' places');
+  $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Surface de plancher',enM2(t.plancher))+li('Surface habitable',enM2(t.habitable))+(M.lignesPlan?.()||'')+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+li('Stationnement',t.places+' places');
   ecrire('ratio','Ratio : '+enRatio(ratio()));
  }
  const officielle=()=>{

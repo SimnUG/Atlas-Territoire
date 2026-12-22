@@ -12,15 +12,23 @@
 
 <header>
 <h1>Maquette 3D cotée<small id="origine">Aucun terrain ouvert</small></h1>
-<div class="seg" role="group" aria-label="Vue"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Dessus</button><button id="vface" aria-pressed="false">Façade</button></div>
-<div class="seg" role="group" aria-label="Historique"><button id="annuler">Annuler</button><button id="retablir">Rétablir</button></div>
-<div class="seg" role="group" aria-label="Maquettes"><button id="mes">Mes maquettes</button><button id="variante">Nouvelle variante</button></div>
-<div class="seg" role="group" aria-label="Projet"><button id="changer">Changer de terrain</button><button id="vide">Projet vide</button><button id="exemple">Exemple</button></div>
-<div class="cases" role="group" aria-label="Cotes affichées">
+<div class="var si2d"><button id="var" aria-expanded="false" aria-controls="variantes"></button><div class="variantes" id="variantes" hidden></div></div>
+<div class="seg si3d" role="group" aria-label="Vue"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Dessus</button><button id="vface" aria-pressed="false">Façade</button></div>
+<div class="seg si3d" role="group" aria-label="Historique"><button id="annuler">Annuler</button><button id="retablir">Rétablir</button></div>
+<div class="seg si2d" role="group" aria-label="Historique du plan"><button id="annuler2">Annuler</button><button id="retablir2">Rétablir</button></div>
+<div class="seg" role="group" aria-label="Maquettes"><button id="mes">Mes maquettes</button><button id="variante" class="si3d">Nouvelle variante</button></div>
+<button class="plan2d" id="v2d" aria-pressed="false">Plan 2D</button>
+<div class="cases si3d" role="group" aria-label="Cotes affichées">
 <label><input type="checkbox" id="c_bat" checked>Cotes du bâtiment</label>
 <label><input type="checkbox" id="c_rec" checked>Distances aux limites</label>
 <label><input type="checkbox" id="c_ter">Cotes du terrain</label>
 <label><input type="checkbox" id="c_tout">Toutes les cotes</label>
+</div>
+<div class="cases si2d" role="group" aria-label="Affichage du plan">
+<label><input type="checkbox" id="c_cotes" checked>Cotes</label>
+<label><input type="checkbox" id="c_surf" checked>Surfaces</label>
+<label><input type="checkbox" id="c_mob" checked>Mobilier</label>
+<label><input type="checkbox" id="c_log" checked>Couleurs des logements</label>
 </div>
 </header>
 
@@ -58,6 +66,42 @@
 <p class="alerte" id="ratioAvis" role="alert" hidden></p>
 <div class="res" id="total"></div></div>
 </aside>
+<div class="outils outils2d" role="toolbar" aria-label="Outils du plan">
+<button data-o="choisir" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M6 3l12 10-6 .8L8.500 20z"/></svg>Choisir</button>
+<button data-o="mesurer"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Mesurer</button>
+<button data-o="logement"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 13h7M11 4v5M11 13v7M15 13h5"/></svg>Logement</button>
+<hr>
+<button data-o="cloison"><svg viewBox="0 0 24 24"><path d="M3 10.500h18v3H3z"/></svg>Cloison</button>
+<button data-o="mur"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM8 8l-4 8M14 8l-4 8M20 8l-4 8"/></svg>Mur</button>
+<button data-o="porte"><svg viewBox="0 0 24 24"><path d="M3 19h4M17 19h4M7 19V7M7 7a10.500 10.500 0 0110 12"/></svg>Porte</button>
+<button data-o="fenetre"><svg viewBox="0 0 24 24"><path d="M3 9h18v6H3zM3 12h18"/></svg>Fenêtre</button>
+<button data-o="balcon"><svg viewBox="0 0 24 24"><path d="M3 7h18M5 7v11h14V7M9 11v7M15 11v7"/></svg>Balcon</button>
+<hr>
+<button data-o="escalier"><svg viewBox="0 0 24 24"><path d="M4 20v-4h4v-4h4V8h4V4h4"/></svg>Escalier</button>
+<button data-o="ascenseur"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 10l3-3 3 3M9 14l3 3 3-3"/></svg>Ascenseur</button>
+<hr>
+<button data-o="lit"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM5 9h14M7.500 5.500h3.500M13 5.500h3.500"/></svg>Lit</button>
+<button data-o="canape"><svg viewBox="0 0 24 24"><path d="M3 7h18v11H3zM6 18v-7h12v7M12 11v7"/></svg>Canapé</button>
+<button data-o="table"><svg viewBox="0 0 24 24"><path d="M5 8h14v8H5zM8 5h3M13 5h3M8 19h3M13 19h3"/></svg>Table</button>
+<button data-o="cuisine"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM11 7v10"/><circle cx="14.500" cy="12" r="1.300"/><circle cx="18" cy="12" r="1.300"/><path d="M5 10h4v4H5z"/></svg>Cuisine</button>
+<button data-o="baignoire"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3z"/><path d="M8 9h8a3 3 0 010 6H8a3 3 0 010-6z"/></svg>Baignoire</button>
+<button data-o="douche"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 5l14 14M19 5L5 19"/></svg>Douche</button>
+<button data-o="wc"><svg viewBox="0 0 24 24"><path d="M7 4h10v4H7z"/><ellipse cx="12" cy="14" rx="4.500" ry="6"/></svg>WC</button>
+<button data-o="lavabo"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><ellipse cx="12" cy="12.500" rx="5" ry="3"/></svg>Lavabo</button>
+<button data-o="placard"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM12 6v12M10 12h.5M13.500 12h.5"/></svg>Placard</button>
+</div>
+<div class="scene2d" id="scene2d">
+<svg id="plan" role="img" aria-label="Plan du niveau"></svg>
+<div class="etages" id="etages" role="group" aria-label="Niveau"></div>
+<div class="zoom"><button id="z2plus" aria-label="Zoomer">+</button><button id="z2moins" aria-label="Dézoomer">−</button><button id="cadrer2" aria-label="Tout voir"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+<svg class="nord" viewBox="0 0 36 36" aria-label="Nord"><g id="nord" style="transform-origin:18px 18px"><circle cx="18" cy="18" r="13" fill="var(--papier)" stroke="var(--encre)" stroke-width="1.200"/><path d="M18 7l4.500 13L18 17.500 13.500 20z" fill="var(--encre)"/><text x="18" y="29" font-size="8" font-weight="700" text-anchor="middle" fill="var(--encre)">N</text></g></svg>
+<div class="aide"><p id="aide2" role="status"></p><button id="stop2" hidden>Quitter l'outil</button></div>
+</div>
+<aside class="fiche fiche2d" aria-label="Plan du niveau">
+<div id="refus2" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours2">Télécharger la maquette</button></div></div>
+<div id="props2d"></div>
+<div class="total"><div class="tete"><h2 id="titreTotal"></h2></div><div class="res" id="total2d"></div></div>
+</aside>
 </div>
 
 <script src="/vendor/three/three.min.js"></script>
@@ -67,6 +111,15 @@
 <script src="/maquette-3d/terrain-reel.js"></script>
 <script src="/maquette-3d/calculs.js"></script>
 <script src="/maquette-3d/donnees.js"></script>
+<script src="/maquette-3d/plan-calculs.js"></script>
+<script src="/maquette-3d/plan-pose.js"></script>
+<script src="/maquette-3d/plan-circulation.js"></script>
+<script src="/maquette-3d/plan-logements.js"></script>
+<script src="/maquette-3d/plan-formes.js"></script>
+<script src="/maquette-3d/plan-droit.js"></script>
+<script src="/maquette-3d/plan-maison.js"></script>
+<script src="/maquette-3d/plan-granulometrie.js"></script>
+<script src="/maquette-3d/plans.js"></script>
 <script src="/maquette-3d/bibliotheque.js"></script>
 <script src="/maquette-3d/projet.js"></script>
 <script src="/maquette-3d/base.js"></script>
@@ -74,6 +127,12 @@
 <script src="/maquette-3d/cotes.js"></script>
 <script src="/maquette-3d/panneau.js"></script>
 <script src="/maquette-3d/gestes.js"></script>
+<script src="/maquette-3d/plan-etat.js"></script>
+<script src="/maquette-3d/plan-dessin.js"></script>
+<script src="/maquette-3d/plan-panneau.js"></script>
+<script src="/maquette-3d/plan-programme.js"></script>
+<script src="/maquette-3d/plan-variantes.js"></script>
+<script src="/maquette-3d/plan-gestes.js"></script>
 <script src="/maquette-3d/page.js"></script>
 </body>
 </html>

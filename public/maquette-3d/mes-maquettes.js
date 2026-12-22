@@ -64,9 +64,9 @@
  const ACTIONS={
   renommer(f){renommee=f.id;afficher();const c=document.querySelector('.renommer input');c.focus();c.select()},
   variante(f){const c=biblio.variante(f);if(c)location.assign('/maquette-3d.html?maquette='+c.id);else dire('La copie n’a pas pu être enregistrée : ce navigateur n’a plus de place.')},
-  telecharger(f){B.telecharger([f])},
+  telecharger(f){B.telecharger([biblio.complete(f)])},
   supprimer(f){
-   $('questionTexte').textContent='« '+B.nom(f)+' » sera effacée de ce navigateur, avec son dessin. Pour pouvoir la retrouver plus tard, la télécharger d’abord.';
+   $('questionTexte').textContent='« '+B.nom(f)+' » sera effacée de ce navigateur, avec son dessin'+(biblio.lirePlans(f.id)?' et ses plans 2D':'')+'. Pour pouvoir la retrouver plus tard, la télécharger d’abord.';
    $('supprimer').onclick=()=>{biblio.supprimer(f.id);$('question').close();dire('');afficher();$('recharger').focus({preventScroll:true})};
    $('question').showModal();
   }
@@ -76,14 +76,14 @@
   const b=e.target.closest('button[data-action]');if(!b)return;
   dire('');const f=biblio.lire(b.dataset.id);if(f)ACTIONS[b.dataset.action](f);else afficher();
  });
- $('toutTelecharger').onclick=()=>B.telecharger(biblio.toutes());
+ $('toutTelecharger').onclick=()=>B.telecharger(biblio.toutes().map(biblio.complete));
  $('recharger').onclick=()=>$('fichier').click();
  $('fichier').onchange=async()=>{
   const [fichier]=$('fichier').files;$('fichier').value='';if(!fichier)return;
   try{
    if(fichier.size>50e6)throw Error('Ce fichier est trop gros pour être une sauvegarde de maquettes.');
    const r=biblio.importer(await fichier.text()),n=r.ajoutees.length;
-   dire([n?n+' maquette'+s(n)+' ajoutée'+s(n)+'.':'',r.deja?r.deja+' déjà dans la liste.':'',r.abimees?r.abimees+' illisible'+s(r.abimees)+', non ajoutée'+s(r.abimees)+'.':'',r.pleines?r.pleines+' non ajoutée'+s(r.pleines)+' : ce navigateur n’a plus de place.':''].filter(Boolean).join(' ')||'Ce fichier ne contient aucune maquette.');
+   dire([n?n+' maquette'+s(n)+' ajoutée'+s(n)+'.':'',r.deja?r.deja+' déjà dans la liste.':'',r.abimees?r.abimees+' illisible'+s(r.abimees)+', non ajoutée'+s(r.abimees)+'.':'',r.pleines?r.pleines+' non ajoutée'+s(r.pleines)+' : ce navigateur n’a plus de place.':'',r.plans.length?'Un plan 2D abîmé n’a pas été repris dans '+r.plans.map(n=>'« '+n+' »').join(', ')+' : le bâtiment 3D est intact.':''].filter(Boolean).join(' ')||'Ce fichier ne contient aucune maquette.');
   }catch(e){dire(e.name==='Error'?e.message:'Ce fichier n’a pas pu être lu.')}
   afficher();
  };

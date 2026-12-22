@@ -122,7 +122,22 @@ const files=[
   "public/maquette-3d/panneau.js",
   "public/maquette-3d/gestes.js",
   "public/maquette-3d/page.js",
-  "public/maquette-3d/choix-terrain.js"
+  "public/maquette-3d/choix-terrain.js",
+  "public/maquette-3d/plan-calculs.js",
+  "public/maquette-3d/plan-pose.js",
+  "public/maquette-3d/plan-circulation.js",
+  "public/maquette-3d/plan-logements.js",
+  "public/maquette-3d/plan-formes.js",
+  "public/maquette-3d/plan-droit.js",
+  "public/maquette-3d/plan-maison.js",
+  "public/maquette-3d/plan-granulometrie.js",
+  "public/maquette-3d/plan-programme.js",
+  "public/maquette-3d/plans.js",
+  "public/maquette-3d/plan-etat.js",
+  "public/maquette-3d/plan-dessin.js",
+  "public/maquette-3d/plan-panneau.js",
+  "public/maquette-3d/plan-variantes.js",
+  "public/maquette-3d/plan-gestes.js"
 ];
 let failures=0;
 for(const entry of files){
