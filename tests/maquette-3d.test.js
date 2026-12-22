@@ -42,7 +42,7 @@ test('Maquette 3D : code et bibliothèques servis par Atlas, three.js en version
 });
 
 /* ---------- jeu d'essai du road book ---------- */
-const G=require('../public/maquette-3d/geometrie'),C=require('../public/maquette-3d/calculs'),P=require('../public/maquette-3d/projet');
+const G=require('../public/maquette-3d/geometrie'),C=require('../public/maquette-3d/calculs'),P=require('../public/maquette-3d/projet'),BIBLIO=require('../public/maquette-3d/bibliotheque');
 // Valeurs comparées telles qu'elles s'affichent : 2 décimales pour une cote, l'unité pour une surface.
 const a2=x=>Math.round(x*100)/100,a0=x=>Math.round(x);
 const totaux=p=>{const t=C.totaux(p.etat.S.objs);return{terrain:a0(t.terrain),emprise:a0(t.emprise),partEmprise:a0(t.partEmprise),plancher:a0(t.plancher),vert:a0(t.vert),partVert:a0(t.partVert),places:t.places}};
@@ -119,7 +119,7 @@ test('Jeu d’essai : projet vide, puis En U',()=>{
  assert.equal(a2(C.hautTout(p.choisi())),8.6);
 });
 // Stockage du navigateur, imité en mémoire.
-const memoire=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v))}};
+const memoire=()=>{const m=new Map();return{get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)}}};
 test('Jeu d’essai : recharger la page retrouve le projet en cours',()=>{
  const s=memoire(),p=P.creer({stockage:()=>s});
  C.fixerLongueur(p.choisi(),0,42);p.valider();p.poser('plot');
@@ -250,29 +250,35 @@ test('Vrai terrain : parcelles regroupées, contenance à part, projet retrouvé
  assert.deepEqual(p.contenance(p.terrains()[0]).inconnues,['A 3']);
  const q=P.creer({stockage:()=>m});assert.equal(q.reprendre(),true);
  assert.equal(q.site().commune,'Commune test');assert.deepEqual(q.site().centre,t.centre);assert.deepEqual(q.etat.S,p.etat.S);
- // Projet vide : le vrai terrain reste en place. Exemple : retour aux parcelles fictives, annulable.
- q.vider();assert.equal(q.site().id,t.id);
- q.exemple();assert.equal(q.site().id,null);assert.deepEqual(totaux(q),DEPART);
- q.annuler();assert.equal(q.site().id,t.id);
+ // Projet vide : le vrai terrain reste en place. Exemple : ouvert à part, la maquette du terrain est gardée.
+ q.vider();assert.equal(q.site().id,t.id);q.annuler();
+ const id=q.etat.fiche.id;assert.equal(q.exemple(),true);assert.equal(q.site().id,null);assert.deepEqual(totaux(q),DEPART);assert.equal(q.etat.hist.length,0);
+ assert.equal(q.reprendre(id),true);assert.equal(q.site().id,t.id);assert.deepEqual(q.etat.S,p.etat.S);
 });
+// Garder le dessin et oublier les parcelles voisines, comme un navigateur qui manque de place.
+const oublier=(m,p)=>m.removeItem(BIBLIO.TERRAIN+p.etat.fiche.id);
 test('Vrai terrain : parcelles disparues du navigateur, dites perdues puis remises',()=>{
  const m=memoire(),p=P.creer({stockage:()=>m}),t=R.preparer(reponse([parcelle(A1,600,rect(0,0,20,30))]));
- p.ouvrirTerrain(t);p.poser('maison');
- const s=memoire();s.setItem(P.CLE,m.getItem(P.CLE));
- const q=P.creer({stockage:()=>s});assert.equal(q.reprendre(),true);
+ p.ouvrirTerrain(t);p.poser('maison');oublier(m,p);
+ const q=P.creer({stockage:()=>m});assert.equal(q.reprendre(),true);
  assert.equal(q.site().perdu,true);assert.equal(totaux(q).emprise,80);assert.equal(q.contenance(q.terrains()[0]),null);
- q.ouvrirTerrain(t);assert.equal(q.site().perdu,undefined);assert.deepEqual(q.etat.S,p.etat.S);
- const r=P.creer({stockage:()=>s});r.reprendre();assert.equal(r.site().perdu,undefined);
- // Un autre onglet a enregistré son propre terrain entre-temps : le nôtre est réécrit avec notre projet.
- P.creer({stockage:()=>s}).ouvrirTerrain(R.preparer(reponse([parcelle(A2,600,rect(0,0,20,30))])));
- r.poser('plot');const v=P.creer({stockage:()=>s});v.reprendre();assert.equal(v.site().id,t.id);assert.equal(v.site().perdu,undefined);
+ q.remettreTerrain(t);assert.equal(q.site().perdu,undefined);assert.deepEqual(q.etat.S,p.etat.S);assert.equal(q.etat.hist.length,0);
+ const r=P.creer({stockage:()=>m});r.reprendre();assert.equal(r.site().perdu,undefined);
 });
 test('Vrai terrain : parcelles remises dans un autre ordre, la bonne reste choisie',()=>{
  const m=memoire(),p=P.creer({stockage:()=>m}),a=parcelle(A1,600,rect(0,0,20,30)),b=parcelle(A2,450,rect(20,0,15,30)),c=parcelle(A3,300,rect(35,0,10,30));
- p.ouvrirTerrain(R.preparer(reponse([a],[b,c])));p.basculerParcelle(1);
- const s=memoire();s.setItem(P.CLE,m.getItem(P.CLE));
- const q=P.creer({stockage:()=>s});q.reprendre();q.ouvrirTerrain(R.preparer(reponse([a],[c,b])));
+ p.ouvrirTerrain(R.preparer(reponse([a],[b,c])));p.basculerParcelle(1);oublier(m,p);
+ const q=P.creer({stockage:()=>m});q.reprendre();q.remettreTerrain(R.preparer(reponse([a],[c,b])));
  assert.deepEqual(q.etat.S.parc.map(i=>q.site().parcelles[i].id),[A1,A2]);
+});
+test('Vrai terrain : relu plus tard, le dessin ne se décale pas et une parcelle disparue n’a pas de contenance',()=>{
+ const m=memoire(),p=P.creer({stockage:()=>m}),a=parcelle(A1,600,rect(0,0,20,30)),b=parcelle(A2,450,rect(20,0,15,30));
+ p.ouvrirTerrain(R.preparer(reponse([a,b])));const dessin=JSON.stringify(p.etat.S.objs);oublier(m,p);
+ const q=P.creer({stockage:()=>m});q.reprendre();
+ // A 2 n'existe plus dans le cadastre : sans le centre d'origine, tout glisserait de 7,50 m.
+ q.remettreTerrain(R.preparer(reponse([a]),q.etat.fiche.centre));
+ assert.deepEqual(q.site().parcelles[0].ps,p.site().parcelles[0].ps);assert.equal(JSON.stringify(q.etat.S.objs),dessin);
+ assert.equal(q.contenance(q.terrains()[0]),null);
 });
 test('Serveur : références contrôlées, parcelles choisies et voisines proches',()=>{
  for(const [code,liste] of [['75001','750010000A0001'],['85081',''],['85081','A1'],['85081','440010000A0001'],['85081',A1+',x'],['85081',Array.from({length:31},(_,i)=>'850810000A'+String(i).padStart(4,'0')).join(',')]])

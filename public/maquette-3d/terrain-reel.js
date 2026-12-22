@@ -30,9 +30,10 @@
  const reference=id=>(id.slice(5,8)==='000'?'':id.slice(5,8)+' ')+id.slice(8,10).replace(/^0/,'')+' '+Number(id.slice(10));
 
  const cle=(code,ids)=>code+':'+[...ids].sort().join(',');
- /* Réponse de /api/maquette-3d/terrain → terrain utilisable par le projet. */
- function preparer(d){
-  const centre=centreDe(d.parcelles.map(p=>p.geometry)),plan=repere(centre);
+ /* Réponse de /api/maquette-3d/terrain → terrain utilisable par le projet.
+  * centre : le point (0, 0) d'une maquette déjà dessinée, à garder pour que rien ne se décale. */
+ function preparer(d,centre=centreDe(d.parcelles.map(p=>p.geometry))){
+  const plan=repere(centre);
   const parcelle=p=>({nom:reference(p.id),id:p.id,contenance:p.surface_m2>0?p.surface_m2:null,ps:enMetres(p.geometry,plan)});
   const choisies=d.parcelles.slice().sort((a,b)=>a.id<b.id?-1:1).map(parcelle).filter(p=>p.ps.length),voisines=d.voisines.map(parcelle).filter(p=>p.ps.length);
   return{id:cle(d.code_insee,d.parcelles.map(p=>p.id)),code:d.code_insee,commune:d.commune,centre,emprise:d.emprise,cadastre:d.cadastre,manquantes:(d.manquantes||[]).map(reference),limitees:!!d.voisines_limitees,absentes:(d.communes||[]).filter(c=>c.etat==='indisponible').map(c=>c.nom),choisies:choisies.length,parcelles:[...choisies,...voisines],voisins:[]};

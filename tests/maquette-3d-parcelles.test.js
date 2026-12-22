@@ -150,31 +150,7 @@ test('Contour de la carte et terrain de la maquette : exactement les mêmes',()=
 
 });
 
-/* ---------- étape 4 : validation et changement de terrain ---------- */
-const memoire=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}};
-const terrain=(ids,adresse)=>({...reel.preparer({code_insee:ids[0].slice(0,5),commune:'La Roche-sur-Yon',parcelles:ids.map((id,i)=>({id,surface_m2:400,geometry:carre(CENTRE,i*20,0)})),voisines:[{id:'85191000AM0099',surface_m2:400,geometry:carre(CENTRE,0,20)}],cadastre:{date:'2026-09-01'}}),adresse});
-const A='85191000AM0001',B='85191000AM0002',NAPOLEON={texte:'10 Place Napoléon 85000 La Roche-sur-Yon',commune:'La Roche-sur-Yon'};
-test('Maquette enregistrée : même périmètre reconnu, adresse gardée, dessin retrouvé',()=>{
- const s=memoire(),creer=()=>projets.creer({stockage:()=>s}),p=creer();
- assert.equal(p.reprendre(),false);p.ouvrirTerrain(terrain([A,B],NAPOLEON));
- assert.deepEqual(p.etat.hist,[],'« Annuler » ne ramène pas l’exemple fictif');
- p.poser('barre');
- const q=creer();assert.equal(q.reprendre(),true);
- assert.equal(q.site().adresse.texte,NAPOLEON.texte);assert.equal(q.bats().length,1);
- assert.ok(q.memePerimetre([B,A]));assert.ok(!q.memePerimetre([A]));assert.ok(!q.memePerimetre([]));
- // L'outil « Parcelles » de la maquette ajoute une voisine : c'est ce périmètre-là qui compte ensuite.
- q.basculerParcelle(2);assert.deepEqual(q.parcelles().sort(),[A,B,'85191000AM0099']);assert.ok(!q.memePerimetre([A,B]));
- q.situer({...NAPOLEON,texte:'12 Place Napoléon 85000 La Roche-sur-Yon'});
- const r=creer();r.reprendre();assert.equal(r.site().adresse.texte,'12 Place Napoléon 85000 La Roche-sur-Yon');assert.equal(r.parcelles().length,3);
-});
-test('Ouvrir un autre terrain : le dessin est remplacé, « Annuler » le rend',()=>{
- const s=memoire(),p=projets.creer({stockage:()=>s});
- p.ouvrirTerrain(terrain([A,B],NAPOLEON));p.poser('barre');p.basculerParcelle(2);
- // Même clé d'ouverture que la maquette enregistrée, mais Simon a demandé un terrain neuf.
- p.ouvrirTerrain(terrain([A,B],null),{garder:false});
- assert.equal(p.bats().length,0);assert.deepEqual(p.parcelles().sort(),[A,B]);assert.equal(JSON.parse(s.getItem('atlas-maquette-3d-terrain-v1')).adresse,null);
- p.annuler();assert.equal(p.bats().length,1);
-});
+/* ---------- étape 4 : ouverture de la maquette ---------- */
 test('Vue de départ : habituelle si elle est dégagée, sinon d’un autre côté ou plus haut',()=>{
  const {regard}=require('../public/maquette-3d/calculs'),boite=(x,y,l,p,h)=>({h,ps:[[[[x,y],[x+l,y],[x+l,y+p],[x,y+p]]]]});
  const sol=[[[-6,-5],[6,-5],[6,5],[-6,5]]]; // petit terrain de centre-ville, 12 × 10 m

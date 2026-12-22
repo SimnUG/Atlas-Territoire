@@ -79,3 +79,6 @@ body{overflow:auto}
 .fiche{border-left:0;border-top:1px solid var(--trait);overflow:visible}
 .aide p{font-size:13px}.total{position:static}
 }
+
+/* Téléphone : la place des boutons « Mes maquettes » est reprise sur les marges des autres. */
+@media(max-width:480px){header:has(#mes){gap:8px;padding:8px 12px}header:has(#mes) .seg button{padding:0 9px}}

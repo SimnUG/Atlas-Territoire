@@ -81,18 +81,9 @@
  const ecrire=(cle,v)=>{try{sessionStorage.setItem(cle,JSON.stringify(v))}catch{}};
 
  const selection=creerSelection(),communes=new Map(); // communes lues : nom, date et état du cadastre
- let adresse=null,carte=null,fonds=null;
- const garder=()=>ecrire(ETAT,{adresse,parcelles:selection.liste().map(({id,surface_m2,geometry})=>({id,surface_m2,geometry})),communes:[...communes.values()],
+ let adresse=null,carte=null,fonds=null,origine=null; // origine : maquette que l'on vient de quitter pour changer son terrain
+ const garder=()=>ecrire(ETAT,{adresse,origine,parcelles:selection.liste().map(({id,surface_m2,geometry})=>({id,surface_m2,geometry})),communes:[...communes.values()],
   vue:carte?[carte.getCenter().lat,carte.getCenter().lng,carte.getZoom()]:null});
-
- /* La maquette enregistrée dans ce navigateur, lue par le même code que la maquette. */
- function maquette(){
-  const p=root.MaquetteProjet.creer({stockage:()=>localStorage});
-  if(!p.reprendre())return null;
-  const s=p.site(),ids=p.parcelles();
-  const refs=ids.slice(0,4).map(reference).join(', ')+(ids.length>4?' et '+(ids.length-4)+' autres':'');
-  return{adresse:s.adresse||null,meme:l=>p.memePerimetre(l),nom:!s.id?'Exemple, parcelles fictives':s.adresse?.texte||[s.commune,(ids.length>1?'parcelles ':'parcelle ')+refs].filter(Boolean).join(', ')};
- }
 
  /* ---------- champ d'adresse ---------- */
  function champ(boite){
@@ -169,10 +160,12 @@
   const c=surCarte();
   $('ecranAdresse').hidden=c;$('ecranParcelles').hidden=!c;
   if(c)return;
-  const m=maquette(),n=selection.liste().length;
-  $('reprendre').hidden=!m;if(m)$('reprendre').querySelector('small').textContent=m.nom;
+  const n=selection.liste().length,liste=location.hash==='#maquettes';
+  root.MesMaquettes.afficher();
   $('revenir').hidden=!carte;$('revenir').querySelector('small').textContent=n?n+(n>1?' parcelles choisies':' parcelle choisie'):adresse?.texte||'';
-  champ1.poser(adresse?.texte||'');champ1.saisie.focus();champ1.saisie.select();
+  champ1.poser(adresse?.texte||'');
+  if(liste)return $('maquettes').scrollIntoView();
+  champ1.saisie.focus({preventScroll:true});champ1.saisie.select();
  }
  function montrerParcelles(){
   if(!surCarte())history.pushState(null,'',location.pathname+'#parcelles');
@@ -187,7 +180,8 @@
  });
  $('retour').onclick=()=>{history.pushState(null,'',location.pathname);afficher()};
  $('revenir').onclick=montrerParcelles;
- $('reprendre').onclick=()=>location.assign('/maquette-3d.html');
+ // Page rendue telle quelle par le bouton Précédent : la maquette ouverte entre-temps devient l'origine.
+ addEventListener('pageshow',e=>{if(e.persisted)origine=lire(ETAT)?.origine||origine});
 
  /* ---------- carte ---------- */
  const connues=new Map(),couches=new Map(),numeros=new Map();let contour=null,epingle=null,survolee=null,rendu=null;
@@ -380,19 +374,11 @@
  }
 
  /* ---------- validation ---------- */
- function ouvrir(remplacer){
-  const ids=selection.ids();garder();
-  ecrire(PASSAGE,{parcelles:ids,adresse,remplacer});
-  location.assign('/maquette-3d.html?parcelles='+ids.join(','));
- }
  $('valider').onclick=()=>{
-  const m=maquette();
-  if(!m||m.meme(selection.ids()))return ouvrir(false);
-  $('questionTexte').textContent=m.nom+'. Ouvrir ce terrain la remplace, avec son dessin.';
-  $('question').showModal();
+  const ids=selection.ids();garder();
+  ecrire(PASSAGE,{parcelles:ids,adresse,maquette:origine});
+  location.assign('/maquette-3d.html?parcelles='+ids.join(','));
  };
- $('garder').onclick=()=>$('question').close();
- $('ouvrir').onclick=()=>ouvrir(true);
 
  /* ---------- démarrage ---------- */
  /* Terrain venu de la maquette : /maquette-3d/terrain.html?parcelles=…#parcelles */
@@ -416,15 +402,20 @@
  }
  function demarrer(){
   if(!L){dire('etat','');$('recherche1').querySelector('p').hidden=false;$('recherche1').querySelector('p').textContent='La carte n’a pas pu se charger. Recharger la page.';return afficher()}
-  const ids=(new URLSearchParams(location.search).get('parcelles')||'').split(',').filter(Boolean),e=surCarte()&&lire(ETAT);
-  if(ids.length){adresse=maquette()?.adresse||null;return reprendreTerrain(ids)}
+  const q=new URLSearchParams(location.search),ids=(q.get('parcelles')||'').split(',').filter(Boolean),e=surCarte()&&lire(ETAT);
+  if(ids.length){
+   const m=q.get('maquette')&&root.MesMaquettes.biblio.lire(q.get('maquette'));
+   if(m){origine=m.id;adresse=m.adresse}
+   return reprendreTerrain(ids);
+  }
   // Page rechargée, ou retour depuis la maquette : la carte est rendue telle qu'elle était.
   if(e?.vue&&(e.adresse||e.parcelles.length)){
-   adresse=e.adresse;for(const c of e.communes)if(c.etat!=='indisponible')communes.set(c.code,c);
+   adresse=e.adresse;origine=e.origine||null;for(const c of e.communes)if(c.etat!=='indisponible')communes.set(c.code,c);
    selection.remplacer(e.parcelles.map(parcelle));
    montrerParcelles();poserEpingle();panneau();carte.setView(e.vue.slice(0,2),e.vue[2],{animate:false});return lancer();
   }
-  history.replaceState(null,'',location.pathname);afficher();
+  if(q.get('introuvable'))root.MesMaquettes.dire('Cette maquette n’est pas dans ce navigateur.');
+  history.replaceState(null,'',location.pathname+(location.hash==='#maquettes'?'#maquettes':''));afficher();
  }
  demarrer();
 })(typeof window==='undefined'?globalThis:window);
