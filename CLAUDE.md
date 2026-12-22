@@ -10,3 +10,6 @@
 - Demander avant toute dépense, suppression de données ou changement d'accès.
 - Maquette 3D : suivre docs/ROADBOOK-MAQUETTE-3D.md.
   docs/reference/maquette-3d-reference.html fait foi et ne se modifie pas.
+- Maquette 3D, choix de l'adresse et des parcelles : suivre
+  docs/ROADBOOK-MAQUETTE-3D-PARCELLES.md, une étape à la fois.
+  Rien n'est mis en ligne avant l'accord de Simon (étape 5).

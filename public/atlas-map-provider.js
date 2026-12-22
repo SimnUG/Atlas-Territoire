@@ -132,7 +132,8 @@
   }
   // Le Radar attend Google avant de demander des images à un autre fournisseur.
   if(!options.preferGoogle)choose(state.mode);
-  const ready=google().then(makeGoogle=>{
+  // google:false : écran qui doit rester sans Google Maps (maquette 3D), même si la clé est activée.
+  const ready=(options.google===false?Promise.resolve(null):google()).then(makeGoogle=>{
    if(state.disposed||!map._container)return false;
    if(!makeGoogle){if(!state.active)choose(state.mode);return false}
    try{

@@ -282,10 +282,10 @@ test('Serveur : références contrôlées, parcelles choisies et voisines proche
  try{
   index.create(db);const ajoute=index.insert(db,'85081');
   for(const [id,x] of [[A1,0],[A2,20],[A3,300]])ajoute({type:'Feature',properties:{id,contenance:600},geometry:{type:'Polygon',coordinates:[contour(rect(x,0,20,30))]}});
-  const r=serveur.extraire(db,[A1,AB]);
+  const bases=new Map([['85081',db]]),choix=serveur.choisir(bases,[A1,AB]),r={...choix,...serveur.autour([db],choix)};
   assert.deepEqual(r.parcelles.map(p=>p.id),[A1]);assert.deepEqual(r.manquantes,[AB]);
   assert.deepEqual(r.voisines.map(p=>p.id),[A2]);assert.equal(r.voisines_limitees,false);
-  assert.throws(()=>serveur.extraire(db,[AB]),{status:404});
+  assert.throws(()=>serveur.choisir(bases,[AB]),{status:404});
  }finally{db.close()}
  assert.equal(serveur.jour('2026-10-01'),'2026-10-01');assert.equal(serveur.jour('Thu, 01 Oct 2026 08:00:00 GMT'),'2026-10-01');assert.equal(serveur.jour(''),null);
 });
