@@ -3,9 +3,9 @@
  'use strict';
  const M=window.Maquette3D;
  const {$,scene,A,oeil}=M,T=window.THREE;
- const {add,sub,lg,uni,tour,centre,dans}=window.MaquetteGeometrie;
+ const {add,sub,lg,uni,tour}=window.MaquetteGeometrie;
  const {hautMur,attique,faite,places}=window.MaquetteCalculs;
- const {etat:E,site,terrains,bats}=M.projet;
+ const {etat:E,site,voisins,terrains,bats}=M.projet;
 
  let rendu,cam,camO,soleil,cv;
  const V=(x,y,z=0)=>new T.Vector3(x,z,-y);
@@ -52,10 +52,11 @@
   if(cle===decor.cle){for(const m of decor.objets)A.groupe.add(m);return}
   decor.objets.forEach(jeter);
   s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const [c,...trous] of p.ps){plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},trous);traits(boucle2(c,.08),C.lim)}});
-  if(!face)s.voisins.forEach(v=>{
-   if(E.S.parc.includes(v.i))return;
-   for(const [c,...trous] of v.ps){const m=centre(c);if(terrains().some(t=>dans(m,t.pts)))continue;bloc(c,0,v.h,C.vois,{},trous);traits(boucle2(c,v.h),C.lim)}
-  });
+  // Sans hauteur connue, le bâtiment reste à plat au sol : seul son contour est sûr.
+  if(!face)for(const v of voisins().dessines)for(const [c,...trous] of v.ps){
+   if(v.h)bloc(c,0,v.h,C.vois,{},trous);else plat(c,.05,C.vois,{},trous);
+   traits(boucle2(c,v.h||.09),C.lim);
+  }
   decor={cle,objets:A.groupe.children.slice()};
  }
  function construire(){

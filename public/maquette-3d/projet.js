@@ -2,9 +2,9 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {unir}=node?require('./union'):root.MaquetteUnion;
+ const {unir,part}=node?require('./union'):root.MaquetteUnion;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees;
- const {add,sub,uni,mil,tour,aire,centre,propre,valide,angle,regrouper,arr}=G;
+ const {add,sub,uni,mil,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const CLE='atlas-maquette-3d-v1',CLE_TERRAIN='atlas-maquette-3d-terrain-v1',RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
  const FICTIF={id:null,parcelles:D.PARC.map(p=>({nom:p.nom,ps:[[p.p]]})),voisins:D.VOISINS.map(v=>({i:v.i,h:v.h,ps:[[v.p]]}))};
@@ -113,6 +113,20 @@
     unir(ps).map(m=>({pts:m.pts,plus:{de:m.de.map(k=>site().parcelles[parc[k]].id),...(m.enclave>=1?{enclave:Math.round(m.enclave)}:{})}}));
    return morceaux.map((m,j)=>neuf('terrain',m.pts,{nom:morceaux.length>1?'Terrain '+(j+1):'Terrain',src:'parc',...m.plus}));
   }
+  /* Bâtiments voisins à dessiner. Ceux du terrain choisi sont retirés, comme dans l'exemple. */
+  let tri={};
+  function voisins(){
+   const s=site(),t=terrains().map(x=>x.pts),cle=JSON.stringify([s.id,s.voisins.length,E.S.parc,t]);
+   if(tri.cle===cle)return tri;
+   const garde=s.id?s.voisins.filter(v=>part(v.ps,t)<=.5):s.voisins.filter(v=>!E.S.parc.includes(v.i)&&!t.some(p=>dans(centre(v.ps[0][0]),p)));
+   return tri={cle,dessines:garde,retires:s.voisins.length-garde.length};
+  }
+  /* Ranger les bâtiments voisins arrivés après les parcelles. */
+  function poserVoisins(id,liste,limites){
+   const t=sites.get(id);if(!t)return;
+   Object.assign(t,{voisins:liste,batiments:{limites}});
+   if(E.S.site===id)try{stockage().setItem(CLE_TERRAIN,JSON.stringify(t))}catch{}
+  }
   /* Contenance cadastrale des parcelles d'un terrain. null si le terrain est fictif ou dessiné à la main. */
   function contenance(o){
    if(!o.de||!E.S.site||site().perdu)return null;
@@ -150,7 +164,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,site,intact,ouvrirTerrain,contenance,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+  return{etat:E,site,intact,ouvrirTerrain,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
  }
 
  const api={creer,lettre,lire,CLE};

@@ -243,6 +243,12 @@ http.createServer(async(req,res)=>{
       return;
     }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Cadastre temporairement indisponible.'})}
   }
+  if(req.method==='GET'&&url.pathname==='/api/maquette-3d/batiments'){
+    try{
+      const {lire,batiments}=require('./maquette-3d-batiments');
+      return send(res,200,await batiments(lire(url.searchParams.get('emprise'))));
+    }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Service de l’IGN indisponible.'})}
+  }
   // Bibliothèques de la maquette 3D (three.js 0.128.0 et clipper) : servies par Atlas, jamais par un site extérieur.
   const bibliotheque={'/vendor/three/three.min.js':['three','build','three.min.js'],'/vendor/clipper/clipper.js':['clipper-lib','clipper.js']}[url.pathname];
   if(req.method==='GET'&&bibliotheque){

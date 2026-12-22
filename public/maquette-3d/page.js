@@ -86,12 +86,24 @@
    M.projet.ouvrirTerrain(preparer(d));Object.assign(oeil,{az:axe()+.65});traitee();return'';
   }catch(e){return'Les parcelles demandées n\'ont pas pu être chargées. '+(e.name==='Error'&&e.message||'Recharger la page pour réessayer.')}
  }
+ /* Bâtiments voisins, chargés après l'affichage du terrain. Une panne de l'IGN ne bloque pas la maquette. */
+ async function chargerBatiments(){
+  const s=M.projet.site();if(!s.id||s.perdu||s.batiments||!s.emprise)return;
+  M.etatBatiments='chargement…';M.sources();
+  try{
+   const r=await fetch('/api/maquette-3d/batiments?'+new URLSearchParams({emprise:s.emprise.join(',')}),{signal:AbortSignal.timeout(20000)});
+   const d=await r.json();if(!r.ok)throw Error(d.erreur);
+   M.projet.poserVoisins(s.id,window.MaquetteTerrain.voisins(d,s.centre),d.limites);
+  }catch(e){M.etatBatiments='non affichés. '+(e.name==='Error'&&e.message||'Service de l’IGN indisponible.')+' Recharger la page pour réessayer.'}
+  M.maj();
+ }
  async function demarrer(){
   M.projet.reprendre();
   if(!window.THREE)return dire("La 3D n'a pas pu se charger. Recharger la page.");
   const message=await ouvrirDemande();
   if(!M.demarrer3D())return;
   M.maj();M.cadrer();if(message)dire(message);
+  chargerBatiments();
  }
  demarrer();
 })();

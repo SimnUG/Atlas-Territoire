@@ -55,6 +55,17 @@
   couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
  function bandeau(){$('aide').textContent=AIDES[E.outil]();$('finir').hidden=!(E.trace&&E.trace.pts.length>2);$('stop').hidden=E.outil==='choisir'}
 
+ const nb=(n,un,plusieurs)=>n+' '+(n>1?plusieurs:un);
+ /* Bâtiments voisins : source, hauteurs manquantes et bâtiments retirés, dits à l'écran. */
+ function batiments(s){
+  if(!s.batiments)return'Bâtiments voisins : '+(M.etatBatiments||'non chargés.');
+  if(!s.voisins.length)return'Bâtiments voisins : aucun dans la BD TOPO de l’IGN à cet endroit.';
+  const {dessines,retires}=M.projet.voisins(),sans=dessines.filter(v=>!v.h).length;
+  return'Bâtiments voisins : BD TOPO de l’IGN, hauteur à la gouttière, sans le toit.'
+   +(sans?' Hauteur inconnue pour '+nb(sans,'bâtiment, dessiné','bâtiments, dessinés')+' à plat.':'')
+   +(retires?' '+nb(retires,'bâtiment existant sur le terrain n’est pas dessiné','bâtiments existants sur le terrain ne sont pas dessinés')+'.':'')
+   +(s.batiments.limites?' Tous les bâtiments n’ont pas pu être chargés.':'');
+ }
  /* D'où viennent les parcelles. L'exemple n'affiche rien de plus que son sous-titre. */
  const jour=d=>d.split('-').reverse().join('/');
  function sources(){
@@ -65,6 +76,7 @@
    l.push((s.cadastre.date?'Parcelles : cadastre publié le '+jour(s.cadastre.date)+'.':'Parcelles : cadastre, date de publication non fournie.')+(s.cadastre.ancien?' Mise à jour impossible aujourd’hui.':'')+' Contours indicatifs, sans valeur de bornage.');
    if(s.manquantes?.length)l.push('Absentes du cadastre publié : '+s.manquantes.join(', ')+'.');
    if(s.limitees)l.push('Seules les parcelles voisines les plus proches sont affichées.');
+   l.push(batiments(s));
   }
   $('sources').hidden=!l.length;$('sources').textContent=l.join(' ');
  }

@@ -26,7 +26,7 @@ function extraire(db,ids){
  const voisines=db.prepare('SELECT p.id,p.m,p.geo,p.x,p.y FROM parcelle p JOIN zone z ON z.n=p.rowid WHERE z.w<=? AND z.e>=? AND z.s<=? AND z.h>=?').all(e,w,n,s)
   .filter(p=>!ids.includes(p.id))
   .sort((a,b)=>Math.hypot((a.x-cx)*k,a.y-cy)-Math.hypot((b.x-cx)*k,b.y-cy)||a.id.localeCompare(b.id));
- return{parcelles:trouvees,manquantes,voisines:voisines.slice(0,MAX_VOISINES).map(p=>({id:p.id,surface_m2:p.m,geometry:JSON.parse(p.geo)})),voisines_limitees:voisines.length>MAX_VOISINES};
+ return{parcelles:trouvees,manquantes,emprise:[w,s,e,n].map(v=>Math.round(v*1e7)/1e7),voisines:voisines.slice(0,MAX_VOISINES).map(p=>({id:p.id,surface_m2:p.m,geometry:JSON.parse(p.geo)})),voisines_limitees:voisines.length>MAX_VOISINES};
 }
 /* Date de publication du cadastre, ou null si la source ne la donne pas. */
 function jour(v){const t=Date.parse(v||'');return Number.isFinite(t)?new Date(t).toISOString().slice(0,10):null}

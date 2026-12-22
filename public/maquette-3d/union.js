@@ -57,7 +57,15 @@
    return{pts,enclave:e.holes.reduce((s,h)=>s+Math.abs(aire(versMetres(h))),0),de:reperes.flatMap((r,i)=>r.some(q=>dans(q,pts))?[i]:[])};
   }).filter(m=>m.pts.length>2&&aire(m.pts)>1).sort((a,b)=>(a.de[0]??1e9)-(b.de[0]??1e9));
  }
- const api={unir,lisser,interieur,sens,TOLERANCE};
+ /* Surface d'un bâtiment située dans les contours donnés, de 0 (dehors) à 1 (entièrement dedans). */
+ function part(polys,contours){
+  const c=new L.Clipper(),r=new L.Paths(),surface=x=>x.reduce((s,p)=>s+L.Clipper.Area(p),0);
+  const b=polys.flatMap(p=>p.map(versEntiers)),total=surface(b);if(!(total>0)||!contours.length)return 0;
+  c.AddPaths(b,L.PolyType.ptSubject,true);c.AddPaths(contours.map(versEntiers),L.PolyType.ptClip,true);
+  c.Execute(L.ClipType.ctIntersection,r,L.PolyFillType.pftNonZero,L.PolyFillType.pftNonZero);
+  return surface(r)/total;
+ }
+ const api={unir,part,lisser,interieur,sens,TOLERANCE};
  if(node)module.exports=api;
  else root.MaquetteUnion=api;
 })(typeof window==='undefined'?globalThis:window);

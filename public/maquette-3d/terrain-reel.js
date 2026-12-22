@@ -29,9 +29,14 @@
   const centre=centreDe(d.parcelles.map(p=>p.geometry)),plan=repere(centre);
   const parcelle=p=>({nom:reference(p.id),id:p.id,contenance:p.surface_m2>0?p.surface_m2:null,ps:enMetres(p.geometry,plan)});
   const choisies=d.parcelles.slice().sort((a,b)=>a.id<b.id?-1:1).map(parcelle).filter(p=>p.ps.length),voisines=d.voisines.map(parcelle).filter(p=>p.ps.length);
-  return{id:cle(d.code_insee,d.parcelles.map(p=>p.id)),code:d.code_insee,commune:d.commune,centre,cadastre:d.cadastre,manquantes:(d.manquantes||[]).map(reference),limitees:!!d.voisines_limitees,choisies:choisies.length,parcelles:[...choisies,...voisines],voisins:[]};
+  return{id:cle(d.code_insee,d.parcelles.map(p=>p.id)),code:d.code_insee,commune:d.commune,centre,emprise:d.emprise,cadastre:d.cadastre,manquantes:(d.manquantes||[]).map(reference),limitees:!!d.voisines_limitees,choisies:choisies.length,parcelles:[...choisies,...voisines],voisins:[]};
  }
- const api={centreDe,repere,enMetres,reference,cle,preparer};
+ /* Réponse de /api/maquette-3d/batiments → volumes voisins. h vaut null si la BD TOPO n'a pas de hauteur. */
+ function voisins(d,centre){
+  const plan=repere(centre);
+  return d.batiments.map(b=>({h:b.hauteur,ps:enMetres(b.geometry,plan)})).filter(b=>b.ps.length);
+ }
+ const api={voisins,centreDe,repere,enMetres,reference,cle,preparer};
  if(node)module.exports=api;
  else root.MaquetteTerrain=api;
 })(typeof window==='undefined'?globalThis:window);

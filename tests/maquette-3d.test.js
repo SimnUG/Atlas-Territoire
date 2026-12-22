@@ -287,3 +287,34 @@ test('Étude graphique : bouton vers la maquette, inactif sans parcelle',()=>{
  assert.match(html,/\$\('openMaquette'\)\.disabled=!parcels\.size/);
  assert.match(html,/'\/maquette-3d\.html\?'\+new URLSearchParams\(\{code_insee:code,parcelles:ids\.join\(','\)\}\)/);
 });
+
+/* ---------- vrais bâtiments voisins ---------- */
+const ign=require('../maquette-3d-batiments');
+const bati=(hauteur,p,plus={})=>({type:'Feature',properties:{hauteur,etat_de_l_objet:'En service',...plus},geometry:{type:'MultiPolygon',coordinates:[[contour(p).map(a=>[...a,42.5])]]}});
+test('Bâtiments : emprise contrôlée avant d’interroger l’IGN',()=>{
+ assert.deepEqual(ign.lire('-1.41,46.69,-1.4,46.7'),[-1.41,46.69,-1.4,46.7]);
+ for(const x of ['','-1.41,46.69,-1.4','a,b,c,d','-1.41,,-1.4,46.7','-1.4,46.7,-1.41,46.69','2.3,48.8,2.4,48.9','-1.5,46.5,-1.4,46.7'])assert.throws(()=>ign.lire(x),{status:422},x);
+});
+test('Bâtiments : hauteur de la BD TOPO, absente si elle manque, jamais inventée',async()=>{
+ const features=[bati(6.2,rect(40,0,10,8)),bati(null,rect(60,0,10,8),{nombre_d_etages:2}),bati(0,rect(80,0,10,8)),bati(9,rect(99,0,10,8),{etat_de_l_objet:'En projet'}),{type:'Feature',properties:{},geometry:null}];
+ let appel;
+ const d=await ign.batiments([-1.41,46.69,-1.4,46.7],{fetcher:async u=>{appel=u;return new Response(JSON.stringify({features}))}});
+ assert.deepEqual(d.batiments.map(b=>b.hauteur),[6.2,null,null]);assert.equal(d.limites,false);
+ assert.equal(appel.hostname,'data.geopf.fr');assert.equal(appel.searchParams.get('TYPENAMES'),'BDTOPO_V3:batiment');
+ assert.match(appel.searchParams.get('BBOX'),/^-1\.41,46\.69,-1\.4,46\.7,urn:ogc:def:crs:OGC:1\.3:CRS84$/);
+ const v=R.voisins(d,ORIGINE);assert.deepEqual(v.map(x=>x.h),[6.2,null,null]);assert.equal(a0(G.aire(v[0].ps[0][0])),80);
+ await assert.rejects(ign.batiments([-1.41,46.69,-1.4,46.7],{fetcher:async()=>new Response('',{status:503})}));
+ await assert.rejects(ign.batiments([-1.41,46.69,-1.4,46.7],{fetcher:async()=>new Response('{}')}));
+});
+test('Bâtiments : ceux du terrain choisi sont retirés, les autres gardés avec le projet',()=>{
+ const m=memoire(),p=P.creer({stockage:()=>m}),t=R.preparer(reponse([parcelle(A1,600,rect(0,0,20,30))],[parcelle(A2,450,rect(20,0,15,30))]));
+ p.ouvrirTerrain(t);
+ // Un bâtiment dans le terrain, un à cheval surtout dehors, un voisin sans hauteur.
+ const f=[bati(6,rect(2,2,8,8)),bati(4,rect(17,10,10,8)),bati(null,rect(24,20,6,6))];
+ p.poserVoisins(t.id,R.voisins({batiments:ign.extraire({features:f})},t.centre),false);
+ assert.deepEqual(p.voisins().dessines.map(v=>v.h),[4,null]);assert.equal(p.voisins().retires,1);
+ p.basculerParcelle(1);assert.equal(p.voisins().dessines.length,0);assert.equal(p.voisins().retires,3);
+ const q=P.creer({stockage:()=>m});q.reprendre();assert.equal(q.site().voisins.length,3);assert.equal(q.voisins().retires,3);
+ // L'exemple garde sa propre règle et ses six voisins fictifs moins ceux du terrain.
+ q.exemple();const D=require('../public/maquette-3d/donnees');assert.equal(q.voisins().dessines.length+q.voisins().retires,D.VOISINS.length);
+});
