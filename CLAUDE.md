@@ -16,3 +16,6 @@
 - Maquette 3D, corrections (un seul terrain, surfaces et ratio, points, parkings) : suivre
   docs/ROADBOOK-MAQUETTE-3D-CORRECTIONS.md, qui fait foi sur ces quatre points. Rien n'est mis
   en ligne avant l'accord de Simon (étape 5).
+- Plan 2D par niveau et variantes : suivre docs/ROADBOOK-PLAN-2D.md, une étape à la fois. Il passe
+  avant les trois road books de la maquette 3D sur le bandeau. docs/reference/plan-2d-reference.html
+  montre le résultat attendu et ne se modifie pas. Rien n'est mis en ligne avant l'accord de Simon (étape 7).
