@@ -2,23 +2,30 @@
 /**
  * ATLAS Territoires — Accès privé par HTTP Basic Auth.
  *
- * Le mot de passe aléatoire fort a été communiqué uniquement au propriétaire.
- * Aucun mot de passe en clair dans GitHub.
- * Le dépôt ne contient que l'empreinte SHA-256 salée d'un secret à haute entropie.
+ * Aucun mot de passe ni empreinte de mot de passe dans GitHub. Le secret est lu
+ * dans la variable d'environnement ATLAS_PRIVE_MOT_DE_PASSE (Render → Environment),
+ * 16 caractères au minimum. Sans elle, l'accès privé reste fermé.
  * Accès privé par défaut. Seul le service configuré avec ATLAS_PUBLIC_ACCESS=true
  * ouvre ses pages et ses outils. Les données partagées du Radar restent privées.
  */
 const crypto=require('node:crypto');
-const USER='atlas-prive';
-const SALT='be0bdee6c3168d903fdce5b29a92eedc';
-const PASSWORD_DIGEST='470d3c7878d1ebb6199de807b270bf5c5128c88ead9e4a50c18a9032812fd61d';
+const LONGUEUR_MIN=16;
+// Sel propre à chaque démarrage : seules des empreintes éphémères sont comparées.
+const SALT=crypto.randomBytes(16).toString('hex');
+const utilisateur=()=>process.env.ATLAS_PRIVE_IDENTIFIANT||'atlas-prive';
+const secret=()=>process.env.ATLAS_PRIVE_MOT_DE_PASSE||'';
+const configured=()=>secret().length>=LONGUEUR_MIN;
 function digest(user,password,salt=SALT){
  return crypto.createHash('sha256')
   .update(salt+'\0'+user+'\0'+password,'utf8').digest('hex');
 }
-function verify(user,password,expected=PASSWORD_DIGEST,salt=SALT,expectedUser=USER){
+function verify(user,password,expected,salt=SALT,expectedUser=utilisateur()){
  if(typeof user!=='string'||typeof password!=='string')return false;
  if(password.length>512||user.length>128)return false;
+ if(expected===undefined){
+  if(!configured())return false;
+  expected=digest(expectedUser,secret(),salt);
+ }
  const candidate=Buffer.from(digest(user,password,salt),'hex');
  const known=Buffer.from(expected,'hex');
  return known.length===candidate.length
@@ -67,7 +74,8 @@ function allow(req,res){
   'WWW-Authenticate':'Basic realm="ATLAS Territoires prive", charset="UTF-8"',
   'Content-Type':'text/plain; charset=utf-8'
  });
- res.end('Acces prive : identifiant et mot de passe requis.');
+ res.end(configured()?'Acces prive : identifiant et mot de passe requis.':
+  'Acces prive ferme : la variable ATLAS_PRIVE_MOT_DE_PASSE n\'est pas configuree.');
  return false;
 }
-module.exports={allow,verify,digest};
+module.exports={allow,verify,digest,configured};

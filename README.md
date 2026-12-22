@@ -47,6 +47,16 @@ Les statistiques d'une commune ne doivent jamais être présentées comme les do
 
 Le site est un service Node.js qui démarre avec `npm start`, déployé automatiquement depuis la branche `main` sur Render. Aucune clé ni donnée privée n'est incluse dans le dépôt.
 
+### Accès privé
+
+| Variable Render | Rôle |
+|---|---|
+| `ATLAS_PRIVE_MOT_DE_PASSE` | Mot de passe de l'espace privé, 16 caractères au minimum. Sans elle, l'espace privé reste fermé. |
+| `ATLAS_PRIVE_IDENTIFIANT` | Facultatif, `atlas-prive` par défaut. |
+| `ATLAS_PUBLIC_ACCESS` | `true` ouvre les trois outils sans mot de passe ; toute autre valeur ferme le site. |
+
+Le mot de passe se change dans Render → Environment. Il ne doit jamais être écrit dans le dépôt.
+
 ## Tableau de bord v0.4 — novembre 2026
 
 - La page d’accueil `public/index.html` a été volontairement **préservée**.

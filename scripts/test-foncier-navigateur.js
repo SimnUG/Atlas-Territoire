@@ -1,26 +1,21 @@
 'use strict';
 // Parcours dans un processus de recette isolé. Le serveur testé conserve son
-// contrôle HTTP Basic, avec une empreinte éphémère créée pour cette copie.
+// contrôle HTTP Basic, avec un mot de passe éphémère transmis par l'environnement.
 const {chromium}=require('playwright-core');
-const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
-const password=crypto.randomBytes(24).toString('hex'),username='recette',salt=crypto.randomUUID();
-const digest=require('../site-auth').digest(username,password,salt);
+const password=crypto.randomBytes(24).toString('hex'),username='recette';
 async function test(){
  if(process.env.GITHUB_ACTIONS!=='true'||process.env.RENDER)throw Error('Exécuter uniquement dans la copie CI isolée');
- const file='site-auth.js',auth=fs.readFileSync(file,'utf8');
- const changed=auth.replace(/const USER='[^']+';/,'const USER="'+username+'";').replace(/const PASSWORD_DIGEST='[^']+';/,'const PASSWORD_DIGEST="'+digest+'";').replace(/const SALT='[^']+';/,'const SALT="'+salt+'";');
  const url='http://127.0.0.1:37381';
  let child,browser,page,errors=[];
  try{
-  fs.writeFileSync(file,changed);
-  child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'37381'},stdio:['ignore','ignore','inherit']});
+  child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'37381',ATLAS_PRIVE_IDENTIFIANT:username,ATLAS_PRIVE_MOT_DE_PASSE:password},stdio:['ignore','ignore','inherit']});
   browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,args:['--enable-unsafe-swiftshader']});
   for(let i=0;i<30;i++){
    try{const r=await fetch(url);assert.equal(r.status,401);break}catch{await new Promise(r=>setTimeout(r,200))}
   }
   assert.equal((await fetch(url+'/api/recherche-fonciere')).status,401);
-  fs.writeFileSync(file,auth);
   const context=await browser.newContext({httpCredentials:{username,password,origin:url},viewport:{width:1360,height:800}});
   page=await context.newPage();
   page.setDefaultTimeout(45000);
@@ -150,6 +145,6 @@ async function test(){
  }catch(e){
   if(page)console.log('ÉTAT',await page.evaluate(()=>['extractStatus','status','summary','feedback'].map(id=>document.getElementById(id)?.textContent?.slice(0,180))).catch(()=>[]));
   throw e;
- }finally{fs.writeFileSync(file,auth);if(child)child.kill();await browser?.close()}
+ }finally{if(child)child.kill();await browser?.close()}
 }
 test().catch(e=>{console.error(e.stack);process.exitCode=1});

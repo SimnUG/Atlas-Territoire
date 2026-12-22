@@ -28,7 +28,7 @@
   if(listed.some(x=>nonneg(x.valeur)&&x.valeur>0))
    return listed.filter(x=>nonneg(x.valeur)&&x.valeur>0).sort((a,b)=>b.valeur-a.valeur);
   return Object.entries(det?.profilsParOrigine||{}).filter(([k,v])=>k!==state.loc?.code_insee&&nonneg(v?.total)&&v.total>0)
-   .map(([code,v])=>({code,nom:code==='99999'?'Étranger':'Commune '+code,valeur:v.total}))
+   .map(([code,v])=>({code,nom:code==='99999'?'Étranger':det.noms?.[code]||'Commune '+code,valeur:v.total}))
    .sort((a,b)=>b.valeur-a.valeur);
  };
  const migrationDistributions=(detail,type)=>

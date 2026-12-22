@@ -48,7 +48,8 @@ test('Le contrôle précède toutes les routes publiques et API',()=>{
 test('Aucun mot de passe en clair ou adresse personnelle dans les sources',()=>{
  const source=fs.readFileSync('site-auth.js','utf8');
  assert.match(source,/timingSafeEqual/);
- assert.match(source,/PASSWORD_DIGEST/);
+ assert.doesNotMatch(source,/['"][0-9a-f]{32,}['"]/i,'aucune empreinte de mot de passe dans le code');
+ assert.match(source,/ATLAS_PRIVE_MOT_DE_PASSE/);
  assert.doesNotMatch(source,/motdepasse\s*=|password\s*=\s*['"][A-Za-z0-9_-]{20,}['"]/i);
 });
 

@@ -617,7 +617,7 @@ function templateKpis(root,layout,s,id,live){
     (numeric(data.value)?f(data.value,data.unit):String(data.value)):'—'),
    text('div','kpi-change',available?
     [data.year?'Millésime '+data.year:null,data.scope,data.source?.nom].filter(Boolean).join(' · ')
-    :'Donnée non disponible'));
+    :id==='programmation'&&(s.housingRequest||s.programmeRequest)?'Chargement…':'Donnée non disponible'));
   g.append(card);
  }
  root.append(g);
@@ -634,7 +634,7 @@ function barValues(s,id,slot,labels){
   const distribution=rooms(s);
   return blank.map((row,i)=>{
    const matches=distribution.filter(x=>Math.min(5,parseInt(x.piece,10))===i+1);
-   return {...row,value:matches.length&&(i!==4||new Set(matches.map(x=>parseInt(x.piece,10))).size>=2)?matches.reduce((n,x)=>n+x.valeur,0):null,unit:'logements'};
+   return {...row,value:matches.length&&(i!==4||matches.some(x=>/^5\b.*\bou plus$/.test(x.piece))||new Set(matches.map(x=>parseInt(x.piece,10))).size>=2)?matches.reduce((n,x)=>n+x.valeur,0):null,unit:'logements'};
   });
  }
  if(slot==='bar2')return blank;
@@ -776,7 +776,7 @@ function fixedSeriesPanel(s,id,layout,live){
 function placeholderMap(s){
  return realMapPanel(s,'Situation autour de l’adresse')||(()=>{
   const p=newPanel('Situation autour de l’adresse',
-   'Emplacement de la carte correspondant à la maquette','CARTE');
+   'Carte de l’adresse étudiée','CARTE');
   const b=text('div','map-sketch');
   b.append(text('div','map-tag','Localisation non disponible'));
   p.append(b);return p;
@@ -839,7 +839,7 @@ function safeRows(template,id,s){
  return placeholders;
 }
 function fixedTablePanel(layout,id,s){
- const p=newPanel(layout.title,'Structure de tableau identique à la maquette','TABLEAU'),
+ const p=newPanel(layout.title,'Valeurs issues des sources officielles disponibles','TABLEAU'),
  wrap=text('div','tablewrap'),tbl=text('table'),
  thead=text('thead'),tr=text('tr');
  layout.headers.forEach(label=>tr.append(text('th',null,label)));
@@ -861,7 +861,7 @@ function fixedInsight(id,s,m){
    'Les données nécessaires à une analyse chiffrée ne sont pas disponibles dans les sources actuellement consultées.'));
  insight.append(content,text('small',null,
   real?.title?'Interprétation issue de données officielles, sous réserve de leur périmètre':
-  'Emplacement d’analyse conservé à l’identique de la maquette'));
+  'L’analyse apparaîtra dès que les données nécessaires seront disponibles'));
  return insight;
 }
 function render(root,id,state){

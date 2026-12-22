@@ -38,20 +38,27 @@
   }
   const footer=el('div','rs-table-total');footer.append(el('i',null,'Total'),el('b',null,number(total)),el('span',null,'100,0 %'));root.append(footer);
  }
- function donut(root,percentage){
-  const graph=el('div','rs-donut');graph.style.setProperty('--pct',Math.max(0,Math.min(100,percentage||0))+'%');
+ function donut(root,percentage,second){
+  const bounded=value=>Math.max(0,Math.min(100,value||0));
+  const graph=el('div','rs-donut');graph.style.setProperty('--pct',bounded(percentage)+'%');
+  graph.style.setProperty('--pct2',bounded((percentage||0)+(second||0))+'%');
   const inside=el('div');inside.append(el('strong',null,pc(percentage)),el('small',null,'occupés'));graph.append(inside);root.append(graph);
  }
  function occupancy(root,d){
   section(root,'Occupation du parc',"Répartition des logements sociaux selon leur situation d'occupation.");
   kpi(root,number(d.total),'logements sociaux','100 %','du parc RPLS communal');
   const a=panel("Situation d'occupation",'Répartition des biens du parc social.');
-  tableBars(a,d.occupation.rows,d.total,['#13a48b','#4073d2','#f7a434','#e95741','#98a2b6']);
-  const b=panel("Synthèse d'occupation",'Logements occupés, vacants ou vides.');
-  donut(b,d.occupation.occupied_pct);
+  tableBars(a,d.occupation.rows,d.total,['#13a48b','#4073d2','#f7a434','#e95741','#7a5cc4','#98a2b6']);
+  const b=panel("Synthèse d'occupation",'Logements occupés, vacants ou vides, ou confiés à une association.');
+  if(d.occupation.occupied_pct===null){
+   b.append(el('p','rs-muted','Détail non diffusé par la source officielle pour ce très petit parc.'));
+   two(root,a,b,'rs-wide-left');return;
+  }
+  donut(b,d.occupation.occupied_pct,d.occupation.vacants_pct);
   for(const [label,count,pctValue,c] of [
    ['Logements occupés',d.occupation.occupied,d.occupation.occupied_pct,'#12a18b'],
-   ['Vacants et vides',d.occupation.vacants,100-d.occupation.occupied_pct,'#f4a333']
+   ['Vacants et vides',d.occupation.vacants,d.occupation.vacants_pct,'#f4a333'],
+   ['Pris en charge par une association',d.occupation.association,d.occupation.association_pct,'#7a5cc4']
   ]){
    const row=el('div','rs-legend-row'),dot=el('i');dot.style.background=c;row.append(dot,el('span',null,label),el('b',null,number(count)),el('small',null,pc(pctValue)));b.append(row);
   }

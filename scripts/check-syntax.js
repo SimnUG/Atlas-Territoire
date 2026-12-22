@@ -46,6 +46,7 @@ const files=[
   "elections-2026-live.js",
   "elections-bureaux-2026.js",
   "communes-geo.js",
+  "communes-noms.js",
   "communes-contour.js",
   "public/cadastre-zone.js",
   "elections-officielles-44-85.js",

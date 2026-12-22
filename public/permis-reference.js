@@ -420,7 +420,7 @@
   const d=sourceState.permisData,loc=sourceState.loc||{},city=loc.commune||'Commune';
   rootRef.append(heading(city,d));
   rootRef.append(selectorLine());
-  const note=elem('p','pc-filter-note','● CTA rose = dimension affichée dans le graphique  · chevron = filtrer les modalités');
+  const note=elem('p','pc-filter-note','Les filtres s’appliquent aux chiffres, aux graphiques et à la liste des opérations.');
   if(state.type!=='all'||state.size>0)note.append(elem('strong',null,' · Filtres actifs : '+(state.type==='apartments'?'Appartements':state.type==='houses'?'Maisons':'Tous')+(state.size?' · Taille ≥ '+state.size+' logements':'')));
   rootRef.append(note);
   rootRef.append(title('Vue d’ensemble et dynamique de production','Volumes, composition et rythme de production de la commune.'));

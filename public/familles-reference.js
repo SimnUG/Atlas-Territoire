@@ -108,7 +108,6 @@ function matrix(s,descriptor){
   elem('p','atlas-pop-section-subtitle',DESCR));
  head.append(left);
  const exportHint=elem('span','atlas-pop-excel','X');
- exportHint.title='Repère visuel de la maquette';
  exportHint.setAttribute('aria-hidden','true');
  head.append(exportHint);
  card.append(head);
