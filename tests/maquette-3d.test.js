@@ -213,6 +213,14 @@ test('Regroupement : parcelle enclavée signalée, trou rempli par sa parcelle',
  const seul=unir([[anneau]]);assert.equal(a0(seul[0].enclave),25);
  const plein=unir([[anneau],[[rect(10,10,5,5)]]]);assert.equal(plein.length,1);assert.equal(a0(plein[0].enclave),0);
 });
+test('Regroupement : bande étroite rattachée, contour jamais croisé',()=>{
+ // Bande de 156 m² relevée à La Roche-sur-Yon, contre une grande parcelle qui la longe.
+ const bande=[[21.485,-61.518],[15.285,-52.992],[14.788,-52.303],[.245,-35.839],[-13.509,-20.054],[-28.266,-3.835],[-42.87,12.94],[-46.965,17.442],[-55.844,27.602],[-66.047,40.041],[-66.782,37.985],[-46.177,14.674],[-21.286,-13.317],[-2.526,-34.227],[12.905,-51.825],[20.13,-59.984]];
+ const m=unir([[[bande]],[[[[.245,-35.839],[30.479,16.486],[-12,38],[-46.965,17.442],[-42.87,12.94],[-28.266,-3.835],[-13.509,-20.054]]]]]);
+ assert.equal(m.length,1);assert.deepEqual(m[0].de,[0,1]);assert.ok(G.simple(m[0].pts));
+ // Une toute petite parcelle (moins d'un mètre carré) ne disparaît pas.
+ assert.equal(unir([[[rect(0,0,.9,.9)]]]).length,1);
+});
 test('Regroupement : 300 découpages au hasard, points bougés de quelques centimètres',()=>{
  let s=7;const hasard=()=>(s=s*16807%2147483647)/2147483647;
  for(let n=0;n<300;n++){
@@ -312,7 +320,7 @@ test('Bâtiments : ceux du terrain choisi sont retirés, les autres gardés avec
  // Un bâtiment dans le terrain, un à cheval surtout dehors, un voisin sans hauteur.
  const f=[bati(6,rect(2,2,8,8)),bati(4,rect(17,10,10,8)),bati(null,rect(24,20,6,6))];
  p.poserVoisins(t.id,R.voisins({batiments:ign.extraire({features:f})},t.centre),false);
- assert.deepEqual(p.voisins().dessines.map(v=>v.h),[4,null]);assert.equal(p.voisins().retires,1);
+ assert.deepEqual(p.voisins().dessines.map(v=>v.h),[4,null]);assert.equal(p.voisins().retires,1);assert.equal(p.voisins().cheval,1);
  p.basculerParcelle(1);assert.equal(p.voisins().dessines.length,0);assert.equal(p.voisins().retires,3);
  const q=P.creer({stockage:()=>m});q.reprendre();assert.equal(q.site().voisins.length,3);assert.equal(q.voisins().retires,3);
  // L'exemple garde sa propre règle et ses six voisins fictifs moins ceux du terrain.

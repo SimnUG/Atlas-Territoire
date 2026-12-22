@@ -60,17 +60,19 @@
  function batiments(s){
   if(!s.batiments)return'Bâtiments voisins : '+(M.etatBatiments||'non chargés.');
   if(!s.voisins.length)return'Bâtiments voisins : aucun dans la BD TOPO de l’IGN à cet endroit.';
-  const {dessines,retires}=M.projet.voisins(),sans=dessines.filter(v=>!v.h).length;
+  const {dessines,retires,cheval}=M.projet.voisins(),sans=dessines.filter(v=>!v.h).length;
   return'Bâtiments voisins : BD TOPO de l’IGN, hauteur à la gouttière, sans le toit.'
    +(sans?' Hauteur inconnue pour '+nb(sans,'bâtiment, dessiné','bâtiments, dessinés')+' à plat.':'')
    +(retires?' '+nb(retires,'bâtiment existant sur le terrain n’est pas dessiné','bâtiments existants sur le terrain ne sont pas dessinés')+'.':'')
+   +(cheval?' '+nb(cheval,'bâtiment à cheval sur la limite reste dessiné','bâtiments à cheval sur la limite restent dessinés')+'.':'')
    +(s.batiments.limites?' Tous les bâtiments n’ont pas pu être chargés.':'');
  }
  /* D'où viennent les parcelles. L'exemple n'affiche rien de plus que son sous-titre. */
  const jour=d=>d.split('-').reverse().join('/');
+ const ecrire=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
  function sources(){
   const s=site(),l=[];
-  $('origine').textContent=!s.id?'Prototype, parcelles fictives':s.perdu?'Parcelles non retrouvées':(s.commune||s.code)+', parcelles réelles';
+  ecrire('origine',!s.id?'Prototype, parcelles fictives':s.perdu?'Parcelles non retrouvées':(s.commune||s.code)+', parcelles réelles');
   if(s.perdu)l.push('Les parcelles de ce projet ne sont plus dans ce navigateur. Rouvrir la maquette depuis l’Étude graphique.');
   else if(s.id){
    l.push((s.cadastre.date?'Parcelles : cadastre publié le '+jour(s.cadastre.date)+'.':'Parcelles : cadastre, date de publication non fournie.')+(s.cadastre.ancien?' Mise à jour impossible aujourd’hui.':'')+' Contours indicatifs, sans valeur de bornage.');
@@ -78,7 +80,7 @@
    if(s.limitees)l.push('Seules les parcelles voisines les plus proches sont affichées.');
    l.push(batiments(s));
   }
-  $('sources').hidden=!l.length;$('sources').textContent=l.join(' ');
+  $('sources').hidden=!l.length;ecrire('sources',l.join(' '));
  }
 
  Object.assign(M,{panneau,bandeau,sources});

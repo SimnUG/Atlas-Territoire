@@ -118,8 +118,10 @@
   function voisins(){
    const s=site(),t=terrains().map(x=>x.pts),cle=JSON.stringify([s.id,s.voisins.length,E.S.parc,t]);
    if(tri.cle===cle)return tri;
-   const garde=s.id?s.voisins.filter(v=>part(v.ps,t)<=.5):s.voisins.filter(v=>!E.S.parc.includes(v.i)&&!t.some(p=>dans(centre(v.ps[0][0]),p)));
-   return tri={cle,dessines:garde,retires:s.voisins.length-garde.length};
+   // Vrai bâtiment : retiré si plus de la moitié est sur le terrain, « à cheval » entre 5 % et la moitié.
+   const parts=s.id?new Map(s.voisins.map(v=>[v,part(v.ps,t)])):null;
+   const garde=parts?s.voisins.filter(v=>parts.get(v)<=.5):s.voisins.filter(v=>!E.S.parc.includes(v.i)&&!t.some(p=>dans(centre(v.ps[0][0]),p)));
+   return tri={cle,dessines:garde,retires:s.voisins.length-garde.length,cheval:parts?garde.filter(v=>parts.get(v)>.05).length:0};
   }
   /* Ranger les bâtiments voisins arrivés après les parcelles. */
   function poserVoisins(id,liste,limites){
