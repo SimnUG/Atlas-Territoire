@@ -46,3 +46,17 @@ test('Partager uniquement les réponses communales, jamais les parcelles ou adre
  assert.equal(history.shareable('/api/population-insee?code_insee=invalid'),false);
  assert.equal(history.shareable('/api/batiments-fiche?code_insee=44109&id=bdnb-bg-001'),false);
 });
+test('Les réponses enregistrées avant les corrections du 22 décembre 2026 sont relues, les autres conservées',()=>{
+ const {usableResponse:ok}=app();
+ const social='/api/parc-social-rpls?code_insee=44109',logements='/api/logements-detail?code_insee=44109',
+  migrations='/api/migrations-detail-insee?code_insee=44109',permis='/api/permis-sitadel?code_insee=44109';
+ assert.equal(ok(social,{statut:'disponible',occupation:{occupied:1,vacants:1}}),false);
+ assert.equal(ok(social,{statut:'disponible',occupation:{occupied:null,vacants:null,association:null}}),true);
+ assert.equal(ok(social,{statut:'absent'}),true);
+ assert.equal(ok(logements,{commune:{pieces:[{piece:'4 pièces',valeur:1}]}}),false);
+ assert.equal(ok(logements,{commune:{pieces:[{piece:'4 pièces',valeur:1},{piece:'5 pièces ou plus',valeur:2}]}}),true);
+ assert.equal(ok(migrations,{statut:'disponible',profilsParOrigine:{}}),false);
+ assert.equal(ok(migrations,{statut:'disponible',profilsParOrigine:{},noms:{}}),true);
+ assert.equal(ok(permis,{statut:'disponible',dossiers:[{adresse:'LOUA\u00c3\u0082\u00c2\u008bTRIE'}]}),false);
+ assert.equal(ok(permis,{statut:'disponible',dossiers:[{adresse:'LOUËTRIE',demandeur:null}]}),true);
+});
