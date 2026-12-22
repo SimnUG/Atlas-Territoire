@@ -24,6 +24,13 @@
   if(long&&!M.tousNiveaux)return bouton;
   return'<table class="niveaux"><thead><tr><th scope="col">Niveau</th><th scope="col">Surface de plancher</th><th scope="col">Surface habitable</th></tr></thead><tbody>'+l.map(e=>ligne(e.nom,e)).join('')+'</tbody><tfoot>'+ligne('Total',{plancher:plancher(o),habitable:habitable(o,ratio())})+'</tfoot></table>'+bouton;
  }
+ /* Ce que montrent les façades : le plan 2D, ou des fenêtres indicatives. */
+ function facades(o){
+  const c=M.comptes?.[o.id];if(!c)return'';
+  if(c.sansPlan)return nb(c.sansPlan,'niveau sans plan 2D : ses','niveaux sans plan 2D : leurs')+' fenêtres pâles sont indicatives.';
+  return'Façades tirées du plan 2D : '+nb(c.fenetres,'fenêtre','fenêtres')+(c.portes?' et '+nb(c.portes,'porte','portes'):'')+'.';
+ }
+ const noterFacades=()=>{const o=choisi();if(o?.kind==='bat'&&$('facades'))ecrire('facades',facades(o))};
  function panneau(){
   const o=choisi();let h='';
   if(!o)h='<h2>Rien de choisi</h2><p class="note">Cliquer sur un bâtiment pour le modifier, ou en ajouter un avec les outils.</p>';
@@ -32,6 +39,7 @@
    if(o.enclave)h+=`<p class="alerte">Une parcelle non choisie est enclavée : ${fr(o.enclave,0)} m² sont comptés en trop.</p>`;
    if(o.kind==='bat'&&deborde(o,terrains()))h+='<p class="alerte">Ce bâtiment dépasse du terrain.</p>';
    if(o.kind==='bat'){
+    h+=`<p class="note" id="facades">${facades(o)}</p>`;
     h+=`<div class="lig"><span>Niveaux${o.toit==='attique'?', hors attique':''}</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`;
     h+=champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h));
     h+=`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente"${o.pts.length!==4?' disabled':''}>En pente</option></select></div>`;
@@ -96,5 +104,5 @@
   $('sources').hidden=!l.length;ecrire('sources',l.join(' '));
  }
 
- Object.assign(M,{panneau,bandeau,sources});
+ Object.assign(M,{panneau,noterFacades,bandeau,sources});
 })();

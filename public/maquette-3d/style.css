@@ -155,3 +155,6 @@ body{overflow:auto}
 .balc{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--trait);border-radius:9px;padding:10px 11px;cursor:pointer}.balc input{margin-top:1px;flex:none}.balc span{display:grid;gap:2px}.balc small{font-size:13px;color:var(--doux);line-height:1.35}
 .act button:disabled{opacity:.4;cursor:default}.act .rose:disabled:hover{background:var(--plein)}
 .piece.dehors{fill-opacity:.1}.obtenu td{white-space:nowrap}
+
+/* Une ligne au nom long, comme « SHAB dessinée, A, balcons dehors », garde son chiffre entier dans le cadre. */
+.fiche .total .res div{gap:10px}.fiche .total .res strong{white-space:nowrap;flex:none;margin:0}.fiche .total .res span{flex:1;min-width:0}
