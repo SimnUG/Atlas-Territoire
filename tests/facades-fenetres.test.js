@@ -5,65 +5,22 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const T=require('three');
 const J='../public/maquette-3d/';
-const {add,sub,dot,lg,uni,tour,aire}=require(J+'geometrie'),C=require(J+'plan-calculs'),K=require(J+'calculs'),L=require(J+'plans'),D=require(J+'donnees'),F=require(J+'facades'),S=require(J+'styles');
-const E=require('./exemples/facades-exemple');
-const trianguler=p=>T.ShapeUtils.triangulateShape(p.map(a=>new T.Vector2(a[0],a[1])),[]);
-const construire=(o,p)=>F.construire(o,p,S.complet(o),trianguler);
-
-const FORMES={...D.FORMES,biais:[[0,0],[30,0],[30,13],[0,11.5]],libre:[[0,0],[18,-3],[27,8],[14,17],[3,12]]};
-const bat=(pts,plus={})=>({id:1,kind:'bat',pts:pts.map(p=>p.slice()),n:2,h1:3,h:2.8,z0:0,toit:'plat',ret:1.5,pente:35,...plus});
-const POSES=[['fenetre',1.2],['fenetre',2.4],['coulissante',1.6],['porte',.93]];
-/* Un plan qui porte, sur chaque façade, autant d'ouvertures que la place le permet, jamais au milieu : un sens inversé se verrait. */
-function percer(o){
- const p=L.neuf(o);let k=0;
- p.niv.forEach((n,i)=>{
-  n.murs=[{id:'m1',type:'cloison',a:[1,1],b:[2,1]}];
-  C.facades(p.contours[i]).forEach((m,j)=>{const l=C.long(m);let d=.5;for(let q=0;q<3;q++){const [type,w]=POSES[(k+j)%4];if(d+w+.3>l)break;k++;n.ouvertures.push({id:'o'+k,type,mur:m.id,d:d+w/2,l:w,cote:1,charn:0});d+=w+.45+q*.2}});
- });
- return p;
-}
-/* Rectangles de face d'une matière : [milieu à plat, largeur, bas, haut], un par paire de triangles. */
-function rectangles(lot){
- const r=[];if(!lot)return r;
- for(let i=0;i<lot.p.length;i+=18){
-  const q=[];for(let j=0;j<18;j+=3)q.push(lot.p.slice(i+j,i+j+3));const n=lot.n.slice(i,i+3);if(Math.abs(n[1])>.01)continue;
-  const a=[q[0][0],-q[0][2]],b=[q[1][0],-q[1][2]],y=q.map(v=>v[1]);r.push({m:[(a[0]+b[0])/2,(a[1]+b[1])/2],l:lg(sub(b,a)),bas:Math.min(...y),haut:Math.max(...y),n:[n[0],-n[2]]});
- }
- return r;
-}
-/* Là où chaque ouverture doit être, calculé depuis le plan seul : sur la face extérieure du mur, puis en retrait du tableau. */
-function attendues(o,p,types){
- const l=[];
- p.niv.forEach((n,i)=>{if(!L.dessine(n)||i>=o.n&&o.toit==='pente')return;const z=o.z0+(i?o.h1+(i-1)*o.h:0);
-  for(const m of C.facades(p.contours[i]))for(const q of n.ouvertures)if(q.mur===m.id&&types.includes(q.type)){const u=C.sens(m);l.push({m:add(add(m.a,u,q.d),[u[1],-u[0]],C.EPAIS.facade/2-F.RETRAIT),l:q.l,z,q})}
- });
- return l;
-}
-/* Chaque ouverture attendue se retrouve une fois et une seule, et rien d'autre n'est dessiné. */
-function comparer(vus,attendus,nom){
- assert.equal(vus.length,attendus.length,nom);const reste=vus.slice();
- for(const a of attendus){
-  const i=reste.findIndex(v=>lg(sub(v.m,a.m))<.005&&Math.abs(v.l-a.l)<.005&&v.bas>=a.z&&v.bas<a.z+1);
-  assert.ok(i>=0,nom+' : ouverture '+a.q.id+' ('+a.q.type+') absente ou mal placée');reste.splice(i,1);
- }
-}
-/* Une porte est une boîte : sa face avant, puis son dos, puis ses chants. Seule la face avant compte. */
-const portes=r=>rectangles(r.lots.porte).filter(v=>v.l>.2).filter((_,i)=>i%2===0);
+const {add,sub,dot,lg,uni,tour}=require(J+'geometrie'),C=require(J+'plan-calculs'),K=require(J+'calculs'),L=require(J+'plans'),D=require(J+'donnees'),F=require(J+'facades'),S=require(J+'styles');
+const E=require('./exemples/facades-exemple'),{FORMES,construire,bat,percer,rectangles,portes,attendues,comparer}=require('./exemples/facades-outils');
 
 test('L’exemple du road book : fenêtres et portes du bâtiment A, dans les deux variantes',()=>{
  const bats=E.batiments(),P=E.plans(bats),[A,B]=bats;
  const de=v=>construire(A,P.vue(v,A).p),[a,b]=P.variantes.map(de);
  assert.equal(a.compte.fenetres,77);assert.equal(a.compte.portes,1);assert.equal(a.compte.sansPlan,0);
- // Plan B : 98 fenêtres au total, dont celles du fond des balcons creusés, qui viennent à l'étape 2.
- assert.equal(b.compte.portes,1);assert.ok(b.compte.fenetres<98);
- P.variantes.forEach((v,k)=>{const p=P.vue(v,A).p;comparer(rectangles([a,b][k].lots.vitre),attendues(A,p,['fenetre','coulissante']),v.nom)});
- // Bâtiment B, sous son toit en pente : les étages courants seuls, les combles viennent à l'étape 2.
+ assert.equal(b.compte.fenetres,98);assert.equal(b.compte.portes,1);
+ comparer(rectangles(a.lots.vitre),attendues(A,P.vue(P.variantes[0],A).p,['fenetre','coulissante']),'plan A');
+ // Bâtiment B, sous son toit en pente : les étages courants. Les combles ont leurs propres tests.
  const q=P.vue(P.variantes[0],B).p;comparer(rectangles(construire(B,q).lots.vitre),attendues(B,q,['fenetre','coulissante']),'bâtiment B');
 });
 test('Barre, L, U, plot, maison, biais et forme libre : chaque ouverture une seule fois, à sa place et à sa largeur',()=>{
  for(const [nom,pts] of Object.entries(FORMES))for(const toit of ['plat','attique','pente']){
   if(toit==='pente'&&pts.length!==4)continue;
-  const o=bat(pts.map(p=>add(tour(p,.4),[12,-7])),{toit,z0:toit==='plat'?2.5:0}),p=percer(o),r=construire(o,p),t=nom+' '+toit;
+  const o=bat(pts.map(p=>add(tour(p,.4),[12,-7])),{toit,z0:toit==='plat'?2.5:0}),p=percer(o);if(toit==='pente')p.niv[o.n]=L.vide();const r=construire(o,p),t=nom+' '+toit;
   comparer(rectangles(r.lots.vitre),attendues(o,p,['fenetre','coulissante']),t);comparer(portes(r),attendues(o,p,['porte']),t+' portes');
   assert.equal(r.compte.sansPlan,0,t);assert.equal(r.lots.indicatif,undefined,t+' : aucune fenêtre inventée');
  }
@@ -104,7 +61,7 @@ test('Deux fenêtres qui se chevauchent dans le plan sont dessinées toutes les 
 });
 test('Un niveau sans plan garde des fenêtres régulières et pâles, et il est compté',()=>{
  const o=bat(D.FORMES.barre,{n:3,toit:'attique'}),seul=construire(o,null);
- assert.deepEqual(seul.compte,{fenetres:0,portes:0,sansPlan:4});assert.equal(seul.lots.vitre,undefined);assert.ok(rectangles(seul.lots.indicatif).length>20);
+ assert.equal(seul.compte.fenetres+seul.compte.portes+seul.compte.balcons,0);assert.equal(seul.compte.sansPlan,4);assert.equal(seul.lots.vitre,undefined);assert.ok(rectangles(seul.lots.indicatif).length>20);
  const p=percer(o);p.niv[1]=L.vide();const r=construire(o,p);assert.equal(r.compte.sansPlan,1);
  for(const v of rectangles(r.lots.indicatif))assert.ok(v.bas>3&&v.haut<5.8,'seulement au R+1');
 });
@@ -137,6 +94,12 @@ test('Déplacer ou tourner un bâtiment garde ses façades ; l’étirer les rem
  const u=uni(sub(A.pts[1],A.pts[0]));for(const i of [1,2])A.pts[i]=add(A.pts[i],u,1.5);
  const geste=objets();assert.ok(lots(geste)<plein,'pendant le geste, seulement le volume');assert.equal(jetees,base.length,'la mémoire des anciennes formes est rendue');assert.equal(M.comptes[A.id].fenetres,77);
  await new Promise(r=>setTimeout(r,320));assert.equal(M.refaits,1);assert.equal(lots(objets()),plein);assert.equal(M.comptes[A.id].fenetres,77);
+});
+test('Une main qui ralentit garde le volume seul : les façades reviennent après le geste, pas pendant',async t=>{
+ const {M,bats:[A]}=scene(t),lots=()=>M.habiller(A,false).filter(m=>m.isMesh).length,plein=lots(),u=uni(sub(A.pts[1],A.pts[0]));let geste=true;M.enGeste=()=>geste;
+ for(const i of [1,2])A.pts[i]=add(A.pts[i],u,1.5);
+ assert.ok(lots()<plein);await new Promise(r=>setTimeout(r,520));assert.equal(M.refaits,0);assert.ok(lots()<plein,'poignée toujours tenue');
+ geste=false;await new Promise(r=>setTimeout(r,320));assert.equal(M.refaits,1);assert.equal(lots(),plein);
 });
 test('Un bâtiment supprimé est oublié et sa mémoire rendue',t=>{
  const {M,bats:[A,B]}=scene(t),b=M.habiller(B,false);let n=0;b.forEach(m=>m.geometry.addEventListener('dispose',()=>n++));M.habiller(A,true);

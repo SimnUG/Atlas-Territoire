@@ -16,6 +16,8 @@
  const melange=(a,b,t)=>'#'+new T.Color(a).lerp(new T.Color(b),t).getHexString();
  const HABITS={
   mur:s=>matiere(s.murC),appui:s=>matiere(melange(s.murC,'#9a9a98',.28)),cadre:s=>matiere(s.cadreC),vitre:s=>matiere(s.vitreC,{emissive:'#1b242b'}),porte:s=>matiere(s.cadreC),
+  dalle:s=>matiere(melange(s.murC,'#9a9a98',.28)),plafond:s=>matiere(melange(s.murC,'#ffffff',.3)),sol:()=>matiere('#c9c4ba'),couvertine:()=>matiere('#ffffff'),garde:s=>matiere(s.gardeC),
+  verre:()=>matiere('#a9c3cf',{transparent:true,opacity:.38,side:T.DoubleSide,depthWrite:false}),
   indicatif:s=>matiere(melange(s.murC,s.vitreC,.38)),terrasse:()=>matiere('#f6f5f2'),toit:s=>matiere(s.toitC)
  };
  const LIGNES={choisi:new T.LineBasicMaterial({color:0xd50a71}),nette:new T.LineBasicMaterial({color:0x4c4f56})};
@@ -23,9 +25,9 @@
  /* ---------- un bâtiment ---------- */
  /* Le bâtiment o en objets prêts à poser, une forme par matière. plan : null pour le volume seul. */
  function dresser(o,plan,s){
-  const r=F.construire(o,plan,s,trianguler),objets=[],forme=l=>{const g=new T.BufferGeometry();for(const [nom,v,k] of l)g.setAttribute(nom,new T.Float32BufferAttribute(v,k));return g};
+  const r=F.construire(o,plan,P.lire,s,trianguler),objets=[],forme=l=>{const g=new T.BufferGeometry();for(const [nom,v,k] of l)g.setAttribute(nom,new T.Float32BufferAttribute(v,k));return g};
   for(const [k,m] of Object.entries(r.lots)){
-   const x=new T.Mesh(forme([['position',m.p,3],['normal',m.n,3],['uv',m.u,2]]),HABITS[k](s));x.castShadow=k!=='indicatif';x.receiveShadow=true;objets.push(x);
+   const x=new T.Mesh(forme([['position',m.p,3],['normal',m.n,3],['uv',m.u,2]]),HABITS[k](s));x.castShadow=k!=='indicatif'&&k!=='verre';x.receiveShadow=true;objets.push(x);
   }
   const traits=new T.LineSegments(forme([['position',r.traits.flat(),3]]),LIGNES.nette);objets.push(traits);
   for(const m of objets){m.isFacade=true;m.userData={id:o.id}}
@@ -37,15 +39,17 @@
  M.comptes={};
  /* Les objets d'un bâtiment. Ils ne sont refaits que si sa forme, son plan ou son style ont changé : le déplacer ou le tourner les garde. */
  M.habiller=(o,choisi)=>{
-  const s=S.complet(o),dessine=!!P.active.plans.get(o.id)?.niv.some(L.dessine);
+  const s=S.complet(o),brut=P.active.plans.get(o.id),dessine=!!brut?.niv.some(L.dessine);
   const forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,o.toit,o.ret]);let g=faits.get(o.id);
   if(g&&dessine&&g.forme!==forme){
-   jeter(g);g={forme,...dresser(o,null,s)};
-   g.attente=setTimeout(()=>{g.attente=0;M.construire();M.noterFacades();A.sale=true},PAUSE);faits.set(o.id,g);
+   jeter(g);const n=g={forme,...dresser(o,null,s)};
+   // Une main qui ralentit n'a pas fini son geste : les façades ne reviennent qu'une fois la poignée lâchée.
+   const revenir=()=>{if(M.enGeste?.()){n.attente=setTimeout(revenir,PAUSE);return}n.attente=0;M.construire();M.noterFacades();A.sale=true};
+   n.attente=setTimeout(revenir,PAUSE);faits.set(o.id,n);
   }else if(!g?.attente){
-   const plan=dessine?P.vue(P.active,o).p:null; // recaler le plan sur une nouvelle forme est long : jamais pendant un geste
-   const cle=JSON.stringify([forme,o.h1,o.h,o.z0,o.pente,s,plan&&plan.niv.map(n=>[n.murs.length>0,n.ouvertures,n.balcons])]);
-   if(g?.cle!==cle){jeter(g);g={cle,forme,...dresser(o,plan,s)};faits.set(o.id,g);M.comptes[o.id]=g.compte}
+   // La clé vient du plan tel qu'il est gardé : le recaler sur une nouvelle forme est long, et ne se fait que pour redessiner.
+   const cle=JSON.stringify([forme,o.h1,o.h,o.z0,o.pente,s,dessine&&[brut.contours,Object.keys(brut.reserve),brut.niv.map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces])]]);
+   if(g?.cle!==cle){jeter(g);g={cle,forme,...dresser(o,dessine?P.vue(P.active,o).p:null,s)};faits.set(o.id,g);M.comptes[o.id]=g.compte}
   }
   const r=L.repere(o);for(const m of g.objets){m.position.set(r.o[0],0,-r.o[1]);m.rotation.y=r.w}
   g.traits.material=choisi?LIGNES.choisi:LIGNES.nette;return g.objets;

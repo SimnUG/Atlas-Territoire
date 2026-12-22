@@ -17,6 +17,7 @@
   for(const o of E.S.objs)if(o.kind==='parking')places(o).lignes.flat().forEach(a=>voir(a,0));if(m)return m.p;
   const t=touche(q);if(t)return[t.point.x,-t.point.z,Math.max(0,t.point.y>.5?t.point.y:0)];const s=auSol(q);return s&&[...s,0]}
  const doigts=new Map();let g=null,dernier=null;
+ M.enGeste=()=>!!(g?.bouge&&g.o); // un objet suit la souris ou le doigt en ce moment
  scene.addEventListener('contextmenu',e=>e.preventDefault());
  scene.addEventListener('pointerdown',e=>{
   if(e.target.closest('.zoom,.aide button,#saisie')||!A.monde)return;fermerSaisie(true);

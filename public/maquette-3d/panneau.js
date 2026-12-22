@@ -28,7 +28,10 @@
  function facades(o){
   const c=M.comptes?.[o.id];if(!c)return'';
   if(c.sansPlan)return nb(c.sansPlan,'niveau sans plan 2D : ses','niveaux sans plan 2D : leurs')+' fenêtres pâles sont indicatives.';
-  return'Façades tirées du plan 2D : '+nb(c.fenetres,'fenêtre','fenêtres')+(c.portes?' et '+nb(c.portes,'porte','portes'):'')+'.';
+  const l=[nb(c.fenetres,'fenêtre','fenêtres'),c.portes?nb(c.portes,'porte','portes'):'',nb(c.balcons+c.loggias,'balcon ou terrasse','balcons ou terrasses')].filter(Boolean),{balcons,ouvertures}=c.absents;
+  return'Façades tirées du plan 2D : '+l.slice(0,-1).join(', ')+' et '+l.at(-1)+'.'+(c.comblesVides?' Combles sans plan 2D : toit sans fenêtre.':'')
+   +(balcons?' '+nb(balcons,'balcon des combles n’est pas dessiné : il faudrait ouvrir le toit.','balcons des combles ne sont pas dessinés : il faudrait ouvrir le toit.'):'')
+   +(ouvertures?' '+nb(ouvertures,'ouverture des combles n’est pas dessinée : elle ne tient pas sous le toit.','ouvertures des combles ne sont pas dessinées : elles ne tiennent pas sous le toit.'):'');
  }
  const noterFacades=()=>{const o=choisi();if(o?.kind==='bat'&&$('facades'))ecrire('facades',facades(o))};
  function panneau(){

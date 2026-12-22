@@ -13,8 +13,10 @@
   try{rendu=new T.WebGLRenderer({antialias:true})}catch{$('aide').textContent="Ce navigateur n'affiche pas la 3D. Essayer avec Chrome, Edge, Firefox ou Safari à jour.";return false}
   cv=rendu.domElement;scene.prepend(cv);rendu.setPixelRatio(Math.min(2,devicePixelRatio||1));rendu.shadowMap.enabled=true;rendu.shadowMap.type=T.PCFSoftShadowMap;
   A.monde=new T.Scene();A.groupe=new T.Group();A.monde.add(A.groupe);cam=new T.PerspectiveCamera(38,1,1,1500);camO=new T.OrthographicCamera(-1,1,1,-1,1,1500);
-  A.monde.add(new T.HemisphereLight(0xffffff,0xd6d7d8,.74));soleil=new T.DirectionalLight(0xfffaf2,.52);soleil.castShadow=true;soleil.shadow.mapSize.set(2048,2048);
-  Object.assign(soleil.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:400});soleil.shadow.bias=-.0006;soleil.shadow.normalBias=.05;A.monde.add(soleil,soleil.target);
+  A.monde.add(new T.HemisphereLight(0xffffff,0xd6d7d8,.74));soleil=new T.DirectionalLight(0xfffaf2,.52);soleil.castShadow=true;
+  // Des ombres assez fines pour un retrait de fenêtre ou un balcon creusé ; plus légères sur un téléphone.
+  const fin=matchMedia('(pointer:coarse)').matches||rendu.capabilities.maxTextureSize<8192?2048:4096;soleil.shadow.mapSize.set(fin,fin);
+  Object.assign(soleil.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:400});soleil.shadow.bias=-.0002;soleil.shadow.normalBias=.05;A.monde.add(soleil,soleil.target);
   const ro=new ResizeObserver(()=>{A.larg=scene.clientWidth||1;A.haut=scene.clientHeight||1;rendu.setSize(A.larg,A.haut,false);A.sale=true});ro.observe(scene);
   const th=new MutationObserver(()=>M.maj());th.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>M.maj());

@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const STYLES={
-  blanche:{nom:'Maquette blanche',note:'Neutre, pour travailler les volumes.',mur:'lisse',murC:'#fdfdfc',cadreC:'#c9ccd1',vitreC:'#9fb0bf',fen:'normale',toit:'lisse',toitC:'#b9aca0',traits:true}
+  blanche:{nom:'Maquette blanche',note:'Neutre, pour travailler les volumes.',mur:'lisse',murC:'#fdfdfc',cadreC:'#c9ccd1',vitreC:'#9fb0bf',fen:'normale',garde:'verre',gardeC:'#b9bec6',toit:'lisse',toitC:'#b9aca0',traits:true}
  };
  /* Le style complet d'un bâtiment. Sans choix, la maquette blanche. */
  const complet=()=>({...STYLES.blanche,id:'blanche'});
