@@ -6,15 +6,22 @@
  const {aire}=window.MaquetteGeometrie;
  const {attique,hautTout,plancher,places,longueur,orientation,deborde,totaux}=window.MaquetteCalculs;
  const {NOMS}=window.MaquetteDonnees,{lettre}=window.MaquetteProjet;
- const {etat:E,choisi,terrains}=M.projet;
+ const {etat:E,site,contenance,choisi,terrains}=M.projet;
 
  const champ=(id,l,v,u)=>`<div class="lig"><label for="${id}">${l}</label><input class="champ" id="${id}" inputmode="decimal" autocomplete="off" value="${v}" aria-label="${l}${u?', '+u:''}"></div>`;
  const li=(a,b)=>`<div><span>${a}</span><strong>${b}</strong></div>`;
+ /* Contenance cadastrale d'un terrain, seulement si elle diffère de la surface dessinée. */
+ const contenu=o=>{
+  const c=contenance(o);if(!c)return'';
+  if(c.inconnues.length)return li('Contenance cadastrale','inconnue ('+esc(c.inconnues.join(', '))+')');
+  return fr(c.total,0)===fr(aire(o.pts),0)?'':li('Contenance cadastrale',fr(c.total,0)+' m²');
+ };
  function panneau(){
   const o=choisi();let h='';
   if(!o)h='<h2>Rien de choisi</h2><p class="note">Cliquer sur un bâtiment pour le modifier, ou en ajouter un avec les outils.</p>';
   else{
    h=`<input class="champ" id="nom" aria-label="Nom" value="${esc(o.nom||NOMS[o.kind])}">`;
+   if(o.enclave)h+=`<p class="alerte">Une parcelle non choisie est enclavée : ${fr(o.enclave,0)} m² sont comptés en trop.</p>`;
    if(o.kind==='bat'&&deborde(o,terrains()))h+='<p class="alerte">Ce bâtiment dépasse du terrain.</p>';
    if(o.kind==='bat'){
     h+=`<div class="lig"><span>Niveaux${o.toit==='attique'?', hors attique':''}</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`;
@@ -30,7 +37,7 @@
     if(o.kind!=='terrain')h+=champ('p_ang','Orientation, degrés',fr(orientation(o),1));
     h+='<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>';
     h+=`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
-    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Plancher brut',fr(plancher(o),0)+' m²')+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+(o.kind==='parking'?li('Places dessinées',places(o).n):''))+'</div>';
+    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Plancher brut',fr(plancher(o),0)+' m²')+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places dessinées',places(o).n):''))+'</div>';
    }
    h+='<div class="act">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
   }
@@ -38,11 +45,29 @@
   const t=totaux(E.S.objs),pc=x=>x===null?'':' · '+fr(x,0)+' %';
   $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Plancher brut',fr(t.plancher,0)+' m²')+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+li('Stationnement',t.places+' places');
  }
+ const officielle=()=>{
+  const c=terrains().map(contenance);if(!c.length||c.some(x=>!x||x.inconnues.length))return'';
+  const a=fr(c.reduce((s,x)=>s+x.total,0),0);return a===fr(totaux(E.S.objs).terrain,0)?'':' Contenance cadastrale : '+a+' m².';
+ };
  const AIDES={choisir:()=>choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer. Cliquer sur une cote pour saisir une valeur exacte.':'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
-  parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.'),
+  parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.')+officielle(),
   mesurer:()=>E.mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
   couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
  function bandeau(){$('aide').textContent=AIDES[E.outil]();$('finir').hidden=!(E.trace&&E.trace.pts.length>2);$('stop').hidden=E.outil==='choisir'}
 
- Object.assign(M,{panneau,bandeau});
+ /* D'où viennent les parcelles. L'exemple n'affiche rien de plus que son sous-titre. */
+ const jour=d=>d.split('-').reverse().join('/');
+ function sources(){
+  const s=site(),l=[];
+  $('origine').textContent=!s.id?'Prototype, parcelles fictives':s.perdu?'Parcelles non retrouvées':(s.commune||s.code)+', parcelles réelles';
+  if(s.perdu)l.push('Les parcelles de ce projet ne sont plus dans ce navigateur. Rouvrir la maquette depuis l’Étude graphique.');
+  else if(s.id){
+   l.push((s.cadastre.date?'Parcelles : cadastre publié le '+jour(s.cadastre.date)+'.':'Parcelles : cadastre, date de publication non fournie.')+(s.cadastre.ancien?' Mise à jour impossible aujourd’hui.':'')+' Contours indicatifs, sans valeur de bornage.');
+   if(s.manquantes?.length)l.push('Absentes du cadastre publié : '+s.manquantes.join(', ')+'.');
+   if(s.limitees)l.push('Seules les parcelles voisines les plus proches sont affichées.');
+  }
+  $('sources').hidden=!l.length;$('sources').textContent=l.join(' ');
+ }
+
+ Object.assign(M,{panneau,bandeau,sources});
 })();

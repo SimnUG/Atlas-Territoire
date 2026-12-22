@@ -5,8 +5,7 @@
  const {$,scene,A,oeil}=M,T=window.THREE;
  const {add,sub,lg,uni,tour,centre,dans}=window.MaquetteGeometrie;
  const {hautMur,attique,faite,places}=window.MaquetteCalculs;
- const {PARC,VOISINS}=window.MaquetteDonnees;
- const {etat:E,terrains,bats}=M.projet;
+ const {etat:E,site,terrains,bats}=M.projet;
 
  let rendu,cam,camO,soleil,cv;
  const V=(x,y,z=0)=>new T.Vector3(x,z,-y);
@@ -26,13 +25,15 @@
  function placer(){
   const {c,d,az,pol}=oeil,t=V(c[0],c[1],oeil.mode==='face'?6:0),dir=new T.Vector3(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az));
   const k=vue();k.position.copy(t).addScaledVector(dir,oeil.ortho?400:d);k.up.set(0,1,0);if(pol<.01)k.up.set(-Math.sin(az),0,-Math.cos(az));k.lookAt(t);
-  if(oeil.ortho){const h=d*.344,w=h*A.larg/A.haut;Object.assign(camO,{left:-w,right:w,top:h,bottom:-h})}else cam.aspect=A.larg/A.haut;
+  if(oeil.ortho){const h=d*.344,w=h*A.larg/A.haut;Object.assign(camO,{left:-w,right:w,top:h,bottom:-h})}else{cam.aspect=A.larg/A.haut;cam.far=Math.max(1500,d*2.5)}
+  // Un vrai terrain peut dépasser la taille de l'exemple : les ombres couvrent toujours tout le terrain.
+  const o=soleil.shadow.camera,demi=Math.max(95,A.etendue*.75);if(o.right!==demi){Object.assign(o,{left:-demi,right:demi,top:demi,bottom:-demi});o.updateProjectionMatrix()}
   k.updateProjectionMatrix();k.updateMatrixWorld();soleil.position.set(c[0]-55,95,-c[1]+48);soleil.target.position.set(c[0],0,-c[1]);
  }
  const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
- const forme=p=>{const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a[0],a[1]):s.moveTo(a[0],a[1]));return s};
- function plat(p,z,c,id,op=1){const g=new T.ShapeGeometry(forme(p));g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c,transparent:op<1,opacity:op}));m.position.y=z;m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
- function bloc(p,z,h,c,id){const g=new T.ExtrudeGeometry(forme(p),{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.y=z;m.castShadow=m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
+ const forme=(p,trous=[])=>{const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a[0],a[1]):s.moveTo(a[0],a[1]));s.holes=trous.map(t=>new T.Path(t.map(a=>new T.Vector2(a[0],a[1]))));return s};
+ function plat(p,z,c,id,trous){const g=new T.ShapeGeometry(forme(p,trous));g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.y=z;m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
+ function bloc(p,z,h,c,id,trous){const g=new T.ExtrudeGeometry(forme(p,trous),{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.y=z;m.castShadow=m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
  function traits(seg,c){const g=new T.BufferGeometry().setFromPoints(seg);const l=new T.LineSegments(g,new T.LineBasicMaterial({color:c}));A.groupe.add(l);return l}
  const boucle2=(p,z)=>p.flatMap((a,i)=>[V(a[0],a[1],z),V(...p[(i+1)%p.length],z)]);
  function fenetres(p,z,n,h1,h,c){
@@ -41,12 +42,27 @@
    for(let e=0;e<n;e++){const y=z+(e?h1+(e-1)*h:0);for(let j=0;j<k;j++){const m=add(a,u,pas*(j+.5));mats.push(new T.Matrix4().compose(V(m[0],m[1],y+1.65),q,un))}}});
   if(!mats.length)return;const im=new T.InstancedMesh(new T.BoxGeometry(1.3,1.45,.14),new T.MeshLambertMaterial({color:c}),mats.length);mats.forEach((m,i)=>im.setMatrixAt(i,m));A.groupe.add(im);
  }
+ /* Le décor (parcelles et bâti voisin) ne change pas pendant un geste : on ne le refait que si besoin,
+  * sinon des centaines de vraies parcelles seraient redessinées à chaque mouvement. */
+ let decor={cle:null,objets:[]};
+ const jeter=m=>{m.geometry?.dispose();m.material?.dispose()};
+ function decorer(C,nuit){
+  const s=site(),choix=E.outil==='parcelles',face=oeil.mode==='face';
+  const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face,E.S.parc,terrains().map(t=>t.pts)]);
+  if(cle===decor.cle){for(const m of decor.objets)A.groupe.add(m);return}
+  decor.objets.forEach(jeter);
+  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const [c,...trous] of p.ps){plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},trous);traits(boucle2(c,.08),C.lim)}});
+  if(!face)s.voisins.forEach(v=>{
+   if(E.S.parc.includes(v.i))return;
+   for(const [c,...trous] of v.ps){const m=centre(c);if(terrains().some(t=>dans(m,t.pts)))continue;bloc(c,0,v.h,C.vois,{},trous);traits(boucle2(c,v.h),C.lim)}
+  });
+  decor={cle,objets:A.groupe.children.slice()};
+ }
  function construire(){
-  while(A.groupe.children.length){const m=A.groupe.children.pop();m.geometry?.dispose();m.material?.dispose()}
+  const garde=new Set(decor.objets);A.groupe.children.forEach(m=>{if(!garde.has(m))jeter(m)});A.groupe.clear();
   const nuit=sombre(),C=nuit?{fond:0x23252a,sol:0x2e3138,ter:0x4b4f57,lim:0x767b85,vois:0x5b5f68,bat:0xe9e7e2,arete:0x44474e,vert:0x55794a,voi:0x3b3e45,park:0x494d55,vit:0x7e8a99}:{fond:0xd9d8d3,sol:0xe6e5e0,ter:0xfaf9f6,lim:0x9a9a94,vois:0xcfcdc6,bat:0xffffff,arete:0x4c4f56,vert:0xa6c98c,voi:0xb4b3ae,park:0xc6c5c0,vit:0x9fb0bf};
   A.monde.background=new T.Color(C.fond);
-  PARC.forEach((p,i)=>{plat(p.p,E.outil==='parcelles'&&E.S.parc.includes(i)?.06:0,E.outil==='parcelles'&&E.S.parc.includes(i)?0xf4a9cd:C.sol,{parc:i});traits(boucle2(p.p,.08),C.lim)});
-  if(oeil.mode!=='face')VOISINS.forEach(v=>{if(E.S.parc.includes(v.i))return;const c=centre(v.p);if(terrains().some(t=>dans(c,t.pts)))return;bloc(v.p,0,v.h,C.vois,{});traits([...boucle2(v.p,v.h)],C.lim)});
+  decorer(C,nuit);
   const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};
   for(const o of E.S.objs){const s=o.id===E.sel,id={id:o.id};
    if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x7a6248}));t.position.copy(V(p[0],p[1],o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xe0539a:nuit?0x4c7a45:0x7fae67}));f.position.copy(V(p[0],p[1],o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;A.groupe.add(m)}continue}
@@ -76,9 +92,9 @@
  const parcelleSous=q=>{viser(q);return lanceur.intersectObjects(A.groupe.children.filter(m=>m.userData.parc!==undefined))[0]?.object.userData.parc};
 
  /* ---------- cadrage ---------- */
- const zoomer=k=>{oeil.d=Math.max(12,Math.min(420,oeil.d*k));A.sale=true};
+ const zoomer=k=>{oeil.d=Math.max(12,Math.min(Math.max(420,A.etendue*4),oeil.d*k));A.sale=true};
  function decaler(d){const k=oeil.d*.688/A.haut,c=Math.cos(oeil.az),s=Math.sin(oeil.az),x=-d[0]*k,y=d[1]*k/Math.max(.35,Math.cos(oeil.pol));if(oeil.mode==='face')oeil.c=[oeil.c[0]+x*c,oeil.c[1]+x*s];else oeil.c=[oeil.c[0]+x*c-y*s,oeil.c[1]+x*s+y*c];A.sale=true}
- function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));const as=A.larg/A.haut;if(oeil.mode==='3d')oeil.d=r*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22:e(1),e(0)/as)}}A.sale=true}
+ function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));A.etendue=r;const as=A.larg/A.haut;if(oeil.mode==='3d')oeil.d=r*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22:e(1),e(0)/as)}}A.sale=true}
 
  Object.assign(M,{demarrer3D,vue,placer,construire,V,auSol,touche,parcelleSous,zoomer,decaler,cadrer});
 })();

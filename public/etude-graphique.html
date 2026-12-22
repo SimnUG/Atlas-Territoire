@@ -126,6 +126,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
 <p class="description">Zoome à l’échelle des parcelles, puis active « Sélectionner des parcelles » pour cliquer sur un ou plusieurs terrains. Références et géométries proviennent de l’API officielle IGN.</p>
 <div id="selectedParcels" class="selected-parcels" role="status">Aucune parcelle sélectionnée.</div>
 <button class="quicklink parcel-clear" id="clearParcels" type="button" disabled>Effacer la sélection</button>
+<button class="quicklink parcel-clear" id="openMaquette" type="button" disabled>Ouvrir la maquette 3D ↗</button>
 <a class="quicklink" href="https://cadastre.data.gouv.fr/" target="_blank" rel="noopener noreferrer">Consulter le cadastre officiel ↗</a>
 </div></section>
 <section class="section"><button class="section-head" type="button" aria-expanded="true">
@@ -202,7 +203,7 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
  const parcels=new Map();
  function showParcels(){
   const target=$('selectedParcels');target.replaceChildren();
-  $('clearParcels').disabled=!parcels.size;
+  $('clearParcels').disabled=!parcels.size;$('openMaquette').disabled=!parcels.size;
   if(!parcels.size){target.textContent='Aucune parcelle sélectionnée.';return}
   let total=0;let known=true;
   for(const [key,item] of parcels){
@@ -384,6 +385,14 @@ h1{font-size:23px;margin:0 0 8px;letter-spacing:-.9px}
    'Sélection suspendue. Les parcelles déjà sélectionnées sont conservées.';
  });
  $('clearParcels').onclick=clearParcels;
+ $('openMaquette').onclick=()=>{
+  // Le code de la commune vient des références : il reste connu même si le contour communal n'a pas chargé.
+  const ids=[...parcels.values()].map(x=>String(x.parcelle.id||'')),code=(ids[0]||'').slice(0,5);
+  if(!ids.length||ids.some(id=>!/^[A-Z0-9]{14}$/.test(id)||!id.startsWith(code))){
+   $('selectionStatus').textContent='Maquette 3D impossible : la référence cadastrale complète manque pour au moins une parcelle.';return;
+  }
+  window.open('/maquette-3d.html?'+new URLSearchParams({code_insee:code,parcelles:ids.join(',')}),'atlas-maquette-3d');
+ };
  if(map)map.on('click',event=>selectParcel(event.latlng));
  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function displayStudy(place){

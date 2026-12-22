@@ -31,11 +31,12 @@ test('Maquette 3D : mot de passe toujours demandé, même quand Atlas est public
  for(const url of ['/','/etude-graphique.html','/api/parcelle-cadastre?code_insee=85081','/vendor/leaflet/leaflet.js','/%E0%A4%A'])
   assert.equal(demander(url),200,url+' reste public');
 });
-test('Maquette 3D : code et bibliothèque 3D servis par Atlas, en version 0.128.0',()=>{
+test('Maquette 3D : code et bibliothèques servis par Atlas, three.js en version 0.128.0',()=>{
  const page=fs.readFileSync('public/maquette-3d.html','utf8');
  const scripts=[...page.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(scripts[0],'/vendor/three/three.min.js');
- for(const s of scripts.slice(1)){assert.match(s,/^\/maquette-3d\/[\w-]+\.js$/);assert.ok(fs.existsSync('public'+s),s)}
+ assert.equal(scripts[1],'/vendor/clipper/clipper.js');
+ for(const s of scripts.slice(2)){assert.match(s,/^\/maquette-3d\/[\w-]+\.js$/);assert.ok(fs.existsSync('public'+s),s)}
  assert.equal(JSON.parse(fs.readFileSync('package.json','utf8')).dependencies.three,'0.128.0');
  assert.equal(require('three/package.json').version,'0.128.0');
 });
@@ -167,4 +168,122 @@ test('Parcelles : morceaux séparés, historique limité à 80 retours',()=>{
  assert.deepEqual(p.terrains().map(t=>t.nom),['Terrain 1','Terrain 2']);
  for(let i=0;i<100;i++)p.niveaux(p.bats()[0],i%2?1:-1);
  assert.equal(p.etat.hist.length,80);
+});
+
+/* ---------- vraies parcelles ---------- */
+const {DatabaseSync}=require('node:sqlite');
+const index=require('../foncier-index'),serveur=require('../maquette-3d-terrain');
+const {unir}=require('../public/maquette-3d/union'),R=require('../public/maquette-3d/terrain-reel');
+const rect=(x,y,l,w)=>[[x,y],[x+l,y],[x+l,y+w],[x,y+w]];
+const surfaces=m=>m.map(x=>a2(G.aire(x.pts)));
+// Inverse de la conversion en mètres, pour fabriquer des parcelles de taille connue.
+const ORIGINE=[-1.4,46.7];
+const versCarte=(()=>{const f=R.repere(ORIGINE),[x]=f([ORIGINE[0]+.01,ORIGINE[1]]),[,y]=f([ORIGINE[0],ORIGINE[1]+.01]);
+ return p=>[ORIGINE[0]+p[0]/x*.01,ORIGINE[1]+p[1]/y*.01]})();
+const contour=p=>[...p,p[0]].map(versCarte);
+const parcelle=(id,surface_m2,...anneaux)=>({id,surface_m2,geometry:{type:'Polygon',coordinates:anneaux.map(contour)}});
+const reponse=(parcelles,voisines=[],plus={})=>({code_insee:'85081',commune:'Commune test',parcelles,voisines,manquantes:[],voisines_limitees:false,cadastre:{date:'2026-10-01',ancien:false},...plus});
+const A1='850810000A0001',A2='850810000A0002',A3='850810000A0003',AB='85081000AB0104';
+
+test('Conversion en mètres : longueurs justes et centre commun',()=>{
+ // Un degré de latitude et de longitude à 46,7° N, valeurs de l'ellipsoïde GRS 80.
+ const f=R.repere(ORIGINE);
+ assert.ok(Math.abs(f([ORIGINE[0],ORIGINE[1]+.001])[1]-111.165)<.01);
+ assert.ok(Math.abs(f([ORIGINE[0]+.001,ORIGINE[1]])[0]-76.48)<.01);
+ const t=R.preparer(reponse([parcelle(A1,600,rect(0,0,20,30))],[parcelle(A2,450,rect(20,0,15,30))]));
+ assert.equal(t.choisies,1);assert.equal(a0(G.aire(t.parcelles[0].ps[0][0])),600);
+ assert.deepEqual(G.centre(t.parcelles[0].ps[0][0]).map(x=>Math.abs(Math.round(x*10)/10)),[0,0],'le terrain est au centre');
+ assert.ok(t.centre.every(Number.isFinite),'le centre est gardé');
+ assert.equal(t.parcelles[0].nom,'A 1');assert.equal(R.reference(AB),'AB 104');assert.equal(R.reference('85081123AB0104'),'123 AB 104');
+});
+test('Regroupement : écart, recouvrement et point d’un seul côté',()=>{
+ const g=rect(0,0,20,30);
+ assert.deepEqual(surfaces(unir([[[g]],[[rect(20,0,15,30)]]])),[1050]);
+ const ecart=unir([[[g]],[[rect(20.3,0,15,30)]]]);
+ assert.equal(ecart.length,1);assert.deepEqual(ecart[0].de,[0,1]);assert.equal(a0(G.aire(ecart[0].pts)),1059);
+ const recouvre=unir([[[g]],[[rect(19.6,0,15,30)]]]);
+ assert.equal(recouvre.length,1);assert.equal(a0(G.aire(recouvre[0].pts)),1038);
+ const point=unir([[[g]],[[[20,0],[35,0],[35,30],[20,30],[20.04,17],[19.97,9]]]]);
+ assert.equal(point.length,1);assert.equal(point[0].pts.length,4);
+ // Au-delà de la tolérance, ou par un chemin, les parcelles restent séparées.
+ assert.deepEqual(unir([[[g]],[[rect(21,0,15,30)]]]).map(m=>m.de),[[0],[1]]);
+});
+test('Regroupement : parcelle enclavée signalée, trou rempli par sa parcelle',()=>{
+ const anneau=[rect(0,0,30,30),rect(10,10,5,5)];
+ const seul=unir([[anneau]]);assert.equal(a0(seul[0].enclave),25);
+ const plein=unir([[anneau],[[rect(10,10,5,5)]]]);assert.equal(plein.length,1);assert.equal(a0(plein[0].enclave),0);
+});
+test('Regroupement : 300 découpages au hasard, points bougés de quelques centimètres',()=>{
+ let s=7;const hasard=()=>(s=s*16807%2147483647)/2147483647;
+ for(let n=0;n<300;n++){
+  const L=40+hasard()*60,H=30+hasard()*40,j=.02+hasard()*.13,w=hasard()*3,lots=[],bouge=a=>[a[0]+(hasard()-.5)*2*j,a[1]+(hasard()-.5)*2*j];
+  for(let y=0,b=1+Math.floor(hasard()*3),i=0;i<b;i++){
+   const y2=i===b-1?H:y+(H-y)*(.3+hasard()*.4);
+   for(let x=0,c=1+Math.floor(hasard()*4),k=0;k<c;k++){
+    const x2=k===c-1?L:x+(L-x)*(.2+hasard()*.5);
+    lots.push([[[[x,y],[(x+x2)/2,y],[x2,y],[x2,y2],[x,y2]].map(bouge).map(a=>G.tour(a,w))]]);x=x2;
+   }
+   y=y2;
+  }
+  const m=unir(lots);
+  assert.equal(m.length,1,'découpage '+n);assert.equal(m[0].de.length,lots.length);assert.ok(G.valide(m[0].pts));
+  assert.ok(Math.abs(G.aire(m[0].pts)-L*H)<.1*2*(L+H),'surface du découpage '+n);
+ }
+});
+test('Vrai terrain : parcelles regroupées, contenance à part, projet retrouvé',()=>{
+ const m=memoire(),p=P.creer({stockage:()=>m});
+ const t=R.preparer(reponse([parcelle(A1,612,rect(0,0,20,30)),parcelle(A2,450,rect(20,0,15,30))],[parcelle(A3,null,rect(35,0,10,30))]));
+ p.ouvrirTerrain(t);
+ assert.deepEqual(p.terrains().map(o=>o.nom),['Terrain']);assert.equal(totaux(p).terrain,1050);
+ assert.deepEqual(p.contenance(p.terrains()[0]),{total:1062,inconnues:[]});
+ p.poser('maison');assert.equal(totaux(p).emprise,80);
+ // Contenance absente du cadastre : jamais remplacée par la surface dessinée.
+ p.basculerParcelle(2);assert.equal(totaux(p).terrain,1350);
+ assert.deepEqual(p.contenance(p.terrains()[0]).inconnues,['A 3']);
+ const q=P.creer({stockage:()=>m});assert.equal(q.reprendre(),true);
+ assert.equal(q.site().commune,'Commune test');assert.deepEqual(q.site().centre,t.centre);assert.deepEqual(q.etat.S,p.etat.S);
+ // Projet vide : le vrai terrain reste en place. Exemple : retour aux parcelles fictives, annulable.
+ q.vider();assert.equal(q.site().id,t.id);
+ q.exemple();assert.equal(q.site().id,null);assert.deepEqual(totaux(q),DEPART);
+ q.annuler();assert.equal(q.site().id,t.id);
+});
+test('Vrai terrain : parcelles disparues du navigateur, dites perdues puis remises',()=>{
+ const m=memoire(),p=P.creer({stockage:()=>m}),t=R.preparer(reponse([parcelle(A1,600,rect(0,0,20,30))]));
+ p.ouvrirTerrain(t);p.poser('maison');
+ const s=memoire();s.setItem(P.CLE,m.getItem(P.CLE));
+ const q=P.creer({stockage:()=>s});assert.equal(q.reprendre(),true);
+ assert.equal(q.site().perdu,true);assert.equal(totaux(q).emprise,80);assert.equal(q.contenance(q.terrains()[0]),null);
+ q.ouvrirTerrain(t);assert.equal(q.site().perdu,undefined);assert.deepEqual(q.etat.S,p.etat.S);
+ const r=P.creer({stockage:()=>s});r.reprendre();assert.equal(r.site().perdu,undefined);
+ // Un autre onglet a enregistré son propre terrain entre-temps : le nôtre est réécrit avec notre projet.
+ P.creer({stockage:()=>s}).ouvrirTerrain(R.preparer(reponse([parcelle(A2,600,rect(0,0,20,30))])));
+ r.poser('plot');const v=P.creer({stockage:()=>s});v.reprendre();assert.equal(v.site().id,t.id);assert.equal(v.site().perdu,undefined);
+});
+test('Vrai terrain : parcelles remises dans un autre ordre, la bonne reste choisie',()=>{
+ const m=memoire(),p=P.creer({stockage:()=>m}),a=parcelle(A1,600,rect(0,0,20,30)),b=parcelle(A2,450,rect(20,0,15,30)),c=parcelle(A3,300,rect(35,0,10,30));
+ p.ouvrirTerrain(R.preparer(reponse([a],[b,c])));p.basculerParcelle(1);
+ const s=memoire();s.setItem(P.CLE,m.getItem(P.CLE));
+ const q=P.creer({stockage:()=>s});q.reprendre();q.ouvrirTerrain(R.preparer(reponse([a],[c,b])));
+ assert.deepEqual(q.etat.S.parc.map(i=>q.site().parcelles[i].id),[A1,A2]);
+});
+test('Serveur : références contrôlées, parcelles choisies et voisines proches',()=>{
+ for(const [code,liste] of [['75001','750010000A0001'],['85081',''],['85081','A1'],['85081','440010000A0001'],['85081',A1+',x'],['85081',Array.from({length:31},(_,i)=>'850810000A'+String(i).padStart(4,'0')).join(',')]])
+  assert.throws(()=>serveur.lire(code,liste),{status:422},code+' '+liste);
+ assert.deepEqual(serveur.lire('85081',[A1,A2,A1].join(',')),[A1,A2]);
+ const db=new DatabaseSync(':memory:');
+ try{
+  index.create(db);const ajoute=index.insert(db,'85081');
+  for(const [id,x] of [[A1,0],[A2,20],[A3,300]])ajoute({type:'Feature',properties:{id,contenance:600},geometry:{type:'Polygon',coordinates:[contour(rect(x,0,20,30))]}});
+  const r=serveur.extraire(db,[A1,AB]);
+  assert.deepEqual(r.parcelles.map(p=>p.id),[A1]);assert.deepEqual(r.manquantes,[AB]);
+  assert.deepEqual(r.voisines.map(p=>p.id),[A2]);assert.equal(r.voisines_limitees,false);
+  assert.throws(()=>serveur.extraire(db,[AB]),{status:404});
+ }finally{db.close()}
+ assert.equal(serveur.jour('2026-10-01'),'2026-10-01');assert.equal(serveur.jour('Thu, 01 Oct 2026 08:00:00 GMT'),'2026-10-01');assert.equal(serveur.jour(''),null);
+});
+test('Étude graphique : bouton vers la maquette, inactif sans parcelle',()=>{
+ const html=fs.readFileSync('public/etude-graphique.html','utf8');
+ assert.match(html,/id="openMaquette" type="button" disabled>Ouvrir la maquette 3D/);
+ assert.match(html,/\$\('openMaquette'\)\.disabled=!parcels\.size/);
+ assert.match(html,/'\/maquette-3d\.html\?'\+new URLSearchParams\(\{code_insee:code,parcelles:ids\.join\(','\)\}\)/);
 });

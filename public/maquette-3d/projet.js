@@ -2,15 +2,22 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
+ const {unir}=node?require('./union'):root.MaquetteUnion;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees;
  const {add,sub,uni,mil,tour,aire,centre,propre,valide,angle,regrouper,arr}=G;
- const CLE='atlas-maquette-3d-v1',RETOURS=80;
+ const CLE='atlas-maquette-3d-v1',CLE_TERRAIN='atlas-maquette-3d-terrain-v1',RETOURS=80;
+ /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
+ const FICTIF={id:null,parcelles:D.PARC.map(p=>({nom:p.nom,ps:[[p.p]]})),voisins:D.VOISINS.map(v=>({i:v.i,h:v.h,ps:[[v.p]]}))};
  const lettre=i=>String.fromCharCode(65+i%26)+(i>25?Math.floor(i/26):'');
  const lire=s=>{const x=parseFloat(String(s).replace(/[\s\u202f\u00a0m²°]/g,'').replace(',','.'));return Number.isFinite(x)?x:null};
 
  /* stockage : fonction qui rend le stockage du navigateur ; surChange : appelée après chaque changement. */
  function creer({stockage=()=>null,surChange=()=>{}}={}){
   const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,mesure:null,avant:'',nid:10};
+  /* Terrains ouverts depuis le chargement de la page. Le projet n'en garde que le nom, dans S.site :
+   * ainsi « Annuler » rend aussi l'ancien terrain, sans recopier les parcelles à chaque retour. */
+  const sites=new Map();
+  const site=()=>E.S.site?sites.get(E.S.site)||{id:E.S.site,perdu:true,parcelles:[],voisins:[]}:FICTIF;
   const neuf=(kind,pts,o={})=>({id:E.nid++,kind,pts,n:3,h1:3,h:2.8,z0:0,toit:'plat',ret:2,pente:35,nom:'',...o});
   const depart=()=>{E.nid=10;return D.exemple(neuf)};
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
@@ -19,7 +26,14 @@
   const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
 
   /* ---------- historique et sauvegarde ---------- */
-  const garder=()=>{try{stockage().setItem(CLE,JSON.stringify({S:E.S,nid:E.nid}))}catch{}};
+  function garder(){
+   try{
+    const s=stockage(),t=sites.get(E.S.site);
+    // Un autre onglet a pu y écrire son terrain : on regarde toujours lequel est enregistré.
+    if(t&&!s.getItem(CLE_TERRAIN)?.startsWith('{"id":'+JSON.stringify(t.id)+','))s.setItem(CLE_TERRAIN,JSON.stringify(t));
+    s.setItem(CLE,JSON.stringify({S:E.S,nid:E.nid}));
+   }catch{}
+  }
   function valider(){
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
@@ -34,14 +48,31 @@
   const annuler=()=>aller(E.hist,E.futur),retablir=()=>aller(E.futur,E.hist);
   function reprendre(){
    let v=null;try{v=JSON.parse(stockage().getItem(CLE))}catch{}
-   if(!v?.S?.objs?.length)return false;
+   if(!v?.S?.objs?.length&&!v?.S?.site)return false;
+   if(v.S.site)try{const t=JSON.parse(stockage().getItem(CLE_TERRAIN));if(t?.id===v.S.site)sites.set(t.id,t)}catch{}
    E.S=v.S;E.nid=v.nid||1000;E.sel=v.sel??E.S.objs.find(o=>o.kind==='bat')?.id??null;E.avant=JSON.stringify(E.S);
    return true;
   }
-  function vider(){E.S={parc:[],mes:[],objs:[]};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   function exemple(){
    const k=E.nid;E.S=depart();E.nid=Math.max(k,E.nid);
    E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.outil='choisir';E.trace=E.mesure=null;valider();
+  }
+
+  /* Vrai tant que le projet est l'exemple de départ, sans aucune modification. */
+  const intact=()=>{const k=E.nid,j=JSON.stringify(depart());E.nid=k;return j===JSON.stringify(E.S)};
+  /* Ouvrir un vrai terrain : nouveau projet, avec les parcelles choisies regroupées. */
+  function ouvrirTerrain(t){
+   sites.set(t.id,t);
+   // Les parcelles de ce projet avaient disparu du navigateur : les remettre sans toucher au dessin.
+   if(E.S.site===t.id){
+    E.S.parc=E.S.objs.flatMap(o=>o.de||[]).map(id=>t.parcelles.findIndex(p=>p.id===id)).filter(i=>i>=0);
+    garder();return;
+   }
+   E.S={parc:[],mes:[],objs:[],site:t.id};
+   for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
+   E.S.objs=terrainsDe(E.S.parc);
+   E.sel=null;E.outil='choisir';E.trace=E.mesure=null;valider();
   }
 
   /* ---------- actions ---------- */
@@ -75,9 +106,22 @@
    if(k==='terrain')E.S.objs.unshift(o);else E.S.objs.push(o);
    E.sel=o.id;E.trace=null;E.outil='choisir';valider();return true;
   }
+  /* Contour des parcelles regroupées. Les vraies parcelles passent par une union avec tolérance. */
+  function terrainsDe(parc){
+   const ps=parc.map(j=>site().parcelles[j].ps);
+   const morceaux=site()===FICTIF?regrouper(ps.map(p=>p[0][0])).map(pts=>({pts})):
+    unir(ps).map(m=>({pts:m.pts,plus:{de:m.de.map(k=>site().parcelles[parc[k]].id),...(m.enclave>=1?{enclave:Math.round(m.enclave)}:{})}}));
+   return morceaux.map((m,j)=>neuf('terrain',m.pts,{nom:morceaux.length>1?'Terrain '+(j+1):'Terrain',src:'parc',...m.plus}));
+  }
+  /* Contenance cadastrale des parcelles d'un terrain. null si le terrain est fictif ou dessiné à la main. */
+  function contenance(o){
+   if(!o.de||!E.S.site||site().perdu)return null;
+   const p=o.de.map(id=>site().parcelles.find(x=>x.id===id));
+   return{total:p.reduce((a,x)=>a+(x.contenance||0),0),inconnues:p.filter(x=>!x.contenance).map(x=>x.nom)};
+  }
   function basculerParcelle(i){
    E.S.parc=E.S.parc.includes(i)?E.S.parc.filter(x=>x!==i):[...E.S.parc,i];
-   E.S.objs=[...regrouper(E.S.parc.map(j=>D.PARC[j].p)).map((p,j,t)=>neuf('terrain',p,{nom:t.length>1?'Terrain '+(j+1):'Terrain',src:'parc'})),...E.S.objs.filter(o=>o.kind!=='terrain')];
+   E.S.objs=[...terrainsDe(E.S.parc),...E.S.objs.filter(o=>o.kind!=='terrain')];
    if(!choisi())E.sel=null;
    valider();
   }
@@ -106,7 +150,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+  return{etat:E,site,intact,ouvrirTerrain,contenance,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
  }
 
  const api={creer,lettre,lire,CLE};

@@ -7,7 +7,7 @@
 
  M.maj=()=>{
   if(!A.monde)return;
-  M.construire();M.panneau();A.sale=true;
+  M.construire();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));
   M.bandeau();M.placer();M.dessiner();
@@ -67,7 +67,31 @@
  });
 
  /* ---------- démarrage ---------- */
- M.projet.reprendre();
- if(!window.THREE)$('aide').textContent="La 3D n'a pas pu se charger. Recharger la page.";
- else if(M.demarrer3D()){M.maj();M.cadrer()}
+ const dire=t=>{$('aide').textContent=t};
+ /* Terrain demandé par l'Étude graphique : /maquette-3d.html?code_insee=…&parcelles=…
+  * Rend le message à afficher si le terrain n'a pas été ouvert. */
+ async function ouvrirDemande(){
+  const q=new URLSearchParams(location.search),code=q.get('code_insee')||'',ids=(q.get('parcelles')||'').split(',').filter(Boolean);
+  if(!ids.length)return'';
+  const {cle,preparer}=window.MaquetteTerrain;
+  // Une fois la demande traitée, l'adresse redevient simple : recharger la page retrouve le projet en cours.
+  const traitee=()=>history.replaceState(null,'',location.pathname);
+  const connu=E.S.site===cle(code,ids);
+  if(connu&&!M.projet.site().perdu){traitee();return''}
+  if(!connu&&!M.projet.intact()&&E.S.objs.length&&!confirm('Un projet est déjà enregistré dans ce navigateur. Ce nouveau terrain va le remplacer. Continuer ?')){traitee();return'Le projet en cours a été gardé.'}
+  dire('Chargement des parcelles…');
+  try{
+   const r=await fetch('/api/maquette-3d/terrain?'+new URLSearchParams({code_insee:code,parcelles:ids.join(',')}),{signal:AbortSignal.timeout(70000)});
+   const d=await r.json();if(!r.ok)throw Error(d.erreur);
+   M.projet.ouvrirTerrain(preparer(d));Object.assign(oeil,{az:axe()+.65});traitee();return'';
+  }catch(e){return'Les parcelles demandées n\'ont pas pu être chargées. '+(e.name==='Error'&&e.message||'Recharger la page pour réessayer.')}
+ }
+ async function demarrer(){
+  M.projet.reprendre();
+  if(!window.THREE)return dire("La 3D n'a pas pu se charger. Recharger la page.");
+  const message=await ouvrirDemande();
+  if(!M.demarrer3D())return;
+  M.maj();M.cadrer();if(message)dire(message);
+ }
+ demarrer();
 })();

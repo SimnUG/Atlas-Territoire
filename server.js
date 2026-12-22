@@ -235,9 +235,18 @@ http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':ext==='.js'?'application/javascript':ext==='.png'?'image/png':'text/css','Cache-Control':'private, max-age=86400'});
     return fs.createReadStream(asset).pipe(res);
   }
-  // three.js 0.128.0, pour la maquette 3D : servi par Atlas, jamais par un site extérieur.
-  if(req.method==='GET'&&url.pathname==='/vendor/three/three.min.js'){
-    const asset=path.join(__dirname,'node_modules','three','build','three.min.js');
+  if(req.method==='GET'&&url.pathname==='/api/maquette-3d/terrain'){
+    try{
+      const {lire}=require('./maquette-3d-terrain'),code=url.searchParams.get('code_insee')||'';
+      const data=await require('./foncier-service').run('maquette',{code,ids:lire(code,url.searchParams.get('parcelles'))},res);
+      if(!res.destroyed)return send(res,200,data);
+      return;
+    }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Cadastre temporairement indisponible.'})}
+  }
+  // Bibliothèques de la maquette 3D (three.js 0.128.0 et clipper) : servies par Atlas, jamais par un site extérieur.
+  const bibliotheque={'/vendor/three/three.min.js':['three','build','three.min.js'],'/vendor/clipper/clipper.js':['clipper-lib','clipper.js']}[url.pathname];
+  if(req.method==='GET'&&bibliotheque){
+    const asset=path.join(__dirname,'node_modules',...bibliotheque);
     if(!fs.existsSync(asset))return send(res,404,'Ressource indisponible','text/plain');
     res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'private, max-age=86400'});
     return fs.createReadStream(asset).pipe(res);
