@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 3D cotée</title>
+<meta name="claude:search" content="Éditeur de maquette 3D pour études de faisabilité immobilière. On regroupe des parcelles fictives ou on dessine son terrain, puis on pose, étire, tourne et cote des bâtiments, des parkings et des espaces verts. Vue 3D, vue de dessus et façades, avec cotes cliquables. Prototype en volumes blancs sur fond clair.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#d9d8d3,#23252a);--papier:light-dark(#ffffff,#17191d);--encre:light-dark(#16181d,#f1f1ee);--doux:light-dark(#55585f,#b4b7bd);--trait:light-dark(#cfcfca,#3a3d44);--rose:light-dark(#c4005f,#ff77b5);--plein:#d50a71;--creux:light-dark(#f0efeb,#24272d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font:15px/1.45 Inter,"Segoe UI",Arial,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #5b7cff;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{height:100%;display:grid;grid-template:auto minmax(0,1fr)/154px minmax(0,1fr) 316px;grid-template-areas:"haut haut haut" "outils scene fiche"}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+header{grid-area:haut;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--trait)}
+h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.3px;line-height:1.2}
+header small{display:block;font-size:13px;color:var(--doux);font-weight:400;letter-spacing:0}
+.seg{display:flex;border:1px solid var(--trait);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:none;min-height:44px;padding:0 13px;font-weight:600;font-size:14px}
+.seg button+button{border-left:1px solid var(--trait)}
+.seg button[aria-pressed=true]{background:var(--encre);color:var(--papier)}
+.seg button:disabled{opacity:.35;cursor:default}
+.cases{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.cases label{display:flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
+input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:var(--plein)}
+</style>
+<header>
+<h1>Maquette 3D cotée<small>Prototype, parcelles fictives</small></h1>
+<div class="seg" role="group" aria-label="Vue"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Dessus</button><button id="vface" aria-pressed="false">Façade</button></div>
+<div class="seg" role="group" aria-label="Historique"><button id="annuler">Annuler</button><button id="retablir">Rétablir</button></div>
+<div class="seg" role="group" aria-label="Projet"><button id="vide">Projet vide</button><button id="exemple">Exemple</button></div>
+<div class="cases" role="group" aria-label="Cotes affichées">
+<label><input type="checkbox" id="c_bat" checked>Cotes du bâtiment</label>
+<label><input type="checkbox" id="c_rec" checked>Distances aux limites</label>
+<label><input type="checkbox" id="c_ter">Cotes du terrain</label>
+<label><input type="checkbox" id="c_tout">Toutes les cotes</label>
+</div>
+</header>
+
+<style>
+.outils{grid-area:outils;border-right:1px solid var(--trait);overflow:auto;padding:8px 6px;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:3px}
+.outils button{flex:none;border:0;background:none;border-radius:9px;padding:6px 2px;min-height:52px;font-size:13px;font-weight:500;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.outils button:hover{background:var(--creux)}
+.outils button[aria-pressed=true]{background:var(--plein);color:#fff}
+.outils svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.outils hr{grid-column:1/-1;flex:none;width:100%;border:0;border-top:1px solid var(--trait);margin:5px 0}
+</style>
+<div class="outils" role="toolbar" aria-label="Outils">
+<button data-outil="choisir" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M6 3l12 10-6 .8L8.500 20z"/></svg>Choisir</button>
+<button data-outil="parcelles"><svg viewBox="0 0 24 24"><path d="M3 5h9v7H3zM12 5h9v14h-9M3 12v7h9"/></svg>Parcelles</button>
+<button data-outil="mesurer"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Mesurer</button>
+<hr>
+<button data-forme="barre"><svg viewBox="0 0 24 24"><path d="M3 9h18v6H3z"/></svg>Barre</button>
+<button data-forme="l"><svg viewBox="0 0 24 24"><path d="M5 4h6v9h9v6H5z"/></svg>En L</button>
+<button data-forme="u"><svg viewBox="0 0 24 24"><path d="M4 5h5v9h6V5h5v14H4z"/></svg>En U</button>
+<button data-forme="plot"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>Plot</button>
+<button data-forme="maison"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Maison</button>
+<button data-trace="bat"><svg viewBox="0 0 24 24"><path d="M4 18L7 6l9-2 4 9-7 7z"/><circle cx="4" cy="18" r="1.500"/><circle cx="16" cy="4" r="1.500"/></svg>Forme libre</button>
+<hr>
+<button data-trace="parking"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 17V8h3a2.500 2.500 0 010 5h-3"/></svg>Parking</button>
+<button data-trace="voirie"><svg viewBox="0 0 24 24"><path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/></svg>Voirie</button>
+<button data-trace="vert"><svg viewBox="0 0 24 24"><path d="M5 20C5 10 10 5 20 4c0 10-5 15-13 14M5 20l8-9"/></svg>Espace vert</button>
+<button data-outil="arbre"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M12 9v12"/></svg>Arbre</button>
+<button data-trace="terrain"><svg viewBox="0 0 24 24"><path stroke-dasharray="3 3" d="M3 8l9-5 9 6-3 11H6z"/></svg>Mon terrain</button>
+</div>
+
+<style>
+.scene{grid-area:scene;position:relative;overflow:hidden;background:var(--fond);touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
+.scene canvas,.scene>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scene>svg{overflow:hidden;pointer-events:none}
+.scene>svg [data-h]{pointer-events:auto;cursor:grab}
+.cote{stroke:var(--encre);stroke-width:1.300;fill:none}.cote.r{stroke:var(--rose);stroke-dasharray:5 4;stroke-width:1.700}
+.cote.t{stroke:var(--doux)}
+.pt{fill:var(--papier);stroke:var(--plein);stroke-width:2.500}
+.zone{fill:transparent;stroke:none}
+#etiq button{position:absolute;transform:translate(-50%,-50%);border:0;border-radius:6px;background:var(--papier);padding:3px 7px;font-weight:600;font-size:13px;line-height:1.35;white-space:nowrap;box-shadow:0 1px 3px #0004}
+#etiq button.r{color:var(--rose)}#etiq button.t{color:var(--doux)}#etiq button.fixe{cursor:default}
+#etiq button:not(.fixe):hover{background:var(--encre);color:var(--papier)}
+#saisie{position:absolute;transform:translate(-50%,-50%);width:92px;height:40px;border:2px solid var(--plein);border-radius:8px;background:var(--papier);text-align:center;font-weight:700;font-size:16px;z-index:5;user-select:text;-webkit-user-select:text}
+.aide{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.aide p{margin:0;background:var(--papier);border-radius:9px;padding:8px 13px;font-size:14px;max-width:620px;box-shadow:0 1px 4px #0003}
+.aide button{pointer-events:auto;min-height:44px;border:0;border-radius:9px;padding:0 16px;font-weight:600;background:var(--plein);color:#fff}
+.zoom{position:absolute;right:12px;top:12px;display:grid;background:var(--papier);border-radius:9px;overflow:hidden;box-shadow:0 1px 4px #0003}
+.zoom button{border:0;background:none;width:44px;height:44px;font-size:21px;font-weight:600}.zoom button+button{border-top:1px solid var(--trait)}
+.zoom svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
+</style>
+<div class="scene" id="scene">
+<svg id="dessin" aria-hidden="true"></svg>
+<div id="etiq"></div>
+<div class="zoom"><button id="zplus" aria-label="Zoomer">+</button><button id="zmoins" aria-label="Dézoomer">−</button><button id="cadrer" aria-label="Tout voir"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+<div class="aide"><p id="aide" role="status">Chargement de la maquette…</p><button id="finir" hidden>Terminer la forme</button><button id="stop" hidden>Quitter l'outil</button></div>
+</div>
+
+<style>
+.fiche{grid-area:fiche;border-left:1px solid var(--trait);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+.fiche h2{margin:0;font-size:17px;font-weight:700;line-height:1.25}
+.fiche h3{margin:4px 0 0;font-size:14px;font-weight:700}
+.lig{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.lig label,.lig>span:first-child{flex:1}
+.champ{width:104px;height:40px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);padding:0 9px;text-align:right;font-weight:600;font-size:16px}
+select.champ{width:150px;text-align:left}
+#nom{width:100%;text-align:left}
+.pas{display:flex;align-items:center;border:1px solid var(--trait);border-radius:8px;overflow:hidden}
+.pas button{width:44px;height:42px;border:0;background:var(--creux);font-size:20px;font-weight:600}.pas output{width:42px;text-align:center;font-weight:700;font-size:17px}
+.cotes{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.cotes label{display:flex;align-items:center;gap:7px;font-weight:600}.cotes .champ{flex:1;width:0}
+.res{display:grid;gap:3px;border-top:1px solid var(--trait);padding-top:12px}
+.res div{display:flex;justify-content:space-between;gap:10px}.res strong{white-space:nowrap}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+.act button{flex:1 1 120px;min-height:44px;border:1px solid var(--trait);border-radius:9px;background:none;font-weight:600;font-size:14px}
+.act button:hover{background:var(--creux)}.act button[aria-pressed=true]{background:var(--plein);color:#fff}
+.alerte{color:var(--rose);font-weight:600;margin:0}
+.total{position:sticky;bottom:0;margin-top:auto;box-shadow:0 0 0 16px var(--papier);background:var(--creux);border-radius:12px;padding:14px}
+.total .res{border:0;padding:8px 0 0}
+.note{margin:0;font-size:14px;color:var(--doux)}
+@media(max-width:860px){
+body{overflow:auto}
+.app{height:auto;min-height:100%;grid-template:auto auto 62vh auto/minmax(0,1fr);grid-template-areas:"haut" "outils" "scene" "fiche"}
+.outils{display:flex;border-right:0;border-bottom:1px solid var(--trait)}.outils button{min-width:72px}.outils hr{width:0;height:auto;border-top:0;border-left:1px solid var(--trait);margin:0 4px}
+.fiche{border-left:0;border-top:1px solid var(--trait);overflow:visible}
+.aide p{font-size:13px}.total{position:static}
+}
+</style>
+<aside class="fiche" aria-label="Propriétés">
+<div id="props" style="display:flex;flex-direction:column;gap:10px"></div>
+<div class="total"><h2>Le projet</h2><div class="res" id="total"></div></div>
+</aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id), scene=$('scene'), T=window.THREE;
+const fr=(x,d=2)=>x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const lire=s=>{const x=parseFloat(String(s).replace(/[\s\u202f\u00a0m²°]/g,'').replace(',','.'));return Number.isFinite(x)?x:null};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ---------- géométrie : plan en mètres, x vers l'est, y vers le nord ---------- */
+const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k], sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1], cro=(a,b)=>a[0]*b[1]-a[1]*b[0];
+const lg=a=>Math.hypot(a[0],a[1]), uni=a=>{const l=lg(a)||1;return[a[0]/l,a[1]/l]}, mil=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+const tour=(p,a,c=[0,0])=>{const k=Math.cos(a),s=Math.sin(a),d=sub(p,c);return[c[0]+d[0]*k-d[1]*s,c[1]+d[0]*s+d[1]*k]};
+const aire=p=>{let s=0;for(let i=0;i<p.length;i++)s+=cro(p[i],p[(i+1)%p.length]);return s/2};
+const centre=p=>{let a=0,x=0,y=0;for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length],c=cro(u,v);a+=c;x+=(u[0]+v[0])*c;y+=(u[1]+v[1])*c}return Math.abs(a)<1e-6?p[0].slice():[x/3/a,y/3/a]};
+const dans=(q,p)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])r=!r}return r};
+const croise=(a,b,c,d)=>{const r=sub(b,a),s=sub(d,c),k=cro(r,s);if(Math.abs(k)<1e-9)return false;const q=sub(c,a),t=cro(q,s)/k,u=cro(q,r)/k;return t>1e-4&&t<1-1e-4&&u>1e-4&&u<1-1e-4};
+const simple=p=>{const n=p.length;for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(i===0&&j===n-1)continue;if(croise(p[i],p[(i+1)%n],p[j],p[(j+1)%n]))return false}return true};
+const propre=p=>p.filter((a,i)=>lg(sub(a,p[(i+1)%p.length]))>.02);
+const valide=p=>p.length>2&&aire(p)>1&&simple(p);
+const pied=(q,a,b)=>{const d=sub(b,a),t=dot(sub(q,a),d)/(dot(d,d)||1);return{t,p:add(a,d,t)}};
+const angle=p=>{let m=0,r=0;for(let i=0;i<p.length;i++){const d=sub(p[(i+1)%p.length],p[i]),l=lg(d);if(l>m+.01){m=l;r=Math.atan2(d[1],d[0])}}return r};
+/* Pousser un côté : les côtés voisins gardent leur direction ; s'ils sont alignés, un décroché se crée. */
+function pousser(p,i){
+ const n=p.length,A=p[i],B=p[(i+1)%n],u=uni(sub(B,A)),nr=[u[1],-u[0]],v=uni(sub(A,p[(i-1+n)%n])),w=uni(sub(p[(i+2)%n],B));
+ const pa=Math.abs(cro(v,u))<.05,pb=Math.abs(cro(w,u))<.05,da=pa?nr:v,db=pb?nr:w;
+ return d=>{const a=add(A,da,d/dot(da,nr)),b=add(B,db,d/dot(db,nr)),r=[];
+  p.forEach((q,j)=>{if(j===i){if(pa)r.push(A);r.push(a)}else if(j===(i+1)%n){r.push(b);if(pb)r.push(B)}else r.push(q)});return r};
+}
+function fixerCote(p,i,L){
+ const n=p.length,A=p[i],B=p[(i+1)%n],d=sub(B,A),u=uni(d),x=L-lg(d),j=(i+1)%n,e=uni(sub(p[(j+1)%n],B)),nr=[e[1],-e[0]];
+ if(Math.abs(cro(u,e))<.05){const r=p.slice();r[j]=add(B,u,x);return r}
+ return pousser(p,j)(x*dot(u,nr));
+}
+function retrait(p,k){
+ const n=p.length,r=[];
+ for(let i=0;i<n;i++){const a=p[(i-1+n)%n],b=p[i],c=p[(i+1)%n],u=uni(sub(b,a)),v=uni(sub(c,b)),x=cro(u,v),p1=add(a,[-u[1],u[0]],k),p2=add(b,[-v[1],v[0]],k);
+  if(Math.abs(x)<.02)r.push(p2);else r.push(add(p1,u,cro(sub(p2,p1),v)/x))}
+ if(!valide(r)||aire(r)>aire(p))return null;
+ for(let i=0;i<n;i++)if(dot(sub(r[(i+1)%n],r[i]),sub(p[(i+1)%n],p[i]))<=0)return null;
+ return r;
+}
+/* Regrouper : les limites communes à deux parcelles s'annulent. */
+function regrouper(polys){
+ const k=a=>Math.round(a[0]*100)+','+Math.round(a[1]*100),m=new Map();
+ for(const p of polys)p.forEach((a,i)=>{const b=p[(i+1)%p.length],inv=k(b)+'|'+k(a);if(m.has(inv))m.delete(inv);else m.set(k(a)+'|'+k(b),[a,b])});
+ const res=[];
+ while(m.size){const [c0,e0]=m.entries().next().value;m.delete(c0);const b=[e0[0]];let fin=e0[1],g=0;
+  while(k(fin)!==k(e0[0])&&g++<500){const s=[...m].find(([c])=>c.startsWith(k(fin)+'|'));if(!s)break;m.delete(s[0]);b.push(fin);fin=s[1][1]}
+  const net=b.filter((q,i)=>Math.abs(cro(uni(sub(q,b[(i-1+b.length)%b.length])),uni(sub(b[(i+1)%b.length],q))))>.004);
+  if(net.length>2&&aire(net)>1)res.push(net)}
+ return res;
+}
+
+/* ---------- données de départ, fictives ---------- */
+const PENTE=-.1, R=p=>p.map(a=>tour(a,PENTE));
+const PARC=[['AB 101',[[0,0],[28,0],[28,30],[0,30]]],['AB 102',[[28,0],[50,0],[50,30],[28,30]]],['AB 103',[[0,30],[28,30],[28,52],[2,49]]],['AB 104',[[28,30],[50,30],[62,30],[60,55],[28,52]]],
+['AB 105',[[50,0],[74,0],[74,30],[62,30],[50,30]]],['AB 100',[[-26,0],[0,0],[0,30],[-24,30]]],['AB 99',[[-24,30],[0,30],[2,49],[-22,47]]],['AB 106',[[74,0],[98,0],[98,32],[74,30]]],['AB 107',[[62,30],[74,30],[98,32],[96,58],[60,55]]],
+['AC 12',[[-26,-42],[10,-42],[10,-12],[-26,-12]]],['AC 13',[[10,-42],[50,-42],[50,-12],[10,-12]]],['AC 14',[[50,-42],[98,-42],[98,-12],[50,-12]]]].map(([nom,p])=>({nom,p:R(p)}));
+const VOISINS=[[1,32,8,11,9,6],[3,36,36,12,10,6],[4,54,8,13,10,6],[5,-20,8,12,11,3.2],[6,-17,33,11,9,6],[7,79,8,13,11,6],[8,73,38,14,11,3.2],[9,-18,-27,14,10,6],[10,18,-28,24,11,9],[11,60,-28,13,11,6],[11,80,-27,11,10,3.200]].map(([i,x,y,l,w,h])=>({i,h,p:R([[x,y],[x+l,y],[x+l,y+w],[x,y+w]])}));
+let nid=10;
+const neuf=(kind,pts,o={})=>({id:nid++,kind,pts,n:3,h1:3,h:2.8,z0:0,toit:'plat',ret:2,pente:35,nom:'',...o});
+const depart=()=>{nid=10;return{parc:[0,1,2],mes:[],objs:[
+ ...regrouper([0,1,2].map(i=>PARC[i].p)).map(p=>neuf('terrain',p,{nom:'Terrain',src:'parc'})),
+ neuf('vert',R([[17.5,31],[27,31],[27,50.5],[4,47.5],[4,41.5],[17.5,41.5]]),{nom:'Jardin'}),
+ neuf('voirie',R([[45,0],[49.5,0],[49.5,19],[45,19]]),{nom:'Accès'}),
+ neuf('parking',R([[20,19],[49.5,19],[49.5,29],[20,29]]),{nom:'Parking'}),
+ neuf('bat',R([[4,5],[43,5],[43,17],[16,17],[16,40],[4,40]]),{nom:'Bâtiment A',toit:'attique'}),
+ ...[[21,45,8],[24,35,7],[9,44.5,6],[19,33,6]].map(([x,y,h])=>neuf('arbre',R([[x,y]]),{nom:'Arbre',h}))]}};
+let S=depart(),sel=S.objs.find(o=>o.kind==='bat').id,hist=[],futur=[],outil='choisir',trace=null,mesure=null;
+const CLE='atlas-maquette-3d-v1';
+const obj=id=>S.objs.find(o=>o.id===id), choisi=()=>obj(sel), bats=()=>S.objs.filter(o=>o.kind==='bat'), terrains=()=>S.objs.filter(o=>o.kind==='terrain');
+const hautMur=o=>o.kind==='bat'?o.h1+(o.n-1)*o.h:0;
+const attique=o=>o.toit==='attique'?retrait(o.pts,o.ret):null;
+const hautTout=o=>{const m=hautMur(o);if(o.toit==='attique')return m+(attique(o)?o.h:0);if(o.toit==='pente'&&o.pts.length===4)return m+faite(o).h;return m};
+const faite=o=>{let p=o.pts;const L=i=>lg(sub(p[(i+1)%4],p[i]));if(L(0)+L(2)<L(1)+L(3))p=[p[1],p[2],p[3],p[0]];return{p,r0:mil(p[3],p[0]),r1:mil(p[1],p[2]),h:Math.tan(o.pente*Math.PI/180)*(lg(sub(p[2],p[1]))+lg(sub(p[0],p[3])))/4}};
+const plancher=o=>{const a=attique(o);return aire(o.pts)*o.n+(a?aire(a):0)};
+function places(o){if(o.pts.length!==4)return{n:Math.floor(aire(o.pts)/25),rangs:null};
+ const f=faite(o),p=f.p,L=lg(sub(p[1],p[0])),l=lg(sub(p[2],p[1])),k=Math.floor(L/2.5+.01),r=l>=15?2:l>=5?1:0;return{n:k*r,rangs:r,k,p}}
+
+/* ---------- historique et sauvegarde dans ce navigateur ---------- */
+let avant=JSON.stringify(S);
+const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify({S,nid}))}catch{}};
+function valider(){const j=JSON.stringify(S);if(j!==avant){hist.push(avant);if(hist.length>80)hist.shift();futur=[];avant=j;garder()}maj()}
+function aller(de,vers){if(!de.length)return;vers.push(avant);avant=de.pop();S=JSON.parse(avant);if(!choisi())sel=null;trace=mesure=null;garder();maj()}
+function lancer(d){
+ let v=d&&d.S?d:null;if(!v){try{v=JSON.parse(localStorage.getItem(CLE))}catch{}}
+ if(v?.S?.objs?.length){S=v.S;nid=v.nid||1000;sel=v.sel??S.objs.find(o=>o.kind==='bat')?.id??null;avant=JSON.stringify(S)}
+ if(!T){$('aide').textContent="La 3D n'a pas pu se charger. Recharger la page.";return}
+ if(!demarrer3D())return;
+ maj();cadrer();
+}
+
+/* ---------- 3D ---------- */
+let rendu,monde,groupe,cam,camO,soleil,cv,larg=1,haut=1,sale=true;
+const oeil={c:[25,24],d:105,az:.55,pol:.92,ortho:false,mode:'3d',face:0};
+const V=(x,y,z=0)=>new T.Vector3(x,z,-y);
+function demarrer3D(){
+ try{rendu=new T.WebGLRenderer({antialias:true})}catch{$('aide').textContent="Ce navigateur n'affiche pas la 3D. Essayer avec Chrome, Edge, Firefox ou Safari à jour.";return false}
+ cv=rendu.domElement;scene.prepend(cv);rendu.setPixelRatio(Math.min(2,devicePixelRatio||1));rendu.shadowMap.enabled=true;rendu.shadowMap.type=T.PCFSoftShadowMap;
+ monde=new T.Scene();groupe=new T.Group();monde.add(groupe);cam=new T.PerspectiveCamera(38,1,1,1500);camO=new T.OrthographicCamera(-1,1,1,-1,1,1500);
+ monde.add(new T.HemisphereLight(0xffffff,0xb9b4a8,.6));soleil=new T.DirectionalLight(0xffffff,.5);soleil.castShadow=true;soleil.shadow.mapSize.set(2048,2048);
+ Object.assign(soleil.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:400});soleil.shadow.bias=-.0006;soleil.shadow.normalBias=.05;monde.add(soleil,soleil.target);
+ const ro=new ResizeObserver(()=>{larg=scene.clientWidth||1;haut=scene.clientHeight||1;rendu.setSize(larg,haut,false);sale=true});ro.observe(scene);
+ const th=new MutationObserver(()=>maj());th.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>maj());
+ larg=scene.clientWidth||1;haut=scene.clientHeight||1;rendu.setSize(larg,haut,false);
+ const boucle=()=>{if(sale){sale=false;placer();rendu.render(monde,vue());dessiner()}requestAnimationFrame(boucle)};requestAnimationFrame(boucle);return true;
+}
+const vue=()=>oeil.ortho?camO:cam;
+function placer(){
+ const {c,d,az,pol}=oeil,t=V(c[0],c[1],oeil.mode==='face'?6:0),dir=new T.Vector3(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az));
+ const k=vue();k.position.copy(t).addScaledVector(dir,oeil.ortho?400:d);k.up.set(0,1,0);if(pol<.01)k.up.set(-Math.sin(az),0,-Math.cos(az));k.lookAt(t);
+ if(oeil.ortho){const h=d*.344,w=h*larg/haut;Object.assign(camO,{left:-w,right:w,top:h,bottom:-h})}else cam.aspect=larg/haut;
+ k.updateProjectionMatrix();k.updateMatrixWorld();soleil.position.set(c[0]-55,95,-c[1]+48);soleil.target.position.set(c[0],0,-c[1]);
+}
+const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+const forme=p=>{const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a[0],a[1]):s.moveTo(a[0],a[1]));return s};
+function plat(p,z,c,id,op=1){const g=new T.ShapeGeometry(forme(p));g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c,transparent:op<1,opacity:op}));m.position.y=z;m.receiveShadow=true;m.userData=id;groupe.add(m);return m}
+function bloc(p,z,h,c,id){const g=new T.ExtrudeGeometry(forme(p),{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.y=z;m.castShadow=m.receiveShadow=true;m.userData=id;groupe.add(m);return m}
+function traits(seg,c){const g=new T.BufferGeometry().setFromPoints(seg);const l=new T.LineSegments(g,new T.LineBasicMaterial({color:c}));groupe.add(l);return l}
+const boucle2=(p,z)=>p.flatMap((a,i)=>[V(a[0],a[1],z),V(...p[(i+1)%p.length],z)]);
+function fenetres(p,z,n,h1,h,c){
+ const mats=[],q=new T.Quaternion(),un=new T.Vector3(1,1,1);
+ p.forEach((a,i)=>{const b=p[(i+1)%p.length],d=sub(b,a),L=lg(d),k=Math.floor((L-1)/3);if(k<1)return;const u=uni(d),pas=L/k;q.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(u[1],u[0]));
+  for(let e=0;e<n;e++){const y=z+(e?h1+(e-1)*h:0);for(let j=0;j<k;j++){const m=add(a,u,pas*(j+.5));mats.push(new T.Matrix4().compose(V(m[0],m[1],y+1.65),q,un))}}});
+ if(!mats.length)return;const im=new T.InstancedMesh(new T.BoxGeometry(1.3,1.45,.14),new T.MeshLambertMaterial({color:c}),mats.length);mats.forEach((m,i)=>im.setMatrixAt(i,m));groupe.add(im);
+}
+function construire(){
+ while(groupe.children.length){const m=groupe.children.pop();m.geometry?.dispose();m.material?.dispose()}
+ const nuit=sombre(),C=nuit?{fond:0x23252a,sol:0x2e3138,ter:0x4b4f57,lim:0x767b85,vois:0x5b5f68,bat:0xe9e7e2,arete:0x44474e,vert:0x55794a,voi:0x3b3e45,park:0x494d55,vit:0x7e8a99}:{fond:0xd9d8d3,sol:0xe6e5e0,ter:0xfaf9f6,lim:0x9a9a94,vois:0xcfcdc6,bat:0xffffff,arete:0x4c4f56,vert:0xa6c98c,voi:0xb4b3ae,park:0xc6c5c0,vit:0x9fb0bf};
+ monde.background=new T.Color(C.fond);
+ PARC.forEach((p,i)=>{plat(p.p,outil==='parcelles'&&S.parc.includes(i)?.06:0,outil==='parcelles'&&S.parc.includes(i)?0xf4a9cd:C.sol,{parc:i});traits(boucle2(p.p,.08),C.lim)});
+ if(oeil.mode!=='face')VOISINS.forEach(v=>{if(S.parc.includes(v.i))return;const c=centre(v.p);if(terrains().some(t=>dans(c,t.pts)))return;bloc(v.p,0,v.h,C.vois,{});traits([...boucle2(v.p,v.h)],C.lim)});
+ const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};
+ for(const o of S.objs){const s=o.id===sel,id={id:o.id};
+  if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x7a6248}));t.position.copy(V(p[0],p[1],o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xe0539a:nuit?0x4c7a45:0x7fae67}));f.position.copy(V(p[0],p[1],o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;groupe.add(m)}continue}
+  if(o.kind!=='bat'){
+   if(o.kind==='terrain'&&outil==='parcelles')continue;
+   plat(o.pts,rang[o.kind],{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
+   traits(boucle2(o.pts,rang[o.kind]+.05),s?0xd50a71:o.kind==='terrain'?0xd50a71:C.lim);
+   if(o.kind==='parking'){const k=places(o);if(k.rangs){const [a,b,c,d]=k.p,u=uni(sub(b,a)),v=uni(sub(d,a)),l=lg(sub(d,a)),g=[];for(let r=0;r<k.rangs;r++){const y0=r?l-5:0;for(let j=0;j<=k.k;j++){const q=add(add(a,u,j*2.5),v,y0),w=add(q,v,5);g.push(V(q[0],q[1],.24),V(w[0],w[1],.24))}}traits(g,nuit?0xc9ccd2:0xffffff)}}
+   continue}
+  const H=hautMur(o),z=o.z0,c=s?0xffe3f0:C.bat,l=s?0xd50a71:C.arete,g=[...boucle2(o.pts,z),...boucle2(o.pts,z+H)];
+  bloc(o.pts,z,H,c,id);o.pts.forEach(a=>g.push(V(a[0],a[1],z),V(a[0],a[1],z+H)));
+  for(let e=1;e<o.n;e++)g.push(...boucle2(o.pts.length?o.pts:[],z+o.h1+(e-1)*o.h));
+  fenetres(o.pts,z,o.n,o.h1,o.h,C.vit);
+  const at=attique(o);if(at){bloc(at,z+H,o.h,c,id);g.push(...boucle2(at,z+H+o.h));at.forEach(a=>g.push(V(a[0],a[1],z+H),V(a[0],a[1],z+H+o.h)));fenetres(at,z+H,1,o.h,o.h,C.vit)}
+  if(o.toit==='pente'&&o.pts.length===4){const f=faite(o),q=f.p.map(a=>V(a[0],a[1],z+H)),r0=V(...f.r0,z+H+f.h),r1=V(...f.r1,z+H+f.h);
+   const tri=(pts,col)=>{const b=new T.BufferGeometry().setFromPoints(pts);b.computeVertexNormals();const m=new T.Mesh(b,new T.MeshLambertMaterial({color:col,side:T.DoubleSide}));m.castShadow=true;m.userData=id;groupe.add(m)};
+   tri([q[0],q[1],r1,q[0],r1,r0,q[2],q[3],r0,q[2],r0,r1],s?0xf3a5ca:nuit?0x9a8f86:0xb9aca0);tri([q[1],q[2],r1,q[3],q[0],r0],c);g.push(r0,r1,q[0],r0,q[3],r0,q[1],r1,q[2],r1)}
+  traits(g,l)}
+}
+
+/* ---------- cotes et poignées, dessinées par-dessus ---------- */
+const vec=T?new T.Vector3():null;
+const P=(a,z=0)=>{vec.copy(V(a[0],a[1],z)).project(vue());return[(vec.x+1)/2*larg,(1-vec.y)/2*haut,vec.z<1]};
+let actions=[];
+function dessiner(){
+ let s='',e='';actions=[];const occ=[];
+ const lab=(x,y,t,c,f)=>{if(x<-40||y<-20||x>larg+40||y>haut+20)return;const w=t.length*4+10;for(const [i,j] of [[0,0],[0,-25],[0,25],[0,-50],[0,50],[w*2,0],[-w*2,0],[0,75],[0,-75]])if(!occ.some(o=>Math.abs(o[0]-x-i)<o[2]+w&&Math.abs(o[1]-y-j)<o[3]+12)){x+=i;y+=j;break}occ.push([x,y,w,12]);e+=`<button type="button" class="${c}${f?'':' fixe'}" data-l="${actions.length}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px">${esc(t)}</button>`;actions.push(f)};
+ const cote=(a,b,k,t,c,f,min=30)=>{const d=sub(b,a),L=lg(d);if(L<min)return;const u=uni(d),n=[-u[1]*k,u[0]*k],a2=add(a,n,1),b2=add(b,n,1),tk=uni(add(u,uni(n)));
+  s+=`<path class="cote ${c}" d="M${a.slice(0,2)}L${a2}M${b.slice(0,2)}L${b2}M${a2}L${b2}M${add(a2,tk,-5)}L${add(a2,tk,5)}M${add(b2,tk,-5)}L${add(b2,tk,5)}"/>`;const m=mil(a2,b2);lab(m[0],m[1],t,c,f)};
+ const cotesDe=(o,z,c,dist,edit)=>o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],pa=P(a,z),pb=P(b,z);if(!pa[2]||!pb[2])return;const u=uni(sub(b,a)),m=mil(a,b),pm=P(m,z),pn=P(add(m,[u[1],-u[0]],2),z),d=sub(pb,pa),k=cro(d,sub(pn,pm))>=0?1:-1,L=lg(sub(b,a));if(oeil.mode==='face'&&dot([u[1],-u[0]],[Math.sin(oeil.az),-Math.cos(oeil.az)])<.1)return;const ec=1+.55*Math.abs(d[1])/(lg(d)||1);
+  cote(pa,pb,dist*k*ec,fr(L)+' m',c,edit?{v:L,f:x=>{const p=propre(fixerCote(o.pts,i,x));if(x<.3||!valide(p))return false;o.pts=p}}:null)});
+ const o=choisi(),tout=$('c_tout').checked,pris=outil==='choisir'||outil==='couper';
+ if($('c_ter').checked||tout)terrains().forEach(t=>{if(t!==o)cotesDe(t,0,'t',-20,false)});
+ if(tout)S.objs.forEach(b=>{if(b!==o&&b.kind!=='arbre'&&b.kind!=='terrain')cotesDe(b,b.z0+hautMur(b),'t',18,false)});
+ if(o&&o.kind!=='arbre'&&pris){
+  const zt=o.z0+hautMur(o);
+  o.pts.forEach((a,i)=>{const p=P(a,zt),m=P(mil(a,o.pts[(i+1)%o.pts.length]),zt);occ.push([p[0],p[1],7,7],[m[0],m[1],9,7])});if(o.kind==='bat'&&oeil.mode!=='plan'){const h=P(centre(o.pts),o.z0+hautTout(o)+2.5);occ.push([h[0],h[1],15,15])}
+  if($('c_bat').checked||tout)cotesDe(o,zt,'',30,true);
+  if(o.kind==='bat'&&($('c_bat').checked||tout)&&oeil.mode!=='plan'){
+   const H=hautTout(o),q=o.pts.map(a=>[a,P(a,o.z0)]).sort((a,b)=>b[1][0]-a[1][0])[0][0],b=P(q,o.z0),h=P(q,o.z0+H);
+   cote(b,h,34,fr(H)+' m','',{v:H,f:x=>{const reste=H-hautMur(o),m=o.toit==='attique'&&reste?(x-o.h1)/o.n:o.n>1?(x-reste-o.h1)/(o.n-1):null;if(m===null){const y=x-reste;if(y<2||y>12)return false;o.h1=y}else{if(m<2||m>8)return false;o.h=m}}})}
+  if($('c_rec').checked&&o.kind==='bat')for(const r of distances(o)){const a=P(r.a,.1),b=P(r.b,.1);s+=`<path class="cote r" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><circle cx="${a[0]}" cy="${a[1]}" r="3" fill="var(--rose)"/><circle cx="${b[0]}" cy="${b[1]}" r="3" fill="var(--rose)"/>`;if(lg(sub(a,b))>16){const m=mil(a,b),d=lg(sub(r.b,r.a)),u=uni(sub(r.a,r.b));lab(m[0],m[1],fr(d)+' m','r',{v:d,f:x=>{if(x<0||x>200)return false;o.pts=o.pts.map(p=>add(p,u,x-d))}})}}
+  o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],m=P(mil(a,b),zt),pa=P(a,zt),pb=P(b,zt);
+   if(lg(sub(pb,pa))>46){const t=Math.atan2(pb[1]-pa[1],pb[0]-pa[0])*57.3;s+=`<g data-h="cote" data-i="${i}" transform="translate(${m[0]} ${m[1]}) rotate(${t})"><circle class="zone" r="17"/><rect class="pt" x="-11" y="-4.500" width="22" height="9" rx="4.500"/></g>`}});
+  o.pts.forEach((a,i)=>{const p=P(a,zt);s+=`<g data-h="coin" data-i="${i}" transform="translate(${p[0]} ${p[1]})"><circle class="zone" r="15"/><rect class="pt" x="-5.500" y="-5.500" width="11" height="11"/></g>`});
+  if(o.kind!=='terrain'&&oeil.mode!=='face'){const c=centre(o.pts),r=Math.max(...o.pts.map(a=>lg(sub(a,c)))),w=angle(o.pts)+Math.PI/2,q=add(c,[Math.cos(w),Math.sin(w)],r+4),a=P(c,zt),b=P(q,zt);s+=`<path class="cote" stroke-dasharray="2 4" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><g data-h="tourner" transform="translate(${b[0]} ${b[1]})"><circle class="pt" r="13"/><path d="M-5 2A5.500 5.500 0 1 1 1 5.500M-8 0l3 3 3-3" fill="none" stroke="var(--encre)" stroke-width="1.800"/></g>`}
+  if(o.kind==='bat'&&oeil.mode!=='plan'){const c=centre(o.pts),b=P(c,o.z0+hautTout(o)+2.500);s+=`<g data-h="monter" transform="translate(${b[0]} ${b[1]})" style="cursor:ns-resize"><circle class="pt" r="14"/><path d="M0-8V8M-4-4l4-4 4 4M-4 4l4 4 4-4" fill="none" stroke="var(--encre)" stroke-width="1.800"/></g>`}
+ }
+ S.mes.forEach((m,i)=>{const a=P(m.a,m.a[2]),b=P(m.b,m.b[2]),d=Math.hypot(m.a[0]-m.b[0],m.a[1]-m.b[1],m.a[2]-m.b[2]);s+=`<path class="cote" style="stroke-width:2" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><circle cx="${a[0]}" cy="${a[1]}" r="4" fill="var(--encre)"/><circle cx="${b[0]}" cy="${b[1]}" r="4" fill="var(--encre)"/>`;const c=mil(a,b);lab(c[0],c[1],fr(d)+' m','',{suppr:i})});
+ if(mesure){const a=P(mesure.a,mesure.a[2]);s+=`<circle cx="${a[0]}" cy="${a[1]}" r="5" fill="var(--plein)"/>`;if(mesure.b){const b=P(mesure.b,mesure.b[2]);s+=`<path class="cote r" d="M${a.slice(0,2)}L${b.slice(0,2)}"/>`;lab(...mil(a,b),fr(Math.hypot(mesure.a[0]-mesure.b[0],mesure.a[1]-mesure.b[1],mesure.a[2]-mesure.b[2]))+' m','r',null)}}
+ if(trace){const q=trace.pts.map(a=>P(a,.2)),c=trace.cur&&P(trace.cur,.2);if(q.length){s+=`<path d="M${[...q,...(c?[c]:[])].map(a=>a.slice(0,2)).join('L')}" fill="${q.length>1?'#d50a7122':'none'}" stroke="var(--plein)" stroke-width="2.500"/>`;q.forEach((a,i)=>s+=`<circle class="pt" cx="${a[0]}" cy="${a[1]}" r="${i?5:8}"/>`);
+   const t=[...trace.pts,...(trace.cur?[trace.cur]:[])];t.slice(1).forEach((b,i)=>{const m=P(mil(t[i],b),.2),L=lg(sub(b,t[i]));if(L>.3)lab(m[0],m[1]-16,fr(L)+' m','r',null)})}}
+ $('dessin').innerHTML=s;$('etiq').innerHTML=e;
+}
+/* Distances du bâtiment choisi aux limites du terrain et aux autres bâtiments */
+function distances(o){
+ const res=[],coupe=(a,b,p)=>{const x=add(a,sub(b,a),.02),y=add(a,sub(b,a),.98);return p.some((q,i)=>croise(x,y,q,p[(i+1)%p.length]))};
+ for(const t of terrains())t.pts.forEach((a,i)=>{const b=t.pts[(i+1)%t.pts.length],u=uni(sub(b,a));let m=null;
+  for(const v of o.pts){const f=pied(v,a,b),d=cro(u,sub(v,a));if(f.t<0||f.t>1||d<.05||d>45||coupe(v,f.p,o.pts)||coupe(v,f.p,t.pts))continue;if(!m||d<m.d-.01)m={d,a:v,b:f.p}}if(m)res.push(m)});
+ for(const q of bats()){if(q===o)continue;let m=null;const voir=(p,r,inv)=>p.forEach(v=>r.forEach((a,i)=>{const f=pied(v,a,r[(i+1)%r.length]),k=add(a,sub(r[(i+1)%r.length],a),Math.max(0,Math.min(1,f.t))),d=lg(sub(v,k));if(d>.05&&(!m||d<m.d-.01))m=inv?{d,a:k,b:v}:{d,a:v,b:k}}));voir(o.pts,q.pts,false);voir(q.pts,o.pts,true);if(m&&m.d<40&&!dans(q.pts[0],o.pts)&&!dans(o.pts[0],q.pts))res.push(m)}
+ return res;
+}
+const deborde=o=>terrains().length>0&&o.pts.some((a,i)=>{const m=mil(a,o.pts[(i+1)%o.pts.length]),c=centre(o.pts);return[a,m].some(q=>!terrains().some(t=>dans(add(q,uni(sub(c,q)),.03),t.pts)))});
+
+/* ---------- panneau ---------- */
+const NOMS={bat:'Bâtiment',terrain:'Terrain',vert:'Espace vert',voirie:'Voirie',parking:'Parking',arbre:'Arbre'};
+const champ=(id,l,v,u)=>`<div class="lig"><label for="${id}">${l}</label><input class="champ" id="${id}" inputmode="decimal" autocomplete="off" value="${v}" aria-label="${l}${u?', '+u:''}"></div>`;
+const li=(a,b)=>`<div><span>${a}</span><strong>${b}</strong></div>`;
+const lettre=i=>String.fromCharCode(65+i%26)+(i>25?Math.floor(i/26):'');
+function panneau(){
+ const o=choisi();let h='';
+ if(!o)h='<h2>Rien de choisi</h2><p class="note">Cliquer sur un bâtiment pour le modifier, ou en ajouter un avec les outils.</p>';
+ else{
+  h=`<input class="champ" id="nom" aria-label="Nom" value="${esc(o.nom||NOMS[o.kind])}">`;
+  if(o.kind==='bat'&&deborde(o))h+='<p class="alerte">Ce bâtiment dépasse du terrain.</p>';
+  if(o.kind==='bat'){
+   h+=`<div class="lig"><span>Niveaux${o.toit==='attique'?', hors attique':''}</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`;
+   h+=champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h));
+   h+=`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente"${o.pts.length!==4?' disabled':''}>En pente</option></select></div>`;
+   if(o.toit==='attique')h+=champ('p_ret','Retrait attique, m',fr(o.ret))+(attique(o)?'':'<p class="alerte">Retrait trop grand pour cette forme.</p>');
+   if(o.toit==='pente')h+=champ('p_pente','Pente du toit, degrés',fr(o.pente,0));
+   if(o.toit==='pente'&&o.pts.length!==4)h+='<p class="alerte">Le toit en pente demande quatre côtés.</p>';
+   h+=champ('p_z0','Hauteur de la base, m',fr(o.z0));
+  }
+  if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
+  else{
+   if(o.kind!=='terrain')h+=champ('p_ang','Orientation, degrés',fr(((angle(o.pts)*180/Math.PI+90)%180+180)%180-90,1));
+   h+='<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((a,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(lg(sub(o.pts[(i+1)%o.pts.length],a)))}"></label>`).join('')+'</div>';
+   h+=`<div class="act"><button id="couper" aria-pressed="${outil==='couper'}">Couper un côté</button></div>`;
+   h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Plancher brut',fr(plancher(o),0)+' m²')+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+(o.kind==='parking'?li('Places dessinées',places(o).n):''))+'</div>';
+  }
+  h+='<div class="act">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
+ }
+ const actif=document.activeElement?.id;$('props').innerHTML=h;if(o?.kind==='bat')$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
+ const som=(k,f)=>S.objs.filter(x=>x.kind===k).reduce((a,x)=>a+f(x),0),ter=som('terrain',x=>aire(x.pts)),emp=bats().filter(b=>!b.z0).reduce((a,b)=>a+aire(b.pts),0),v=som('vert',x=>aire(x.pts)),pc=x=>ter?' · '+fr(x/ter*100,0)+' %':'';
+ $('total').innerHTML=li('Terrain',fr(ter,0)+' m²')+li('Emprise bâtie',fr(emp,0)+' m²'+pc(emp))+li('Plancher brut',fr(som('bat',plancher),0)+' m²')+li('Espaces verts',fr(v,0)+' m²'+pc(v))+li('Stationnement',som('parking',x=>places(x).n)+' places');
+}
+const AIDES={choisir:()=>choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer. Cliquer sur une cote pour saisir une valeur exacte.':'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
+ parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.'),
+ mesurer:()=>mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
+ couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
+function maj(){
+ if(!monde)return;construire();panneau();sale=true;
+ $('annuler').disabled=!hist.length;$('retablir').disabled=!futur.length;
+ document.querySelectorAll('.outils button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===outil&&!trace||!!trace&&b.dataset.trace===trace.kind));
+ bandeau();placer();dessiner();
+}
+function bandeau(){$('aide').textContent=AIDES[outil]();$('finir').hidden=!(trace&&trace.pts.length>2);$('stop').hidden=outil==='choisir'}
+function prendre(o,k){outil=o;mesure=null;trace=k?{kind:k,pts:[],cur:null}:null;maj()}
+function supprimer(){const o=choisi();if(!o)return;if(o.kind==='terrain'&&o.src==='parc')S.parc=[];S.objs=S.objs.filter(x=>x!==o);sel=null;valider()}
+function dupliquer(){const o=choisi();if(!o||o.kind==='terrain')return;const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3,c={...JSON.parse(JSON.stringify(o)),id:nid++,nom:o.kind==='bat'?nomBat():o.nom};c.pts=c.pts.map(a=>add(a,[Math.cos(w),Math.sin(w)],r));S.objs.push(c);sel=c.id;valider()}
+const nomBat=()=>{let i=0;while(S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
+const FORMES={barre:[[0,0],[30,0],[30,12],[0,12]],l:[[0,0],[28,0],[28,12],[12,12],[12,26],[0,26]],u:[[0,0],[34,0],[34,24],[23,24],[23,12],[11,12],[11,24],[0,24]],plot:[[0,0],[17,0],[17,17],[0,17]],maison:[[0,0],[10,0],[10,8],[0,8]]};
+function poser(k){const p=FORMES[k],c=centre(p),t=terrains()[0],w=t?angle(t.pts):0,ou=t?centre(t.pts):oeil.c;const o=neuf('bat',p.map(a=>add(tour(sub(a,c),w),ou)),k==='maison'?{n:1,toit:'pente',nom:nomBat()}:{nom:nomBat()});S.objs.push(o);sel=o.id;outil='choisir';trace=mesure=null;valider()}
+function finirTrace(){if(!trace)return;let p=propre(trace.pts);if(aire(p)<0)p=p.reverse();if(!valide(p)){$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.';return}
+ const k=trace.kind;if(k==='terrain'){S.objs=S.objs.filter(o=>o.kind!=='terrain');S.parc=[]}const o=neuf(k,p,{nom:k==='bat'?nomBat():NOMS[k],src:'libre'});if(k==='terrain')S.objs.unshift(o);else S.objs.push(o);sel=o.id;trace=null;outil='choisir';valider()}
+function basculerParcelle(i){S.parc=S.parc.includes(i)?S.parc.filter(x=>x!==i):[...S.parc,i];S.objs=[...regrouper(S.parc.map(j=>PARC[j].p)).map((p,j,t)=>neuf('terrain',p,{nom:t.length>1?'Terrain '+(j+1):'Terrain',src:'parc'})),...S.objs.filter(o=>o.kind!=='terrain')];if(!choisi())sel=null;valider()}
+
+/* ---------- souris et doigts ---------- */
+const lanceur=T?new T.Raycaster():null,souris=T?new T.Vector2():null,PAS=.5;
+const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const viser=q=>{souris.set(q[0]/larg*2-1,1-q[1]/haut*2);lanceur.setFromCamera(souris,vue())};
+const auSol=(q,z=0)=>{viser(q);const v=new T.Vector3();return lanceur.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-z),v)?[v.x,-v.z]:null};
+const touche=q=>{viser(q);const t=lanceur.intersectObjects(groupe.children.filter(m=>m.isMesh&&!m.isInstancedMesh),false);return t.find(x=>x.object.userData.id!==undefined||x.object.userData.parc!==undefined)};
+const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
+const arr=(x,k=PAS)=>Math.round(x/k)*k;
+function accroche(q,refs,libre){ /* aligne un point sur ses voisins, puis au demi-mètre */
+ if(libre)return q;const w=refs.w,a=tour(q,-w),r=refs.p.filter(Boolean).map(p=>tour(p,-w));let x=null,y=null;
+ for(const p of r){if(x===null&&Math.abs(a[0]-p[0])<.7)x=p[0];if(y===null&&Math.abs(a[1]-p[1])<.7)y=p[1]}
+ const b=r[0]||[0,0];return tour([x??b[0]+arr(a[0]-b[0]),y??b[1]+arr(a[1]-b[1])],w)}
+function pointMesure(q){let m=null;const voir=(a,z)=>{const s=P(a,z),d=lg(sub(s,q));if(d<16&&(!m||d<m.d))m={d,p:[a[0],a[1],z]}};
+ for(const o of S.objs)if(o.kind!=='arbre')o.pts.forEach(a=>{voir(a,o.z0||0);if(o.kind==='bat')voir(a,o.z0+hautMur(o))});if(m)return m.p;
+ const t=touche(q);if(t)return[t.point.x,-t.point.z,Math.max(0,t.point.y>.5?t.point.y:0)];const s=auSol(q);return s&&[...s,0]}
+const doigts=new Map();let g=null,dernier=null;
+scene.addEventListener('contextmenu',e=>e.preventDefault());
+scene.addEventListener('pointerdown',e=>{
+ if(e.target.closest('.zoom,.aide button,#saisie')||!monde)return;fermerSaisie(true);
+ const q=pos(e);doigts.set(e.pointerId,q);try{scene.setPointerCapture(e.pointerId)}catch{}
+ if(doigts.size===2){if(g?.annule)g.annule();const [a,b]=[...doigts.values()];g={type:'pince',d:lg(sub(a,b)),m:mil(a,b)};return}
+ if(doigts.size>2)return;
+ const l=e.target.closest('[data-l]'),h=e.target.closest('[data-h]'),o=choisi(),j=o&&JSON.stringify(o);
+ g={q0:q,q,bouge:false,bouton:e.button};
+ if(l){g.type='etiq';g.a=actions[+l.dataset.l];g.x=[parseFloat(l.style.left),parseFloat(l.style.top)];return}
+ if(e.button===2||e.button===1||e.shiftKey&&!h){g.type='glisser';return}
+ if(h&&o){const z=o.z0+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.annule=()=>{Object.assign(o,JSON.parse(j));maj()};
+  if(outil==='couper'&&g.type==='cote'){g.type='fond'}return}
+ if(outil==='choisir'){const t=touche(q),c=t&&t.object.userData.id!==undefined&&obj(t.object.userData.id);
+  if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===sel)){const z=t.point.y;Object.assign(g,{type:'deplacer',o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice())});const k=JSON.stringify(c);g.annule=()=>{Object.assign(c,JSON.parse(k));maj()};return}
+  g.type='fond';g.c=c;return}
+ g.type='fond';
+});
+scene.addEventListener('pointermove',e=>{
+ if(!monde)return;const q=pos(e);if(doigts.has(e.pointerId))doigts.set(e.pointerId,q);
+ if(!g){if(trace&&trace.pts.length){trace.cur=pointTrace(q,e.altKey);sale=true}else if(mesure){mesure.b=pointMesure(q);sale=true}return}
+ if(g.type==='pince'){if(doigts.size<2)return;const [a,b]=[...doigts.values()],d=lg(sub(a,b)),m=mil(a,b);zoomer(g.d/(d||1));decaler(sub(m,g.m));g.d=d;g.m=m;return}
+ const d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<4)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
+ if(g.type==='glisser'||g.type==='fond'&&oeil.mode==='plan'){decaler(d);return}
+ if(g.type==='fond'||g.type==='etiq'){if(oeil.mode==='face'){oeil.mode='3d';oeil.ortho=false;boutonsVue();maj()}oeil.az-=d[0]*.0065;oeil.pol=Math.max(.05,Math.min(1.5,oeil.pol-d[1]*.0055));sale=true;return}
+ if(g.type==='monter'){const c=centre(g.pts),a=P(c,o.z0),b=P(c,o.z0+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));maj();return}
+ const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);let p=null;
+ if(g.type==='deplacer'){if(sel!==o.id)sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);o.pts=g.pts.map(a=>add(a,f));maj();return}
+ if(g.type==='coin'){const n=g.pts.length,a=g.pts[(g.i-1+n)%n],b=g.pts[(g.i+1)%n];p=g.pts.slice();p[g.i]=accroche(add(g.pts[g.i],v),{w:angle(g.pts),p:[a,b]},libre)}
+ if(g.type==='cote'){const n=g.pts.length,a=g.pts[g.i],b=g.pts[(g.i+1)%n],u=uni(sub(b,a)),k=dot(v,[u[1],-u[0]]);p=propre(pousser(g.pts,g.i)(libre?k:arr(k)))}
+ if(g.type==='tourner'){const c=centre(g.pts),w0=Math.atan2(g.s[1]-c[1],g.s[0]-c[0]),w1=Math.atan2(s[1]-c[1],s[0]-c[0]);let w=w1-w0;const base=angle(g.pts);if(!libre){const cible=base+w,x=axe(),pas=Math.PI/12,pr=x+arr(cible-x,pas);w=(Math.abs(pr-cible)<.05?pr:arr(cible,Math.PI/180))-base}p=g.pts.map(a=>tour(a,w,c))}
+ if(p&&valide(p)){o.pts=p;maj()}
+});
+function pointTrace(q,libre){const s=auSol(q);if(!s)return null;const n=trace.pts.length;if(n>2&&lg(sub(P(trace.pts[0],.2),q))<16)return trace.pts[0].slice();return accroche(s,{w:n>1?Math.atan2(trace.pts[1][1]-trace.pts[0][1],trace.pts[1][0]-trace.pts[0][0]):axe(),p:[trace.pts[n-1],trace.pts[0]]},libre)}
+function lacher(e){
+ doigts.delete(e.pointerId);if(!g)return;if(g.type==='pince'){if(!doigts.size)g=null;return}const f=g,q=pos(e);g=null;
+ if(f.bouge){if(f.o)valider();return}
+ if(e.type==='pointercancel')return;
+ if(f.type==='etiq'){ouvrir(f.a,f.x);return}
+ const t=Date.now(),dbl=dernier&&t-dernier.t<380&&dernier.k===f.type+f.i;dernier={t,k:f.type+f.i};
+ if(dbl&&f.type==='coin'&&f.o.pts.length>3){const p=f.o.pts.filter((_,i)=>i!==f.i);if(valide(p)){f.o.pts=p;valider()}return}
+ if(dbl&&f.type==='cote'){const p=f.o.pts;p.splice(f.i+1,0,mil(p[f.i],p[(f.i+1)%p.length]));valider();return}
+ if(f.type==='deplacer'){sel=f.o.id;maj();return}
+ if(f.type!=='fond'||f.bouton)return;
+ if(outil==='choisir'){sel=f.c?f.c.id:null;maj()}
+ else if(outil==='parcelles'){viser(q);const x=lanceur.intersectObjects(groupe.children.filter(m=>m.userData.parc!==undefined))[0];if(x)basculerParcelle(x.object.userData.parc)}
+ else if(outil==='arbre'){const s=auSol(q);if(s){const o=neuf('arbre',[s],{nom:'Arbre',h:7});S.objs.push(o);sel=o.id;valider()}}
+ else if(outil==='mesurer'){const s=pointMesure(q);if(!s)return;if(mesure){S.mes.push({a:mesure.a,b:s});mesure=null;valider()}else{mesure={a:s,b:null};bandeau();sale=true}}
+ else if(outil==='couper'){const o=choisi();if(!o)return;const z=o.z0+hautMur(o),s=auSol(q,z);let m=null;o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],k=pied(s,a,b),d=lg(sub(P(k.p,z),q));if(k.t>.02&&k.t<.98&&d<30&&(!m||d<m.d))m={d,i,a,b,l:k.t*lg(sub(b,a))}});if(m){o.pts.splice(m.i+1,0,add(m.a,uni(sub(m.b,m.a)),arr(m.l)||PAS));outil='choisir';valider()}}
+ else if(trace){const s=pointTrace(q,e.altKey);if(!s)return;if(trace.pts.length>2&&lg(sub(s,trace.pts[0]))<.05){finirTrace();return}if(trace.pts.length&&lg(sub(s,trace.pts.at(-1)))<.1)return;trace.pts.push(s);bandeau();sale=true}
+}
+scene.addEventListener('pointerup',lacher);scene.addEventListener('pointercancel',lacher);
+const zoomer=k=>{oeil.d=Math.max(12,Math.min(420,oeil.d*k));sale=true};
+function decaler(d){const k=oeil.d*.688/haut,c=Math.cos(oeil.az),s=Math.sin(oeil.az),x=-d[0]*k,y=d[1]*k/Math.max(.35,Math.cos(oeil.pol));if(oeil.mode==='face')oeil.c=[oeil.c[0]+x*c,oeil.c[1]+x*s];else oeil.c=[oeil.c[0]+x*c-y*s,oeil.c[1]+x*s+y*c];sale=true}
+scene.addEventListener('wheel',e=>{e.preventDefault();zoomer(Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.0015))},{passive:false});
+
+/* ---------- saisie d'une cote ---------- */
+let saisie=null;
+function ouvrir(a,x){if(!a)return;if(a.suppr!==undefined){S.mes.splice(a.suppr,1);valider();return}
+ const i=document.createElement('input');i.id='saisie';i.inputMode='decimal';i.autocomplete='off';i.setAttribute('aria-label','Nouvelle cote en mètres');i.value=fr(a.v);i.style.left=Math.max(50,Math.min(larg-50,x[0]))+'px';i.style.top=x[1]+'px';saisie={i,a};scene.append(i);i.focus();i.select();
+ i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')fermerSaisie(true);if(e.key==='Escape')fermerSaisie(false)};i.onblur=()=>fermerSaisie(true)}
+function fermerSaisie(ok){if(!saisie)return;const {i,a}=saisie;saisie=null;const v=lire(i.value);i.onblur=null;i.remove();if(ok&&v!==null&&Math.abs(v-a.v)>.004){if(a.f(v)===false){maj();$('aide').textContent='Cette valeur n\'est pas possible avec cette forme.';return}valider()}}
+$('etiq').addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('[data-l]');if(b)ouvrir(actions[+b.dataset.l],[parseFloat(b.style.left),parseFloat(b.style.top)])}});
+
+/* ---------- commandes ---------- */
+$('props').addEventListener('change',e=>{const o=choisi(),t=e.target;if(!o)return;
+ if(t.id==='nom'){o.nom=t.value.slice(0,60)||NOMS[o.kind];valider();return}if(t.id==='p_toit'){o.toit=t.value;valider();return}
+ const v=lire(t.value);let bon=v!==null;const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
+ if(bon){if(t.dataset.k!==undefined){const p=v>=.3?propre(fixerCote(o.pts,+t.dataset.k,v)):[];if(valide(p))o.pts=p;else bon=false}
+ else if(t.id==='p_h1')entre('h1',2,12);else if(t.id==='p_h')entre('h',2,o.kind==='arbre'?30:8);else if(t.id==='p_ret')entre('ret',.2,12);else if(t.id==='p_pente')entre('pente',5,60);else if(t.id==='p_z0')entre('z0',0,60);
+ else if(t.id==='p_ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}}
+ valider();if(!bon)$('aide').textContent='Cette valeur n\'est pas possible ici. L\'ancienne est conservée.'});
+$('props').addEventListener('click',e=>{const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;
+ if(i==='np'){o.n=Math.min(20,o.n+1);valider()}if(i==='nm'){o.n=Math.max(1,o.n-1);valider()}if(i==='dupli')dupliquer();if(i==='suppr')supprimer();if(i==='couper')prendre(outil==='couper'?'choisir':'couper')});
+document.querySelector('.outils').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!monde)return;if(b.dataset.forme)poser(b.dataset.forme);else if(b.dataset.trace)prendre('tracer',b.dataset.trace);else prendre(b.dataset.outil)});
+$('finir').onclick=finirTrace;$('stop').onclick=()=>prendre('choisir');$('annuler').onclick=()=>aller(hist,futur);$('retablir').onclick=()=>aller(futur,hist);
+for(const c of ['c_bat','c_rec','c_ter','c_tout'])$(c).onchange=()=>{sale=true};
+const boutonsVue=()=>{for(const [i,m] of [['v3d','3d'],['vplan','plan'],['vface','face']])$(i).setAttribute('aria-pressed',oeil.mode===m)};
+function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));const as=larg/haut;if(oeil.mode==='3d')oeil.d=r*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22:e(1),e(0)/as)}}sale=true}
+$('v3d').onclick=()=>{Object.assign(oeil,{mode:'3d',ortho:false,pol:.92,az:axe()+.65});boutonsVue();cadrer();maj()};
+$('vplan').onclick=()=>{Object.assign(oeil,{mode:'plan',ortho:true,pol:.0001,az:axe()});boutonsVue();cadrer();maj()};
+$('vface').onclick=()=>{oeil.face=oeil.mode==='face'?(oeil.face+1)%4:0;Object.assign(oeil,{mode:'face',ortho:true,pol:Math.PI/2,az:axe()+oeil.face*Math.PI/2});boutonsVue();cadrer();maj()};
+$('vide').onclick=()=>{S={parc:[],mes:[],objs:[]};sel=null;outil='parcelles';trace=mesure=null;valider()};
+$('exemple').onclick=()=>{const k=nid;S=depart();nid=Math.max(k,nid);sel=S.objs.find(o=>o.kind==='bat').id;outil='choisir';trace=mesure=null;valider();cadrer()};
+$('zplus').onclick=()=>zoomer(.8);$('zmoins').onclick=()=>zoomer(1.25);$('cadrer').onclick=cadrer;
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+ if(c&&k==='z'){e.preventDefault();e.shiftKey?aller(futur,hist):aller(hist,futur)}else if(c&&k==='y'){e.preventDefault();aller(futur,hist)}else if(c&&k==='d'){e.preventDefault();dupliquer()}
+ else if(k==='escape')prendre('choisir');else if(k==='enter'&&trace&&!e.target.closest('button'))finirTrace();
+ else if(k==='backspace'&&trace){e.preventDefault();trace.pts.pop();bandeau();sale=true}
+ else if((k==='delete'||k==='backspace')&&!trace){e.preventDefault();supprimer()}
+ else if(k.startsWith('arrow')&&choisi()&&choisi().kind!=='terrain'&&!e.target.closest('button')){e.preventDefault();const o=choisi(),w=axe(),p=e.shiftKey?1:.1,d={arrowleft:[-p,0],arrowright:[p,0],arrowup:[0,p],arrowdown:[0,-p]}[k];o.pts=o.pts.map(a=>add(a,tour(d,w)));valider()}});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,nid,sel}));
+if(hot?.ready)hot.ready(d=>lancer(d));else lancer(hot?.data);
+}
+</script>
+</body>
+</html>
