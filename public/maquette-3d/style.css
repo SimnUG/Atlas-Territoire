@@ -71,6 +71,15 @@ select.champ{width:150px;text-align:left}
 .alerte{color:var(--rose);font-weight:600;margin:0}
 .total{position:sticky;bottom:0;margin-top:auto;box-shadow:0 0 0 16px var(--papier);background:var(--creux);border-radius:12px;padding:14px}
 .total .res{border:0;padding:8px 0 0}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.tete button{min-height:44px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);padding:0 13px;font-weight:600;font-size:14px}.tete button:hover{background:none}
+.tete label{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}.tete .champ{width:88px;height:44px}
+.tete [hidden]{display:none}
+.niveaux{width:100%;border-collapse:collapse;font-size:14px}
+.niveaux th,.niveaux td{padding:4px 0 4px 8px;text-align:right;font-weight:400;white-space:nowrap}
+.niveaux th:first-child{padding-left:0;text-align:left}
+.niveaux thead th{font-size:13px;line-height:1.25;color:var(--doux);white-space:normal;vertical-align:bottom}
+.niveaux tbody tr,.niveaux tfoot tr{border-top:1px solid var(--trait)}.niveaux tfoot th,.niveaux tfoot td{font-weight:700}
 .note{margin:0;font-size:14px;color:var(--doux)}
 @media(max-width:860px){
 body{overflow:auto}

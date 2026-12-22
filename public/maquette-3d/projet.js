@@ -25,6 +25,8 @@
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
   const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
+  /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
+  const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
   const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
 
   /* ---------- historique et sauvegarde ---------- */
@@ -79,7 +81,7 @@
    const f=biblio.variante(complete());if(!f)return false;
    E.fiche=entete(f);biblio.marquer(f.id);surChange();return true;
   }
-  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio()};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   /* Depuis un vrai terrain, l'exemple s'ouvre à part et la maquette en cours reste enregistrée : rend true. */
   function exemple(){
    if(E.S.site){
@@ -105,7 +107,7 @@
    if(!surPlace)E.fiche=null;
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    Object.assign(E.fiche,{adresse,commune:t.commune||null,centre:t.centre});
-   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id};
+   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,...(surPlace?leRatio():{})};
    for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
    E.S.objs=terrainsDe(E.S.parc);
    E.sel=null;E.outil='choisir';E.trace=E.mesure=null;
@@ -191,6 +193,15 @@
   function couperAuMilieu(o,i){const p=o.pts;p.splice(i+1,0,mil(p[i],p[(i+1)%p.length]));valider()}
   /* Couper un côté à la distance l de son premier point, au demi-mètre. */
   function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];o.pts.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));E.outil='choisir';valider()}
+  const ratioPossible=v=>v>=C.RATIO.min&&v<=C.RATIO.max;
+  /* Changer le ratio du projet, pour tous les bâtiments qui n'ont pas le leur. Rend false si la valeur est refusée. */
+  function reglerRatio(texte){
+   const v=lire(texte);if(v===null||!ratioPossible(v))return false;
+   if(v!==ratio())E.S.ratio=v;
+   valider();return true;
+  }
+  /* Le bâtiment choisi suit de nouveau le ratio du projet. */
+  function reprendreRatio(){const o=choisi();if(o){delete o.ratio;valider()}}
   /* Champs du panneau. Rend false si la valeur est refusée ; l'ancienne reste. */
   function regler(champ,texte){
    const o=choisi();if(!o)return true;
@@ -205,13 +216,14 @@
     else if(champ==='ret')entre('ret',.2,12);
     else if(champ==='pente')entre('pente',5,60);
     else if(champ==='z0')entre('z0',0,60);
+    else if(champ==='ratio'){if(!ratioPossible(v))bon=false;else if(v!==C.ratioDe(o,ratio()))o.ratio=v}
     else if(champ==='ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}
    }
    valider();return bon;
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+  return{etat:E,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio};
  }
 
  const api={creer,lettre,lire};

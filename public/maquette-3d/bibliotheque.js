@@ -5,7 +5,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees;
+ const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO}=node?require('./calculs'):root.MaquetteCalculs;
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
  const FORMAT='atlas-maquette-3d',VERSION=1;
@@ -28,6 +28,7 @@
  /* ---------- fichier de sauvegarde ---------- */
  const nombre=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,point=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(x=>nombre(x,-1e5,1e5));
  const texte=(v,n)=>typeof v==='string'&&v.trim()?v.trim().slice(0,n):null,date=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)?v:null;
+ const leRatio=v=>nombre(v,RATIO.min,RATIO.max)?{ratio:v}:{}; // sans ratio lisible, la maquette prend celui de départ
  const estRef=v=>typeof v==='string'&&/^\d[\dAB]\d{6}[\dA-Z]{2}\d{4}$/.test(v);
  function objet(o){
   if(!o||!Number.isInteger(o.id)||!Object.hasOwn(D.NOMS,o.kind)||!Array.isArray(o.pts))return null;
@@ -36,7 +37,7 @@
   if(!['h1','h','z0','ret','pente'].every(k=>nombre(o[k],0,500)))return null;
   if(o.de!==undefined&&!(Array.isArray(o.de)&&o.de.every(estRef)))return null;
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
-   ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{})};
+   ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio)};
  }
  /* Relire une maquette venue d'un fichier : seuls les champs connus et corrects passent. null si elle est abîmée. */
  function controler(f){
@@ -50,7 +51,7 @@
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{})}};
+   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio)}};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */

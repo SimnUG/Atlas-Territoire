@@ -22,10 +22,11 @@
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */
- const CHAMPS={nom:'nom',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang'};
+ const CHAMPS={nom:'nom',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio'};
+ const REFUS='Le ratio va de 0,50 à 1,00. L’ancien est conservé.';
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
-  if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent='Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
+  if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
  $('props').addEventListener('click',e=>{
   const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;
@@ -34,7 +35,23 @@
   if(i==='dupli')dupliquer();
   if(i==='suppr')supprimer();
   if(i==='couper')prendre(E.outil==='couper'?'choisir':'couper');
+  if(i==='ratioProjet')M.projet.reprendreRatio();
+  if(i==='niveaux'){M.tousNiveaux=!M.tousNiveaux;M.panneau()}
  });
+ /* Ratio du projet : le bouton laisse la place à un champ. Entrée valide, Échap annule. */
+ const montrerRatio=ouvert=>{$('ratio').hidden=ouvert;$('ratioSaisie').hidden=!ouvert};
+ $('ratio').onclick=()=>{
+  $('ratioAvis').hidden=true;montrerRatio(true);
+  const c=$('p_projet');c.value=window.MaquetteCalculs.enRatio(M.projet.ratio());c.focus();c.select();
+ };
+ function fermerRatio(ok,clavier){
+  if($('ratioSaisie').hidden)return;
+  const refus=ok&&!M.projet.reglerRatio($('p_projet').value);
+  montrerRatio(false);$('ratioAvis').textContent=refus?REFUS:'';$('ratioAvis').hidden=!refus;
+  if(clavier)$('ratio').focus();
+ }
+ $('p_projet').onkeydown=e=>{if(e.key!=='Enter'&&e.key!=='Escape')return;e.preventDefault();fermerRatio(e.key==='Enter',true)};
+ $('p_projet').onblur=()=>fermerRatio(true);
 
  /* ---------- outils et bandeau ---------- */
  document.querySelector('.outils').addEventListener('click',e=>{

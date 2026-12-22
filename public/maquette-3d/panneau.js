@@ -4,9 +4,9 @@
  const M=window.Maquette3D;
  const {$,fr,esc}=M;
  const {aire}=window.MaquetteGeometrie;
- const {attique,hautTout,plancher,places,longueur,orientation,deborde,totaux}=window.MaquetteCalculs;
+ const {attique,hautTout,plancher,habitable,etages,ratioDe,enM2,enRatio,places,longueur,orientation,deborde,totaux}=window.MaquetteCalculs;
  const {NOMS}=window.MaquetteDonnees,{lettre}=window.MaquetteProjet;
- const {etat:E,site,contenance,choisi,terrains}=M.projet;
+ const {etat:E,site,contenance,choisi,terrains,ratio}=M.projet;
 
  const champ=(id,l,v,u)=>`<div class="lig"><label for="${id}">${l}</label><input class="champ" id="${id}" inputmode="decimal" autocomplete="off" value="${v}" aria-label="${l}${u?', '+u:''}"></div>`;
  const li=(a,b)=>`<div><span>${a}</span><strong>${b}</strong></div>`;
@@ -16,6 +16,14 @@
   if(c.inconnues.length)return li('Contenance cadastrale','inconnue ('+esc(c.inconnues.join(', '))+')');
   return fr(c.total,0)===fr(aire(o.pts),0)?'':li('Contenance cadastrale',fr(c.total,0)+' m²');
  };
+ /* Surfaces de chaque niveau d'un bâtiment. Une longue liste se replie : les totaux restent au-dessus. */
+ const LIGNES=6;
+ function detail(o){
+  const l=etages(o,ratio()),long=l.length>LIGNES,ligne=(t,e)=>`<tr><th scope="row">${t}</th><td>${enM2(e.plancher)}</td><td>${enM2(e.habitable)}</td></tr>`;
+  const bouton=long?`<div class="act"><button id="niveaux" aria-expanded="${!!M.tousNiveaux}">${M.tousNiveaux?'Replier les niveaux':'Voir tous les niveaux'}</button></div>`:'';
+  if(long&&!M.tousNiveaux)return bouton;
+  return'<table class="niveaux"><thead><tr><th scope="col">Niveau</th><th scope="col">Surface de plancher</th><th scope="col">Surface habitable</th></tr></thead><tbody>'+l.map(e=>ligne(e.nom,e)).join('')+'</tbody><tfoot>'+ligne('Total',{plancher:plancher(o),habitable:habitable(o,ratio())})+'</tfoot></table>'+bouton;
+ }
  function panneau(){
   const o=choisi();let h='';
   if(!o)h='<h2>Rien de choisi</h2><p class="note">Cliquer sur un bâtiment pour le modifier, ou en ajouter un avec les outils.</p>';
@@ -31,19 +39,21 @@
     if(o.toit==='pente')h+=champ('p_pente','Pente du toit, degrés',fr(o.pente,0));
     if(o.toit==='pente'&&o.pts.length!==4)h+='<p class="alerte">Le toit en pente demande quatre côtés.</p>';
     h+=champ('p_z0','Hauteur de la base, m',fr(o.z0));
+    h+=champ('p_ratio','Ratio habitable',enRatio(ratioDe(o,ratio())))+(o.ratio===undefined?'':'<div class="act"><button id="ratioProjet">Reprendre le ratio du projet</button></div>');
    }
    if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
    else{
     if(o.kind!=='terrain')h+=champ('p_ang','Orientation, degrés',fr(orientation(o),1));
     h+='<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>';
     h+=`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
-    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Plancher brut',fr(plancher(o),0)+' m²')+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places dessinées',places(o).n):''))+'</div>';
+    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o)))+li('Surface habitable',enM2(habitable(o,ratio())))+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places dessinées',places(o).n):''))+'</div>'+(o.kind==='bat'?detail(o):'');
    }
    h+='<div class="act">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
   }
   const actif=document.activeElement?.id;$('props').innerHTML=h;if(o?.kind==='bat')$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
-  const t=totaux(E.S.objs),pc=x=>x===null?'':' · '+fr(x,0)+' %';
-  $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Plancher brut',fr(t.plancher,0)+' m²')+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+li('Stationnement',t.places+' places');
+  const t=totaux(E.S.objs,ratio()),pc=x=>x===null?'':' · '+fr(x,0)+' %';
+  $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Surface de plancher',enM2(t.plancher))+li('Surface habitable',enM2(t.habitable))+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+li('Stationnement',t.places+' places');
+  ecrire('ratio','Ratio : '+enRatio(ratio()));
  }
  const officielle=()=>{
   const c=terrains().map(contenance);if(!c.length||c.some(x=>!x||x.inconnues.length))return'';

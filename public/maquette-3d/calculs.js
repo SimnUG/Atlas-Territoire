@@ -18,7 +18,23 @@
   if(L(0)+L(2)<L(1)+L(3))p=[p[1],p[2],p[3],p[0]];
   return{p,r0:mil(p[3],p[0]),r1:mil(p[1],p[2]),h:Math.tan(o.pente*Math.PI/180)*(lg(sub(p[2],p[1]))+lg(sub(p[0],p[3])))/4};
  };
- const plancher=o=>{const a=attique(o);return aire(o.pts)*o.n+(a?aire(a):0)};
+ /* Estimation de faisabilité (road book 3). Ces coefficients et le ratio de départ ne sont écrits qu'ici. */
+ const PART_SOUS_TOIT=.7,PART_PLANCHER=.9,RATIO={depart:.93,min:.5,max:1};
+ /* Ce qu'il y a au-dessus du dernier niveau. null pour un toit plat, ou si la forme ne permet pas de le dessiner. */
+ const sousToit=o=>o.toit==='attique'&&attique(o)?'Attique':o.toit==='pente'&&o.pts.length===4?'Combles':null;
+ const plancher=o=>aire(o.pts)*(o.n+(sousToit(o)?PART_SOUS_TOIT:0))*PART_PLANCHER;
+ /* Le ratio propre au bâtiment, ou à défaut celui du projet. */
+ const ratioDe=(o,ratio=RATIO.depart)=>o.ratio??ratio;
+ const habitable=(o,ratio)=>plancher(o)*ratioDe(o,ratio);
+ /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
+ function etages(o,ratio){
+  const s=aire(o.pts)*PART_PLANCHER,haut=sousToit(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
+  if(haut)l.push({nom:haut,plancher:s*PART_SOUS_TOIT});
+  return l.map(e=>({...e,habitable:e.plancher*ratioDe(o,ratio)}));
+ }
+ /* À l'écran : « 376,7 m² », « 405 m² », et « 0,93 » pour un ratio. */
+ const enM2=v=>(Math.round(Math.round(v*1e7)/1e6)/10).toLocaleString('fr-FR',{maximumFractionDigits:1})+' m²';
+ const enRatio=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:4});
  const longueur=(o,i)=>lg(sub(o.pts[(i+1)%o.pts.length],o.pts[i]));
  const orientation=o=>((angle(o.pts)*180/Math.PI+90)%180+180)%180-90;
  function places(o){
@@ -28,12 +44,12 @@
  }
 
  /* ---------- bloc « Le projet » ---------- */
- function totaux(objs){
+ function totaux(objs,ratio){
   const som=(k,f)=>objs.filter(x=>x.kind===k).reduce((a,x)=>a+f(x),0);
   const terrain=som('terrain',x=>aire(x.pts)),vert=som('vert',x=>aire(x.pts));
   const emprise=objs.filter(b=>b.kind==='bat'&&!b.z0).reduce((a,b)=>a+aire(b.pts),0);
   const part=x=>terrain?x/terrain*100:null;
-  return{terrain,emprise,partEmprise:part(emprise),plancher:som('bat',plancher),vert,partVert:part(vert),places:som('parking',x=>places(x).n)};
+  return{terrain,emprise,partEmprise:part(emprise),plancher:som('bat',plancher),habitable:som('bat',b=>habitable(b,ratio)),vert,partVert:part(vert),places:som('parking',x=>places(x).n)};
  }
 
  /* ---------- distances du bâtiment choisi aux limites du terrain et aux autres bâtiments ---------- */
@@ -107,7 +123,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,hautMur,attique,hautTout,faite,plancher,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,hautMur,attique,hautTout,faite,RATIO,ratioDe,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

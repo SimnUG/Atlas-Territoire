@@ -49,7 +49,7 @@ const totaux=p=>{const t=C.totaux(p.etat.S.objs);return{terrain:a0(t.terrain),em
 const cotes=o=>o.pts.map((_,i)=>a2(C.longueur(o,i)));
 const lesDistances=(p,o=p.choisi())=>C.distances(o,p.terrains(),p.bats());
 const distances=p=>lesDistances(p).map(d=>a2(G.lg(G.sub(d.b,d.a))));
-const DEPART={terrain:2052,emprise:744,partEmprise:36,plancher:2696,vert:272,partVert:13,places:11};
+const DEPART={terrain:2052,emprise:744,partEmprise:36,plancher:2478,vert:272,partVert:13,places:11};
 
 test('Jeu d’essai : exemple au départ',()=>{
  const p=P.creer(),o=p.choisi();
@@ -65,7 +65,7 @@ test('Jeu d’essai : côté A de 39 à 42 m, puis distance de 5,00 à 3,50 m',(
  const p=P.creer(),o=p.choisi();
  assert.equal(C.fixerLongueur(o,0,42),true);p.valider();
  assert.deepEqual(cotes(o),[42,12,30,23,12,35]);
- assert.equal(totaux(p).emprise,780);assert.equal(totaux(p).plancher,2828);
+ assert.equal(totaux(p).emprise,780);assert.equal(totaux(p).plancher,2597);
  assert.equal(distances(p)[1],4);
  const avant=totaux(p);
  assert.equal(C.fixerDistance(o,lesDistances(p)[0],3.5),true);p.valider();
@@ -74,19 +74,19 @@ test('Jeu d’essai : côté A de 39 à 42 m, puis distance de 5,00 à 3,50 m',(
 });
 test('Jeu d’essai : un niveau de plus',()=>{
  const p=P.creer();p.niveaux(p.choisi(),1);
- assert.equal(totaux(p).plancher,3440);assert.equal(a2(C.hautTout(p.choisi())),14.2);
+ assert.equal(totaux(p).plancher,3147);assert.equal(a2(C.hautTout(p.choisi())),14.2);
 });
 test('Jeu d’essai : toit plat',()=>{
  const p=P.creer();p.regler('toit','plat');
- assert.equal(totaux(p).plancher,2232);assert.equal(a2(C.hautTout(p.choisi())),8.6);
+ assert.equal(totaux(p).plancher,2009);assert.equal(a2(C.hautTout(p.choisi())),8.6);
 });
 test('Jeu d’essai : retrait d’attique de 3 m, puis de 7 m',()=>{
  const p=P.creer();
  assert.equal(p.regler('ret','3'),true);
- assert.equal(totaux(p).plancher,2568);assert.equal(a2(C.hautTout(p.choisi())),11.4);
+ assert.equal(totaux(p).plancher,2478);assert.equal(a2(C.hautTout(p.choisi())),11.4);
  assert.equal(p.regler('ret','7'),true);
  assert.equal(C.attique(p.choisi()),null,'le panneau affiche l’alerte');
- assert.equal(totaux(p).plancher,2232);assert.equal(a2(C.hautTout(p.choisi())),8.6);
+ assert.equal(totaux(p).plancher,2009);assert.equal(a2(C.hautTout(p.choisi())),8.6);
 });
 test('Jeu d’essai : rez-de-chaussée de 3,50 m',()=>{
  const p=P.creer();assert.equal(p.regler('h1','3,50'),true);
@@ -94,7 +94,7 @@ test('Jeu d’essai : rez-de-chaussée de 3,50 m',()=>{
 });
 test('Jeu d’essai : hauteur de la base de 3 m',()=>{
  const p=P.creer();p.regler('z0','3');
- assert.equal(totaux(p).emprise,0);assert.equal(totaux(p).plancher,2696);
+ assert.equal(totaux(p).emprise,0);assert.equal(totaux(p).plancher,2478);
 });
 test('Jeu d’essai : ajouter la parcelle AB 104',()=>{
  const p=P.creer(),D=require('../public/maquette-3d/donnees');
@@ -110,12 +110,12 @@ test('Jeu d’essai : supprimer le bâtiment, puis annuler',()=>{
 });
 test('Jeu d’essai : projet vide, puis Maison',()=>{
  const p=P.creer();p.vider();p.poser('maison');
- assert.equal(totaux(p).emprise,80);assert.equal(totaux(p).plancher,80);
+ assert.equal(totaux(p).emprise,80);assert.equal(totaux(p).plancher,122);
  assert.equal(a2(C.hautTout(p.choisi())),5.8);
 });
 test('Jeu d’essai : projet vide, puis En U',()=>{
  const p=P.creer();p.vider();p.poser('u');
- assert.equal(totaux(p).emprise,672);assert.equal(totaux(p).plancher,2016);
+ assert.equal(totaux(p).emprise,672);assert.equal(totaux(p).plancher,1814);
  assert.equal(a2(C.hautTout(p.choisi())),8.6);
 });
 // Stockage du navigateur, imité en mémoire.
