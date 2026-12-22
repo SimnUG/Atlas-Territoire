@@ -125,13 +125,15 @@
    const ids=new Set(batiments().map(o=>o.id));
    return{format:FORMAT,active:active.id,nid,variantes:V.map(v=>({id:v.id,nom:v.nom,plans:[...v.plans].filter(([k])=>ids.has(k)).map(([k,{hist,futur,change,...p}])=>({bat:k,...net(p),...(change?{change}:{})}))}))};
   }
+  /* Rien à garder : une seule variante, au nom d'origine, sans aucun plan ni réglage. */
+  const rien=()=>!commence()&&V[0].nom==='Variante A'&&[...V[0].plans.values()].every(p=>p.niv.every(n=>!n.gran&&!n.essai));
   /* Reprendre des plans enregistrés. Sans plans, une seule variante vide. */
   function charger(d){
    debuter();const l=d&&d.variantes?.length?d.variantes:null;if(!l)return;
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,charger,enregistrer:()=>surChange()};
+  return{get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */
@@ -166,15 +168,17 @@
   const reserve={};for(const [k,e] of Object.entries(p.reserve||{})){const x=niveau(e?.x),c=trace(e?.c);if(!/^(haut|\d{1,3})$/.test(k)||!x||!c)return null;reserve[k]={x,c}}
   return{bat:o,r:{o:p.r.o.slice(),w:p.r.w},n:p.n,haut:p.haut,niv,contours,reserve,...(p.change===true?{change:true}:{})};
  }
- /* Seuls les champs connus et corrects passent. null si les plans sont abîmés. bats : numéros des bâtiments de la maquette. */
- function controler(d,bats){
-  if(!d||d.format!==FORMAT||!Array.isArray(d.variantes)||!d.variantes.length||d.variantes.length>200)return null;
+ /* Seuls les champs connus et corrects passent. bats : numéros des bâtiments de la maquette.
+  * Le plan abîmé d'un bâtiment est refusé et signalé ; les autres restent. null si rien n'est lisible. */
+ function controler(d,bats,signaler=()=>{}){
+  if(!d||d.format!==FORMAT||!Array.isArray(d.variantes)||!d.variantes.length||d.variantes.length>200)return signaler(),null;
   const V=tous(d.variantes,v=>{
    if(!v||!ident(v.id)||!texte(v.nom,60)||!v.nom.trim()||!Array.isArray(v.plans))return null;
-   const l=v.plans.filter(p=>bats.includes(p?.bat)),plans=tous(l,p=>plan(p,p.bat));
-   return plans&&new Set(plans.map(p=>p.bat)).size===plans.length?{id:v.id,nom:v.nom,plans}:null;
+   const plans=[];
+   for(const p of v.plans){if(p&&Number.isInteger(p.bat)&&!bats.includes(p.bat))continue;const q=p&&bats.includes(p.bat)&&!plans.some(x=>x.bat===p.bat)?plan(p,p.bat):null;if(q)plans.push(q);else signaler()}
+   return{id:v.id,nom:v.nom,plans};
   });
-  if(!V||new Set(V.map(v=>v.id)).size!==V.length)return null;
+  if(!V||new Set(V.map(v=>v.id)).size!==V.length)return signaler(),null;
   return{format:FORMAT,active:V.some(v=>v.id===d.active)?d.active:V[0].id,nid:Number.isInteger(d.nid)&&d.nid>0?d.nid:1e6,variantes:V};
  }
 

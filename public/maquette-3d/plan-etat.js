@@ -100,8 +100,14 @@
   T.fermerSaisie(true);T.fermerMenu();prendre('choisir');for(const v of P.variantes)for(const p of v.plans.values())delete p.change;
   montrer(false);P.enregistrer();T.oublier();if(objet())E.sel=T.bat;M.boutonsVue();M.maj();
  }
+ /* La maquette a été changée dans un autre onglet : montrer les plans relus. */
+ function rafraichir(){
+  if(!T.ouvert||P.active.plans.get(T.bat)===T.plan)return;
+  T.fermerSaisie(false);T.fermerMenu();avant=null;if(!objet())return fermer();
+  afficher();prendre('choisir');T.tout();
+ }
  function changerBatiment(id){T.bat=id;T.iv=0;afficher();prendre('choisir');T.tout();T.cadrer()}
  function changerNiveau(i){T.iv=i;T.sel=null;T.lu=null;T.actif=null;relire();prendre('choisir');T.tout()}
 
- Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,prendre,supprimer,copier,ouvrir,fermer,afficher,changerBatiment,changerNiveau,tout(){T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
+ Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,prendre,supprimer,copier,ouvrir,fermer,rafraichir,afficher,changerBatiment,changerNiveau,tout(){T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
 })();

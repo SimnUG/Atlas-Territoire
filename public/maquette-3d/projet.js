@@ -15,8 +15,8 @@
  function creer({stockage=()=>null,surChange=()=>{},maintenant}={}){
   const biblio=B.creer({stockage,maintenant});
   /* fiche : nom, adresse et dates de la maquette, null tant qu'elle n'est pas enregistrée.
-   * refus : vrai si le navigateur n'a pas pu l'enregistrer. */
-  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,mesure:null,avant:'',nid:10,fiche:null,refus:false};
+   * refus : vrai si le navigateur n'a pas pu l'enregistrer. planAbime : vrai si un plan 2D enregistré n'a pas pu être relu. */
+  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,mesure:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
   /* Parcelles et bâtiments autour du terrain. Le dessin n'en garde que le nom, dans S.site. */
   let autour=null;
   const site=()=>!E.S.site?FICTIF:autour?.id===E.S.site?autour:{id:E.S.site,perdu:true,parcelles:[],voisins:[]};
@@ -24,8 +24,8 @@
   const depart=()=>{E.nid=10;return D.exemple(neuf)};
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
   const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
-  /* Les plans 2D de la maquette en cours. */
-  const plans=L.creer({batiments:bats});
+  /* Les plans 2D de la maquette en cours, et leur dernier enregistrement. */
+  const plans=L.creer({batiments:bats,surChange:()=>garderPlans()});let plansGardes=null;
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
   /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
   const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
@@ -33,13 +33,25 @@
 
   /* ---------- historique et sauvegarde ---------- */
   /* Le nom, l'adresse et les dates d'une maquette, sans son dessin. */
-  const entete=({S,nid,...fiche})=>fiche;
-  /* La maquette telle qu'elle est enregistrée. */
-  const complete=()=>({...E.fiche,nid:E.nid,S:E.S});
+  const entete=({S,nid,plans,...fiche})=>fiche;
+  /* La maquette entière : son dessin et ses plans. */
+  const complete=()=>({...E.fiche,nid:E.nid,S:E.S,plans:plans.rien()?null:plans.donnees()});
   function garder(modifiee=true){
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    if(modifiee)E.fiche.modifie=biblio.heure();
-   E.refus=!biblio.ecrire(complete());
+   const f=complete(),t=f.plans&&JSON.stringify(f.plans);
+   E.refus=!biblio.ecrire(f)||(t!==plansGardes||E.refus)&&!biblio.ecrirePlans(f.id,t);if(!E.refus)plansGardes=t;
+  }
+  /* Enregistrer après une action sur les plans. Sans changement, la date de la maquette ne bouge pas. */
+  function garderPlans(){
+   const t=plans.rien()?null:JSON.stringify(plans.donnees());if(t!==plansGardes||E.refus)garder();
+   return!E.refus;
+  }
+  /* Reprendre les plans enregistrés avec la maquette. */
+  function relirePlans(){
+   plansGardes=E.fiche?biblio.lirePlans(E.fiche.id):null;E.planAbime=false;let d=null;
+   if(plansGardes){try{d=JSON.parse(plansGardes)}catch{}d=L.controler(d,bats().map(o=>o.id),()=>{E.planAbime=true})}
+   plans.charger(d);
   }
   const garderAutour=()=>{if(E.fiche)biblio.ecrireTerrain(E.fiche.id,autour)};
   function valider(){
@@ -65,23 +77,24 @@
    const f=id?biblio.lire(id):biblio.derniere();if(!f)return false;
    E.fiche=entete(f);E.S=f.S;E.nid=f.nid;E.refus=false;autour=f.S.site?biblio.terrain(f.id):null;renumeroter();
    E.sel=f.S.objs.find(o=>o.kind==='bat')?.id??null;E.outil='choisir';E.trace=E.mesure=null;
-   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);biblio.marquer(f.id);
+   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);biblio.marquer(f.id);relirePlans();
    return true;
   }
   /* Relire la maquette si un autre onglet l'a changée. Rend false si elle a été supprimée. */
   function synchroniser(){
    if(!E.fiche||E.refus)return true;
-   const f=biblio.lire(E.fiche.id);if(!f)return false;
+   const f=biblio.lire(E.fiche.id);if(!f){plansGardes=null;return false} // supprimée ailleurs : ses plans seront réécrits avec elle
    const j=JSON.stringify(f.S);
    E.fiche=entete(f);E.nid=Math.max(E.nid,f.nid);
    if(j!==E.avant){E.hist.push(E.avant);E.futur=[];E.avant=j;E.S=f.S;if(!choisi())E.sel=null;E.mesure=null}
+   if(biblio.lirePlans(f.id)!==plansGardes)relirePlans();
    surChange();return true;
   }
   /* Continuer sur une copie : la maquette d'origine reste telle qu'elle est. Rend false si elle n'a pas pu être enregistrée. */
   function variante(){
    if(!E.fiche)garder();
    const f=biblio.variante(complete());if(!f)return false;
-   E.fiche=entete(f);biblio.marquer(f.id);surChange();return true;
+   E.fiche=entete(f);plansGardes=biblio.lirePlans(f.id);biblio.marquer(f.id);surChange();return true;
   }
   function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio()};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   /* Depuis un vrai terrain, l'exemple s'ouvre à part et la maquette en cours reste enregistrée : rend true. */
@@ -90,7 +103,7 @@
     const modele=JSON.stringify(depart()),deja=biblio.toutes().find(f=>!f.S.site&&JSON.stringify(f.S)===modele);
     if(!deja||!reprendre(deja.id)){
      E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.outil='choisir';E.trace=E.mesure=null;
-     E.fiche=autour=null;E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();
+     E.fiche=autour=null;relirePlans();E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();
     }
     surChange();return true;
    }
@@ -112,7 +125,7 @@
    autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,...(surPlace?leRatio():{})};
    for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
    E.S.objs=terrainsDe(E.S.parc);
-   E.sel=null;E.outil='choisir';E.trace=E.mesure=null;
+   E.sel=null;E.outil='choisir';E.trace=E.mesure=null;relirePlans();
    // Rien à retrouver avant ce terrain : « Annuler » n'y ramène pas.
    E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();if(!seul)garderAutour();surChange();
   }

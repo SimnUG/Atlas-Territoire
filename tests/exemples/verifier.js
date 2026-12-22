@@ -36,7 +36,7 @@ function verifier({contour,niveau:n,demande,dedans=false,seul=false}){
  }
  if(n.logements.length!==demande.reduce((s,q)=>s+q.n,0))dit('nombre de logements');
  // Le niveau s'enregistre et se relit tel quel.
- const o={id:1,pts:contour,n:1};if(!P.controler({format:1,variantes:[{id:'v1',nom:'A',plans:[{bat:1,r:P.repere(o),n:1,haut:false,niv:[n],contours:[contour],reserve:{}}]}]},[1]))dit('niveau refusé à la relecture');
+ const o={id:1,pts:contour,n:1};let relu=true;P.controler({format:1,variantes:[{id:'v1',nom:'A',plans:[{bat:1,r:P.repere(o),n:1,haut:false,niv:[n],contours:[contour],reserve:{}}]}]},[1],()=>{relu=false});if(!relu)dit('niveau refusé à la relecture');
  return d;
 }
 module.exports={verifier,BALCON};

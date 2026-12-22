@@ -114,13 +114,14 @@ test('Enregistrer puis relire rend les mêmes variantes et les mêmes SHAB',()=>
  assert.ok(![...Q.variantes].some(v=>v.id===Q.id('v')),'les nouveaux identifiants sont libres');
  Q.charger(null);assert.deepEqual(Q.variantes.map(v=>v.nom),['Variante A']);
 });
-test('Un plan abîmé est refusé',()=>{
+test('Un plan abîmé est refusé et signalé, sans emporter les autres',()=>{
  const {P}=exemple(),bon=()=>JSON.parse(JSON.stringify(P.donnees())),n=d=>d.variantes[0].plans[0].niv[1];
- assert.ok(L.controler(bon(),[10]));
+ const lire=d=>{let signal=0;const r=L.controler(d,[10],()=>signal++);return{r,signal}},sain=lire(bon());assert.equal(sain.signal,0);assert.equal(sain.r.variantes[0].plans.length,1);
  for(const [nom,f] of Object.entries({format:d=>{d.format=9},'sans variante':d=>{d.variantes=[]},'nom vide':d=>{d.variantes[0].nom=' '},'mur sans type':d=>{n(d).murs[0].type='béton'},'point infini':d=>{n(d).murs[0].a=[null,1]},'point très loin':d=>{n(d).murs[0].a=[1e9,1]},
   'meuble inconnu':d=>{n(d).meubles[0].type='piano'},'identifiant avec du code':d=>{n(d).murs[0].id='"><img onerror=x>'},'logement inconnu':d=>{n(d).pieces[0].log='zzz'},'double':d=>{n(d).murs[1].id=n(d).murs[0].id},'niveau en moins':d=>{d.variantes[0].plans[0].niv.pop()},'contour absent':d=>{d.variantes[0].plans[0].contours[0]=[]},
-  'granulométrie illisible':d=>{n(d).gran={demande:[{type:'T9',n:1,m:3}],balcon:false}},'liste absente':d=>{delete n(d).balcons}})){const d=bon();f(d);assert.equal(L.controler(d,[10]),null,nom)}
- assert.equal(L.controler(null,[10]),null);
+  'granulométrie illisible':d=>{n(d).gran={demande:[{type:'T9',n:1,m:3}],balcon:false}},'liste absente':d=>{delete n(d).balcons}})){const d=bon();f(d);const {r,signal}=lire(d);assert.equal(signal,1,nom);
+  if(/^(format|sans variante|nom vide)$/.test(nom))assert.equal(r,null,nom);else{assert.equal(r.variantes[0].plans.length,0,nom);assert.deepEqual(r.variantes[1],sain.r.variantes[1],nom)}}
+ assert.deepEqual(lire(null),{r:null,signal:1});
  // Les champs inconnus sont laissés de côté, les plans d'un bâtiment absent aussi.
  const d=bon();d.variantes[0].plans[0].piege=1;n(d).murs[0].piege=1;assert.equal(JSON.stringify(L.controler(d,[10])).includes('piege'),false);assert.equal(L.controler(bon(),[99]).variantes[0].plans.length,0);
 });

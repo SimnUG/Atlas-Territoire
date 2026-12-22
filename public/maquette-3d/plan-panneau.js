@@ -80,7 +80,7 @@
   const o=T.sel&&T.trouver(),p=T.plan,actif=document.activeElement?.id;
   $('props2d').innerHTML=o?retour()+FICHES[T.sel.k](o):niveau();
   if(actif&&/^q_/.test(actif)&&actif!=='q_nom')$(actif)?.focus({preventScroll:true});
-  total();
+  total();$('refus2').hidden=!M.projet.etat.refus;
   $('annuler2').disabled=!p.hist.length;$('retablir2').disabled=!p.futur.length;
   $('etages').innerHTML=niveaux().map((e,i)=>`<button data-iv="${i}" aria-pressed="${i===T.iv}">${e.nom}</button>`).reverse().join('');
  }

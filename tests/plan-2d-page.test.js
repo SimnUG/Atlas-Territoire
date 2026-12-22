@@ -26,7 +26,7 @@ test('Les fichiers du plan sont chargés, vérifiés et protégés par le mot de
   }
  }finally{if(p===undefined)delete process.env.ATLAS_PUBLIC_ACCESS;else process.env.ATLAS_PUBLIC_ACCESS=p;if(m===undefined)delete process.env.ATLAS_PRIVE_MOT_DE_PASSE;else process.env.ATLAS_PRIVE_MOT_DE_PASSE=m}
  // Chaque fichier vient après ceux dont il a besoin.
- for(const h of [page,terrain]){const l=scripts(h);for(const [a,b] of [['geometrie.js','plan-calculs.js'],['calculs.js','plans.js'],['plan-calculs.js','plans.js'],['plans.js','projet.js']])assert.ok(l.includes(a)&&l.indexOf(a)<l.indexOf(b),a+' avant '+b)}
+ for(const h of [page,terrain]){const l=scripts(h);for(const [a,b] of [['geometrie.js','plan-calculs.js'],['calculs.js','plans.js'],['plan-calculs.js','plans.js'],['plans.js','bibliotheque.js'],['bibliotheque.js','projet.js'],['plans.js','projet.js']])assert.ok(l.includes(a)&&l.indexOf(a)<l.indexOf(b),a+' avant '+b)}
  assert.equal(scripts(page).at(-1),'page.js');
 });
 test('L’aménagement fictif de la maquette n’est jamais servi par Atlas',()=>{

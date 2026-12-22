@@ -73,7 +73,7 @@
   if(!A.monde)return;
   dire(M.projet.variante()?'Copie ouverte : « '+B.nom(M.projet.complete())+' ». L’original reste dans « Mes maquettes ».':'La copie n’a pas pu être enregistrée dans ce navigateur.');
  };
- $('secours').onclick=()=>window.MaquetteBibliotheque.telecharger([M.projet.complete()]);
+ $('secours').onclick=$('secours2').onclick=()=>window.MaquetteBibliotheque.telecharger([M.projet.complete()]);
  $('zplus').onclick=()=>M.zoomer(.8);$('zmoins').onclick=()=>M.zoomer(1.25);$('cadrer').onclick=M.cadrer;
 
  /* ---------- clavier ---------- */
@@ -155,7 +155,7 @@
   // Aucun terrain demandé et aucune maquette à rouvrir : commencer par l'adresse.
   if(!ids.length&&!M.projet.reprendre(ouverte))return location.replace('/maquette-3d/terrain.html'+(ouverte?'?introuvable=1#maquettes':''));
   if(!window.THREE)return dire("La 3D n'a pas pu se charger. Recharger la page.");
-  const message=await(ids.length?ouvrirDemande(ids):completer());
+  const message=[await(ids.length?ouvrirDemande(ids):completer()),E.planAbime?'Un plan 2D enregistré est abîmé : il n’a pas été repris. Le bâtiment 3D est intact.':''].filter(Boolean).join(' ');
   // Le terrain n'a pas pu être lu : ne pas montrer l'exemple fictif à sa place.
   if(!E.fiche)return dire(message);
   if(!M.demarrer3D())return;
@@ -167,8 +167,8 @@
   if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}
  }
  /* La même maquette a pu être changée, renommée ou supprimée ailleurs entre-temps. */
- const relire=()=>{if(A.monde&&!M.projet.synchroniser())dire('Cette maquette a été supprimée de « Mes maquettes ». La modifier l’enregistre de nouveau.')};
- addEventListener('storage',e=>{if(E.fiche&&(e.key===null||e.key===B.PROJET+E.fiche.id))relire()});
+ const relire=()=>{const reste=A.monde&&M.projet.synchroniser();if(A.monde)window.Plan2D.rafraichir();if(reste===false)dire('Cette maquette a été supprimée de « Mes maquettes ». La modifier l’enregistre de nouveau.')};
+ addEventListener('storage',e=>{if(E.fiche&&(e.key===null||e.key===B.PROJET+E.fiche.id||e.key===B.PLANS+E.fiche.id))relire()});
  addEventListener('pageshow',e=>{if(e.persisted)relire()});
  demarrer();
 })();
