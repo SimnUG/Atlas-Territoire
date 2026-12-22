@@ -179,7 +179,7 @@ body{overflow:auto}
 .app[inert] canvas{visibility:hidden} /* la vue 3D peut virer au noir sous la fenêtre : son fond gris la remplace */
 #comparer{position:fixed;inset:0;z-index:50;background:#0009;padding:min(4vh,36px) min(4vw,56px)}#comparer[hidden]{display:none}
 #comparer>div{background:var(--papier);color:var(--encre);border-radius:14px;height:100%;overflow:auto;overscroll-behavior:contain;padding:0 22px 24px}
-#comparer header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0 12px;border:0;background:var(--papier)}
+#comparer header{position:sticky;top:0;z-index:1;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:16px;padding:16px 0 12px;border:0;background:var(--papier)}
 #comparer h2{margin:0;font-size:20px}#comparer h2 small{display:block;margin-top:2px;font-size:14px;font-weight:400;color:var(--doux)}
 #cp_fermer,#cp_liste button{border:1px solid var(--trait);background:var(--papier)}#cp_fermer{flex:none;height:44px;padding:0 18px;border-radius:9px;font-weight:600}#cp_fermer:hover{background:var(--creux)}
 #cp_liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
