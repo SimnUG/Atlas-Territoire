@@ -19,3 +19,5 @@
 - Plan 2D par niveau et variantes : suivre docs/ROADBOOK-PLAN-2D.md, une étape à la fois. Il passe
   avant les trois road books de la maquette 3D sur le bandeau. docs/reference/plan-2d-reference.html
   montre le résultat attendu et ne se modifie pas. Rien n'est mis en ligne avant l'accord de Simon (étape 7).
+- Façades et styles en 3D : suivre docs/ROADBOOK-FACADES-STYLES.md, une étape à la fois. Rien n'est mis
+  en ligne avant l'accord de Simon (étape 6). docs/reference/facades-styles-reference.html ne se modifie pas.
