@@ -8,7 +8,7 @@ function read(name){return fs.readFileSync(path.join(publicFolder,name),'utf8')}
 function scripts(source){
  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 }
-test('Accueil : choisir entre les trois outils sans perdre la recherche d’adresse',()=>{
+test('Accueil : choisir entre les quatre outils sans perdre la recherche d’adresse',()=>{
  const portal=read('index.html');
  const search=read('recherche-adresse.html');
  const market=read('etude-marche.html');
@@ -16,6 +16,8 @@ test('Accueil : choisir entre les trois outils sans perdre la recherche d’adre
  assert.match(portal,/id="toolContacts"/);
  assert.match(portal,/id="toolRechercheParcelles"/);
  assert.match(portal,/href="\/recherche-parcelles\.html"/);
+ assert.match(portal,/href="\/maquette-3d\.html" id="toolMaquette3D"/);
+ assert.match(portal,/quatre outils/);
  assert.doesNotMatch(portal,/id="toolParcelleRadar"/);
  assert.match(portal,/href="\/recherche-adresse\.html"/);
  assert.match(portal,/href="\/contacts\.html"/);
