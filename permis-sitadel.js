@@ -32,6 +32,14 @@ function date(v){
  const d=new Date(m[1]+'-'+m[2]+'-'+m[3]+'T12:00:00Z');
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===m[1]+'-'+m[2]+'-'+m[3]?d.toISOString().slice(0,10):null;
 }
+// Certaines lignes Sitadel sont livrées avec des accents encodés plusieurs fois :
+// « LOUËTRIE » arrive sous la forme « LOUA Ã U+0082 Â U+008B TRIE ». Le dernier
+// caractère porte encore la lettre d'origine : la réparation est exacte, sans
+// supposition. Toute autre suite de caractères est laissée telle quelle.
+function accents(value){
+ return String(value??'').replace(/A?\u00c3\u0082\u00c2([\u0080-\u00bf])/g,
+   (_,last)=>String.fromCharCode(0x40+last.charCodeAt(0)));
+}
 function normalize(row,code){
  if(String(first(row,'COMM')||'').trim().padStart(5,'0')!==code)return null;
  if(String(first(row,'TYPE_DAU')||'').trim().toUpperCase()!=='PC')return null;
@@ -46,11 +54,11 @@ function normalize(row,code){
  const typ=(ind!==null&&col!==null)?(ind>0&&col>0?'mixte':col>0?'appartements':'maisons'):(col!==null&&col>0?'appartements':ind!==null&&ind>0?'maisons':'inconnu');
  const doc=date(first(row,'DATE_REELLE_DOC')),daact=date(first(row,'DATE_REELLE_DAACT'));
  const status=etat==='6'||daact?'Terminé':etat==='5'||doc?'Commencé':'Autorisé';
- const name=String(first(row,'DENOM_DEM')||'').trim();
+ const name=accents(first(row,'DENOM_DEM')).trim();
  const num=String(first(row,'ADR_NUM_TER')||'').trim();
- const road=String([first(row,'ADR_TYPEVOIE_TER'),first(row,'ADR_LIBVOIE_TER')].filter(Boolean).join(' ')).trim();
- const lieu=String(first(row,'ADR_LIEUDIT_TER')||'').trim();
- const local=String(first(row,'ADR_LOCALITE_TER')||'').trim();
+ const road=accents([first(row,'ADR_TYPEVOIE_TER'),first(row,'ADR_LIBVOIE_TER')].filter(Boolean).join(' ')).trim();
+ const lieu=accents(first(row,'ADR_LIEUDIT_TER')).trim();
+ const local=accents(first(row,'ADR_LOCALITE_TER')).trim();
  const addr=([num,road].filter(Boolean).join(' ')||lieu||local).trim();
  const pcs=['NB_LGT_1P','NB_LGT_2P','NB_LGT_3P','NB_LGT_4P','NB_LGT_5P','NB_LGT_6P_PLUS'].map(key=>n(first(row,key)));
  const cad=[1,2,3].map(i=>[first(row,'SEC_CADASTRE'+i),first(row,'NUM_CADASTRE'+i)].filter(Boolean).join(' ')).filter(Boolean);

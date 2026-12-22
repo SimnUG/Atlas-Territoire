@@ -54,7 +54,9 @@ const values=[
 const roomTypes=[
  {label:'1 pièce',codes:['R1','1']},{label:'2 pièces',codes:['R2','2']},
  {label:'3 pièces',codes:['R3','3']},{label:'4 pièces',codes:['R4','4']},
- {label:'5 pièces',codes:['R5','5']},{label:'6 pièces ou plus',codes:['R6','6','R6P','R6_GE']}
+ {label:'5 pièces',codes:['R5','5']},{label:'6 pièces ou plus',codes:['R6','6','R6P','R6_GE']},
+ // Le recensement principal diffuse aujourd'hui une seule classe « 5 pièces ou plus ».
+ {label:'5 pièces ou plus',codes:['R_GE5'],cumul:true}
 ];
 async function call(geo,dataset,filter={}){
  const url=new URL('https://api.insee.fr/melodi/data/'+dataset);
@@ -119,6 +121,8 @@ async function studyOne(geo){
   }catch(e){errs.push('Détail nombre de pièces : '+e.message)}
  }
  for(const room of roomTypes){
+  // Ne jamais additionner la classe cumulée avec le détail 5 pièces / 6 pièces ou plus.
+  if(room.cumul&&outcomes.pieces.some(p=>parseInt(p.piece,10)>=5))continue;
   const rows=principal.filter(o=>
     dim(o,'OCS')==='DW_MAIN'&&dim(o,'TDW')==='_T'&&
     Number(dim(o,'TIME_PERIOD'))===(outcomes.annee||2023)&&

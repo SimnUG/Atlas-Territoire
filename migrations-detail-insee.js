@@ -7,6 +7,7 @@
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
+const communesNoms=require('./communes-noms');
 const readline=require('node:readline');
 const {Readable}=require('node:stream');
 const {pipeline}=require('node:stream/promises');
@@ -214,4 +215,10 @@ async function detail(code){
   return result;
  }catch(e){CACHE.delete(code);throw e}
 }
-module.exports={detail,GROUPS,SOURCE,precomputed,compileZip,compileArchive,aggregateRows,prepared,sharedZip};
+// Le fichier MIGCOM ne contient que des codes : les noms viennent du Code officiel géographique.
+async function detailNomme(code){
+ const result=await detail(code);
+ if(!result?.profilsParOrigine)return result;
+ return {...result,noms:communesNoms.pour(Object.keys(result.profilsParOrigine))};
+}
+module.exports={detail:detailNomme,GROUPS,SOURCE,precomputed,compileZip,compileArchive,aggregateRows,prepared,sharedZip};

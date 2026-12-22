@@ -40,13 +40,22 @@ function social(code){
  const vacancy=history('rate',104);
  const mobility=history('rate',130);
  const rentals=history('rate',143);
- const occupiedCounter=(get(3)??0)+(get(7)??0)+(get(8)??0);
- const vacant=(get(4)??0)+(get(5)??0);
+ // Pour les très petits parcs, le SDES publie le total mais pas le détail :
+ // une situation non diffusée reste vide, elle ne vaut jamais zéro.
+ const diffusee=[3,4,5,6,7,8].some(i=>get(i)!==null);
+ const somme=(...ids)=>diffusee?ids.reduce((s,i)=>s+(get(i)??0),0):null;
+ const occupiedCounter=somme(3,7,8);
+ const vacant=somme(4,5);
+ // Colonne à part dans le fichier SDES : ni « occupée », ni vacante. Elle
+ // compte dans le total communal et ne doit donc jamais être oubliée.
+ const association=somme(6);
+ const share=value=>value!==null&&total>0?round(value*100/total):null;
  const formatRows=[
   item('Biens proposés à la location loués',3),
   item('Biens occupés avec ou sans contrepartie financière',7),
   item('Biens vides',5),
   item('Biens proposés à la location vacants',4),
+  item('Biens pris en charge par une association',6),
   item("Biens occupés pour de l'hébergement temporaire",8)
  ];
  const age=[
@@ -64,7 +73,8 @@ function social(code){
  const housing= {
   statut:'disponible',annee:2025,code_insee:code,total,source:SOURCE,
   occupation:{rows:formatRows,
-   occupied:occupiedCounter,vacants:vacant,occupied_pct:total>0?round(occupiedCounter*100/total):null},
+   occupied:occupiedCounter,vacants:vacant,association,
+   occupied_pct:share(occupiedCounter),vacants_pct:share(vacant),association_pct:share(association)},
   typologie:{
    nature:[item('Biens collectifs',16),item('Biens individuels',15)],
    pieces:[item('T1',17),item('T2',18),item('T3',19),item('T4',20),item('T5 et plus',21)]

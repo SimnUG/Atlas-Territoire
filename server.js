@@ -788,6 +788,7 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
 }).listen(PORT,'0.0.0.0',()=>{
  console.log('ATLAS Territoires — port '+PORT);
+ if(!privateAccess.configured?.())console.warn('ATLAS accès privé fermé : définir ATLAS_PRIVE_MOT_DE_PASSE (16 caractères au minimum).');
  if(process.env.RENDER==='true'&&process.env.ATLAS_VEILLE_LECTURE)
   require('./foncier-veille-releves').releve().then(v=>console.info('ATLAS-VEILLE',v?.dernier?.date||'différée')).catch(()=>{});
  if(process.env.RENDER==='true')require('./foncier-service').warm().catch(()=>console.warn('ATLAS-FONCIER initialisation différée'));

@@ -452,6 +452,31 @@ function redraw(){
   paintDashboard();
  });
 }
+// Une donnée qui arrive n'est pas une donnée absente : tant que la première
+// réponse n'est pas reçue, l'onglet annonce le chargement au lieu de tirets.
+const firstLoads={
+ population:['populationData','populationRequest',()=>ensurePopulation(),'population'],
+ familles:['familiesData','familiesRequest',()=>ensureFamilies(),'familles et ménages'],
+ emploi:['employmentData','employmentRequest',()=>ensureEmployment(),'emploi et activité'],
+ salaires:['salariesData','salariesRequest',()=>ensureSalaries(),'salaires'],
+ revenus:['revenusData','revenusRequest',()=>ensureRevenus(),'revenus']
+};
+function firstLoad(root,id){
+ const entry=firstLoads[id];
+ if(!entry||state[entry[0]])return false;
+ const [,request,ensure,label]=entry,box=elem('section','card atlas-first-load');
+ box.setAttribute('role','status');
+ if(!state.loc||state[request]||state.adminRequest){
+  box.append(elem('h3',null,'Chargement des données INSEE…'),
+   elem('p','source','Rubrique « '+label+' » : la première lecture peut prendre jusqu’à une minute. L’affichage se mettra à jour tout seul.'));
+ }else{
+  const retry=elem('button','ghost','Réessayer');retry.type='button';
+  retry.onclick=()=>{ensure();redraw()};
+  box.append(elem('h3',null,'Les données INSEE n’ont pas répondu'),
+   elem('p','source','Rubrique « '+label+' » : aucune valeur n’est affichée tant que la source officielle ne répond pas.'),retry);
+ }
+ root.append(box);return true;
+}
 const waitingAssets=new Set();
 function panelReady(root,id){
  const assets=window.AtlasAssets;
@@ -502,6 +527,7 @@ function paintDashboard(){
  window.AtlasProjet?.show($('marketProject'),selected.id,state);
  const root=$('body');root.className='';root.replaceChildren();
  if(!panelReady(root,selected.id))return;
+ if(firstLoad(root,selected.id))return;
  const matched=(selected.id==='focus-commune' && window.AtlasFocusCommune?.show(root,state,pick)===true)
   ||window.AtlasContexteMarche?.render(root,selected.id,state)===true
   ||(selected.id==='population'&&window.AtlasPopulationPage?.render?.(root,state)===true)
@@ -557,7 +583,7 @@ function ensurePopulation(force=false){
     if(data.statut!=='indisponible'||!state.populationData)state.populationData=data;
     if(['population','elections'].includes(state.tab))redraw();
    }
-  }).finally(()=>{state.populationRequest=null});
+  }).finally(()=>{state.populationRequest=null;if(!state.populationData&&state.tab==='population')redraw()});
 }
 
 function ensureFamilies(force=false){
@@ -572,7 +598,7 @@ function ensureFamilies(force=false){
     if(state.tab==='familles')redraw();
    }
   })
-  .finally(()=>{state.familiesRequest=null});
+  .finally(()=>{state.familiesRequest=null;if(!state.familiesData&&state.tab==='familles')redraw()});
 }
 
 function ensureEmployment(force=false){
@@ -587,7 +613,7 @@ function ensureEmployment(force=false){
     if(['emploi','elections'].includes(state.tab))redraw();
    }
   })
-  .finally(()=>{state.employmentRequest=null});
+  .finally(()=>{state.employmentRequest=null;if(!state.employmentData&&state.tab==='emploi')redraw()});
 }
 
 function ensureSalaries(force=false){
@@ -604,7 +630,7 @@ function ensureSalaries(force=false){
     if(state.tab==='salaires')redraw();
    }
   })
-  .finally(()=>{state.salariesRequest=null});
+  .finally(()=>{state.salariesRequest=null;if(!state.salariesData&&state.tab==='salaires')redraw()});
 }
 
 function ensureRevenus(force=false){
@@ -616,7 +642,7 @@ function ensureRevenus(force=false){
     if(data.statut!=='indisponible'||!state.revenusData)state.revenusData=data;
     if(state.tab==='revenus'||state.tab==='commercialisation')redraw();
    }
-  }).finally(()=>{state.revenusRequest=null});
+  }).finally(()=>{state.revenusRequest=null;if(!state.revenusData&&state.tab==='revenus')redraw()});
 }
 
 function ensureMigrations(){

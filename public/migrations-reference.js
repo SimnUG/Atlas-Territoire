@@ -123,7 +123,7 @@ function render(root,state){
  const baseOrigins=Array.isArray(data?.origines)?data.origines.filter(x=>valid(x.valeur)&&x.valeur>0):[];
  const origins=baseOrigins.length?baseOrigins:
    Object.entries(detail?.profilsParOrigine||{}).filter(([code])=>code!==state.loc?.code_insee)
-    .map(([code,p])=>({code,nom:code==='99999'?'Étranger':'Commune '+code,valeur:p.total}))
+    .map(([code,p])=>({code,nom:code==='99999'?'Étranger':detail.noms?.[code]||'Commune '+code,valeur:p.total}))
     .sort((a,b)=>b.valeur-a.valeur);
  const melodi=state.migrationsMelodi?.statut==='disponible'?state.migrationsMelodi:null;
  const incoming=valid(detail?.mobiles?.total)&&valid(detail?.intra)?detail.mobiles.total-detail.intra:

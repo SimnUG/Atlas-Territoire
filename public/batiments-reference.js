@@ -315,7 +315,7 @@
   const intro=make('div','bd-intro');
   intro.append(make('h2',null,'Bâtiments et DPE'),make('p',null,'Carte des groupes de bâtiments et DPE représentatifs disponibles — '+(state.loc.commune||'')));
   root.append(intro);
-  if(!d){root.append(make('p','bd-info','Chargement des données BDNB pour la commune…'));return true}
+  if(!d){root.append(make('p','bd-info','Chargement des données BDNB pour la commune… Une grande commune peut demander une à deux minutes ; l’affichage se mettra à jour tout seul.'));return true}
   if(d.statut!=='disponible'){
    root.append(make('p','bd-error',d.erreur||'Service BDNB momentanément indisponible.'));
    const btn=make('button','bd-export','Réessayer');btn.onclick=()=>window.atlasReloadBatiments?.();root.append(btn);return true;
