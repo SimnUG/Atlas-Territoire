@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const G=typeof module==='object'&&module.exports?require('./geometrie'):root.MaquetteGeometrie;
- const {add,sub,cro,lg,uni,mil,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,retrait}=G;
+ const {add,sub,dot,cro,lg,uni,mil,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,retrait}=G;
 
  /* ---------- hauteurs et surfaces d'un objet ---------- */
  const hautMur=o=>o.kind==='bat'?o.h1+(o.n-1)*o.h:0;
@@ -37,10 +37,46 @@
  const enRatio=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:4});
  const longueur=(o,i)=>lg(sub(o.pts[(i+1)%o.pts.length],o.pts[i]));
  const orientation=o=>((angle(o.pts)*180/Math.PI+90)%180+180)%180-90;
+ /* ---------- places de parking (road book 3), pour toutes les formes ---------- */
+ const PLACE={large:2.75,long:5,allee:5},JEU=.001; // en mètres ; un millimètre de jeu pour les arrondis
+ /* Une rangée le long du plus grand côté, une seconde en face s'il reste 5 m de circulation devant elle.
+  * Rend le nombre de places, le contour de chacune et les lignes à tracer : le dessin et le nombre ne peuvent pas différer. */
  function places(o){
-  if(o.pts.length!==4)return{n:Math.floor(aire(o.pts)/25),rangs:null};
-  const f=faite(o),p=f.p,L=lg(sub(p[1],p[0])),l=lg(sub(p[2],p[1])),k=Math.floor(L/2.5+.01),r=l>=15?2:l>=5?1:0;
-  return{n:k*r,rangs:r,k,p};
+  // Un angle posé au milieu d'une ligne droite ne coupe pas un côté en deux.
+  const p=o.pts.filter((a,i,l)=>{const u=uni(sub(a,l[(i-1+l.length)%l.length])),v=uni(sub(l[(i+1)%l.length],a));return Math.abs(cro(u,v))>JEU||dot(u,v)<0}),cases=[],lignes=[];
+  if(p.length<3)return{n:0,cases,lignes};
+  let base=0,L=0;p.forEach((a,i)=>{const l=lg(sub(p[(i+1)%p.length],a));if(l>L+.01){L=l;base=i}});
+  // Repère du parking : x le long du plus grand côté, y vers l'intérieur.
+  const A=p[base],u=uni(sub(p[(base+1)%p.length],A)),v=[-u[1],u[0]],q=p.map(a=>[dot(sub(a,A),u),dot(sub(a,A),v)]),enPlan=(x,y)=>add(add(A,u,x),v,y);
+  /* Débuts des places entre les abscisses g et d, là où rien ne coupe la bande de hauteur bas à haut. */
+  function debuts(bas,haut,g,d){
+   const murs=[],r=[],b=bas+JEU,h=haut-JEU;
+   q.forEach((a,i)=>{
+    const c=q[(i+1)%q.length];if(Math.max(a[1],c[1])<=b||Math.min(a[1],c[1])>=h)return;
+    const x=y=>a[1]===c[1]?a[0]:a[0]+(c[0]-a[0])*Math.max(0,Math.min(1,(y-a[1])/(c[1]-a[1]))),xs=a[1]===c[1]?[a[0],c[0]]:[x(b),x(h)];
+    murs.push([Math.min(...xs),Math.max(...xs)]);
+   });
+   for(const [m,M] of [...murs.sort((a,c)=>a[0]-c[0]),[d,d]]){
+    const fin=Math.min(m,d);
+    if(fin-g>=PLACE.large-JEU&&dans([(g+fin)/2,(bas+haut)/2],q))r.push(Array.from({length:Math.floor((fin-g+JEU)/PLACE.large)},(_,j)=>g+j*PLACE.large));
+    g=Math.max(g,M);
+   }
+   return r;
+  }
+  /* Ranger des places, du bord y0 vers l'intérieur y1. */
+  const tracer=(groupes,y0,y1)=>{for(const xs of groupes){
+   for(const x of xs)cases.push([enPlan(x,y0),enPlan(x+PLACE.large,y0),enPlan(x+PLACE.large,y1),enPlan(x,y1)]);
+   for(const x of [...xs,xs.at(-1)+PLACE.large])lignes.push([enPlan(x,y0),enPlan(x,y1)]);
+  }};
+  tracer(debuts(0,PLACE.long,0,L),0,PLACE.long);
+  // En face : la rangée qui compte le plus de places, et à égalité la plus proche du bord opposé.
+  const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),deux=2*PLACE.long+PLACE.allee;let mieux={n:0};
+  for(const h of [deux,...ys,...ys.map(y=>y+PLACE.long+PLACE.allee)])if(h>=deux-JEU&&h<=Math.max(...ys)+JEU){
+   const g=debuts(h-PLACE.long-PLACE.allee,h,Math.min(...xs),Math.max(...xs)),n=g.reduce((a,x)=>a+x.length,0);
+   if(n>mieux.n||n&&n===mieux.n&&h>mieux.h)mieux={n,h,g};
+  }
+  if(mieux.n)tracer(mieux.g,mieux.h,mieux.h-PLACE.long);
+  return{n:cases.length,cases,lignes};
  }
 
  /* ---------- bloc « Le projet » ---------- */

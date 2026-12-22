@@ -46,7 +46,7 @@
     if(o.kind!=='terrain')h+=champ('p_ang','Orientation, degrés',fr(orientation(o),1));
     h+='<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>';
     h+=`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
-    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o)))+li('Surface habitable',enM2(habitable(o,ratio())))+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places dessinées',places(o).n):''))+'</div>'+(o.kind==='bat'?detail(o):'');
+    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o)))+li('Surface habitable',enM2(habitable(o,ratio())))+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):''))+'</div>'+(o.kind==='bat'?detail(o):'');
    }
    h+='<div class="act">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
   }

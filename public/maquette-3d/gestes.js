@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {scene,A,oeil,P,auSol,touche,parcelleSous,poigneeSous,zoomer,decaler,ouvrir,fermerSaisie}=M;
  const {add,sub,dot,lg,uni,mil,tour,centre,angle,pied,pousser,creerAngle,propre,valide,arr}=window.MaquetteGeometrie;
- const {hautMur}=window.MaquetteCalculs;
+ const {hautMur,places}=window.MaquetteCalculs;
  const {etat:E,obj,choisi,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet;
 
  const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -13,7 +13,8 @@
   for(const p of r){if(x===null&&Math.abs(a[0]-p[0])<.7)x=p[0];if(y===null&&Math.abs(a[1]-p[1])<.7)y=p[1]}
   const b=r[0]||[0,0];return tour([x??b[0]+arr(a[0]-b[0]),y??b[1]+arr(a[1]-b[1])],w)}
  function pointMesure(q){let m=null;const voir=(a,z)=>{const s=P(a,z),d=lg(sub(s,q));if(d<16&&(!m||d<m.d))m={d,p:[a[0],a[1],z]}};
-  for(const o of E.S.objs)if(o.kind!=='arbre')o.pts.forEach(a=>{voir(a,o.z0||0);if(o.kind==='bat')voir(a,o.z0+hautMur(o))});if(m)return m.p;
+  for(const o of E.S.objs)if(o.kind!=='arbre')o.pts.forEach(a=>{voir(a,o.z0||0);if(o.kind==='bat')voir(a,o.z0+hautMur(o))});
+  for(const o of E.S.objs)if(o.kind==='parking')places(o).lignes.flat().forEach(a=>voir(a,0));if(m)return m.p;
   const t=touche(q);if(t)return[t.point.x,-t.point.z,Math.max(0,t.point.y>.5?t.point.y:0)];const s=auSol(q);return s&&[...s,0]}
  const doigts=new Map();let g=null,dernier=null;
  scene.addEventListener('contextmenu',e=>e.preventDefault());

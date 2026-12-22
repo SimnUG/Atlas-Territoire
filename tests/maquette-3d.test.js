@@ -49,7 +49,7 @@ const totaux=p=>{const t=C.totaux(p.etat.S.objs);return{terrain:a0(t.terrain),em
 const cotes=o=>o.pts.map((_,i)=>a2(C.longueur(o,i)));
 const lesDistances=(p,o=p.choisi())=>C.distances(o,p.terrains(),p.bats());
 const distances=p=>lesDistances(p).map(d=>a2(G.lg(G.sub(d.b,d.a))));
-const DEPART={terrain:2052,emprise:744,partEmprise:36,plancher:2478,vert:272,partVert:13,places:11};
+const DEPART={terrain:2052,emprise:744,partEmprise:36,plancher:2478,vert:272,partVert:13,places:10};
 
 test('Jeu d’essai : exemple au départ',()=>{
  const p=P.creer(),o=p.choisi();
@@ -157,11 +157,10 @@ test('Limites de saisie : une valeur impossible est refusée et l’ancienne res
  for(let i=0;i<30;i++)p.niveaux(o,1);assert.equal(o.n,20);
  for(let i=0;i<30;i++)p.niveaux(o,-1);assert.equal(o.n,1);
 });
-test('Stationnement : une ou deux rangées selon la largeur, 25 m² par place sinon',()=>{
+test('Stationnement : une ou deux rangées selon la largeur',()=>{
  const rect=(L,l)=>({pts:[[0,0],[L,0],[L,l],[0,l]]});
- assert.equal(C.places(rect(25,15)).n,20);assert.equal(C.places(rect(25,14.9)).n,10);
- assert.equal(C.places(rect(25,4.9)).n,0);assert.equal(C.places(rect(5,25)).n,10,'le long du grand côté');
- assert.deepEqual(C.places({pts:[[0,0],[10,0],[14,5],[10,10],[0,10]]}),{n:4,rangs:null});
+ assert.equal(C.places(rect(25,15)).n,18);assert.equal(C.places(rect(25,14.9)).n,9);
+ assert.equal(C.places(rect(25,4.9)).n,0);assert.equal(C.places(rect(5,25)).n,9,'le long du grand côté');
 });
 test('Parcelles : morceaux séparés, historique limité à 80 retours',()=>{
  const p=P.creer();p.basculerParcelle(11);
