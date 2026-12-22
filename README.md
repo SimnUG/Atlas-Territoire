@@ -53,7 +53,7 @@ Le site est un service Node.js qui démarre avec `npm start`, déployé automati
 |---|---|
 | `ATLAS_PRIVE_MOT_DE_PASSE` | Mot de passe de l'espace privé, 16 caractères au minimum. Sans elle, l'espace privé reste fermé. |
 | `ATLAS_PRIVE_IDENTIFIANT` | Facultatif, `atlas-prive` par défaut. |
-| `ATLAS_PUBLIC_ACCESS` | `true` ouvre les trois outils sans mot de passe ; toute autre valeur ferme le site. |
+| `ATLAS_PUBLIC_ACCESS` | `true` ouvre les outils sans mot de passe, sauf la maquette 3D ; toute autre valeur ferme le site. |
 
 Le mot de passe se change dans Render → Environment. Il ne doit jamais être écrit dans le dépôt.
 
