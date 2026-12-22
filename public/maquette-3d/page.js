@@ -62,7 +62,7 @@
  });
  $('finir').onclick=M.finirTrace;$('stop').onclick=()=>prendre('choisir');
  $('annuler').onclick=annuler;$('retablir').onclick=retablir;
- for(const c of ['c_bat','c_rec','c_ter','c_tout'])$(c).onchange=()=>{A.sale=true};
+ for(const c of ['c_bat','c_rec','c_ter','c_tout','c_poi'])$(c).onchange=()=>{A.sale=true};
  M.boutonsVue=()=>{for(const [i,m] of [['v3d','3d'],['vplan','plan'],['vface','face']])$(i).setAttribute('aria-pressed',oeil.mode===m)};
  const voir=v=>{Object.assign(oeil,v);M.boutonsVue();M.cadrer();M.maj()};
  $('v3d').onclick=()=>voir({mode:'3d',ortho:false,...M.regard()});

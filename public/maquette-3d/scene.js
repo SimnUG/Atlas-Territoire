@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {$,scene,A,oeil}=M,T=window.THREE;
  const {add,sub,lg,uni,tour}=window.MaquetteGeometrie;
- const {places,regard:degager}=window.MaquetteCalculs;
+ const {places,hautTout,regard:degager}=window.MaquetteCalculs;
  const {etat:E,site,voisins,terrains,bats,axe}=M.projet;
 
  let rendu,cam,camO,soleil,cv;
@@ -63,14 +63,15 @@
   }
   decor={cle,objets:A.groupe.children.slice()};
  }
- function construire(){
+ /* essai : tous les bâtiments dans ce style, sans rien de choisi, le temps d'une image. */
+ function construire(essai){
   const vus=new Set(),garde=new Set(decor.objets);A.groupe.children.forEach(m=>{if(!garde.has(m)&&!m.isFacade)jeter(m)}); // les façades se gèrent elles-mêmes
   A.groupe.clear();
   const nuit=sombre(),C=nuit?{fond:0x23252a,sol:0x2e3138,ter:0x4b4f57,lim:0x767b85,vois:0x5b5f68,vert:0x55794a,voi:0x3b3e45,park:0x494d55}:{fond:0xd9d8d3,sol:0xe6e5e0,ter:0xfaf9f6,lim:0x9a9a94,vois:0xcfcdc6,vert:0xa6c98c,voi:0xb4b3ae,park:0xc6c5c0};
   A.monde.background=new T.Color(C.fond);
   decorer(C,nuit);
   const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};
-  for(const o of E.S.objs){const s=o.id===E.sel,id={id:o.id};
+  for(const o of E.S.objs){const s=!essai&&o.id===E.sel,id={id:o.id};
    if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x7a6248}));t.position.copy(V(p[0],p[1],o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xe0539a:nuit?0x4c7a45:0x7fae67}));f.position.copy(V(p[0],p[1],o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;A.groupe.add(m)}continue}
    if(o.kind!=='bat'){
     if(o.kind==='terrain'&&E.outil==='parcelles')continue;
@@ -78,9 +79,22 @@
     traits(boucle2(o.pts,rang[o.kind]+.05),s?0xd50a71:o.kind==='terrain'?0xd50a71:C.lim);
     if(o.kind==='parking')marquage(places(o),nuit?0xc9ccd2:0xffffff,id);
     continue}
-   vus.add(o.id);for(const m of M.habiller(o,s))A.groupe.add(m);
+   vus.add(o.id);for(const m of M.habiller(o,s,essai))A.groupe.add(m);
   }
   M.garderFacades(vus);
+ }
+ /* Une image l × h du projet dans un style, sous l'angle en cours, un peu plus près ou plus loin pour que tous les bâtiments y tiennent.
+  * Elle se dessine à part : rien ne change dans la maquette ni à l'écran. */
+ function photographier(style,l,h){
+  const {larg,haut}=A,{d}=oeil,cible=new (rendu.capabilities.isWebGL2?T.WebGLMultisampleRenderTarget:T.WebGLRenderTarget)(l,h,{stencilBuffer:true}); // avec 24 bits de profondeur au lieu de 16
+  const tient=k=>{oeil.d=d*k;placer();return bats().every(o=>o.pts.every(p=>[o.z0,o.z0+hautTout(o)].every(z=>{const v=V(p[0],p[1],z).project(vue());return Math.abs(v.x)<.97&&Math.abs(v.y)<.95&&v.z<1})))};
+  try{
+   A.larg=l;A.haut=h;construire(style);if(![.7,.8,.9,1,1.15,1.35,1.6,2].some(tient))tient(1);
+   rendu.setRenderTarget(cible);rendu.render(A.monde,vue());
+   const c=Object.assign(document.createElement('canvas'),{width:l,height:h}),x=c.getContext('2d'),image=x.createImageData(l,h),lu=new Uint8Array(4*l*h);rendu.readRenderTargetPixels(cible,0,0,l,h,lu);
+   for(let i=0;i<h;i++)image.data.set(lu.subarray(4*l*(h-1-i),4*l*(h-i)),4*l*i); // les lignes arrivent de bas en haut
+   x.putImageData(image,0,0);return c.toDataURL('image/jpeg',.88);
+  }finally{rendu.setRenderTarget(null);cible.dispose();oeil.d=d;A.larg=larg;A.haut=haut;construire();M.jeterEssais();placer()}
  }
 
  /* ---------- viser dans la scène ---------- */
@@ -100,5 +114,5 @@
  /* Vue 3D de départ. En ville, elle évite de placer l'œil dans un immeuble voisin. */
  const regard=()=>site().id?degager(terrains().map(t=>t.pts),voisins().dessines,axe()+.65):{az:axe()+.65,pol:.92};
 
- Object.assign(M,{regard,demarrer3D,vue,placer,construire,V,auSol,touche,parcelleSous,zoomer,decaler,cadrer});
+ Object.assign(M,{regard,demarrer3D,vue,placer,construire,photographier,V,auSol,touche,parcelleSous,zoomer,decaler,cadrer});
 })();

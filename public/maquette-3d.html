@@ -23,6 +23,7 @@
 <label><input type="checkbox" id="c_rec" checked>Distances aux limites</label>
 <label><input type="checkbox" id="c_ter">Cotes du terrain</label>
 <label><input type="checkbox" id="c_tout">Toutes les cotes</label>
+<label><input type="checkbox" id="c_poi" checked>Poignées</label>
 </div>
 <div class="cases si2d" role="group" aria-label="Affichage du plan">
 <label><input type="checkbox" id="c_cotes" checked>Cotes</label>
@@ -103,6 +104,11 @@
 <div class="total"><div class="tete"><h2 id="titreTotal"></h2></div><div class="res" id="total2d"></div></div>
 </aside>
 </div>
+
+<div id="comparer" role="dialog" aria-modal="true" aria-labelledby="cp_titre" hidden><div>
+<header><h2 id="cp_titre">Tous les styles sur ce projet<small>Cliquer sur une image applique le style à tous les bâtiments.</small></h2><button id="cp_fermer">Fermer</button></header>
+<div id="cp_liste"></div>
+</div></div>
 
 <script src="/vendor/three/three.min.js"></script>
 <script src="/vendor/clipper/clipper.js"></script>

@@ -70,8 +70,10 @@
  const faits=new Map(),jeter=g=>{clearTimeout(g?.attente);g?.objets.forEach(m=>m.geometry.dispose())};
  const PAUSE=200; // millisecondes entre la fin d'un geste et le retour des façades du plan
  M.comptes={};
- /* Les objets d'un bâtiment. Ils ne sont refaits que si sa forme, son plan ou son style ont changé : le déplacer ou le tourner les garde. */
- M.habiller=(o,choisi)=>{
+ /* Les objets d'un bâtiment. Ils ne sont refaits que si sa forme, son plan ou son style ont changé : le déplacer ou le tourner les garde.
+ * essai : montrer un autre style le temps d'une image, sans toucher au bâtiment ni à ce qui est déjà dessiné. */
+ M.habiller=(o,choisi,essai)=>{
+  if(essai)return essayer(o,essai);
   const s=S.complet(o),brut=P.active.plans.get(o.id),dessine=!!brut?.niv.some(L.dessine);
   const forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,o.toit,o.ret]);let g=faits.get(o.id);
   if(g&&dessine&&g.forme!==forme){
@@ -82,11 +84,17 @@
   }else if(!g?.attente){
    // La clé vient du plan tel qu'il est gardé : le recaler sur une nouvelle forme est long, et ne se fait que pour redessiner.
    const cle=JSON.stringify([forme,o.h1,o.h,o.z0,o.pente,s,dessine&&[brut.contours,Object.keys(brut.reserve),brut.niv.map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces])]]);
-   if(g?.cle!==cle){jeter(g);g={cle,forme,...dresser(o,dessine?P.vue(P.active,o).p:null,s)};faits.set(o.id,g);M.comptes[o.id]=g.compte}
+   if(g?.cle!==cle){jeter(g);const plan=dessine?P.vue(P.active,o).p:null;g={cle,forme,plan,...dresser(o,plan,s)};faits.set(o.id,g);M.comptes[o.id]=g.compte}
   }
   placer(o,g.objets);
   g.traits.material=ligne(s,choisi);return g.objets;
  };
+ const essais=[];
+ function essayer(o,id){
+  const g=faits.get(o.id),plan=g&&!g.attente?g.plan:P.active.plans.has(o.id)?P.vue(P.active,o).p:null;
+  const e=dresser(o,plan,S.complet({style:{id,allege:o.style?.allege}}));essais.push(e);placer(o,e.objets);return e.objets;
+ }
+ M.jeterEssais=()=>{while(essais.length)jeter(essais.pop())};
  /* Oublier les bâtiments supprimés. vus : numéros encore présents. */
  M.garderFacades=vus=>{for(const [k,g] of faits)if(!vus.has(k)){jeter(g);faits.delete(k);delete M.comptes[k]}};
 

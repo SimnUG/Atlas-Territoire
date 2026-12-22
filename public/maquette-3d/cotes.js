@@ -28,12 +28,13 @@
    s+=`<path class="cote ${c}" d="M${a.slice(0,2)}L${a2}M${b.slice(0,2)}L${b2}M${a2}L${b2}M${add(a2,tk,-5)}L${add(a2,tk,5)}M${add(b2,tk,-5)}L${add(b2,tk,5)}"/>`;const m=mil(a2,b2);lab(m[0],m[1],t,c,f)};
   const cotesDe=(o,z,c,dist,edit)=>o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],pa=P(a,z),pb=P(b,z);if(!pa[2]||!pb[2])return;const u=uni(sub(b,a)),m=mil(a,b),pm=P(m,z),pn=P(add(m,[u[1],-u[0]],2),z),d=sub(pb,pa),k=cro(d,sub(pn,pm))>=0?1:-1,L=lg(sub(b,a));if(oeil.mode==='face'&&dot([u[1],-u[0]],[Math.sin(oeil.az),-Math.cos(oeil.az)])<.1)return;const ec=1+.55*Math.abs(d[1])/(lg(d)||1);
    cote(pa,pb,dist*k*ec,fr(L)+' m',c,edit?{v:L,f:x=>fixerLongueur(o,i,x)}:null)});
-  const o=choisi(),tout=$('c_tout').checked,pris=E.outil==='choisir'||E.outil==='couper';
+  const o=choisi(),tout=$('c_tout').checked,pris=E.outil==='choisir'||E.outil==='couper',poignees=$('c_poi').checked||E.outil==='couper';
   /* Poignées de l'objet choisi, calculées d'abord : les étiquettes les évitent.
    * En vue « Façade », le contour est vu par la tranche : comme pour un terrain, les côtés gardent la seule barrette. */
   let zt=0,coins=[],milieux=[],points=[],barres=[],monter=null,tourner=null;
-  if(o&&o.kind!=='arbre'&&pris){
-   zt=o.z0+hautMur(o);coins=o.pts.map(a=>P(a,zt));milieux=o.pts.map((a,i)=>P(mil(a,o.pts[(i+1)%o.pts.length]),zt));
+  if(o&&o.kind!=='arbre'&&pris)zt=o.z0+hautMur(o);
+  if(o&&o.kind!=='arbre'&&pris&&poignees){
+   coins=o.pts.map(a=>P(a,zt));milieux=o.pts.map((a,i)=>P(mil(a,o.pts[(i+1)%o.pts.length]),zt));
    const c=centre(o.pts);
    if(o.kind==='bat'&&oeil.mode!=='plan')monter=P(c,o.z0+hautTout(o)+2.5);
    if(o.kind!=='terrain'&&oeil.mode!=='face')tourner=P(add(c,(w=>[Math.cos(w),Math.sin(w)])(angle(o.pts)+Math.PI/2),Math.max(...o.pts.map(a=>lg(sub(a,c))))+4),zt);

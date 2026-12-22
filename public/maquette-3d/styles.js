@@ -55,6 +55,12 @@
  }
  /* Écrire un style dans un bâtiment. La maquette blanche sans réglage ne s'écrit pas : une ancienne maquette reste identique. */
  function poser(o,style){const x=controler(style);if(x)o.style=x;else delete o.style}
- const api={STYLES,CHOIX,REGLAGES,ALLEGES,ALLEGE,controler,complet,poser,allegePossible};
+ /* Changer un détail à la main. Revenir à la valeur du style, c'est ne plus rien avoir changé. */
+ function regler(o,k,v){
+  const {id='blanche',plus,allege}=controler(o.style)||{},p={...plus};delete p[k];
+  if(reglage(k,v)&&String(v).toLowerCase()!==STYLES[id][k])p[k]=v;
+  poser(o,{id,plus:p,allege});
+ }
+ const api={STYLES,CHOIX,REGLAGES,ALLEGES,ALLEGE,controler,complet,poser,regler,allegePossible};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.MaquetteStyles=api;
 })(typeof window==='undefined'?globalThis:window);

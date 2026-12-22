@@ -72,6 +72,15 @@ test('Style relu : seul ce qui est connu passe, un style abîmé redevient une m
  const o=bat(FORMES.barre),avant=JSON.stringify(o);S.poser(o,{id:'blanche'});assert.equal(JSON.stringify(o),avant,'la maquette blanche ne s’écrit pas');
  o.style={id:'<script>',plus:{murC:'url(x)'}};assert.equal(S.complet(o).nom,'Maquette blanche');construire(o,percer(o));
 });
+test('Changer un détail : seul ce qui diffère du style est écrit, et ce qui n’existe pas est refusé',()=>{
+ const o=bat(FORMES.barre);S.poser(o,{id:'regional',allege:.7});S.regler(o,'garde','croix');S.regler(o,'murC','#AABBCC');assert.deepEqual(o.style,{id:'regional',plus:{garde:'croix',murC:'#AABBCC'},allege:.7});assert.ok(S.complet(o).modifie);
+ S.regler(o,'garde','verre');S.regler(o,'murC',S.STYLES.regional.murC.toUpperCase());assert.deepEqual(o.style,{id:'regional',allege:.7});
+ for(const [k,v] of [['garde','marbre'],['murC','bleu'],['id','mineral'],['hauteur','3'],['nom','x']]){S.regler(o,k,v);assert.deepEqual(o.style,{id:'regional',allege:.7},k)}
+ S.poser(o,{id:'regional'});assert.ok(!S.complet(o).modifie);const nu=bat(FORMES.barre);S.regler(nu,'volets','oui');assert.deepEqual(nu.style,{id:'blanche',plus:{volets:'oui'}});S.regler(nu,'volets','non');assert.ok(!('style' in nu));
+});
+test('Garde-corps plein : il prend la façade, sauf si sa couleur est choisie',()=>{
+ const o=bat(FORMES.barre);S.poser(o,{id:'mineral',plus:{garde:'plein'}});assert.deepEqual([S.complet(o).plein,S.complet(o).pleinC],['brique',S.STYLES.mineral.murC]);S.regler(o,'gardeC','#123456');assert.deepEqual([S.complet(o).plein,S.complet(o).pleinC],['lisse','#123456']);
+});
 test('Tous les choix proposés existent dans chaque style, avec une couleur correcte',()=>{
  for(const [id,s] of Object.entries(S.STYLES))for(const [titre,k,c] of S.REGLAGES){assert.ok(Object.hasOwn(S.CHOIX[k],s[k]),id+' '+titre);if(c)assert.match(s[c],/^#[0-9a-f]{6}$/,id+' '+titre)}
 });
