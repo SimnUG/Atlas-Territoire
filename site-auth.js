@@ -21,6 +21,9 @@ const configured=()=>secret().length>=LONGUEUR_MIN;
  * On compare le fichier que server.js ouvrirait, pas l'adresse tapée : une écriture
  * détournée (« maquette%2D3d.html », « /..%2Fpublic%2Fmaquette-3d.html ») n'y échappe pas. */
 const PUBLIC=nodePath.join(__dirname,'public'),MAQUETTE=nodePath.join(PUBLIC,'maquette-3d');
+/* Copie à partager : un second service, distinct du site de Simon, ouvre aussi la maquette 3D.
+ * Le site d'origine ne porte pas ce réglage : sa maquette reste protégée. */
+const copieOuverte=()=>process.env.ATLAS_COPIE_OUVERTE==='true';
 function reserve(chemin){
  if(chemin.startsWith('/api/maquette-3d/'))return true;
  let file;
@@ -79,7 +82,7 @@ function allow(req,res){
    res.end(JSON.stringify({erreur:'Accès réservé à l’équipe Atlas.'}));
    return false;
   }
-  if(path!=='/prive'&&!reserve(path))return true;
+  if(path!=='/prive'&&(!reserve(path)||copieOuverte()))return true;
  }
  res.writeHead(401,{
   ...common,

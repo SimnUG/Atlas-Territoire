@@ -1,0 +1,18 @@
+# Copie d'Atlas Territoires à partager, sans mot de passe. Service distinct du site d'origine.
+# Aucun secret ici : l'espace /prive reste fermé, faute de mot de passe configuré.
+services:
+  - type: web
+    name: atlas-territoires-copie
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: copie-partage
+    autoDeployTrigger: "off"
+    # Les tests de l'installation contrôlent la protection du site d'origine : réglage de copie retiré ici.
+    buildCommand: env -u ATLAS_COPIE_OUVERTE npm install
+    startCommand: npm start
+    envVars:
+      - key: ATLAS_PUBLIC_ACCESS
+        value: "true"
+      - key: ATLAS_COPIE_OUVERTE
+        value: "true"
