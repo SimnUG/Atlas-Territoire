@@ -6,15 +6,27 @@
  * dans la variable d'environnement ATLAS_PRIVE_MOT_DE_PASSE (Render → Environment),
  * 16 caractères au minimum. Sans elle, l'accès privé reste fermé.
  * Accès privé par défaut. Seul le service configuré avec ATLAS_PUBLIC_ACCESS=true
- * ouvre ses pages et ses outils. Les données partagées du Radar restent privées.
+ * ouvre ses pages et ses outils. Les données partagées du Radar et la maquette 3D
+ * restent privées.
  */
 const crypto=require('node:crypto');
+const nodePath=require('node:path');
 const LONGUEUR_MIN=16;
 // Sel propre à chaque démarrage : seules des empreintes éphémères sont comparées.
 const SALT=crypto.randomBytes(16).toString('hex');
 const utilisateur=()=>process.env.ATLAS_PRIVE_IDENTIFIANT||'atlas-prive';
 const secret=()=>process.env.ATLAS_PRIVE_MOT_DE_PASSE||'';
 const configured=()=>secret().length>=LONGUEUR_MIN;
+/* La maquette 3D demande toujours le mot de passe, même si le site est public.
+ * On compare le fichier que server.js ouvrirait, pas l'adresse tapée : une écriture
+ * détournée (« maquette%2D3d.html », « /..%2Fpublic%2Fmaquette-3d.html ») n'y échappe pas. */
+const PUBLIC=nodePath.join(__dirname,'public'),MAQUETTE=nodePath.join(PUBLIC,'maquette-3d');
+function reserve(chemin){
+ if(chemin.startsWith('/api/maquette-3d/'))return true;
+ let file;
+ try{file=nodePath.resolve(PUBLIC,'.'+decodeURIComponent(chemin))}catch{return false}
+ return file===MAQUETTE+'.html'||file===MAQUETTE||file.startsWith(MAQUETTE+nodePath.sep);
+}
 function digest(user,password,salt=SALT){
  return crypto.createHash('sha256')
   .update(salt+'\0'+user+'\0'+password,'utf8').digest('hex');
@@ -67,7 +79,7 @@ function allow(req,res){
    res.end(JSON.stringify({erreur:'Accès réservé à l’équipe Atlas.'}));
    return false;
   }
-  if(path!=='/prive')return true;
+  if(path!=='/prive'&&!reserve(path))return true;
  }
  res.writeHead(401,{
   ...common,
@@ -78,4 +90,4 @@ function allow(req,res){
   'Acces prive ferme : la variable ATLAS_PRIVE_MOT_DE_PASSE n\'est pas configuree.');
  return false;
 }
-module.exports={allow,verify,digest,configured};
+module.exports={allow,verify,digest,configured,reserve};

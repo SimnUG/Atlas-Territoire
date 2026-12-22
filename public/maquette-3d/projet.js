@@ -1,0 +1,115 @@
+/* Le projet en cours : objets, historique, sauvegarde dans ce navigateur et actions. Aucun lien avec l'écran. */
+(function(root){
+ 'use strict';
+ const node=typeof module==='object'&&module.exports;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees;
+ const {add,sub,uni,mil,tour,aire,centre,propre,valide,angle,regrouper,arr}=G;
+ const CLE='atlas-maquette-3d-v1',RETOURS=80;
+ const lettre=i=>String.fromCharCode(65+i%26)+(i>25?Math.floor(i/26):'');
+ const lire=s=>{const x=parseFloat(String(s).replace(/[\s\u202f\u00a0m²°]/g,'').replace(',','.'));return Number.isFinite(x)?x:null};
+
+ /* stockage : fonction qui rend le stockage du navigateur ; surChange : appelée après chaque changement. */
+ function creer({stockage=()=>null,surChange=()=>{}}={}){
+  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,mesure:null,avant:'',nid:10};
+  const neuf=(kind,pts,o={})=>({id:E.nid++,kind,pts,n:3,h1:3,h:2.8,z0:0,toit:'plat',ret:2,pente:35,nom:'',...o});
+  const depart=()=>{E.nid=10;return D.exemple(neuf)};
+  const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
+  const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
+  const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
+  const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
+
+  /* ---------- historique et sauvegarde ---------- */
+  const garder=()=>{try{stockage().setItem(CLE,JSON.stringify({S:E.S,nid:E.nid}))}catch{}};
+  function valider(){
+   const j=JSON.stringify(E.S);
+   if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
+   surChange();
+  }
+  function aller(de,vers){
+   if(!de.length)return;
+   vers.push(E.avant);E.avant=de.pop();E.S=JSON.parse(E.avant);
+   if(!choisi())E.sel=null;
+   E.trace=E.mesure=null;garder();surChange();
+  }
+  const annuler=()=>aller(E.hist,E.futur),retablir=()=>aller(E.futur,E.hist);
+  function reprendre(){
+   let v=null;try{v=JSON.parse(stockage().getItem(CLE))}catch{}
+   if(!v?.S?.objs?.length)return false;
+   E.S=v.S;E.nid=v.nid||1000;E.sel=v.sel??E.S.objs.find(o=>o.kind==='bat')?.id??null;E.avant=JSON.stringify(E.S);
+   return true;
+  }
+  function vider(){E.S={parc:[],mes:[],objs:[]};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function exemple(){
+   const k=E.nid;E.S=depart();E.nid=Math.max(k,E.nid);
+   E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.outil='choisir';E.trace=E.mesure=null;valider();
+  }
+
+  /* ---------- actions ---------- */
+  function prendre(o,k){E.outil=o;E.mesure=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
+  function supprimer(){
+   const o=choisi();if(!o)return;
+   if(o.kind==='terrain'&&o.src==='parc')E.S.parc=[];
+   E.S.objs=E.S.objs.filter(x=>x!==o);E.sel=null;valider();
+  }
+  function dupliquer(){
+   const o=choisi();if(!o||o.kind==='terrain')return;
+   const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3;
+   const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};
+   c.pts=c.pts.map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
+  }
+  /* Poser une forme prête : au centre du terrain, ou au point donné s'il n'y a pas de terrain. */
+  function poser(k,ailleurs=[25,24]){
+   const p=D.FORMES[k],c=centre(p),t=terrains()[0],w=t?angle(t.pts):0,ou=t?centre(t.pts):ailleurs;
+   const o=neuf('bat',p.map(a=>add(tour(sub(a,c),w),ou)),k==='maison'?{n:1,toit:'pente',nom:nomBat()}:{nom:nomBat()});
+   E.S.objs.push(o);E.sel=o.id;E.outil='choisir';E.trace=E.mesure=null;valider();
+  }
+  function planter(p){const o=neuf('arbre',[p],{nom:'Arbre',h:7});E.S.objs.push(o);E.sel=o.id;valider()}
+  /* Fermer le tracé en cours. Rend false si la forme est impossible. */
+  function finirTrace(){
+   if(!E.trace)return true;
+   let p=propre(E.trace.pts);if(aire(p)<0)p=p.reverse();
+   if(!valide(p))return false;
+   const k=E.trace.kind;
+   if(k==='terrain'){E.S.objs=E.S.objs.filter(o=>o.kind!=='terrain');E.S.parc=[]}
+   const o=neuf(k,p,{nom:k==='bat'?nomBat():D.NOMS[k],src:'libre'});
+   if(k==='terrain')E.S.objs.unshift(o);else E.S.objs.push(o);
+   E.sel=o.id;E.trace=null;E.outil='choisir';valider();return true;
+  }
+  function basculerParcelle(i){
+   E.S.parc=E.S.parc.includes(i)?E.S.parc.filter(x=>x!==i):[...E.S.parc,i];
+   E.S.objs=[...regrouper(E.S.parc.map(j=>D.PARC[j].p)).map((p,j,t)=>neuf('terrain',p,{nom:t.length>1?'Terrain '+(j+1):'Terrain',src:'parc'})),...E.S.objs.filter(o=>o.kind!=='terrain')];
+   if(!choisi())E.sel=null;
+   valider();
+  }
+  function niveaux(o,d){o.n=Math.max(1,Math.min(20,o.n+d));valider()}
+  function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)){o.pts=p;valider()}}
+  function couperAuMilieu(o,i){const p=o.pts;p.splice(i+1,0,mil(p[i],p[(i+1)%p.length]));valider()}
+  /* Couper un côté à la distance l de son premier point, au demi-mètre. */
+  function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];o.pts.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));E.outil='choisir';valider()}
+  /* Champs du panneau. Rend false si la valeur est refusée ; l'ancienne reste. */
+  function regler(champ,texte){
+   const o=choisi();if(!o)return true;
+   if(champ==='nom'){o.nom=texte.slice(0,60)||D.NOMS[o.kind];valider();return true}
+   if(champ==='toit'){o.toit=texte;valider();return true}
+   const v=lire(texte);let bon=v!==null;
+   const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
+   if(bon){
+    if(typeof champ==='number')bon=C.fixerLongueur(o,champ,v);
+    else if(champ==='h1')entre('h1',2,12);
+    else if(champ==='h')entre('h',2,o.kind==='arbre'?30:8);
+    else if(champ==='ret')entre('ret',.2,12);
+    else if(champ==='pente')entre('pente',5,60);
+    else if(champ==='z0')entre('z0',0,60);
+    else if(champ==='ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}
+   }
+   valider();return bon;
+  }
+
+  E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
+  return{etat:E,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+ }
+
+ const api={creer,lettre,lire,CLE};
+ if(node)module.exports=api;
+ else root.MaquetteProjet=api;
+})(typeof window==='undefined'?globalThis:window);

@@ -235,6 +235,13 @@ http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':ext==='.js'?'application/javascript':ext==='.png'?'image/png':'text/css','Cache-Control':'private, max-age=86400'});
     return fs.createReadStream(asset).pipe(res);
   }
+  // three.js 0.128.0, pour la maquette 3D : servi par Atlas, jamais par un site extérieur.
+  if(req.method==='GET'&&url.pathname==='/vendor/three/three.min.js'){
+    const asset=path.join(__dirname,'node_modules','three','build','three.min.js');
+    if(!fs.existsSync(asset))return send(res,404,'Ressource indisponible','text/plain');
+    res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'private, max-age=86400'});
+    return fs.createReadStream(asset).pipe(res);
+  }
   // Même authentification et même contrôle d’origine que les études Atlas.
   if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction','/api/recherche-fonciere/contours','/api/recherche-fonciere/retours'].includes(url.pathname)){
     const origin=req.headers.origin;
@@ -781,7 +788,7 @@ http.createServer(async(req,res)=>{
   const info=fs.statSync(file);
   const etag='W/"'+info.size+'-'+Math.floor(info.mtimeMs)+'"';
   const headers={'Content-Type':type,'X-Content-Type-Options':'nosniff',
-   'ETag':etag,'Cache-Control':file.endsWith('.html')?'no-cache, must-revalidate':'public, max-age=60, must-revalidate'};
+   'ETag':etag,'Cache-Control':file.endsWith('.html')?'no-cache, must-revalidate':(privateAccess.reserve(url.pathname)?'private':'public')+', max-age=60, must-revalidate'};
   if(req.headers['if-none-match']===etag){
    res.writeHead(304,headers);return res.end();
   }

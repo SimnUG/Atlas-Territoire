@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 3D cotée</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/maquette-3d/style.css">
+</head>
+<body>
+<div class="app">
+
+<header>
+<h1>Maquette 3D cotée<small>Prototype, parcelles fictives</small></h1>
+<div class="seg" role="group" aria-label="Vue"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Dessus</button><button id="vface" aria-pressed="false">Façade</button></div>
+<div class="seg" role="group" aria-label="Historique"><button id="annuler">Annuler</button><button id="retablir">Rétablir</button></div>
+<div class="seg" role="group" aria-label="Projet"><button id="vide">Projet vide</button><button id="exemple">Exemple</button></div>
+<div class="cases" role="group" aria-label="Cotes affichées">
+<label><input type="checkbox" id="c_bat" checked>Cotes du bâtiment</label>
+<label><input type="checkbox" id="c_rec" checked>Distances aux limites</label>
+<label><input type="checkbox" id="c_ter">Cotes du terrain</label>
+<label><input type="checkbox" id="c_tout">Toutes les cotes</label>
+</div>
+</header>
+
+<div class="outils" role="toolbar" aria-label="Outils">
+<button data-outil="choisir" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M6 3l12 10-6 .8L8.500 20z"/></svg>Choisir</button>
+<button data-outil="parcelles"><svg viewBox="0 0 24 24"><path d="M3 5h9v7H3zM12 5h9v14h-9M3 12v7h9"/></svg>Parcelles</button>
+<button data-outil="mesurer"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Mesurer</button>
+<hr>
+<button data-forme="barre"><svg viewBox="0 0 24 24"><path d="M3 9h18v6H3z"/></svg>Barre</button>
+<button data-forme="l"><svg viewBox="0 0 24 24"><path d="M5 4h6v9h9v6H5z"/></svg>En L</button>
+<button data-forme="u"><svg viewBox="0 0 24 24"><path d="M4 5h5v9h6V5h5v14H4z"/></svg>En U</button>
+<button data-forme="plot"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>Plot</button>
+<button data-forme="maison"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Maison</button>
+<button data-trace="bat"><svg viewBox="0 0 24 24"><path d="M4 18L7 6l9-2 4 9-7 7z"/><circle cx="4" cy="18" r="1.500"/><circle cx="16" cy="4" r="1.500"/></svg>Forme libre</button>
+<hr>
+<button data-trace="parking"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 17V8h3a2.500 2.500 0 010 5h-3"/></svg>Parking</button>
+<button data-trace="voirie"><svg viewBox="0 0 24 24"><path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/></svg>Voirie</button>
+<button data-trace="vert"><svg viewBox="0 0 24 24"><path d="M5 20C5 10 10 5 20 4c0 10-5 15-13 14M5 20l8-9"/></svg>Espace vert</button>
+<button data-outil="arbre"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M12 9v12"/></svg>Arbre</button>
+<button data-trace="terrain"><svg viewBox="0 0 24 24"><path stroke-dasharray="3 3" d="M3 8l9-5 9 6-3 11H6z"/></svg>Mon terrain</button>
+</div>
+
+<div class="scene" id="scene">
+<svg id="dessin" aria-hidden="true"></svg>
+<div id="etiq"></div>
+<div class="zoom"><button id="zplus" aria-label="Zoomer">+</button><button id="zmoins" aria-label="Dézoomer">−</button><button id="cadrer" aria-label="Tout voir"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+<div class="aide"><p id="aide" role="status">Chargement de la maquette…</p><button id="finir" hidden>Terminer la forme</button><button id="stop" hidden>Quitter l'outil</button></div>
+</div>
+
+<aside class="fiche" aria-label="Propriétés">
+<div id="props" style="display:flex;flex-direction:column;gap:10px"></div>
+<div class="total"><h2>Le projet</h2><div class="res" id="total"></div></div>
+</aside>
+</div>
+
+<script src="/vendor/three/three.min.js"></script>
+<script src="/maquette-3d/geometrie.js"></script>
+<script src="/maquette-3d/calculs.js"></script>
+<script src="/maquette-3d/donnees.js"></script>
+<script src="/maquette-3d/projet.js"></script>
+<script src="/maquette-3d/base.js"></script>
+<script src="/maquette-3d/scene.js"></script>
+<script src="/maquette-3d/cotes.js"></script>
+<script src="/maquette-3d/panneau.js"></script>
+<script src="/maquette-3d/gestes.js"></script>
+<script src="/maquette-3d/page.js"></script>
+</body>
+</html>
