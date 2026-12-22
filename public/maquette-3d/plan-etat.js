@@ -33,7 +33,7 @@
  }
  const faire=f=>{debut();f(niv());relire();fin()};
  /* Abandonner le geste en cours : le plan redevient ce qu'il était. */
- function abandonner(){if(avant===null)return;T.plan.niv=JSON.parse(avant);avant=null;relire();T.tout()}
+ function abandonner(){if(avant===null)return;P.remettre(T.plan,avant);avant=null;relire();T.tout()}
  function revenir(de,vers){
   if(!P.aller(T.plan,de,vers))return;
   if(T.sel&&!trouver())T.sel=null;if(!niv().logements.some(l=>l.id===T.actif))T.actif=null;

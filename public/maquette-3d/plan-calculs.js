@@ -5,7 +5,7 @@
  const G=node?require('./geometrie'):root.MaquetteGeometrie,L=node?require('clipper-lib'):root.ClipperLib,{add,sub,dot,cro,lg,uni,mil,tour,aire,dans,pied,retrait}=G;
  const EPAIS={cloison:.07,mur:.18,facade:.3},ECH=10000,JEU=.03;
  /* Mobilier : largeur et profondeur, en mètres. */
- const MEUBLES={lit:[1.6,2],canape:[2,.9],table:[1.4,1.7],cuisine:[2.4,.62],baignoire:[1.55,.72],douche:[.9,.9],wc:[.4,.66],lavabo:[.6,.46],placard:[1.2,.6],escalier:[2.3,4.7],ascenseur:[1.6,1.4]};
+ const MEUBLES={lit:[1.6,2],canape:[2,.9],table:[1.4,1.7],cuisine:[2.4,.62],baignoire:[1.55,.72],douche:[.9,.9],wc:[.4,.66],lavabo:[.6,.46],placard:[1.2,.6],escalier:[2.3,4.7],escalierm:[1.9,2.5],ascenseur:[1.6,1.4]};
  /* Les quatre coins d'un meuble, un peu rentrés : part vaut 1 pour ses bords exacts. */
  const coins=(m,part=1)=>{const [w,h]=MEUBLES[m.type];return[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>add(m.p,tour([a*w/2*part,b*h/2*part],m.rot*Math.PI/180)))};
  const ent=p=>p.map(a=>({X:Math.round(a[0]*ECH),Y:Math.round(a[1]*ECH)})),met=p=>p.map(a=>[a.X/ECH,a.Y/ECH]);
@@ -73,15 +73,18 @@
  /* Tout ce qui se déduit d'un niveau : pièces, surfaces nettes (de cloison à cloison), murs pleins. */
  function lire(niv,contour){
   const murs=[...facades(contour),...niv.murs],fs=faces(murs).sort((a,b)=>aire(a)-aire(b)),bandes=murs.map(m=>bande(m,murs));
-  const pleins=bandes.length?clip(L.ClipType.ctUnion,bandes):[],pris=new Set(),pieces=[],int=fs.map(interieur);
+  // Un mur en biais ne dépasse jamais du bâtiment.
+  const pleins=clip(L.ClipType.ctIntersection,clip(L.ClipType.ctUnion,bandes),[contour]),pris=new Set(),pieces=[],int=fs.map(interieur),etroits=[];let vides=0;
   fs.forEach((f,i)=>{
    const dedans=fs.slice(0,i).filter((g,j)=>dans(int[j],f)&&!g.every(q=>f.some(r=>lg(sub(q,r))<JEU)));
-   const net=clip(L.ClipType.ctDifference,[f],[...pleins,...dedans]),s=surf(net);if(s<.3)return;
+   const net=clip(L.ClipType.ctDifference,[f],[...pleins,...dedans]),s=surf(net);
+   // Moins de 0,3 m² : ce n'est pas une pièce. Un recoin de quelques centimètres entre deux murs est rempli.
+   if(s<.3){if(s>1e-4){if(coeur(net).r<.12)etroits.push(...net);else vides+=s}return}
    const t=niv.pieces.find(x=>!pris.has(x)&&dans(x.p,f)&&!dedans.some(g=>dans(x.p,g)));if(t)pris.add(t);
    const g=coeur(net),xs=net.flat().map(a=>a[0]),ys=net.flat().map(a=>a[1]);
    pieces.push({t,face:f,net,s,c:g.p,r:g.r,l:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)});
   });
-  return{murs,pleins,pieces,perdues:niv.pieces.filter(x=>!pris.has(x))};
+  return{murs,pleins:etroits.length?clip(L.ClipType.ctUnion,[...pleins,...etroits]):pleins,vides,pieces,perdues:niv.pieces.filter(x=>!pris.has(x))};
  }
  /* Déplacer un mur de d mètres sur sa droite : les murs qui s'y accrochent suivent. */
  function pousserMur(niv,id,d){
@@ -168,7 +171,7 @@
  }
 
  /* Contrôle interne : pièces + murs + façade = surface du contour. Rend la différence, en m². */
- const difference=(lu,contour)=>lu.pieces.reduce((s,p)=>s+p.s,0)+surf(lu.pleins)-aire(contour);
+ const difference=(lu,contour)=>lu.pieces.reduce((s,p)=>s+p.s,0)+surf(lu.pleins)+lu.vides-aire(contour);
 
  /* ---------- logements et surface habitable ---------- */
  /* Hors surface habitable, même à l'intérieur d'un logement (article R156-1 du code de la construction et de l'habitation). */

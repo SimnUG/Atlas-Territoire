@@ -50,7 +50,7 @@
  function basculer(cle){ouverts.has(cle)?ouverts.delete(cle):ouverts.add(cle);panneau();document.querySelector('[data-onglet="'+cle+'"]')?.focus({preventScroll:true})}
  /* Un onglet par typologie présente au niveau ; ses logements s'ouvrent au clic. */
  function typologies(){
-  const l=niv().logements;if(!l.length)return'<h3>Logements</h3><p class="note">Aucun logement. Prendre l’outil « Logement » et cliquer sur ses pièces.</p>';
+  const l=niv().logements;if(!l.length)return'<h3>Logements</h3><p class="note">Aucun logement. Remplir la granulométrie, ou prendre l’outil « Logement » et cliquer sur ses pièces.</p>';
   const par=new Map();for(const x of l){const b=logement(x);if(!par.has(b.type))par.set(b.type,[]);par.get(b.type).push({x,s:b.s})}
   return'<h3>Logements</h3>'+[...par.keys()].sort().map(t=>{
    const g=par.get(t),s=g.reduce((a,e)=>a+e.s,0);
@@ -63,10 +63,11 @@
   let h=`<h2>${esc(objet().nom)}, ${e.nom}</h2>`;
   if(T.message&&(T.message.iv??T.iv)===T.iv)h+=`<p class="alerte">${T.message.texte}</p>`;
   if(e.nom==='Combles')h+='<p class="alerte">Combles : la surface sous 1,80 m de hauteur n’est pas encore retirée de la SHAB.</p>';
+  h+=T.granulometrie();
   const autres=T.plan.niv.map((x,i)=>i).filter(i=>i!==T.iv),boutons=(l,cle,t)=>`<div class="act">${l.map(i=>`<button data-${cle}="${i}">${t(nomNiveau(i))}</button>`).join('')}</div>`;
   if(!L.dessine(n)){
    const src=autres.filter(i=>L.dessine(T.plan.niv[i]));
-   return h+'<p class="note">Ce niveau est vide. Tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t==='Attique'?'de l’attique':t==='Combles'?'des combles':'du '+t)):'');
+   return h+'<p class="note">Ce niveau est vide. Remplir la granulométrie, tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t==='Attique'?'de l’attique':t==='Combles'?'des combles':'du '+t)):'');
   }
   const somme=l=>l.reduce((a,p)=>a+p.s,0),sans=T.lu.pieces.filter(p=>!p.t.log),shab=somme(n.logements.map(l=>logement(l))),d=shab-e.habitable;
   h+=typologies();

@@ -46,6 +46,8 @@
   lavabo:(w,h)=>`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx=".04"/><ellipse cx="0" cy=".03" rx=".2" ry=".14"/>`,
   placard:(w,h)=>`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}"/><path d="M${-w/2} ${h/2-.08}H${w/2}M0 ${h/2-.08}V${h/2}"/>`,
   escalier:(w,h)=>{let d='';const m=9;for(let i=0;i<=m;i++){const y=-h/2+1.1+i*(h-2.2)/m;d+=`M${-w/2} ${y}H-.08M.08 ${y}H${w/2}`}return`<path d="${d}M-.08 ${-h/2+1.1}V${h/2-1.1}H.08V${-h/2+1.1}ZM${-w/4} ${h/2-.6}V${-h/2+.55}H${w/4}V${h/2-1.3}M${w/4-.13} ${h/2-1.6}L${w/4} ${h/2-1.3}L${w/4+.13} ${h/2-1.6}"/>`},
+  // Escalier de maison : deux volées tournantes, sans palier large.
+  escalierm:(w,h)=>{let d='';for(let i=0;i<=6;i++){const y=-h/2+.75+i*(h-.75)/6;d+=`M${-w/2} ${y}H-.05M.05 ${y}H${w/2}`}return`<path d="${d}M-.05 ${-h/2+.75}V${h/2}M.05 ${-h/2+.75}V${h/2}M0 ${-h/2+.75}V${-h/2}M-.05 ${-h/2+.75}L${-w/2} ${-h/2+.2}M.05 ${-h/2+.75}L${w/2} ${-h/2+.2}M${-w/4} ${h/2-.2}V${-h/2+.4}H${w/4}V${h/2-.3}M${w/4-.12} ${h/2-.55}L${w/4} ${h/2-.3}L${w/4+.12} ${h/2-.55}"/>`},
   ascenseur:(w,h)=>`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}"/><path d="M${-w/2} ${-h/2}L${w/2} ${h/2}M${w/2} ${-h/2}L${-w/2} ${h/2}"/>`
  };
  const choisi=(k,id)=>T.sel?.k===k&&T.sel.id===id;

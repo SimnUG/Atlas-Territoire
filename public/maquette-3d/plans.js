@@ -93,7 +93,9 @@
    if(avant===null||avant===photo(p))return false;
    p.hist.push(avant);if(p.hist.length>RETOURS)p.hist.shift();p.futur=[];p.change=false;return true;
   }
-  function aller(p,de,vers){if(!p[de].length)return false;p[vers].push(photo(p));p.niv=JSON.parse(p[de].pop());return true}
+  function aller(p,de,vers){if(!p[de].length)return false;p[vers].push(photo(p));remettre(p,p[de].pop());return true}
+  /* Remettre une photo. Les réglages saisis et pas encore appliqués ne font pas partie de l'historique : ils restent. */
+  function remettre(p,t){const avant=p.niv;p.niv=JSON.parse(t);p.niv.forEach((n,i)=>{if(avant[i]?.essai)n.essai=avant[i].essai})}
 
   /* ---------- actions ---------- */
   /* Premier numéro libre d'un niveau : 101, 102… au R+1, 001… au RDC. */
@@ -129,7 +131,7 @@
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,charger,enregistrer:()=>surChange()};
+  return{get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */

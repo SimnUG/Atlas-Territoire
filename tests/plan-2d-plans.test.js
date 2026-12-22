@@ -124,3 +124,9 @@ test('Un plan abîmé est refusé',()=>{
  // Les champs inconnus sont laissés de côté, les plans d'un bâtiment absent aussi.
  const d=bon();d.variantes[0].plans[0].piege=1;n(d).murs[0].piege=1;assert.equal(JSON.stringify(L.controler(d,[10])).includes('piege'),false);assert.equal(L.controler(bon(),[99]).variantes[0].plans.length,0);
 });
+test('Réglages saisis et pas encore appliqués : ils restent quand on annule, et n’entrent pas dans l’historique',()=>{
+ const {P,plan}=exemple(),p=plan(),avant=P.photo(p),essai={total:5,demande:[{type:'T2',n:5,m:42}],balcon:false};
+ p.niv[1].essai=essai;assert.equal(P.photo(p),avant);assert.equal(P.noter(p,avant),false);
+ p.niv[1].murs=[];assert.equal(P.noter(p,avant),true);P.aller(p,'hist','futur');
+ assert.equal(P.photo(p),avant);assert.deepEqual(p.niv[1].essai,essai);pres(shab(P),2019.9);
+});
