@@ -42,6 +42,14 @@
    for(let e=0;e<n;e++){const y=z+(e?h1+(e-1)*h:0);for(let j=0;j<k;j++){const m=add(a,u,pas*(j+.5));mats.push(new T.Matrix4().compose(V(m[0],m[1],y+1.65),q,un))}}});
   if(!mats.length)return;const im=new T.InstancedMesh(new T.BoxGeometry(1.3,1.45,.14),new T.MeshLambertMaterial({color:c}),mats.length);mats.forEach((m,i)=>im.setMatrixAt(i,m));A.groupe.add(im);
  }
+ /* Lignes des places : un trait toujours visible de loin, et la peinture, 6 cm de chaque côté dans les places. */
+ function marquage({cases,lignes},c,id){
+  if(!cases.length)return;
+  traits(lignes.flatMap(l=>l.map(q=>V(q[0],q[1],.24))),c);
+  const bande=(a,b,d)=>{const e=uni(sub(b,a)),[p,q,r,s]=[a,add(a,e,.06),add(d,e,.06),d].map(x=>V(x[0],x[1],.235));return[p,q,r,p,r,s]};
+  const g=new T.BufferGeometry().setFromPoints(cases.flatMap(([a,b,h,d])=>[...bande(a,b,d),...bande(b,a,h)]));
+  const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.userData=id;A.groupe.add(m);
+ }
  /* Le décor (parcelles et bâti voisin) ne change pas pendant un geste : on ne le refait que si besoin,
   * sinon des centaines de vraies parcelles seraient redessinées à chaque mouvement. */
  let decor={cle:null,objets:[]};
@@ -71,7 +79,7 @@
     if(o.kind==='terrain'&&E.outil==='parcelles')continue;
     plat(o.pts,rang[o.kind],{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
     traits(boucle2(o.pts,rang[o.kind]+.05),s?0xd50a71:o.kind==='terrain'?0xd50a71:C.lim);
-    if(o.kind==='parking'){const k=places(o);if(k.rangs){const [a,b,,d]=k.p,u=uni(sub(b,a)),v=uni(sub(d,a)),l=lg(sub(d,a)),g=[];for(let r=0;r<k.rangs;r++){const y0=r?l-5:0;for(let j=0;j<=k.k;j++){const q=add(add(a,u,j*2.5),v,y0),w=add(q,v,5);g.push(V(q[0],q[1],.24),V(w[0],w[1],.24))}}traits(g,nuit?0xc9ccd2:0xffffff)}}
+    if(o.kind==='parking')marquage(places(o),nuit?0xc9ccd2:0xffffff,id);
     continue}
    const H=hautMur(o),z=o.z0,c=s?0xffe3f0:C.bat,l=s?0xd50a71:C.arete,g=[...boucle2(o.pts,z),...boucle2(o.pts,z+H)];
    bloc(o.pts,z,H,c,id);o.pts.forEach(a=>g.push(V(a[0],a[1],z),V(a[0],a[1],z+H)));

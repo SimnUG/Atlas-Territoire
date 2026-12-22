@@ -54,7 +54,9 @@
 <div id="props" style="display:flex;flex-direction:column;gap:10px"></div>
 <p class="note" id="sources" hidden></p>
 <div id="refus" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours">Télécharger la maquette</button></div></div>
-<div class="total"><h2>Le projet</h2><div class="res" id="total"></div></div>
+<div class="total"><div class="tete"><h2>Le projet</h2><button id="ratio" title="Surface habitable divisée par la surface de plancher">Ratio : 0,93</button><label id="ratioSaisie" hidden>Ratio<input class="champ" id="p_projet" inputmode="decimal" autocomplete="off" aria-label="Ratio du projet, de 0,50 à 1,00"></label></div>
+<p class="alerte" id="ratioAvis" role="alert" hidden></p>
+<div class="res" id="total"></div></div>
 </aside>
 </div>
 

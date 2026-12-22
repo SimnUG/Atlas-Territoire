@@ -4,7 +4,7 @@
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque;
- const {add,sub,uni,mil,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
+ const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
  const FICTIF={id:null,parcelles:D.PARC.map(p=>({nom:p.nom,ps:[[p.p]]})),voisins:D.VOISINS.map(v=>({i:v.i,h:v.h,ps:[[v.p]]}))};
@@ -25,6 +25,8 @@
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
   const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
+  /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
+  const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
   const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
 
   /* ---------- historique et sauvegarde ---------- */
@@ -79,7 +81,7 @@
    const f=biblio.variante(complete());if(!f)return false;
    E.fiche=entete(f);biblio.marquer(f.id);surChange();return true;
   }
-  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio()};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   /* Depuis un vrai terrain, l'exemple s'ouvre à part et la maquette en cours reste enregistrée : rend true. */
   function exemple(){
    if(E.S.site){
@@ -99,18 +101,21 @@
   /* Enregistrer l'adresse postale du terrain avec la maquette. */
   function situer(adresse){if(E.fiche){E.fiche.adresse=adresse;garder(false)}}
   /* Ouvrir un vrai terrain, avec les parcelles choisies regroupées : une nouvelle maquette, les autres restent.
-   * surPlace : le terrain change dans la maquette en cours, quand rien n'y est encore dessiné. */
-  function ouvrirTerrain(t,{adresse=null,surPlace=false}={}){
+   * surPlace : le terrain change dans la maquette en cours, quand rien n'y est encore dessiné.
+   * seul : t est donné sans ses voisines, à relire à l'ouverture. */
+  function ouvrirTerrain(t,{adresse=null,surPlace=false,seul=false}={}){
    if(!surPlace)E.fiche=null;
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    Object.assign(E.fiche,{adresse,commune:t.commune||null,centre:t.centre});
-   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id};
+   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,...(surPlace?leRatio():{})};
    for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
    E.S.objs=terrainsDe(E.S.parc);
    E.sel=null;E.outil='choisir';E.trace=E.mesure=null;
    // Rien à retrouver avant ce terrain : « Annuler » n'y ramène pas.
-   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();garderAutour();surChange();
+   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();if(!seul)garderAutour();surChange();
   }
+  /* Garder un terrain dans « Mes maquettes » sans l'ouvrir. Rend false si le navigateur refuse. */
+  function enregistrerTerrain(t,adresse){ouvrirTerrain(t,{adresse,seul:true});return!E.refus}
   /* Remettre les parcelles et les bâtiments autour d'une maquette, sans toucher au dessin. */
   function remettreTerrain(t){
    t.id=E.S.site;autour=t;renumeroter();E.avant=JSON.stringify(E.S);
@@ -185,9 +190,18 @@
   }
   function niveaux(o,d){o.n=Math.max(1,Math.min(20,o.n+d));valider()}
   function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)){o.pts=p;valider()}}
-  function couperAuMilieu(o,i){const p=o.pts;p.splice(i+1,0,mil(p[i],p[(i+1)%p.length]));valider()}
+  function couperAuMilieu(o,i){const p=G.creerAngle(o.pts,i);if(p){o.pts=p;valider()}}
   /* Couper un côté à la distance l de son premier point, au demi-mètre. */
   function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];o.pts.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));E.outil='choisir';valider()}
+  const ratioPossible=v=>v>=C.RATIO.min&&v<=C.RATIO.max;
+  /* Changer le ratio du projet, pour tous les bâtiments qui n'ont pas le leur. Rend false si la valeur est refusée. */
+  function reglerRatio(texte){
+   const v=lire(texte);if(v===null||!ratioPossible(v))return false;
+   if(v!==ratio())E.S.ratio=v;
+   valider();return true;
+  }
+  /* Le bâtiment choisi suit de nouveau le ratio du projet. */
+  function reprendreRatio(){const o=choisi();if(o){delete o.ratio;valider()}}
   /* Champs du panneau. Rend false si la valeur est refusée ; l'ancienne reste. */
   function regler(champ,texte){
    const o=choisi();if(!o)return true;
@@ -202,13 +216,14 @@
     else if(champ==='ret')entre('ret',.2,12);
     else if(champ==='pente')entre('pente',5,60);
     else if(champ==='z0')entre('z0',0,60);
+    else if(champ==='ratio'){if(!ratioPossible(v))bon=false;else if(v!==C.ratioDe(o,ratio()))o.ratio=v}
     else if(champ==='ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}
    }
    valider();return bon;
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,biblio,site,complete,parcelles,situer,ouvrirTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+  return{etat:E,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio};
  }
 
  const api={creer,lettre,lire};

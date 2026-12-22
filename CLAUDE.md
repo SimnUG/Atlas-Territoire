@@ -13,3 +13,6 @@
 - Maquette 3D, choix de l'adresse et des parcelles : suivre
   docs/ROADBOOK-MAQUETTE-3D-PARCELLES.md, une étape à la fois.
   Rien n'est mis en ligne avant l'accord de Simon (étape 5).
+- Maquette 3D, corrections (un seul terrain, surfaces et ratio, points, parkings) : suivre
+  docs/ROADBOOK-MAQUETTE-3D-CORRECTIONS.md, qui fait foi sur ces quatre points. Rien n'est mis
+  en ligne avant l'accord de Simon (étape 5).
