@@ -132,6 +132,19 @@
     Object.values(profile?.deciles||{}).some(d=>Number.isFinite(d?.monthly))||
     Object.values(profile?.composition||{}).some(Number.isFinite));
  }
+ // Une étude enregistrée garde ses chiffres, sauf s'ils portent une erreur
+ // corrigée le 22 décembre 2026 : seule la réponse concernée est relue.
+ function beforeCorrection(url,data){
+  if(url.startsWith('/api/parc-social-rpls?'))return !!data.occupation&&!('association' in data.occupation);
+  if(url.startsWith('/api/logements-detail?')){
+   const pieces=data.commune?.pieces;
+   return Array.isArray(pieces)&&pieces.length>0&&!pieces.some(p=>parseInt(p?.piece,10)>=5);
+  }
+  if(url.startsWith('/api/migrations-detail-insee?'))return !!data.profilsParOrigine&&!data.noms;
+  if(url.startsWith('/api/permis-sitadel?'))
+   return Array.isArray(data.dossiers)&&data.dossiers.some(d=>/\u00c3\u0082\u00c2/.test((d?.adresse||'')+(d?.demandeur||'')));
+  return false;
+ }
  function usableResponse(url,data){
   if(!isSavable(data))return false;
   if(/^\/api\/(?:population|familles|emploi|salaires|revenus)-insee\?/.test(url)&&
@@ -143,6 +156,7 @@
      (data.ventes_geolocalisees_partielles||data.total_ventes>data.ventes?.length||
       data.limite_par_annee!=null))return false;
   }
+  if(beforeCorrection(url,data))return false;
   if(url.startsWith('/api/profil-administratif?')&&
     (!data.commune?.code||!data.epci?.code))return false;
   return true;
@@ -309,6 +323,6 @@
   list,find,remember,markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
-  keyOf,normalizeUrl,shareable
+  keyOf,normalizeUrl,shareable,usableResponse
  };
 })(window);
