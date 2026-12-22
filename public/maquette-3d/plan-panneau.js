@@ -86,7 +86,7 @@
  /* Le bas du panneau : la variante entière, tous bâtiments et tous niveaux réunis. */
  function total(){
   const t=P.total(P.active),l=M.projet.bats();
-  $('titreTotal').textContent=P.active.nom;
+  $('titreTotal').textContent=P.active.nom;T.bouton(t);
   $('total2d').innerHTML=(l.length>1?`<div class="lig"><label for="q_bat">Bâtiment affiché</label><select class="champ" id="q_bat">${options(l.map(o=>[String(o.id),o.nom]),String(T.bat))}</select></div>`:'')+li('Niveaux aménagés',t.faits+' sur '+t.niveaux)+li('Logements',t.n)+(t.n?li('Répartition',t.types):'')+li('SHAB',enM2(t.s))+(t.n?li('Moyenne par logement',enM2(t.s/t.n)):'')+(t.b?li('Annexes',enM2(t.b)):'');
  }
 
@@ -95,5 +95,5 @@
   porte:'Cliquer sur un mur pour y poser une porte.',fenetre:'Cliquer sur une façade pour y poser une fenêtre.',balcon:'Cliquer sur une façade pour y accrocher un balcon.',logement:'Cliquer sur une pièce pour commencer un logement, puis sur les autres pour les ajouter ou les retirer.'};
  function aide(){T.dire(AIDES[T.outil]||'Cliquer dans une pièce pour poser l’élément « '+T.NOMS[T.outil].toLowerCase()+' ».');$('stop2').hidden=T.outil==='choisir'}
 
- Object.assign(T,{panneau,aide,li,options,onglet,basculer});
+ Object.assign(T,{panneau,aide,li,options,onglet,basculer,replier:()=>ouverts.clear()});
 })();

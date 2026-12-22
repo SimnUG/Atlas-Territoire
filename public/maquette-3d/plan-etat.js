@@ -93,12 +93,12 @@
   if(!E.fiche)return; // aucun terrain ouvert : ne jamais montrer le bâtiment fictif de départ
   const l=bats();if(!l.length){$('aide').textContent=SANS;return}
   T.bat=(l.find(o=>o.id===E.sel)||l.find(o=>o.id===T.bat)||l[0]).id;if(i!==undefined)T.iv=i;
-  afficher();montrer(true);prendre('choisir');T.tout();T.cadrer();
+  T.replier();afficher();montrer(true);prendre('choisir');T.tout();T.cadrer();
  }
  function fermer(){
   if(!T.ouvert)return;
-  T.fermerSaisie(true);prendre('choisir');for(const v of P.variantes)for(const p of v.plans.values())delete p.change;
-  montrer(false);P.enregistrer();if(objet())E.sel=T.bat;M.boutonsVue();M.maj();
+  T.fermerSaisie(true);T.fermerMenu();prendre('choisir');for(const v of P.variantes)for(const p of v.plans.values())delete p.change;
+  montrer(false);P.enregistrer();T.oublier();if(objet())E.sel=T.bat;M.boutonsVue();M.maj();
  }
  function changerBatiment(id){T.bat=id;T.iv=0;afficher();prendre('choisir');T.tout();T.cadrer()}
  function changerNiveau(i){T.iv=i;T.sel=null;T.lu=null;T.actif=null;relire();prendre('choisir');T.tout()}

@@ -216,7 +216,7 @@
   if(c&&k==='y')return T.retablir;
   if(c||e.altKey)return null;
   if(k==='delete'||k==='backspace')return T.supprimer;
-  if(k==='escape')return()=>{if(T.trait||T.mesure){T.trait=T.mesure=null;T.dessiner()}else{T.sel=null;T.prendre('choisir');T.tout()}};
+  if(k==='escape')return()=>{if(T.fermerMenu())return;if(T.trait||T.mesure){T.trait=T.mesure=null;T.dessiner()}else{T.sel=null;T.prendre('choisir');T.tout()}};
   const o=T.sel?.k==='meuble'&&T.trouver(),pas={arrowleft:[-.05,0],arrowright:[.05,0],arrowup:[0,.05],arrowdown:[0,-.05]}[k];
   if(o&&k==='r')return()=>tourner(o);
   if(o&&pas&&!e.target.closest?.('button'))return()=>T.faire(()=>{o.p=add(o.p,pas)});

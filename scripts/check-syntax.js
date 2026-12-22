@@ -129,6 +129,7 @@ const files=[
   "public/maquette-3d/plan-etat.js",
   "public/maquette-3d/plan-dessin.js",
   "public/maquette-3d/plan-panneau.js",
+  "public/maquette-3d/plan-variantes.js",
   "public/maquette-3d/plan-gestes.js"
 ];
 let failures=0;
