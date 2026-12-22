@@ -5,7 +5,14 @@
  const {add,tour}=window.MaquetteGeometrie;
  const {etat:E,choisi,axe,valider,annuler,retablir,prendre,dupliquer,supprimer}=M.projet;
 
+ /* L'adresse de la page suit la maquette ouverte : la recharger, ou la garder en favori, retrouve la bonne. */
+ let ouverte=new URLSearchParams(location.search).get('maquette');
+ function suivre(){
+  if(!E.fiche||E.refus||E.fiche.id===ouverte)return;
+  ouverte=E.fiche.id;history.replaceState(null,'',location.pathname+'?maquette='+ouverte);
+ }
  M.maj=()=>{
+  suivre();$('refus').hidden=!E.refus;
   if(!A.monde)return;
   M.construire();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
@@ -44,16 +51,22 @@
  $('v3d').onclick=()=>voir({mode:'3d',ortho:false,...M.regard()});
  $('vplan').onclick=()=>voir({mode:'plan',ortho:true,pol:.0001,az:axe()});
  $('vface').onclick=()=>{oeil.face=oeil.mode==='face'?(oeil.face+1)%4:0;voir({mode:'face',ortho:true,pol:Math.PI/2,az:axe()+oeil.face*Math.PI/2})};
+ $('mes').onclick=()=>location.assign('/maquette-3d/terrain.html#maquettes');
+ $('variante').onclick=()=>{
+  if(!A.monde)return;
+  dire(M.projet.variante()?'Copie ouverte : « '+B.nom(M.projet.complete())+' ». L’original reste dans « Mes maquettes ».':'La copie n’a pas pu être enregistrée dans ce navigateur.');
+ };
  $('changer').onclick=()=>{
   const ids=E.S.site?M.projet.parcelles():demandees();
-  location.assign('/maquette-3d/terrain.html'+(ids.length?'?parcelles='+ids.join(',')+'#parcelles':''));
+  location.assign('/maquette-3d/terrain.html'+(ids.length?'?'+new URLSearchParams({parcelles:ids.join(','),...(E.fiche&&E.S.site?{maquette:E.fiche.id}:{})})+'#parcelles':''));
  };
  $('vide').onclick=M.projet.vider;
  $('exemple').onclick=()=>{
-  M.projet.exemple();
+  const aPart=M.projet.exemple();
   if(!A.monde){if(!M.demarrer3D())return;M.maj()} // aucun terrain n'avait pu s'ouvrir
-  M.cadrer();
+  M.cadrer();if(aPart)dire('Exemple ouvert à part. La maquette précédente reste dans « Mes maquettes ».');
  };
+ $('secours').onclick=()=>window.MaquetteBibliotheque.telecharger([M.projet.complete()]);
  $('zplus').onclick=()=>M.zoomer(.8);$('zmoins').onclick=()=>M.zoomer(1.25);$('cadrer').onclick=M.cadrer;
 
  /* ---------- clavier ---------- */
@@ -76,30 +89,48 @@
 
  /* ---------- démarrage ---------- */
  const dire=t=>{$('aide').textContent=t};
- const PASSAGE='atlas-maquette-3d-ouvrir-v1';
+ const PASSAGE='atlas-maquette-3d-ouvrir-v1',CHOIX='atlas-maquette-3d-choix-v1',B=window.MaquetteBibliotheque;
  const demandees=()=>(new URLSearchParams(location.search).get('parcelles')||'').split(',').filter(Boolean);
- /* Adresse postale et réponse de Simon à « Ouvrir ce terrain », laissées par l'écran Parcelles. */
+ /* Laissés par l'écran Parcelles : adresse postale, et maquette d'où l'on vient. */
  function passage(ids){
-  try{const p=JSON.parse(sessionStorage.getItem(PASSAGE));if(p.parcelles.slice().sort().join()===ids.slice().sort().join())return p}catch{}
-  return{};
+  try{const p=JSON.parse(sessionStorage.getItem(PASSAGE));if(B.perimetre(p.parcelles)===B.perimetre(ids))return p}catch{}
+  return null;
+ }
+ /* Si l'on revient à la carte pour corriger le terrain, elle sait de quelle maquette il s'agit. */
+ function prevenirLaCarte(){
+  if(E.refus)return; // rien d'enregistré : recharger la page redemandera ce terrain
+  try{const c=JSON.parse(sessionStorage.getItem(CHOIX));if(c)sessionStorage.setItem(CHOIX,JSON.stringify({...c,origine:E.fiche.id}));sessionStorage.removeItem(PASSAGE)}catch{}
+ }
+ async function lireTerrain(ids,code,centre){
+  const r=await fetch('/api/maquette-3d/terrain?'+new URLSearchParams({...(code?{code_insee:code}:{}),parcelles:ids.join(',')}),{signal:AbortSignal.timeout(70000)});
+  const d=await r.json();if(!r.ok)throw Error(d.erreur);
+  return window.MaquetteTerrain.preparer(d,centre||undefined);
+ }
+ const raison=e=>e.name==='Error'&&e.message||'Recharger la page pour réessayer.';
+ /* Les parcelles autour d'une maquette ne sont plus dans ce navigateur : les relire, sans toucher au dessin. */
+ async function completer(){
+  if(!M.projet.site().perdu)return'';
+  dire('Chargement des parcelles…');
+  try{M.projet.remettreTerrain(await lireTerrain(M.projet.parcelles().slice(0,30),null,E.fiche.centre));return''}
+  catch(e){return'Les parcelles autour du terrain n’ont pas pu être relues. '+raison(e)}
  }
  /* Terrain demandé par l'écran Parcelles ou l'Étude graphique : /maquette-3d.html?parcelles=…
-  * Rend le message à afficher si le terrain n'a pas été ouvert. */
- async function ouvrirDemande(){
-  const q=new URLSearchParams(location.search),ids=demandees(),code=q.get('code_insee')||ids.slice().sort()[0]?.slice(0,5);
-  if(!ids.length)return'';
-  const {cle,preparer}=window.MaquetteTerrain,{adresse,remplacer}=passage(ids);
-  // Une fois la demande traitée, l'adresse redevient simple : recharger la page retrouve le projet en cours.
-  const traitee=()=>{history.replaceState(null,'',location.pathname);try{sessionStorage.removeItem(PASSAGE)}catch{}};
-  const connu=!remplacer&&(E.S.site===cle(code,ids)||M.projet.memePerimetre(ids));
-  if(connu&&!M.projet.site().perdu){if(adresse)M.projet.situer(adresse);traitee();return''}
-  if(!connu&&!remplacer&&!M.projet.intact()&&E.S.objs.length&&!confirm('Un projet est déjà enregistré dans ce navigateur. Ce nouveau terrain va le remplacer. Continuer ?')){traitee();return'Le projet en cours a été gardé.'}
+  * Rend le message à afficher : terrain non ouvert, ou maquette retrouvée. */
+ async function ouvrirDemande(ids){
+  const code=new URLSearchParams(location.search).get('code_insee'),p=passage(ids),{biblio}=M.projet,toutes=biblio.toutes();
+  const depuis=p?.maquette?biblio.lire(p.maquette):null,meme=f=>B.perimetre(B.parcelles(f.S))===B.perimetre(ids);
+  // L'Étude graphique ne connaît que les parcelles d'origine : une maquette agrandie depuis reste la bonne.
+  const cle=window.MaquetteTerrain.cle(code||ids.slice().sort()[0].slice(0,5),ids),deja=[depuis,...toutes].find(f=>f&&meme(f))||!p&&toutes.find(f=>f.S.site===cle);
+  if(deja&&M.projet.reprendre(deja.id)){
+   if(p?.adresse)M.projet.situer(p.adresse);
+   prevenirLaCarte();
+   return await completer()||(deja===depuis?'':'Ce terrain avait déjà une maquette : la voici. Pour en essayer une autre, choisir « Nouvelle variante ».');
+  }
   dire('Chargement des parcelles…');
   try{
-   const r=await fetch('/api/maquette-3d/terrain?'+new URLSearchParams({...(q.get('code_insee')?{code_insee:code}:{}),parcelles:ids.join(',')}),{signal:AbortSignal.timeout(70000)});
-   const d=await r.json();if(!r.ok)throw Error(d.erreur);
-   M.projet.ouvrirTerrain({...preparer(d),adresse:adresse||connu&&M.projet.site().adresse||null},{garder:connu});traitee();return'';
-  }catch(e){return'Les parcelles demandées n\'ont pas pu être chargées. '+(e.name==='Error'&&e.message||'Recharger la page pour réessayer.')}
+   const t=await lireTerrain(ids,code),surPlace=!!depuis&&B.vierge(depuis)&&M.projet.reprendre(depuis.id);
+   M.projet.ouvrirTerrain(t,{adresse:p?.adresse||null,surPlace});prevenirLaCarte();return'';
+  }catch(e){return'Les parcelles demandées n\'ont pas pu être chargées. '+raison(e)}
  }
  /* Bâtiments voisins, chargés après l'affichage du terrain. Une panne de l'IGN ne bloque pas la maquette. */
  async function chargerBatiments(){
@@ -113,20 +144,24 @@
   M.maj();
  }
  async function demarrer(){
-  const enregistree=M.projet.reprendre();
-  // Aucune maquette enregistrée et aucun terrain demandé : commencer par l'adresse.
-  if(!enregistree&&!demandees().length)return location.replace('/maquette-3d/terrain.html');
+  const ids=demandees();
+  // Aucun terrain demandé et aucune maquette à rouvrir : commencer par l'adresse.
+  if(!ids.length&&!M.projet.reprendre(ouverte))return location.replace('/maquette-3d/terrain.html'+(ouverte?'?introuvable=1#maquettes':''));
   if(!window.THREE)return dire("La 3D n'a pas pu se charger. Recharger la page.");
-  const message=await ouvrirDemande();
-  // Le terrain n'a pas pu être lu et rien n'est enregistré : ne pas montrer l'exemple fictif à sa place.
-  if(!enregistree&&!E.S.site)return dire(message);
+  const message=await(ids.length?ouvrirDemande(ids):completer());
+  // Le terrain n'a pas pu être lu : ne pas montrer l'exemple fictif à sa place.
+  if(!E.fiche)return dire(message);
   if(!M.demarrer3D())return;
   // Un vrai terrain s'ouvre sous un angle dégagé, revu quand les bâtiments voisins arrivent.
   const cadrer=()=>{if(M.projet.site().id)Object.assign(oeil,M.regard());M.cadrer()};
   M.maj();cadrer();if(message)dire(message);
   const vue=JSON.stringify(oeil);
   await chargerBatiments();
-  if(JSON.stringify(oeil)===vue)cadrer();
+  if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}
  }
+ /* La même maquette a pu être changée, renommée ou supprimée ailleurs entre-temps. */
+ const relire=()=>{if(A.monde&&!M.projet.synchroniser())dire('Cette maquette a été supprimée de « Mes maquettes ». La modifier l’enregistre de nouveau.')};
+ addEventListener('storage',e=>{if(E.fiche&&(e.key===null||e.key===B.PROJET+E.fiche.id))relire()});
+ addEventListener('pageshow',e=>{if(e.persisted)relire()});
  demarrer();
 })();

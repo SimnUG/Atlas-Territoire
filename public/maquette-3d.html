@@ -14,6 +14,7 @@
 <h1>Maquette 3D cotée<small id="origine">Aucun terrain ouvert</small></h1>
 <div class="seg" role="group" aria-label="Vue"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Dessus</button><button id="vface" aria-pressed="false">Façade</button></div>
 <div class="seg" role="group" aria-label="Historique"><button id="annuler">Annuler</button><button id="retablir">Rétablir</button></div>
+<div class="seg" role="group" aria-label="Maquettes"><button id="mes">Mes maquettes</button><button id="variante">Nouvelle variante</button></div>
 <div class="seg" role="group" aria-label="Projet"><button id="changer">Changer de terrain</button><button id="vide">Projet vide</button><button id="exemple">Exemple</button></div>
 <div class="cases" role="group" aria-label="Cotes affichées">
 <label><input type="checkbox" id="c_bat" checked>Cotes du bâtiment</label>
@@ -52,6 +53,7 @@
 <aside class="fiche" aria-label="Propriétés">
 <div id="props" style="display:flex;flex-direction:column;gap:10px"></div>
 <p class="note" id="sources" hidden></p>
+<div id="refus" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours">Télécharger la maquette</button></div></div>
 <div class="total"><h2>Le projet</h2><div class="res" id="total"></div></div>
 </aside>
 </div>
@@ -63,6 +65,7 @@
 <script src="/maquette-3d/terrain-reel.js"></script>
 <script src="/maquette-3d/calculs.js"></script>
 <script src="/maquette-3d/donnees.js"></script>
+<script src="/maquette-3d/bibliotheque.js"></script>
 <script src="/maquette-3d/projet.js"></script>
 <script src="/maquette-3d/base.js"></script>
 <script src="/maquette-3d/scene.js"></script>

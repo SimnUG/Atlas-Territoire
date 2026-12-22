@@ -71,11 +71,11 @@
  const jour=d=>d.split('-').reverse().join('/');
  const ecrire=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
  /* Adresse postale, complétée par la commune du terrain si ce n'est pas celle de l'adresse. */
- const lieu=s=>s.adresse.texte+(s.commune===s.adresse.commune?s.adresse.texte.includes(s.commune)?'':', '+s.commune:', terrain à '+s.commune);
+ const lieu=(a,commune)=>a.texte+(commune===a.commune?a.texte.includes(commune)?'':', '+commune:', terrain à '+commune);
  function sources(){
-  const s=site(),l=[];
-  ecrire('origine',!s.id?'Prototype, parcelles fictives':s.perdu?'Parcelles non retrouvées':s.adresse?lieu(s):(s.commune||s.code)+', parcelles réelles');
-  if(s.perdu)l.push('Les parcelles de ce projet ne sont plus dans ce navigateur. Les retrouver avec « Changer de terrain ».');
+  const s=site(),l=[],{nom,adresse,commune}=E.fiche||{};
+  ecrire('origine',nom||(!s.id?'Prototype, parcelles fictives':adresse?lieu(adresse,commune):(commune||s.id.slice(0,5))+', parcelles réelles'));
+  if(s.perdu)l.push('Parcelles et bâtiments voisins non affichés : le cadastre n’a pas pu être relu. Recharger la page pour réessayer.');
   else if(s.id){
    l.push((s.cadastre.date?'Parcelles : cadastre publié le '+jour(s.cadastre.date)+'.':'Parcelles : cadastre, date de publication non fournie.')+(s.cadastre.ancien?' Mise à jour impossible aujourd’hui.':'')+' Contours indicatifs, sans valeur de bornage.');
    if(s.manquantes?.length)l.push('Absentes du cadastre publié : '+s.manquantes.join(', ')+'.');
