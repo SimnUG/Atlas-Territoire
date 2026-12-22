@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "clipper-lib": "6.4.2",
     "csv-parse": "^5.6.0",
     "docx": "^9.5.1",
     "ipaddr.js": "^2.3.0",
@@ -11,6 +12,7 @@
     "pg": "^8.13.3",
     "svg-to-pdfkit": "^0.1.8",
     "tar-stream": "^3.1.7",
+    "three": "0.128.0",
     "yauzl": "^3.2.0"
   },
   "description": "Recherche d'adresse et analyse territoriale à partir de sources officielles",

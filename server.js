@@ -235,6 +235,28 @@ http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':ext==='.js'?'application/javascript':ext==='.png'?'image/png':'text/css','Cache-Control':'private, max-age=86400'});
     return fs.createReadStream(asset).pipe(res);
   }
+  if(req.method==='GET'&&url.pathname==='/api/maquette-3d/terrain'){
+    try{
+      const {lire}=require('./maquette-3d-terrain'),code=url.searchParams.get('code_insee')||'';
+      const data=await require('./foncier-service').run('maquette',{code,ids:lire(code,url.searchParams.get('parcelles'))},res);
+      if(!res.destroyed)return send(res,200,data);
+      return;
+    }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Cadastre temporairement indisponible.'})}
+  }
+  if(req.method==='GET'&&url.pathname==='/api/maquette-3d/batiments'){
+    try{
+      const {lire,batiments}=require('./maquette-3d-batiments');
+      return send(res,200,await batiments(lire(url.searchParams.get('emprise'))));
+    }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Service de l’IGN indisponible.'})}
+  }
+  // Bibliothèques de la maquette 3D (three.js 0.128.0 et clipper) : servies par Atlas, jamais par un site extérieur.
+  const bibliotheque={'/vendor/three/three.min.js':['three','build','three.min.js'],'/vendor/clipper/clipper.js':['clipper-lib','clipper.js']}[url.pathname];
+  if(req.method==='GET'&&bibliotheque){
+    const asset=path.join(__dirname,'node_modules',...bibliotheque);
+    if(!fs.existsSync(asset))return send(res,404,'Ressource indisponible','text/plain');
+    res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'private, max-age=86400'});
+    return fs.createReadStream(asset).pipe(res);
+  }
   // Même authentification et même contrôle d’origine que les études Atlas.
   if(req.method==='POST'&&['/api/recherche-fonciere','/api/recherche-fonciere/extraction','/api/recherche-fonciere/contours','/api/recherche-fonciere/retours'].includes(url.pathname)){
     const origin=req.headers.origin;
@@ -781,7 +803,7 @@ http.createServer(async(req,res)=>{
   const info=fs.statSync(file);
   const etag='W/"'+info.size+'-'+Math.floor(info.mtimeMs)+'"';
   const headers={'Content-Type':type,'X-Content-Type-Options':'nosniff',
-   'ETag':etag,'Cache-Control':file.endsWith('.html')?'no-cache, must-revalidate':'public, max-age=60, must-revalidate'};
+   'ETag':etag,'Cache-Control':file.endsWith('.html')?'no-cache, must-revalidate':(privateAccess.reserve(url.pathname)?'private':'public')+', max-age=60, must-revalidate'};
   if(req.headers['if-none-match']===etag){
    res.writeHead(304,headers);return res.end();
   }

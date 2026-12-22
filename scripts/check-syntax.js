@@ -104,7 +104,21 @@ const files=[
   "public/atlas-real-panels.js",
   "public/mockup-layout-data.js",
   "official-extras.js",
-  "territory-extra.js"
+  "territory-extra.js",
+  "public/maquette-3d/geometrie.js",
+  "public/maquette-3d/calculs.js",
+  "maquette-3d-terrain.js",
+  "maquette-3d-batiments.js",
+  "public/maquette-3d/union.js",
+  "public/maquette-3d/terrain-reel.js",
+  "public/maquette-3d/donnees.js",
+  "public/maquette-3d/projet.js",
+  "public/maquette-3d/base.js",
+  "public/maquette-3d/scene.js",
+  "public/maquette-3d/cotes.js",
+  "public/maquette-3d/panneau.js",
+  "public/maquette-3d/gestes.js",
+  "public/maquette-3d/page.js"
 ];
 let failures=0;
 for(const entry of files){

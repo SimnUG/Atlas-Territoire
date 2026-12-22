@@ -8,6 +8,7 @@ if(!isMainThread){
   try{
    let value;
    if(op==='shapes')value=await engine.shapes(input);
+   else if(op==='maquette')value=await require('./maquette-3d-terrain').terrain(input);
    else if(op==='extract'){
     if(typeof input.url==='string')value=await listing.fromUrl(input.url,{cacheRecent:true});
     else if(typeof input.texte==='string'&&input.texte.trim().length>=8)

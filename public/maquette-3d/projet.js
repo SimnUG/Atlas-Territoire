@@ -1,0 +1,175 @@
+/* Le projet en cours : objets, historique, sauvegarde dans ce navigateur et actions. Aucun lien avec l'écran. */
+(function(root){
+ 'use strict';
+ const node=typeof module==='object'&&module.exports;
+ const {unir,part}=node?require('./union'):root.MaquetteUnion;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees;
+ const {add,sub,uni,mil,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
+ const CLE='atlas-maquette-3d-v1',CLE_TERRAIN='atlas-maquette-3d-terrain-v1',RETOURS=80;
+ /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
+ const FICTIF={id:null,parcelles:D.PARC.map(p=>({nom:p.nom,ps:[[p.p]]})),voisins:D.VOISINS.map(v=>({i:v.i,h:v.h,ps:[[v.p]]}))};
+ const lettre=i=>String.fromCharCode(65+i%26)+(i>25?Math.floor(i/26):'');
+ const lire=s=>{const x=parseFloat(String(s).replace(/[\s\u202f\u00a0m²°]/g,'').replace(',','.'));return Number.isFinite(x)?x:null};
+
+ /* stockage : fonction qui rend le stockage du navigateur ; surChange : appelée après chaque changement. */
+ function creer({stockage=()=>null,surChange=()=>{}}={}){
+  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,mesure:null,avant:'',nid:10};
+  /* Terrains ouverts depuis le chargement de la page. Le projet n'en garde que le nom, dans S.site :
+   * ainsi « Annuler » rend aussi l'ancien terrain, sans recopier les parcelles à chaque retour. */
+  const sites=new Map();
+  const site=()=>E.S.site?sites.get(E.S.site)||{id:E.S.site,perdu:true,parcelles:[],voisins:[]}:FICTIF;
+  const neuf=(kind,pts,o={})=>({id:E.nid++,kind,pts,n:3,h1:3,h:2.8,z0:0,toit:'plat',ret:2,pente:35,nom:'',...o});
+  const depart=()=>{E.nid=10;return D.exemple(neuf)};
+  const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
+  const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
+  const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
+  const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
+
+  /* ---------- historique et sauvegarde ---------- */
+  function garder(){
+   try{
+    const s=stockage(),t=sites.get(E.S.site);
+    // Un autre onglet a pu y écrire son terrain : on regarde toujours lequel est enregistré.
+    if(t&&!s.getItem(CLE_TERRAIN)?.startsWith('{"id":'+JSON.stringify(t.id)+','))s.setItem(CLE_TERRAIN,JSON.stringify(t));
+    s.setItem(CLE,JSON.stringify({S:E.S,nid:E.nid}));
+   }catch{}
+  }
+  function valider(){
+   const j=JSON.stringify(E.S);
+   if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
+   surChange();
+  }
+  function aller(de,vers){
+   if(!de.length)return;
+   vers.push(E.avant);E.avant=de.pop();E.S=JSON.parse(E.avant);
+   if(!choisi())E.sel=null;
+   E.trace=E.mesure=null;garder();surChange();
+  }
+  const annuler=()=>aller(E.hist,E.futur),retablir=()=>aller(E.futur,E.hist);
+  function reprendre(){
+   let v=null;try{v=JSON.parse(stockage().getItem(CLE))}catch{}
+   if(!v?.S?.objs?.length&&!v?.S?.site)return false;
+   if(v.S.site)try{const t=JSON.parse(stockage().getItem(CLE_TERRAIN));if(t?.id===v.S.site)sites.set(t.id,t)}catch{}
+   E.S=v.S;E.nid=v.nid||1000;E.sel=v.sel??E.S.objs.find(o=>o.kind==='bat')?.id??null;E.avant=JSON.stringify(E.S);
+   return true;
+  }
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function exemple(){
+   const k=E.nid;E.S=depart();E.nid=Math.max(k,E.nid);
+   E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.outil='choisir';E.trace=E.mesure=null;valider();
+  }
+
+  /* Vrai tant que le projet est l'exemple de départ, sans aucune modification. */
+  const intact=()=>{const k=E.nid,j=JSON.stringify(depart());E.nid=k;return j===JSON.stringify(E.S)};
+  /* Ouvrir un vrai terrain : nouveau projet, avec les parcelles choisies regroupées. */
+  function ouvrirTerrain(t){
+   sites.set(t.id,t);
+   // Les parcelles de ce projet avaient disparu du navigateur : les remettre sans toucher au dessin.
+   if(E.S.site===t.id){
+    E.S.parc=E.S.objs.flatMap(o=>o.de||[]).map(id=>t.parcelles.findIndex(p=>p.id===id)).filter(i=>i>=0);
+    garder();return;
+   }
+   E.S={parc:[],mes:[],objs:[],site:t.id};
+   for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
+   E.S.objs=terrainsDe(E.S.parc);
+   E.sel=null;E.outil='choisir';E.trace=E.mesure=null;valider();
+  }
+
+  /* ---------- actions ---------- */
+  function prendre(o,k){E.outil=o;E.mesure=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
+  function supprimer(){
+   const o=choisi();if(!o)return;
+   if(o.kind==='terrain'&&o.src==='parc')E.S.parc=[];
+   E.S.objs=E.S.objs.filter(x=>x!==o);E.sel=null;valider();
+  }
+  function dupliquer(){
+   const o=choisi();if(!o||o.kind==='terrain')return;
+   const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3;
+   const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};
+   c.pts=c.pts.map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
+  }
+  /* Poser une forme prête : au centre du terrain, ou au point donné s'il n'y a pas de terrain. */
+  function poser(k,ailleurs=[25,24]){
+   const p=D.FORMES[k],c=centre(p),t=terrains()[0],w=t?angle(t.pts):0,ou=t?centre(t.pts):ailleurs;
+   const o=neuf('bat',p.map(a=>add(tour(sub(a,c),w),ou)),k==='maison'?{n:1,toit:'pente',nom:nomBat()}:{nom:nomBat()});
+   E.S.objs.push(o);E.sel=o.id;E.outil='choisir';E.trace=E.mesure=null;valider();
+  }
+  function planter(p){const o=neuf('arbre',[p],{nom:'Arbre',h:7});E.S.objs.push(o);E.sel=o.id;valider()}
+  /* Fermer le tracé en cours. Rend false si la forme est impossible. */
+  function finirTrace(){
+   if(!E.trace)return true;
+   let p=propre(E.trace.pts);if(aire(p)<0)p=p.reverse();
+   if(!valide(p))return false;
+   const k=E.trace.kind;
+   if(k==='terrain'){E.S.objs=E.S.objs.filter(o=>o.kind!=='terrain');E.S.parc=[]}
+   const o=neuf(k,p,{nom:k==='bat'?nomBat():D.NOMS[k],src:'libre'});
+   if(k==='terrain')E.S.objs.unshift(o);else E.S.objs.push(o);
+   E.sel=o.id;E.trace=null;E.outil='choisir';valider();return true;
+  }
+  /* Contour des parcelles regroupées. Les vraies parcelles passent par une union avec tolérance. */
+  function terrainsDe(parc){
+   const ps=parc.map(j=>site().parcelles[j].ps);
+   const morceaux=site()===FICTIF?regrouper(ps.map(p=>p[0][0])).map(pts=>({pts})):
+    unir(ps).map(m=>({pts:m.pts,plus:{de:m.de.map(k=>site().parcelles[parc[k]].id),...(m.enclave>=1?{enclave:Math.round(m.enclave)}:{})}}));
+   return morceaux.map((m,j)=>neuf('terrain',m.pts,{nom:morceaux.length>1?'Terrain '+(j+1):'Terrain',src:'parc',...m.plus}));
+  }
+  /* Bâtiments voisins à dessiner. Ceux du terrain choisi sont retirés, comme dans l'exemple. */
+  let tri={};
+  function voisins(){
+   const s=site(),t=terrains().map(x=>x.pts),cle=JSON.stringify([s.id,s.voisins.length,E.S.parc,t]);
+   if(tri.cle===cle)return tri;
+   // Vrai bâtiment : retiré si plus de la moitié est sur le terrain, « à cheval » entre 5 % et la moitié.
+   const parts=s.id?new Map(s.voisins.map(v=>[v,part(v.ps,t)])):null;
+   const garde=parts?s.voisins.filter(v=>parts.get(v)<=.5):s.voisins.filter(v=>!E.S.parc.includes(v.i)&&!t.some(p=>dans(centre(v.ps[0][0]),p)));
+   return tri={cle,dessines:garde,retires:s.voisins.length-garde.length,cheval:parts?garde.filter(v=>parts.get(v)>.05).length:0};
+  }
+  /* Ranger les bâtiments voisins arrivés après les parcelles. */
+  function poserVoisins(id,liste,limites){
+   const t=sites.get(id);if(!t)return;
+   Object.assign(t,{voisins:liste,batiments:{limites}});
+   if(E.S.site===id)try{stockage().setItem(CLE_TERRAIN,JSON.stringify(t))}catch{}
+  }
+  /* Contenance cadastrale des parcelles d'un terrain. null si le terrain est fictif ou dessiné à la main. */
+  function contenance(o){
+   if(!o.de||!E.S.site||site().perdu)return null;
+   const p=o.de.map(id=>site().parcelles.find(x=>x.id===id));
+   return{total:p.reduce((a,x)=>a+(x.contenance||0),0),inconnues:p.filter(x=>!x.contenance).map(x=>x.nom)};
+  }
+  function basculerParcelle(i){
+   E.S.parc=E.S.parc.includes(i)?E.S.parc.filter(x=>x!==i):[...E.S.parc,i];
+   E.S.objs=[...terrainsDe(E.S.parc),...E.S.objs.filter(o=>o.kind!=='terrain')];
+   if(!choisi())E.sel=null;
+   valider();
+  }
+  function niveaux(o,d){o.n=Math.max(1,Math.min(20,o.n+d));valider()}
+  function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)){o.pts=p;valider()}}
+  function couperAuMilieu(o,i){const p=o.pts;p.splice(i+1,0,mil(p[i],p[(i+1)%p.length]));valider()}
+  /* Couper un côté à la distance l de son premier point, au demi-mètre. */
+  function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];o.pts.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));E.outil='choisir';valider()}
+  /* Champs du panneau. Rend false si la valeur est refusée ; l'ancienne reste. */
+  function regler(champ,texte){
+   const o=choisi();if(!o)return true;
+   if(champ==='nom'){o.nom=texte.slice(0,60)||D.NOMS[o.kind];valider();return true}
+   if(champ==='toit'){o.toit=texte;valider();return true}
+   const v=lire(texte);let bon=v!==null;
+   const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
+   if(bon){
+    if(typeof champ==='number')bon=C.fixerLongueur(o,champ,v);
+    else if(champ==='h1')entre('h1',2,12);
+    else if(champ==='h')entre('h',2,o.kind==='arbre'?30:8);
+    else if(champ==='ret')entre('ret',.2,12);
+    else if(champ==='pente')entre('pente',5,60);
+    else if(champ==='z0')entre('z0',0,60);
+    else if(champ==='ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}
+   }
+   valider();return bon;
+  }
+
+  E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
+  return{etat:E,site,intact,ouvrirTerrain,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+ }
+
+ const api={creer,lettre,lire,CLE};
+ if(node)module.exports=api;
+ else root.MaquetteProjet=api;
+})(typeof window==='undefined'?globalThis:window);
