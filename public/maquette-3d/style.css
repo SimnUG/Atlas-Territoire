@@ -158,3 +158,15 @@ body{overflow:auto}
 
 /* Une ligne au nom long, comme « SHAB dessinée, A, balcons dehors », garde son chiffre entier dans le cadre. */
 .fiche .total .res div{gap:10px}.fiche .total .res strong{white-space:nowrap;flex:none;margin:0}.fiche .total .res span{flex:1;min-width:0}
+
+/* ---------- style des façades ---------- */
+.style{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--trait)}
+.style button{border:1px solid var(--trait);border-radius:9px;background:var(--papier)}.style button:hover{background:var(--creux)}
+.style .choix{display:grid;grid-template-columns:86px 1fr 14px;gap:12px;align-items:center;text-align:left;padding:6px 12px 6px 6px;width:100%}
+.style .choix>span:not(.vue){display:flex;flex-direction:column;gap:2px}.style small{font-size:13px;line-height:1.35;color:var(--doux)}
+.style .choix i{width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}.style .choix[aria-expanded=true] i{transform:translateY(2px) rotate(225deg)}
+.style .vue{display:block;width:100%;aspect-ratio:3/2;border-radius:6px;background:#dfe3e6 center/cover}
+.style .liste{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.style .liste button{display:flex;flex-direction:column;gap:4px;text-align:left;padding:4px 4px 8px;font-size:12px;line-height:1.25;letter-spacing:-.01em}.style .liste b{padding:0 1px;font-weight:600;overflow-wrap:anywhere;hyphens:auto}
+.style .liste button[aria-pressed=true]{border-color:var(--rose);box-shadow:inset 0 0 0 1px var(--rose)}
+#st_var{width:188px}

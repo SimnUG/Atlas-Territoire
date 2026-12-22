@@ -119,6 +119,7 @@ const files=[
   "public/maquette-3d/base.js",
   "public/maquette-3d/styles.js",
   "public/maquette-3d/facades.js",
+  "public/maquette-3d/style-menu.js",
   "public/maquette-3d/peau.js",
   "public/maquette-3d/scene.js",
   "public/maquette-3d/cotes.js",

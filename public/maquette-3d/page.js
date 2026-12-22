@@ -162,6 +162,7 @@
   // Un vrai terrain s'ouvre sous un angle dégagé, revu quand les bâtiments voisins arrivent.
   const cadrer=()=>{if(M.projet.site().id)Object.assign(oeil,M.regard());M.cadrer()};
   M.maj();cadrer();if(message)dire(message);
+  M.preparerImages();
   const vue=JSON.stringify(oeil);
   await chargerBatiments();
   if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}

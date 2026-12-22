@@ -6,11 +6,12 @@
  const G=node?require('./geometrie'):root.MaquetteGeometrie,K=node?require('./calculs'):root.MaquetteCalculs,C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('./plans'):root.PlanProjet;
  const {add,sub,dot,cro,lg,uni,aire,dans}=G;
  /* Hauteurs en mètres, depuis le sol du niveau. sous : distance gardée sous le niveau du dessus. */
- const HAUT={linteau:2.2,haute:2.45,porte:2.15,seuil:.04,sous:.3,garde:1.02,dalle:.2,plafond:.25},ALLEGES={normale:.95,haute:.45,toute:HAUT.seuil};
+ const HAUT={linteau:2.2,haute:2.45,porte:2.15,seuil:.04,sous:.3,garde:1.02,dalle:.2,plafond:.25,socle:.5};
  const RETRAIT=.18; // profondeur du tableau : le châssis est posé en retrait du mur
  const BAIE=1.8; // à partir de cette largeur, une fenêtre du plan est une porte-fenêtre
  const DEHORS=/^(loggia|balcon|terrasse)/i; // une pièce de ce nom, ouverte sur la façade, est un balcon creusé dans le bâtiment
  const BAS=.6; // en dessous, on est au niveau du terrain : une terrasse, sans garde-corps
+ const DEBORD=.45; // débord de toit décoratif
 
  /* ---------- formes de base ---------- */
  /* trianguler : découpe un contour en triangles, rend des triplets de numéros de points. */
@@ -37,18 +38,31 @@
   function plaque(k,pts,z,haut=true){
    for(const t of trianguler(pts)){let q=t.map(i=>pts[i]);if((aire(q)>0)!==haut)q=q.reverse();tri(k,q.map(a=>v3(a,z)),[0,haut?1:-1,0],q)}
   }
+  /* Barre inclinée de largeur w entre deux points d'une façade, centrée à d du mur et épaisse de 2 e. */
+  function barre(k,f,t0,y0,t1,y1,w,d,e=.012){
+   const l=Math.hypot(t1-t0,y1-y0);if(l<1e-4)return;
+   const c=(t1-t0)/l,s=(y1-y0)/l,a=-s*w/2,b=c*w/2,Q=[[t0-a,y0-b],[t1-a,y1-b],[t1+a,y1+b],[t0+a,y0+b]],q=(i,p)=>f.pt(Q[i][0],Q[i][1],p),u=[[0,0],[l,0],[l,w],[0,w]];
+   const dir=(x,y)=>[f.U[0]*x,y,f.U[2]*x],haut=dir(-s,c),bout=dir(c,s);
+   quad(k,q(0,d+e),q(1,d+e),q(2,d+e),q(3,d+e),f.N,u);quad(k,q(1,d-e),q(0,d-e),q(3,d-e),q(2,d-e),oppose(f.N),u);
+   quad(k,q(3,d+e),q(2,d+e),q(2,d-e),q(3,d-e),haut,u);quad(k,q(0,d-e),q(1,d-e),q(1,d+e),q(0,d+e),oppose(haut),u);
+   quad(k,q(1,d+e),q(1,d-e),q(2,d-e),q(2,d+e),bout,u);quad(k,q(0,d-e),q(0,d+e),q(3,d+e),q(3,d-e),oppose(bout),u);
+  }
+  /* Volume droit de contour pts, de z0 à z1. */
+  function prisme(k,pts,z0,z1){const p=aire(pts)>0?pts:pts.slice().reverse();p.forEach((a,i)=>{const f=face(a,p[(i+1)%p.length]);rect(k,f,0,f.L,z0,z1)});plaque(k,p,z1);plaque(k,p,z0,false)}
   const trait=(a,z,b,y)=>traits.push(v3(a,z),v3(b,y));
-  return{M,traits,quad,tri,v3,face,rect,boite,plaque,trait,oppose};
+  return{M,traits,quad,tri,v3,face,rect,boite,barre,prisme,plaque,trait,oppose};
  }
 
  /* ---------- murs et ouvertures ---------- */
  /* Un pan de mur vu de l'extérieur, posé à z et percé de ses ouvertures {t0,t1,z0,z1,fond}. fond : profondeur du tableau.
-  * haut : hauteur du mur à la distance t. Il monte droit d'une coupe à l'autre, ce qui dessine aussi un pignon. */
- function pan(W,k,f,z,haut,trous,coupes=[]){
+  * haut : hauteur du mur à la distance t. Il monte droit d'une coupe à l'autre, ce qui dessine aussi un pignon. socle : hauteur du soubassement. */
+ function pan(W,k,f,z,haut,trous,{coupes=[],socle=0}={}){
+  const bas=z+socle,mur=(a,b,y0,y1)=>{if(y0<bas){W.rect('socle',f,a,b,y0,Math.min(y1,bas));y0=bas}W.rect(k,f,a,b,y0,y1)};
   const cs=[...new Set([0,f.L,...coupes,...trous.flatMap(t=>[t.t0,t.t1])])].sort((a,b)=>a-b);
   for(let i=0;i<cs.length-1;i++){
    const a=cs[i],b=cs[i+1],m=(a+b)/2;if(b-a<1e-4)continue;let y=z;
-   for(const t of trous.filter(t=>t.t0<m&&t.t1>m).sort((p,q)=>p.z0-q.z0)){if(t.z0>y)W.rect(k,f,a,b,y,t.z0);y=Math.max(y,t.z1)}
+   for(const t of trous.filter(t=>t.t0<m&&t.t1>m).sort((p,q)=>p.z0-q.z0)){if(t.z0>y)mur(a,b,y,t.z0);y=Math.max(y,t.z1)}
+   if(y<bas){W.rect('socle',f,a,b,y,bas);y=bas}
    const A=z+haut(a),B=z+haut(b),p=[[a,y],[b,y],...(B-y>1e-4?[[b,B]]:[]),...(A-y>1e-4?[[a,A]]:[])];
    for(let j=2;j<p.length;j++){const q=[p[0],p[j-1],p[j]];W.tri(k,q.map(([t,y])=>f.pt(t,y)),f.N,q)}
   }
@@ -73,34 +87,122 @@
   const h=Math.min(fen==='toute'?Infinity:fen==='haute'?HAUT.haute:HAUT.linteau,H-HAUT.sous),bas=o.type!=='fenetre'||o.l>=BAIE||balcon;
   return[z+(bas?HAUT.seuil:Math.max(HAUT.seuil,Math.min(allege,h-.6))),z+(o.type==='porte'?Math.min(HAUT.porte,h):h)];
  }
- /* Fenêtres d'un niveau sans plan : régulières, à plat et pâles, elles sont seulement indicatives. */
+ /* Fenêtres d'un niveau sans plan : régulières, à plat et pâles, elles sont seulement indicatives. Rend leur place. */
  function indicatives(W,f,z,H){
-  const k=Math.floor((f.L-1)/3);for(let j=0;j<k;j++){const m=f.L/k*(j+.5);W.rect('indicatif',f,m-.65,m+.65,z+.95,z+Math.min(HAUT.linteau,H-.35),.012)}
+  const k=Math.floor((f.L-1)/3),l=[];for(let j=0;j<k;j++){const m=f.L/k*(j+.5),t={type:'indicatif',t0:m-.65,t1:m+.65,z0:z+.95,z1:z+Math.min(HAUT.linteau,H-.35)};W.rect('indicatif',f,t.t0,t.t1,t.z0,t.z1,.012);l.push(t)}
+  return l;
  }
  const place=(o,m)=>add(m.a,C.sens(m),o.d); // le milieu d'une ouverture ou d'un balcon, sur l'axe de son mur
  const devant=(x,m,q)=>x.balcons.some(b=>b.mur===m.id&&Math.abs(b.d-q.d)<(b.l+q.l)/2-.1);
 
  /* ---------- balcons ---------- */
- /* Garde-corps de t0 à t1 le long d'une façade, posé à z, à d vers l'extérieur. */
- function garde(W,f,t0,t1,z,d=0){
-  const h=HAUT.garde,b=(a,c,y,x,p)=>W.boite('garde',f,a,c,z+y,z+x,d-p,d+p);if(t1-t0<.1)return;
-  b(t0,t1,h-.05,h,.025);b(t0,t0+.04,0,h-.05,.02);b(t1-.04,t1,0,h-.05,.02);W.rect('verre',f,t0+.04,t1-.04,z+.08,z+h-.05,d);
+ /* Garde-corps de t0 à t1 le long d'une façade, posé à z, à d vers l'extérieur. suite : morceau d'une courbe, sans poteaux de bout. */
+ function garde(W,f,t0,t1,z,type,d=0,suite=false){
+  const h=HAUT.garde,L=t1-t0,b=(a,c,y,x,p=.02,k='garde')=>W.boite(k,f,a,c,z+y,z+x,d-p,d+p),parts=(pas,g)=>{const n=Math.max(1,Math.round(L/pas));for(let i=0;i<n;i++)g(t0+L*i/n,t0+L*(i+1)/n,i)};if(L<(suite?.01:.1))return;
+  if(type==='plein'){b(t0,t1,0,h,.05,'plein');return}
+  if(type==='bois'){b(t0,t1,-.12,.02,.03);parts(.13,(a,c)=>b(a+.008,c-.008,-.1,h,.018));return}
+  b(t0,t1,h-.05,h,.025);if(!suite){b(t0,t0+.04,0,h-.05);b(t1-.04,t1,0,h-.05)}
+  const e=suite?0:.04,barreau=(m,y=.1,x=h-.05)=>b(m-.008,m+.008,y,x,.008),nu=(k,y)=>W.rect(k,f,t0+e,t1-e,z+y,z+h-.05,d);
+  if(type==='verre'){nu('verre',.08);return}
+  if(type==='tole'||type==='grille'){nu(type,.07);b(t0+e,t1-e,.04,.07,.015);if(!suite)parts(1.3,a=>{if(a>t0)b(a-.018,a+.018,.07,h-.05)});return}
+  if(type==='lisses'){for(let y=.1;y<h-.12;y+=.13)b(t0+e,t1-e,y,y+.035,.012);return}
+  b(t0+e,t1-e,.07,.1,.015); // lisse basse des garde-corps à barreaux
+  const x=(a,y,c,v,w)=>W.barre('garde',f,a,z+y,c,z+v,w,d);
+  if(type==='croix'){parts(1,(a,c,i)=>{if(i)b(a-.018,a+.018,.1,h-.05);if(i%2===0){x(a,.1,c,h-.05,.028);x(a,h-.05,c,.1,.028)}else{const k=Math.round((c-a)/.12);for(let j=1;j<k;j++)barreau(a+(c-a)*j/k)}});return}
+  if(type==='artdeco'){ // des barreaux, et des rectangles emboîtés au centre
+   parts(1.15,(a,c,i)=>{const l=c-a,g=l*.26,m=(a+c)/2;if(i)b(a-.018,a+.018,.1,h-.05);for(const q of [a+g*.33,a+g*.66,c-g*.33,c-g*.66])barreau(q);
+    for(const [w,y,v] of [[l*.24,.18,.88],[l*.15,.3,.76],[l*.07,.42,.64]]){b(m-w,m-w+.018,y,v,.01);b(m+w-.018,m+w,y,v,.01);b(m-w,m+w,y,y+.018,.01);b(m-w,m+w,v-.018,v,.01)}});return}
+  if(type==='frise'){b(t0+e,t1-e,h-.2,h-.18,.012);parts(.22,(a,c)=>{const m=(a+c)/2,l=[[m-.05,h-.115],[m,h-.055],[m+.05,h-.115],[m,h-.175]];l.forEach((p,i)=>x(...p,...l[(i+1)%4],.014))})}
+  parts(.11,a=>{if(a>t0)barreau(a,.1,h-(type==='frise'?.2:.05))});
  }
- /* Balcon b posé au niveau z sur la façade f. terrasse : il repose sur un sol existant, il n'a donc ni dalle, ni garde-corps. */
- function balcon(W,f,t,b,z,terrasse){
-  const t0=t-b.l/2,t1=t+b.l/2,e=.06,p=(q,d)=>add(add(f.a,f.u,q),f.n,d),g=(q,r,l)=>garde(W,W.face(q,r),0,l,z+.02);
+ /* Contour d'un balcon arrondi, de même surface que le rectangle l × p du plan : [le long du mur, vers l'extérieur].
+  * Il est donc un peu plus profond, pour compenser ses angles. r : rayon des angles, q : profondeur. */
+ const PAS=9,MANQUE=2*(1-PAS/2*Math.sin(Math.PI/2/PAS)); // ce qu'un angle en facettes retire, par rayon au carré, des deux côtés
+ function arrondi(l,p){
+  let q=p,r=0;for(let i=0;i<60;i++){r=Math.min(l/2,q*.92);q=p+MANQUE*r*r/l}
+  const arc=(x,a0,a1)=>Array.from({length:PAS+1},(_,i)=>{const w=a0+(a1-a0)*i/PAS;return[x+r*Math.cos(w),q-r+r*Math.sin(w)]});
+  return{r,q,pts:[[0,0],...arc(r,Math.PI,Math.PI/2),...arc(l-r,Math.PI/2,0),[l,0]].filter((a,i,t)=>!i||lg(sub(a,t[i-1]))>1e-6)};
+ }
+ /* Balcon b posé au niveau z sur la façade f. terrasse : il repose sur un sol existant, il n'a donc ni dalle, ni garde-corps.
+  * pied : bas des poteaux ; plafond : haut des claustras. Absents s'il n'y en a pas. */
+ function balcon(W,f,t,b,z,s,{terrasse,pied,plafond}){
+  const t0=t-b.l/2,t1=t+b.l/2,e=.06,p=(q,d)=>add(add(f.a,f.u,q),f.n,d),g=(q,r,l)=>garde(W,W.face(q,r),0,l,z+.02,s.garde),rond=s.balcon==='rond'&&arrondi(b.l,b.p);
   // Au ras du terrain, la terrasse passe juste au-dessus d'une pelouse.
   if(terrasse){W.boite('sol',f,t0,t1,z<BAS?0:z,z<BAS?Math.max(z+.05,.15):z+.05,0,b.p);return}
-  W.boite('dalle',f,t0,t1,z+.02-HAUT.dalle,z+.02,0,b.p);
-  g(p(t0+e,b.p-e),p(t1-e,b.p-e),b.l-2*e);g(p(t0+e,0),p(t0+e,b.p-e),b.p-e);g(p(t1-e,b.p-e),p(t1-e,0),b.p-e);
+  if(rond){
+   const c=rond.pts.map(([q,d])=>p(t0+q,d));W.prisme('deco',c,z-.24,z+.02);
+   for(let i=0;i<c.length-1;i++){const m=W.face(c[i],c[i+1]);garde(W,m,0,m.L,z+.02,s.garde,-.05,m.L<.6)}
+  }else{
+   W.boite('dalle',f,t0,t1,z+.02-HAUT.dalle,z+.02,0,b.p);
+   g(p(t0+e,b.p-e),p(t1-e,b.p-e),b.l-2*e);g(p(t0+e,0),p(t0+e,b.p-e),b.p-e);g(p(t1-e,b.p-e),p(t1-e,0),b.p-e);
+  }
+  if(pied!==undefined&&b.l>.5)for(const k of [0,1]){ // deux poteaux, dans les angles
+   const x=rond?rond.r-(rond.r-.16)*Math.SQRT1_2:.16,y=rond?rond.q-rond.r+(rond.r-.16)*Math.SQRT1_2:b.p-.16,c=p(k?t1-x:t0+x,y);
+   W.prisme('deco',Array.from({length:10},(_,j)=>[c[0]+.09*Math.cos(j*Math.PI/5),c[1]+.09*Math.sin(j*Math.PI/5)]),pied,z+.02-HAUT.dalle);
+  }
+  if(plafond!==undefined){ // une claustra sur un seul côté
+   const l=(rond?rond.q-rond.r+Math.sqrt(Math.max(0,rond.r**2-(rond.r-.1)**2)):b.p)-.12,m=W.face(p(t0+.1,0),p(t0+.1,Math.max(l,.2))),n=Math.max(1,Math.round(m.L/.11));
+   for(let j=0;j<n;j++)W.boite('claustra',m,m.L*(j+.25)/n,m.L*(j+.75)/n,z+.02,plafond,-.02,.02);
+  }
  }
+
+ /* ---------- décors : ils habillent la façade, sans compter dans aucune surface ---------- */
+ /* Autour des ouvertures d'un mur : encadrements, volets, montants, colombages. z : sol du niveau ; haut(t) : hauteur du mur ;
+  * limite : hauteur où commencent un bandeau ou une corniche ; pans : dessine les colombages, avec la liste des barres du mur. */
+ function decorer(W,f,s,trous,z,haut,limite,pans){
+  if(trous.some(t=>t.type==='indicatif'))s={...s,encadre:'non',volets:'non',montants:'non'}; // des fenêtres seulement indicatives restent nues
+  const large=s.encadre==='large',e=s.encadre==='non'?0:large?.17:.13,sortie=large?.09:.02,pris=trous.map(t=>({t0:t.t0,t1:t.t1,z0:t.z0,z1:t.z1})),borne=x=>Math.max(0,Math.min(f.L,x));
+  const libre=(a,b,y)=>a>.02&&b<f.L-.02&&z+Math.min(haut(a),haut(b))>=y&&!pris.some(t=>t.t0<b-1e-6&&t.t1>a+1e-6),occuper=(k,a,b,y,x,d0,d1)=>{W.boite(k,f,a,b,y,x,d0,d1);pris.push({t0:a,t1:b,z0:y,z1:x})};
+  const cadres=[];
+  if(e)for(const t of trous){
+   if(t.type==='ouvert'&&!large)continue;
+   const appui=t.z0-z>.2,a=borne(t.t0-e),b=borne(t.t1+e),y=t.z0-(appui?e:0),x=Math.max(t.z1,Math.min(t.z1+e,z+limite,z+Math.min(haut(a),haut(b))));
+   const c=(a,b,y,x,d=sortie)=>W.boite('encadre',f,a,b,y,x,0,d);c(a,t.t0,t.z0,x);c(t.t1,b,t.z0,x);c(t.t0,t.t1,t.z1,x);if(appui)c(a,b,y,t.z0,sortie+.03);
+   cadres.push({t0:a,t1:b,z0:y,z1:x});
+  }
+  pris.push(...cadres);
+  if(s.volets==='oui')for(const t of trous){
+   const l=(t.t1-t.t0)/2;if(t.type!=='fenetre'||2*l>1.65)continue;
+   for(const [a,b] of [[t.t0-e-l-.02,t.t0-e-.02],[t.t1+e+.02,t.t1+e+l+.02]])if(libre(a,b,t.z1)){
+    occuper('volet',a,b,t.z0+.01,t.z1,.012,.05);for(const y of [t.z0+.2,t.z1-.28])W.boite('volet',f,a+.03,b-.03,y,y+.09,.05,.075);
+   }
+  }
+  if(s.montants==='oui')for(const t of trous)for(const [a,b] of [[t.t0-e-.34,t.t0-e-.04],[t.t1+e+.04,t.t1+e+.34]])if(libre(a,b,z+haut(0)))occuper('deco',a,b,z,z+haut(0),0,.075);
+  if(s.colombages==='oui'&&pans)pans((x0,y0,x1,y1,w,entiere)=>{ // une barre s'arrête devant une ouverture et reprend après ; une écharpe se pose entière ou pas du tout
+   const n=Math.max(8,Math.ceil(Math.hypot(x1-x0,y1-y0)/.04)),m=w/2+.03,pt=i=>[x0+(x1-x0)*i/n,y0+(y1-y0)*i/n],bute=([x,y])=>pris.some(t=>x>t.t0-m&&x<t.t1+m&&y>t.z0-m&&y<t.z1+m);
+   if(entiere&&Array.from({length:n+1},(_,i)=>i).some(i=>bute(pt(i))))return;
+   for(let i=0,de=null;i<=n+1;i++){const ok=i<=n&&!bute(pt(i));if(ok&&de===null)de=i;if(!ok&&de!==null){if((i-1-de)/n*Math.hypot(x1-x0,y1-y0)>=.25)W.barre('colombage',f,...pt(de),...pt(i-1),w,.024,.024);de=null}}
+  });
+ }
+ /* Pans de bois d'un niveau droit : une lisse haute, des poteaux et une écharpe sur trois. */
+ const pansDroits=(f,z,H)=>barre=>{
+  const n=Math.max(1,Math.round(f.L/1.25)),X=[.08,...Array.from({length:n-1},(_,i)=>f.L*(i+1)/n),f.L-.08];barre(0,z+H-.34,f.L,z+H-.34,.16);
+  X.forEach((x,i)=>{barre(x,z,x,z+H-.42,.16);if(i%3===1&&X[i+1])barre(x+.1,z+.06,X[i+1]-.1,z+H-.46,.14,true)});
+ };
+ /* Pans de bois d'un pignon de hauteur h. */
+ const pansPignon=(f,z,h)=>barre=>{
+  for(const [x0,y0,x1,y1,entiere] of [[.02,.06,.98,.06],[.03,.05,.5,.96],[.5,.96,.97,.05],[.5,.62,.5,.96],[.26,.06,.26,.46],[.74,.06,.74,.46],[.26,.46,.5,.7,true],[.5,.7,.74,.46,true]])barre(x0*f.L,z+y0*h,x1*f.L,z+y1*h,.17,entiere);
+ };
+ /* Bandeau autour d'un contour, en saillie de d. rond : les angles sortants sont arrondis. */
+ function bandeau(W,contour,z0,z1,d,rond){
+  const c=aire(contour)>0?contour:contour.slice().reverse(),F=c.map((a,j)=>W.face(a,c[(j+1)%c.length])),n=F.length;
+  const bout=(p,q)=>{const v=cro(p.u,q.u);return v<-1e-6?-d:rond||v<1e-6?0:Math.min(2*d,Math.tan(Math.acos(Math.max(-1,Math.min(1,dot(p.u,q.u))))/2)*d)}; // de combien le bandeau dépasse à l'angle
+  F.forEach((f,j)=>{
+   const g=F[(j+1)%n];W.boite('deco',f,-bout(F[(j-1+n)%n],f),f.L+bout(f,g),z0,z1,0,d);
+   if(rond&&cro(f.u,g.u)>1e-6){const o=c[(j+1)%n],w0=Math.atan2(f.n[1],f.n[0]);let w=Math.atan2(g.n[1],g.n[0])-w0;if(w<0)w+=2*Math.PI;const m=Math.max(3,Math.round(w/.2));
+    W.prisme('deco',[o,...Array.from({length:m+1},(_,i)=>add(o,[Math.cos(w0+w*i/m),Math.sin(w0+w*i/m)],d))],z0,z1)}
+  });
+ }
+ /* Corniche à deux ressauts, sous la ligne haute du mur. */
+ function corniche(W,c,z){bandeau(W,c,z-HAUT.sous,z-.18,.1);bandeau(W,c,z-.18,z+.002,.24)}
+
  /* Les pièces extérieures d'un niveau ouvertes sur la façade, avec leurs ouvertures. murs : tous les murs du niveau. */
  function loggias(x,lu,murs){
   const ouverts=x.ouvertures.filter(q=>q.type==='ouvert'&&murs.get(q.mur)?.id[0]==='f');
   return lu.pieces.filter(p=>p.t&&DEHORS.test(p.t.nom)).map(p=>({p,ouverts:ouverts.filter(q=>{const m=murs.get(q.mur),u=C.sens(m);return dans(add(place(q,m),[-u[1],u[0]],.3),p.face)})})).filter(l=>l.ouverts.length);
  }
- /* Creuser une loggia : sol, plafond et murs du fond, percés de leurs propres ouvertures. */
- function creuser(W,p,x,murs,sol,plafond,z,H,o,compte){
+ /* Creuser une loggia : sol, plafond et murs du fond, percés de leurs propres ouvertures. k : matière de la façade. */
+ function creuser(W,p,x,murs,sol,plafond,z,H,k,s,compte){
   for(const net of p.net){
    if(aire(net)<0)continue;W.plaque('sol',net,sol);W.plaque('plafond',net,plafond,false);
    const r=net.slice().reverse();r.forEach((a,j)=>{
@@ -111,9 +213,9 @@
      const w=sub(place(q,m),a),t=dot(w,f.u),facade=m.id[0]==='f'&&q.type!=='ouvert';if(facade||dot(w,f.n)>0||Math.abs(-dot(w,f.n)-C.EPAIS[m.type]/2)>.04||t<0||t>f.L)continue;
      const t0=Math.max(.01,t-q.l/2),t1=Math.min(f.L-.01,t+q.l/2);if(t1-t0<.15)continue;
      if(q.type==='ouvert'){trous.push({type:q.type,t0,t1,z0:sol,z1:plafond,fond:0});continue}
-     const [z0,z1]=hauteurs(q,z,H,true,o.allege,o.fen);trous.push({type:q.type,t0,t1,z0:Math.max(z0,sol),z1:Math.min(z1,plafond-.05),fond:.12});compte[q.type==='porte'?'portes':'fenetres']++;
+     const [z0,z1]=hauteurs(q,z,H,true,s.allege,s.fen);trous.push({type:q.type,t0,t1,z0:Math.max(z0,sol),z1:Math.min(z1,plafond-.05),fond:.12});compte[q.type==='porte'?'portes':'fenetres']++;
     }
-    pan(W,'mur',f,sol,()=>plafond-sol,trous);for(const t of trous)chassis(W,f,t);
+    pan(W,s.fond==='non'?k:'fond',f,sol,()=>plafond-sol,trous);for(const t of trous)chassis(W,f,t);
    });
   }
  }
@@ -122,10 +224,21 @@
  /* o : bâtiment 3D ; plan : son plan dans la variante active, ou null ; lire : lecture d'un niveau (pièces et murs) ; s : style complet.
   * Rend les triangles par matière, les arêtes, et le compte de ce qui a été dessiné. */
  function construire(o,plan,lire,s,trianguler){
-  const W=atelier(trianguler),n=o.n,sousToit=K.etages(o).length>n,attique=o.toit==='attique'&&sousToit,pente=o.toit==='pente'&&sousToit,regles={allege:ALLEGES[s.fen],fen:s.fen};
+  const W=atelier(trianguler),n=o.n,sousToit=K.etages(o).length>n,attique=o.toit==='attique'&&sousToit,pente=o.toit==='pente'&&sousToit;
   const cont=i=>plan?plan.contours[i]:L.contour(o,i),bas=i=>o.z0+(i?o.h1+(i-1)*o.h:0);
   /* absents : balcons et ouvertures du plan des combles que le toit empêche de dessiner. */
   const compte={fenetres:0,portes:0,balcons:0,loggias:0,sansPlan:0,comblesVides:false,absents:{balcons:0,ouvertures:0}};
+  /* Matière d'un niveau : le rez-de-chaussée et le dernier niveau peuvent avoir la leur, s'ils ne font pas tout le bâtiment.
+   * Sous un toit en pente, le dernier niveau est celui des combles : ses pignons. */
+  const dernier=n-1+(attique?1:0),matiere=i=>s.haut!=='non'&&i===dernier&&dernier>0&&!pente?'haut':s.rdc!=='non'&&i===0&&dernier>0?'rdc':'mur';
+  /* Hauteur libre sous le bandeau ou la corniche qui ferme un niveau. */
+  const libreSous=(i,H)=>H-(i>=n-1?s.corniche==='oui'||s.bandeaux==='rond'?HAUT.sous:.1:s.bandeaux==='non'?.02:.22);
+  /* Bas des poteaux d'un balcon : le balcon du dessous s'il est à l'aplomb, sinon le sol. */
+  const pied=(i,b)=>{
+   if(s.poteaux!=='oui'||attique&&i===n)return undefined;
+   for(let j=i-1;j>=0&&bas(j)>=BAS;j--)if(plan.niv[j]&&L.dessine(plan.niv[j])&&plan.niv[j].balcons.some(v=>v.mur===b.mur&&Math.abs(v.d-b.d)<.4&&v.l>=b.l-.4&&v.p>=b.p-.2))return bas(j)+.02;
+   return i?o.z0:0;
+  };
   const cotes=c=>c.map((a,j)=>{const b=c[(j+1)%c.length];return aire(c)<0?W.face(b,a):W.face(a,b)});
   /* Ce que le plan dit d'un niveau : murs de façade, murs par nom, balcons creusés. */
   const etage=i=>{
@@ -137,20 +250,21 @@
   /* Étendue d'une ouverture ou d'un balcon le long de la façade f ; null si elle n'y est pas. */
   const sur=(q,m,f)=>{const t=dot(sub(place(q,m),f.a),f.u),t0=Math.max(.02,t-q.l/2),t1=Math.min(f.L-.02,t+q.l/2);return t1-t0<.15?null:{t,t0,t1}};
   for(let i=0;i<n+(attique?1:0);i++){
-   const e=etage(i),z=bas(i),H=i?o.h:o.h1,terrain=z<BAS,sol=terrain?Math.max(z+.02,.06):z+.02,plafond=z+H-HAUT.plafond;if(!e)compte.sansPlan++; // le sol passe au-dessus du terrain
+   const e=etage(i),z=bas(i),H=i?o.h:o.h1,k=matiere(i),terrain=z<BAS,sol=terrain?Math.max(z+.02,.06):z+.02,plafond=z+H-HAUT.plafond;if(!e)compte.sansPlan++; // le sol passe au-dessus du terrain
    cotes(cont(i)).forEach((f,j)=>{
     const m=e?.f[j],trous=[];
     if(m)for(const q of e.x.ouvertures){
      const p=q.mur===m.id&&sur(q,m,f);if(!p)continue;
-     if(e.creuses.has(q)){trous.push({type:'ouvert',...p,z0:sol,z1:plafond,fond:C.EPAIS.facade});if(!terrain)garde(W,f,p.t0,p.t1,z+.02,-.06);continue}
-     const [z0,z1]=hauteurs(q,z,H,devant(e.x,m,q),regles.allege,s.fen);
+     if(e.creuses.has(q)){trous.push({type:'ouvert',...p,z0:sol,z1:plafond,fond:C.EPAIS.facade});if(!terrain)garde(W,f,p.t0,p.t1,z+.02,s.garde,-.06);continue}
+     const [z0,z1]=hauteurs(q,z,H,devant(e.x,m,q),s.allege,s.fen);
      trous.push({type:q.type==='ouvert'?'fenetre':q.type,...p,z0,z1,fond:RETRAIT});compte[q.type==='porte'?'portes':'fenetres']++;
     }
-    pan(W,'mur',f,z,()=>H,trous);for(const t of trous)chassis(W,f,t);if(!e)indicatives(W,f,z,H);
+    pan(W,k,f,z,()=>H,trous,{socle:s.socle==='oui'&&i===0?HAUT.socle:0});for(const t of trous)chassis(W,f,t);
+    decorer(W,f,s,e?trous:indicatives(W,f,z,H),z,()=>H,libreSous(i,H),i===dernier&&!pente?pansDroits(f,z,H):null);
     // Sur un attique, la terrasse repose sur le toit du dessous ; au-delà du retrait, c'est un vrai balcon.
-    if(m)for(const b of e.x.balcons){const p=b.mur===m.id&&sur(b,m,f);if(p){balcon(W,f,p.t,b,z,terrain||attique&&i===n&&b.p<=o.ret+.01);compte.balcons++}}
+    if(m)for(const b of e.x.balcons){const p=b.mur===m.id&&sur(b,m,f);if(p){balcon(W,f,p.t,b,z,s,{terrasse:terrain||attique&&i===n&&b.p<=o.ret+.01,pied:pied(i,b),plafond:s.claustras==='oui'?z+H-.22:undefined});compte.balcons++}}
    });
-   if(e)for(const l of e.creux){creuser(W,l.p,e.x,e.murs,sol,plafond,z,H,regles,compte);compte.loggias++}
+   if(e)for(const l of e.creux){creuser(W,l.p,e.x,e.murs,sol,plafond,z,H,k,s,compte);compte.loggias++}
   }
 
   /* ---------- toits ---------- */
@@ -158,18 +272,30 @@
   const bord=(c,z)=>cotes(c).forEach(f=>W.boite('couvertine',f,-.03,f.L+.03,z-.1,z+.003,-.25,.03)); // au ras de la hauteur du bâtiment
   if(o.z0>.05)W.plaque('dalle',c,o.z0,false);
   if(!pente){W.plaque('terrasse',c,zt);bord(c,zt)}
+  if(s.bandeaux!=='non'){
+   const rond=s.bandeaux==='rond',d=rond?.5:.07;for(let i=1;i<n;i++)bandeau(W,c,bas(i)-.22,bas(i)+.03,d,rond);
+   if(rond&&!pente)for(const [q,z] of [[c,zt],...(attique?[[haut,zt+o.h]]:[])])bandeau(W,q,z-HAUT.sous,z+.002,d,true);
+  }
+  if(s.corniche==='oui'&&!(pente&&s.debord==='oui')){corniche(W,c,zt);if(attique)corniche(W,haut,zt+o.h)}
   if(attique){
    W.plaque('terrasse',haut,zt+o.h);bord(haut,zt+o.h);
-   if(etage(n))for(const f of cotes(c))garde(W,f,.1,f.L-.1,zt,-.12);
+   if(etage(n))for(const f of cotes(c))garde(W,f,.1,f.L-.1,zt,s.garde==='plein'||s.garde==='bois'?'barreaux':s.garde,-.12); // au bord du toit, un garde-corps léger
   }
   if(pente)combles();
   /* Le toit en pente, et ce que le plan des combles y met : fenêtres de toit sur les versants, fenêtres et balcons sur les pignons. */
   function combles(){
+   /* Le toit avance au-delà des murs : un décor. Le faîtage garde sa hauteur, et le dessus reste dans le plan du toit. */
+   const debord=(a,u,w,d,long,N,l,s0,s1)=>{
+    const G=DEBORD*.8,R=(t,m)=>{const g=add(add(a,u,t),w,m);return[g[0],zt-m*h/d,-g[1]]},q=[R(-G,DEBORD),R(l+G,DEBORD),R(s1+G,-d),R(s0-G,-d)],bas=q.map(x=>x.map((v,i)=>v-N[i]*.12)),haut=long*(1+DEBORD/d),v=[[-G,0],[l+G,0],[s1+G,haut],[s0-G,haut]],U=[u[0],0,-u[1]];
+    W.quad('toit',...q,N,v);W.quad('sousToit',bas[1],bas[0],bas[3],bas[2],W.oppose(N),[v[1],v[0],v[3],v[2]]);
+    W.quad('rive',bas[0],bas[1],q[1],q[0],[w[0]*d/long,-h/long,-w[1]*d/long],v);W.quad('rive',bas[1],bas[2],q[2],q[1],U,v);W.quad('rive',bas[3],bas[0],q[0],q[3],W.oppose(U),v);
+    for(const [i,j] of [[0,1],[1,2],[2,3],[3,0]])W.traits.push(q[i],q[j]);
+   };
    const {p,r0,r1,h}=K.faite({...o,pts:c}),A=(a,z)=>W.v3(a,z),e=etage(n),cn=cont(n);if(!e&&plan)compte.comblesVides=true;
    const mur=a=>e?.f[cn.findIndex(b=>lg(sub(b,a))<.02)],plans=[];
    for(const [a,b,q1,q0] of [[p[0],p[1],r1,r0],[p[2],p[3],r0,r1]]){ // un versant : égout de a à b, faîtage de q0 à q1
     const l=lg(sub(b,a)),u=uni(sub(b,a)),w=[u[1],-u[0]],d=Math.abs(dot(sub(q0,a),w)),long=Math.hypot(d,h),N=[w[0]*h/long,d/long,-w[1]*h/long],s0=dot(sub(q0,a),u),s1=dot(sub(q1,a),u);plans.push({a,w,d});
-    W.quad('toit',A(a,zt),A(b,zt),A(q1,zt+h),A(q0,zt+h),N,[[0,0],[l,0],[s1,long],[s0,long]]);
+    if(s.debord==='oui')debord(a,u,w,d,long,N,l,s0,s1);else W.quad('toit',A(a,zt),A(b,zt),A(q1,zt+h),A(q0,zt+h),N,[[0,0],[l,0],[s1,long],[s0,long]]);
     const m=mur(a),f=W.face(a,b);if(!m)continue;
     for(const q of e.x.ouvertures){
      const t=q.mur===m.id&&!e.creuses.has(q)&&sur(q,m,f);if(!t)continue;
@@ -182,35 +308,41 @@
     }
     compte.absents.balcons+=e.x.balcons.filter(b=>b.mur===m.id).length;
    }
+   if(s.corniche==='oui'&&s.debord==='oui'){ // sous l'avancée du toit, une corniche plus fine, au-dessus des fenêtres
+    const {d}=plans[0],y=zt-(.12*h+.12*Math.hypot(d,h))/d,H=n>1?o.h:o.h1,y0=Math.max(y-.2,hauteurs({type:'fenetre',l:1},zt-H,H,false,s.allege,s.fen)[1]+.02);if(y-y0>.06)bandeau(W,c,y0,y,.12);
+   }
+   const kp=s.haut==='non'?'mur':'haut'; // matière des pignons
    const toit=q=>Math.min(...plans.map(({a,w,d})=>-dot(sub(q,a),w)*h/d)); // hauteur sous le toit au-dessus d'un point
    const ouvertes=new Map(); // hauteur du plafond des loggias creusées dans un pignon
    for(const l of e?.creux||[]){
     // Une loggia se creuse dans un pignon si le toit laisse au moins 2 m au-dessus d'elle.
     const lim=Math.min(...l.p.net.flat().map(toit))-HAUT.plafond,pignon=l.ouverts.every(q=>[p[1],p[3]].some(a=>mur(a)?.id===q.mur));
     if(lim<2||!pignon){compte.absents.balcons++;continue}
-    const H=Math.min(lim,2.5);creuser(W,l.p,e.x,e.murs,zt+.02,zt+H,zt,H+HAUT.plafond,regles,compte);compte.loggias++;for(const q of l.ouverts)ouvertes.set(q,H);
+    const H=Math.min(lim,2.5);creuser(W,l.p,e.x,e.murs,zt+.02,zt+H,zt,H+HAUT.plafond,kp,s,compte);compte.loggias++;for(const q of l.ouverts)ouvertes.set(q,H);
    }
    for(const a of [p[1],p[3]]){
     const f=W.face(a,a===p[1]?p[2]:p[0]),m=mur(a),pignon=t=>h*(1-Math.abs(2*t/f.L-1)),trous=[];
     if(m)for(const q of e.x.ouvertures){
      const t=q.mur===m.id&&sur(q,m,f);if(!t)continue;
-     if(e.creuses.has(q)){if(ouvertes.has(q)){trous.push({type:'ouvert',...t,z0:zt+.02,z1:zt+ouvertes.get(q),fond:C.EPAIS.facade});garde(W,f,t.t0,t.t1,zt+.02,-.06)}continue}
-     const libre=Math.min(pignon(t.t0),pignon(t.t1),2.9)-.2,[z0,z1]=hauteurs(q,zt,libre+HAUT.sous,devant(e.x,m,q),regles.allege,s.fen); // 20 cm gardés sous le toit
+     if(e.creuses.has(q)){if(ouvertes.has(q)){trous.push({type:'ouvert',...t,z0:zt+.02,z1:zt+ouvertes.get(q),fond:C.EPAIS.facade});garde(W,f,t.t0,t.t1,zt+.02,s.garde,-.06)}continue}
+     const libre=Math.min(pignon(t.t0),pignon(t.t1),2.9)-.2,[z0,z1]=hauteurs(q,zt,libre+HAUT.sous,devant(e.x,m,q),s.allege,s.fen); // 20 cm gardés sous le toit
      if(z1-z0<(q.type==='porte'?1.9:.45)){compte.absents.ouvertures++;continue}
      trous.push({type:q.type==='ouvert'?'fenetre':q.type,...t,z0,z1,fond:RETRAIT});compte[q.type==='porte'?'portes':'fenetres']++;
     }
-    pan(W,'mur',f,zt,pignon,trous,[f.L/2]);for(const t of trous)chassis(W,f,t);
-    if(m)for(const b of e.x.balcons){const t=b.mur===m.id&&sur(b,m,f);if(t){balcon(W,f,t.t,b,zt,false);compte.balcons++}}
+    pan(W,kp,f,zt,pignon,trous,{coupes:[f.L/2]});for(const t of trous)chassis(W,f,t);decorer(W,f,s,trous,zt,pignon,h,pansPignon(f,zt,h));
+    if(m)for(const b of e.x.balcons){const t=b.mur===m.id&&sur(b,m,f);if(t){balcon(W,f,t.t,b,zt,s,{pied:pied(n,b)});compte.balcons++}}
    }
-   W.trait(r0,zt+h,r1,zt+h);for(const [a,r] of [[p[0],r0],[p[3],r0],[p[1],r1],[p[2],r1]])W.trait(a,zt,r,zt+h);
+   if(s.debord!=='oui'){W.trait(r0,zt+h,r1,zt+h);for(const [a,r] of [[p[0],r0],[p[3],r0],[p[1],r1],[p[2],r1]])W.trait(a,zt,r,zt+h)}
+   else for(const [a,b] of [[p[1],p[2]],[p[3],p[0]]])W.trait(a,zt,b,zt);
   }
 
   /* ---------- arêtes ---------- */
-  tour(c,o.z0);tour(c,zt);for(const a of c)W.trait(a,o.z0,a,zt);
+  const couvert=pente&&s.debord==='oui'; // l'avancée du toit cache le haut des murs
+  tour(c,o.z0);if(!couvert)tour(c,zt);for(const a of c)W.trait(a,o.z0,a,couvert?zt-.15:zt);
   if(attique){tour(haut,zt+o.h);for(const a of haut)W.trait(a,zt,a,zt+o.h)}
   if(s.traits)for(let i=1;i<n;i++)tour(c,bas(i));
   return{lots:W.M,traits:W.traits,compte};
  }
- const api={construire,HAUT,ALLEGES,BAIE,RETRAIT};
+ const api={construire,arrondi,HAUT,BAIE,RETRAIT,DEBORD};
  if(node)module.exports=api;else root.MaquetteFacades=api;
 })(typeof window==='undefined'?globalThis:window);

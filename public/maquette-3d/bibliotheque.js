@@ -7,6 +7,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO}=node?require('./calculs'):root.MaquetteCalculs,L=node?require('./plans'):root.PlanProjet;
+ const styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
  const FORMAT='atlas-maquette-3d',VERSION=1;
@@ -37,8 +38,9 @@
   if(!o.pts.every(p=>point(p,2))||!Number.isInteger(o.n)||!nombre(o.n,1,100)||!['plat','attique','pente'].includes(o.toit))return null;
   if(!['h1','h','z0','ret','pente'].every(k=>nombre(o[k],0,500)))return null;
   if(o.de!==undefined&&!(Array.isArray(o.de)&&o.de.every(estRef)))return null;
+  const style=o.kind==='bat'?styles().controler(o.style):undefined; // un style abîmé redevient une maquette blanche
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
-   ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio)};
+   ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{})};
  }
  /* Relire une maquette venue d'un fichier : seuls les champs connus et corrects passent. null si elle est abîmée.
   * Un plan 2D abîmé est laissé de côté et signalé : le bâtiment 3D et les autres plans restent. */
