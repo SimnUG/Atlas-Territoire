@@ -83,6 +83,7 @@ dialog{width:min(460px,calc(100vw - 32px));border:0;border-radius:14px;backgroun
 dialog::backdrop{background:#0007}
 dialog h2{margin:0 0 8px;font-size:18px}dialog p{margin:0 0 16px}
 dialog div{display:flex;flex-wrap:wrap;gap:10px}dialog .bouton{flex:1 1 160px}
+#quitter .bouton{flex-basis:100%}#quitter .alerte{margin-bottom:16px}
 @media(max-width:860px){
 .choix{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"haut" "carte" "fiche"}
 .choix header{flex-wrap:wrap;padding:8px 10px;gap:8px}.choix .recherche{order:3;flex:1 0 100%}
@@ -165,6 +166,13 @@ dialog div{display:flex;flex-wrap:wrap;gap:10px}dialog .bouton{flex:1 1 160px}
 <div><button class="bouton" id="garder">Garder</button><button class="bouton fort" id="supprimer">Supprimer</button></div>
 </dialog>
 
+<dialog id="quitter" aria-labelledby="quitterTitre" aria-describedby="quitterTexte">
+<h2 id="quitterTitre">Les parcelles choisies ne sont pas validées.</h2>
+<p id="quitterTexte">Que faire avant de changer de terrain ?</p>
+<p class="alerte" id="quitterAvis" role="alert" hidden></p>
+<div><button class="bouton fort" id="quitterGarder">Enregistrer dans « Mes maquettes »</button><button class="bouton" id="quitterOublier">Ne pas garder</button><button class="bouton" id="quitterAnnuler">Annuler</button></div>
+</dialog>
+
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/atlas-map-provider.js"></script>
 <script src="/vendor/clipper/clipper.js"></script>
@@ -174,6 +182,7 @@ dialog div{display:flex;flex-wrap:wrap;gap:10px}dialog .bouton{flex:1 1 160px}
 <script src="/maquette-3d/calculs.js"></script>
 <script src="/maquette-3d/donnees.js"></script>
 <script src="/maquette-3d/bibliotheque.js"></script>
+<script src="/maquette-3d/projet.js"></script>
 <script src="/maquette-3d/mes-maquettes.js"></script>
 <script src="/maquette-3d/choix-terrain.js"></script>
 </body>

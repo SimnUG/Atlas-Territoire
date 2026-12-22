@@ -99,8 +99,9 @@
   /* Enregistrer l'adresse postale du terrain avec la maquette. */
   function situer(adresse){if(E.fiche){E.fiche.adresse=adresse;garder(false)}}
   /* Ouvrir un vrai terrain, avec les parcelles choisies regroupées : une nouvelle maquette, les autres restent.
-   * surPlace : le terrain change dans la maquette en cours, quand rien n'y est encore dessiné. */
-  function ouvrirTerrain(t,{adresse=null,surPlace=false}={}){
+   * surPlace : le terrain change dans la maquette en cours, quand rien n'y est encore dessiné.
+   * seul : t est donné sans ses voisines, à relire à l'ouverture. */
+  function ouvrirTerrain(t,{adresse=null,surPlace=false,seul=false}={}){
    if(!surPlace)E.fiche=null;
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    Object.assign(E.fiche,{adresse,commune:t.commune||null,centre:t.centre});
@@ -109,8 +110,10 @@
    E.S.objs=terrainsDe(E.S.parc);
    E.sel=null;E.outil='choisir';E.trace=E.mesure=null;
    // Rien à retrouver avant ce terrain : « Annuler » n'y ramène pas.
-   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();garderAutour();surChange();
+   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);garder();if(!seul)garderAutour();surChange();
   }
+  /* Garder un terrain dans « Mes maquettes » sans l'ouvrir. Rend false si le navigateur refuse. */
+  function enregistrerTerrain(t,adresse){ouvrirTerrain(t,{adresse,seul:true});return!E.refus}
   /* Remettre les parcelles et les bâtiments autour d'une maquette, sans toucher au dessin. */
   function remettreTerrain(t){
    t.id=E.S.site;autour=t;renumeroter();E.avant=JSON.stringify(E.S);
@@ -208,7 +211,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,biblio,site,complete,parcelles,situer,ouvrirTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+  return{etat:E,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
  }
 
  const api={creer,lettre,lire};

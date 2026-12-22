@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {dans}=node?require('./geometrie'):root.MaquetteGeometrie,{unir}=node?require('./union'):root.MaquetteUnion;
- const {centreDe,repere,enDegres,enMetres,reference}=node?require('./terrain-reel'):root.MaquetteTerrain;
+ const {centreDe,repere,enDegres,enMetres,reference,preparer}=node?require('./terrain-reel'):root.MaquetteTerrain;
  const MAX=30,ZOOM_PARCELLES=17,ZOOM_NUMEROS=18,COTE=1190,METRES=111195; // le service accepte 1 200 m de côté
 
  /* ---------- règles, sans lien avec l'écran ---------- */
@@ -68,7 +68,16 @@
    }
   };
  }
- const api={MAX,precision,decouper,parcelle,trouver,etiquette,creerSelection,contient,touche};
+ /* Une autre adresse est cherchée : que deviennent les parcelles choisies ?
+  * « recentrer » : c'est la même adresse, rien ne se vide. « changer » : rien à perdre, la sélection se vide.
+  * « demander » : elles ne sont dans aucune maquette. maquettes : les parcelles de chacune ;
+  * absentes : celles que le cadastre ne publie plus, et que la carte n'a donc pas pu reprendre. */
+ function avantDeChanger({ici,nouvelle,ids,maquettes,absentes=[]}){
+  if(ici&&ici.texte===nouvelle.texte&&ici.code_insee===nouvelle.code_insee)return'recentrer';
+  const cle=l=>l.filter(id=>!absentes.includes(id)).sort().join();
+  return!ids.length||maquettes.some(l=>cle(l)===cle(ids))?'changer':'demander';
+ }
+ const api={MAX,avantDeChanger,precision,decouper,parcelle,trouver,etiquette,creerSelection,contient,touche};
  if(node){module.exports=api;return}
  root.MaquetteChoix=api;
 
@@ -82,7 +91,8 @@
 
  const selection=creerSelection(),communes=new Map(); // communes lues : nom, date et état du cadastre
  let adresse=null,carte=null,fonds=null,origine=null; // origine : maquette que l'on vient de quitter pour changer son terrain
- const garder=()=>ecrire(ETAT,{adresse,origine,parcelles:selection.liste().map(({id,surface_m2,geometry})=>({id,surface_m2,geometry})),communes:[...communes.values()],
+ let absentes=[]; // parcelles de cette maquette que le cadastre ne publie plus
+ const garder=()=>ecrire(ETAT,{adresse,origine,absentes,parcelles:selection.liste().map(({id,surface_m2,geometry})=>({id,surface_m2,geometry})),communes:[...communes.values()],
   vue:carte?[carte.getCenter().lat,carte.getCenter().lng,carte.getZoom()]:null});
 
  /* ---------- champ d'adresse ---------- */
@@ -143,12 +153,42 @@
   const l=selection.liste(),v=vue(),n=l.length;
   return n&&!l.some(p=>touche(p.cadre,v))?(n>1?n+' parcelles déjà choisies ailleurs sont gardées.':'Une parcelle déjà choisie ailleurs est gardée.')+' « Tout effacer » pour repartir de zéro.':'';
  }
+ /* Une nouvelle adresse démarre un nouveau terrain (road book 3) : l'ancien reste dans « Mes maquettes ». */
  function choisirAdresse(a){
+  const suite=avantDeChanger({ici:adresse,nouvelle:a,ids:selection.ids(),maquettes:root.MesMaquettes.biblio.toutes().map(f=>root.MaquetteBibliotheque.parcelles(f.S)),absentes});
+  if(suite==='demander')return demanderAvant(a);
+  if(suite==='changer')repartir();
+  allerA(a);
+ }
+ /* Oublier l'ancien terrain sur cet écran. Les maquettes enregistrées ne changent pas. */
+ function repartir(){
+  requete?.abort();requete=null;clearTimeout(attente);pannes.clear();
+  origine=null;absentes=[];selection.remplacer([]);
+  bref('');dire('avis','');etat('');
+ }
+ function demanderAvant(a){
+  const d=$('quitter'),continuer=()=>{repartir();d.close();allerA(a)};
+  dire('quitterAvis','');
+  $('quitterGarder').onclick=()=>{
+   if(!enregistrerTerrain())return dire('quitterAvis','Ce terrain n’a pas pu être enregistré : ce navigateur n’a plus de place, ou refuse d’enregistrer. Rien n’a changé.');
+   continuer();bref('Terrain précédent enregistré dans « Mes maquettes ».');
+  };
+  $('quitterOublier').onclick=continuer;$('quitterAnnuler').onclick=()=>d.close();
+  d.onclose=()=>{champ1.poser(adresse?.texte||'');champ2.poser('')};
+  d.showModal();
+ }
+ /* Les parcelles choisies deviennent une maquette sans bâtiment. Rend false si le navigateur refuse. */
+ function enregistrerTerrain(){
+  const l=selection.liste().map(({id,surface_m2,geometry})=>({id,surface_m2,geometry})),codes=[...new Set(l.map(p=>p.id.slice(0,5)))].sort();
+  return root.MaquetteProjet.creer({stockage:()=>localStorage}).enregistrerTerrain(preparer({code_insee:codes[0],commune:codes.map(c=>communes.get(c)?.nom||c).join(' et '),parcelles:l,voisines:[]}),adresse);
+ }
+ function allerA(a){
   adresse=a;
   const {zoom,message}=precision(a.type);
   montrerParcelles();
+  if(location.search)history.replaceState(null,'',location.pathname+'#parcelles'); // recharger ne ramène pas l'ancien terrain
   poserEpingle();panneau();
-  carte.setView([a.latitude,a.longitude],zoom,{animate:false});
+  carte.setView([a.latitude,a.longitude],zoom,{animate:false});garder();
   dire('avis',[message,rappel()].filter(Boolean).join(' '));
   // Vue d'une commune entière : son cadastre se prépare déjà, avant le zoom sur le terrain.
   if(zoom<ZOOM_PARCELLES)preparerCommune(a);else lancer();
@@ -386,7 +426,7 @@
   montrerParcelles();etat('Chargement des parcelles…');
   const r=nouvelle();
   try{
-   const l=[],absentes=[];
+   const l=[];absentes=[];
    for(let i=0;i<ids.length;i+=MAX){
     const d=await demander('terrain?'+new URLSearchParams({parcelles:ids.slice(i,i+MAX).join(',')}),r);if(r!==requete)return;
     l.push(...d.parcelles);absentes.push(...d.manquantes);for(const c of d.communes)communes.set(c.code,c);
@@ -410,7 +450,7 @@
   }
   // Page rechargée, ou retour depuis la maquette : la carte est rendue telle qu'elle était.
   if(e?.vue&&(e.adresse||e.parcelles.length)){
-   adresse=e.adresse;origine=e.origine||null;for(const c of e.communes)if(c.etat!=='indisponible')communes.set(c.code,c);
+   adresse=e.adresse;origine=e.origine||null;absentes=e.absentes||[];for(const c of e.communes)if(c.etat!=='indisponible')communes.set(c.code,c);
    selection.remplacer(e.parcelles.map(parcelle));
    montrerParcelles();poserEpingle();panneau();carte.setView(e.vue.slice(0,2),e.vue[2],{animate:false});return lancer();
   }
