@@ -21,9 +21,15 @@ function request(header){
  };
  return {req,res};
 }
-test('Aucun visiteur anonyme ne peut consulter le site ou les API',()=>{
+function mode(t,value){
+ const previous=process.env.ATLAS_PUBLIC_ACCESS;
+ t.after(()=>{if(previous===undefined)delete process.env.ATLAS_PUBLIC_ACCESS;else process.env.ATLAS_PUBLIC_ACCESS=previous});
+ if(value===undefined)delete process.env.ATLAS_PUBLIC_ACCESS;else process.env.ATLAS_PUBLIC_ACCESS=value;
+}
+test('Par défaut, aucun visiteur anonyme ne peut consulter le site ou les API',t=>{
+ mode(t,undefined);
  for(const invalid of [null,'','Bearer anything','Basic !','Basic YWxpY2U6ZXJyZXVy']){
-  const {req,res}=request(invalid);
+  const {req,res}=request(invalid);req.url='/';
   assert.equal(auth.allow(req,res),false);
   assert.equal(res.status,401);
   assert.equal(res.ended,true);
@@ -44,4 +50,31 @@ test('Aucun mot de passe en clair ou adresse personnelle dans les sources',()=>{
  assert.match(source,/timingSafeEqual/);
  assert.match(source,/PASSWORD_DIGEST/);
  assert.doesNotMatch(source,/motdepasse\s*=|password\s*=\s*['"][A-Za-z0-9_-]{20,}['"]/i);
+});
+
+test('Ouverture explicite des trois outils et protection des données partagées',t=>{
+ mode(t,'true');
+ for(const url of ['/','/recherche-adresse.html','/contacts.html','/recherche-parcelles.html','/api/recherche?adresse=Nesmy','/api/recherche-fonciere','/api/synthese-pdf']){
+  const {req,res}=request(null);req.url=url;
+  assert.equal(auth.allow(req,res),true,url);
+  assert.equal(res.ended,false);assert.match(res.headers['X-Robots-Tag'],/noindex/);
+ }
+ for(const url of ['/api/recherche-fonciere/retours','/api/foncier-veille?date=1']){
+  for(const header of [null,'Basic YWxpY2U6ZXJyZXVy']){
+   const {req,res}=request(header);req.url=url;
+   assert.equal(auth.allow(req,res),false);assert.equal(res.status,403);
+   assert.equal(res.headers['WWW-Authenticate'],undefined);assert.ok(JSON.parse(res.body).erreur);
+  }
+ }
+ const {req,res}=request(null);req.url='/prive';
+ assert.equal(auth.allow(req,res),false);assert.equal(res.status,401);
+ assert.match(res.headers['WWW-Authenticate'],/^Basic realm=/);
+});
+test('Fermeture de l’accès et valeurs non reconnues',t=>{
+ mode(t,'false');
+ for(const value of ['false','0','', 'yes']){
+  process.env.ATLAS_PUBLIC_ACCESS=value;
+  const {req,res}=request(null);req.url='/';
+  assert.equal(auth.allow(req,res),false);assert.equal(res.status,401);
+ }
 });

@@ -5,7 +5,8 @@
  * Le mot de passe aléatoire fort a été communiqué uniquement au propriétaire.
  * Aucun mot de passe en clair dans GitHub.
  * Le dépôt ne contient que l'empreinte SHA-256 salée d'un secret à haute entropie.
- * L'authentification s'applique à toutes les routes, assets et API.
+ * Accès privé par défaut. Seul le service configuré avec ATLAS_PUBLIC_ACCESS=true
+ * ouvre ses pages et ses outils. Les données partagées du Radar restent privées.
  */
 const crypto=require('node:crypto');
 const USER='atlas-prive';
@@ -48,6 +49,19 @@ function allow(req,res){
   }catch(_){ authenticated=false }
  }
  if(authenticated)return true;
+ if(process.env.ATLAS_PUBLIC_ACCESS==='true' && req.url){
+  // Même analyse du chemin que dans server.js, y compris les paramètres de requête.
+  let path;
+  try{path=new URL(req.url,'http://localhost').pathname}
+  catch{res.writeHead(400);res.end();return false}
+  if(path==='/api/recherche-fonciere/retours'||path==='/api/foncier-veille'){
+   // Pas de défi Basic en arrière-plan sur la page publique.
+   res.writeHead(403,{'Content-Type':'application/json; charset=utf-8'});
+   res.end(JSON.stringify({erreur:'Accès réservé à l’équipe Atlas.'}));
+   return false;
+  }
+  if(path!=='/prive')return true;
+ }
  res.writeHead(401,{
   ...common,
   'WWW-Authenticate':'Basic realm="ATLAS Territoires prive", charset="UTF-8"',

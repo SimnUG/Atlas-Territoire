@@ -145,6 +145,9 @@ http.createServer(async(req,res)=>{
   // Vérification avant TOUTES les routes, fichiers publics et endpoints API.
   if(!privateAccess.allow(req,res))return;
   const url = new URL(req.url,'http://localhost');
+  if(req.method==='GET'&&url.pathname==='/prive'){
+    res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
+  }
   if(req.method==='POST'&&['/api/synthese-word','/api/synthese-pdf'].includes(url.pathname)){
    // Le fichier est constitué uniquement de fragments déjà affichés dans
    // le navigateur de l'utilisateur. Aucune sauvegarde serveur permanente.
@@ -765,7 +768,9 @@ http.createServer(async(req,res)=>{
     console.warn('Atlas : recours aux fichiers statiques',error.message);
   }
   const pathname=url.pathname==='/'?'/index.html':url.pathname;
-  const pathnameDecoded=decodeURIComponent(pathname);
+  let pathnameDecoded;
+  try{pathnameDecoded=decodeURIComponent(pathname)}
+  catch{return send(res,400,{erreur:'Chemin invalide'})}
   const file=path.resolve(PUBLIC,'.'+pathnameDecoded);
   if(!file.startsWith(PUBLIC+path.sep) && file!==path.join(PUBLIC,'index.html'))return send(res,403,{erreur:'Accès interdit'});
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');

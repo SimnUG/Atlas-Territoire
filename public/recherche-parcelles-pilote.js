@@ -57,7 +57,13 @@
   const box=$('veilleMarche');
   box.replaceChildren(node('p','Lecture du dernier relevé…','hint'));
   void bilanLocal();
-  const {volumes,flux}=await request('/api/foncier-veille').catch(()=>({}));
+  const {volumes,flux,prive}=await request('/api/foncier-veille').catch(e=>({prive:e.status===403}));
+  if(prive){
+   const link=node('a','Se connecter à l’espace privé');
+   link.href='/prive';
+   box.replaceChildren(node('p','La veille partagée et la synchronisation des retours sont réservées à l’équipe Atlas.','hint'),link);
+   return;
+  }
   const date=d=>d.split('-').reverse().join('/');
   box.replaceChildren();
   if(flux&&!flux.perime)box.append(node('p','Base partagée du '+date(flux.date)+' · '+fmt(flux.actives)+' fiches · '+
@@ -521,7 +527,7 @@
   const b=retours.bilan(),pl=(n,s)=>n+' '+s+(n>1?'s':'');
   set('retoursTotal',pl(b.confirmes,'recherche')+' avec terrain confirmé · '+b.sans+' sans terrain trouvé'+(b.partiels?' · '+b.partiels+' partielle(s)':''));
   const etat=retours.etat();
-  set('retoursEtat',message||(!etat.stockageLocal?'Sauvegarde du navigateur indisponible. Exportez vos retours pour en garder une copie.':etat.distante?'Retours conservés dans ce navigateur et synchronisés avec le Radar.':'Retours conservés dans ce navigateur. Synchronisation en attente.'));
+  set('retoursEtat',message||(!etat.stockageLocal?'Sauvegarde du navigateur indisponible. Exportez vos retours pour en garder une copie.':etat.distante?'Retours conservés dans ce navigateur et synchronisés avec le Radar.':etat.localUniquement?'Accès public. Les retours sont conservés dans ce navigateur uniquement.':'Retours conservés dans ce navigateur. Synchronisation en attente.'));
  }
  $('exportRetours').onclick=()=>{
   const blob=new Blob([retours.exporter()],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');

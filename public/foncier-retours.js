@@ -3,7 +3,7 @@
  const modele=window.AtlasApprentissage,prefix='atlas.radar.envoi.';
  const events=new Map(),bases=new Map(),visites=new Map();
  let db=null,repere={base:null,apres:0},synchro=null,reessai=null,delai=2000;
- let stockageLocal=true,distante=false,derniereDate=0,version=0,calcul=null;
+ let stockageLocal=true,distante=false,localUniquement=false,derniereDate=0,version=0,calcul=null;
  function retenir(e){
   if(events.has(e.id))return;
   events.set(e.id,e);version++;derniereDate=Math.max(derniereDate,e.date);
@@ -64,6 +64,7 @@
   reessai=setTimeout(()=>{reessai=null;lancer()},delai);delai=Math.min(60000,delai*2);
  }
  function lancer(){
+  if(localUniquement)return Promise.resolve();
   if(synchro)return synchro;
   synchro=(async()=>{
    await pret;
@@ -71,6 +72,7 @@
     const batch=[...events.values()].filter(e=>!bases.has(e.id)||bases.get(e.id)!==repere.base).slice(0,12);
     const r=await fetch('/api/recherche-fonciere/retours',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({...repere,evenements:batch}),signal:AbortSignal.timeout(8000)});
+    if(r.status===403){localUniquement=true;distante=false;return}
     if(!r.ok)throw Error('Synchronisation en attente');
     const page=await r.json();
     if(typeof page.base!=='string'||!Number.isSafeInteger(page.apres)||!Array.isArray(page.evenements))throw Error('Réponse incomplète');
@@ -127,5 +129,5 @@
  });
  addEventListener('online',lancer);addEventListener('focus',lancer);
  pret.then(lancer);
- window.AtlasRetours={pret,bilan,voir,choisir,politique,exporter,importer,etat:()=>({stockageLocal,distante})};
+ window.AtlasRetours={pret,bilan,voir,choisir,politique,exporter,importer,etat:()=>({stockageLocal,distante,localUniquement})};
 })();
