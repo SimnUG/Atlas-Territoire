@@ -100,3 +100,78 @@ test('Mot de passe : service des parcelles et nouvelle page toujours protégés'
   let code=200;auth.allow({url,method:'GET',headers:{}},{writeHead:c=>{code=c},setHeader(){},end(){}});assert.equal(code,401,url);
  }
 });
+
+/* ---------- étapes 2 et 3 : adresse, carte et sélection ---------- */
+const choix=require('../public/maquette-3d/choix-terrain'),reel=require('../public/maquette-3d/terrain-reel');
+const {aire}=require('../public/maquette-3d/geometrie'),projets=require('../public/maquette-3d/projet');
+const lue=(id,g,m)=>choix.parcelle({id,surface_m2:m,geometry:g});
+const metres=(c,q)=>c.map(reel.repere(q)),proche=(a,b,ecart)=>assert.ok(Math.abs(a-b)<=ecart,a+' au lieu de '+b);
+
+test('Adresse : zoom et message selon la précision',()=>{
+ assert.deepEqual(choix.precision('housenumber'),{zoom:19,message:''});
+ for(const t of ['street','locality'])assert.deepEqual(choix.precision(t),{zoom:18,message:'Numéro non trouvé : la carte est centrée sur la rue.'});
+ assert.deepEqual(choix.precision('municipality'),{zoom:14,message:'Zoomer jusqu’au terrain pour voir les parcelles.'});
+});
+test('Zones demandées : jamais trop grandes pour le service, et tout l’écran est couvert',()=>{
+ for(const [dx,dy,n] of [[300,200,1],[1000,800,1],[1300,700,2],[2600,1400,6]]){
+  const vue=autour(CENTRE,dx,dy),z=choix.decouper(vue);assert.equal(z.length,n,dx+' × '+dy);
+  for(const e of z)assert.equal(zones.lire(e.join(',')).length,4);
+  assert.ok(choix.contient([Math.min(...z.map(e=>e[0])),Math.min(...z.map(e=>e[1])),Math.max(...z.map(e=>e[2])),Math.max(...z.map(e=>e[3]))],vue));
+ }
+ const [z]=choix.decouper(autour(CENTRE,300,200));assert.ok(choix.contient(z,autour(CENTRE,440,290)),'marge pour les petits déplacements');
+ choix.decouper(autour(CENTRE,300,200),0)[0].forEach((v,i)=>proche(v,autour(CENTRE,300,200)[i],1e-6));
+});
+test('Clic : la parcelle sous le point, jamais celle qui entoure un trou',()=>{
+ const grand=carre(CENTRE,-50,-50,100),trou=carre(CENTRE,-10,-10,20),anneau=lue('85191000AM0001',{type:'Polygon',coordinates:[grand.coordinates[0],trou.coordinates[0]]},9600),dedans=lue('85191000AM0002',trou,400);
+ const p=(x,y)=>[CENTRE[0]+x/METRES/K,CENTRE[1]+y/METRES],l=[anneau,dedans];
+ assert.equal(choix.trouver(l,p(30,0)).id,'85191000AM0001');assert.equal(choix.trouver(l,p(0,0)).id,'85191000AM0002');
+ assert.equal(choix.trouver([anneau],p(0,0)),undefined);assert.equal(choix.trouver(l,p(80,0)),undefined);
+ for(const x of l)assert.equal(choix.trouver([x],choix.etiquette(x)),x,'le numéro est écrit dans la parcelle');
+});
+test('Sélection : ajouter, retirer, 30 parcelles au plus, contenance manquante signalée',()=>{
+ const s=choix.creerSelection(),p=i=>lue('85191000AM'+String(i).padStart(4,'0'),carre(CENTRE,i*20,0),i===3?null:400);
+ assert.deepEqual(s.resume(),{nombre:0,total:0,inconnues:[],contours:[]},'aucune parcelle choisie d’avance');
+ assert.equal(s.basculer(p(1)),'ajoutee');assert.equal(s.basculer(p(2)),'ajoutee');assert.equal(s.basculer(p(3)),'ajoutee');
+ let r=s.resume();assert.deepEqual([r.nombre,r.total,r.inconnues,r.contours.length],[3,800,['AM 3'],1]);
+ assert.equal(s.basculer(p(2)),'retiree');assert.equal(s.resume().contours.length,2,'terrain en deux morceaux');
+ for(let i=4;i<32;i++)assert.equal(s.basculer(p(i)),'ajoutee');
+ assert.equal(s.basculer(p(40)),'limite');assert.equal(s.ids().length,30);
+ assert.equal(s.basculer(p(1)),'retiree','une parcelle peut toujours être retirée');
+});
+test('Contour de la carte et terrain de la maquette : exactement les mêmes',()=>{
+ const g=[carre(CENTRE,0,0,20),carre(CENTRE,20.2,0,20),carre(CENTRE,0,20,20)],ids=['85191000AM0003','85191000AM0001','85191000AM0002'];
+ const s=choix.creerSelection();ids.forEach((id,i)=>s.basculer(lue(id,g[i],400)));
+ const t=reel.preparer({code_insee:'85191',commune:'La Roche-sur-Yon',parcelles:ids.map((id,i)=>({id,surface_m2:400,geometry:g[i]})),voisines:[],cadastre:{}});
+ const p=projets.creer();p.ouvrirTerrain(t);
+ const carte=s.resume().contours,maquette=p.terrains().map(o=>o.pts);
+ assert.equal(carte.length,1);assert.equal(maquette.length,1);
+ metres(carte[0],t.centre).forEach((q,i)=>{proche(q[0],maquette[0][i][0],.002);proche(q[1],maquette[0][i][1],.002)});
+ const somme=t.parcelles.slice(0,3).reduce((a,x)=>a+aire(x.ps[0][0]),0);proche(aire(maquette[0]),somme+4,.5); // plus la fente de 20 cm
+
+});
+
+/* ---------- étape 4 : validation et changement de terrain ---------- */
+const memoire=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}};
+const terrain=(ids,adresse)=>({...reel.preparer({code_insee:ids[0].slice(0,5),commune:'La Roche-sur-Yon',parcelles:ids.map((id,i)=>({id,surface_m2:400,geometry:carre(CENTRE,i*20,0)})),voisines:[{id:'85191000AM0099',surface_m2:400,geometry:carre(CENTRE,0,20)}],cadastre:{date:'2026-09-01'}}),adresse});
+const A='85191000AM0001',B='85191000AM0002',NAPOLEON={texte:'10 Place Napoléon 85000 La Roche-sur-Yon',commune:'La Roche-sur-Yon'};
+test('Maquette enregistrée : même périmètre reconnu, adresse gardée, dessin retrouvé',()=>{
+ const s=memoire(),creer=()=>projets.creer({stockage:()=>s}),p=creer();
+ assert.equal(p.reprendre(),false);p.ouvrirTerrain(terrain([A,B],NAPOLEON));
+ assert.deepEqual(p.etat.hist,[],'« Annuler » ne ramène pas l’exemple fictif');
+ p.poser('barre');
+ const q=creer();assert.equal(q.reprendre(),true);
+ assert.equal(q.site().adresse.texte,NAPOLEON.texte);assert.equal(q.bats().length,1);
+ assert.ok(q.memePerimetre([B,A]));assert.ok(!q.memePerimetre([A]));assert.ok(!q.memePerimetre([]));
+ // L'outil « Parcelles » de la maquette ajoute une voisine : c'est ce périmètre-là qui compte ensuite.
+ q.basculerParcelle(2);assert.deepEqual(q.parcelles().sort(),[A,B,'85191000AM0099']);assert.ok(!q.memePerimetre([A,B]));
+ q.situer({...NAPOLEON,texte:'12 Place Napoléon 85000 La Roche-sur-Yon'});
+ const r=creer();r.reprendre();assert.equal(r.site().adresse.texte,'12 Place Napoléon 85000 La Roche-sur-Yon');assert.equal(r.parcelles().length,3);
+});
+test('Ouvrir un autre terrain : le dessin est remplacé, « Annuler » le rend',()=>{
+ const s=memoire(),p=projets.creer({stockage:()=>s});
+ p.ouvrirTerrain(terrain([A,B],NAPOLEON));p.poser('barre');p.basculerParcelle(2);
+ // Même clé d'ouverture que la maquette enregistrée, mais Simon a demandé un terrain neuf.
+ p.ouvrirTerrain(terrain([A,B],null),{garder:false});
+ assert.equal(p.bats().length,0);assert.deepEqual(p.parcelles().sort(),[A,B]);assert.equal(JSON.parse(s.getItem('atlas-maquette-3d-terrain-v1')).adresse,null);
+ p.annuler();assert.equal(p.bats().length,1);
+});

@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const cad=require('./foncier-index'),noms=require('./communes-noms');
 const {dans}=require('./public/maquette-3d/geometrie');
 const COTE_MAX=1200,MAX=1500; // mètres, puis nombre de parcelles
-// Les contours officiels des communes s'écartent du cadastre, jusqu'à 45 m sur les communes mesurées.
+// Les contours des communes sont allégés à 10 m près : la marge évite d'oublier une commune voisine.
 const MARGE_COMMUNE=60,METRES=111195;
 const erreur=(message,status=422)=>Object.assign(Error(message),{status});
 const largeur=lat=>METRES*Math.cos(lat*Math.PI/180);

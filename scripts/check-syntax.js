@@ -119,7 +119,8 @@ const files=[
   "public/maquette-3d/cotes.js",
   "public/maquette-3d/panneau.js",
   "public/maquette-3d/gestes.js",
-  "public/maquette-3d/page.js"
+  "public/maquette-3d/page.js",
+  "public/maquette-3d/choix-terrain.js"
 ];
 let failures=0;
 for(const entry of files){

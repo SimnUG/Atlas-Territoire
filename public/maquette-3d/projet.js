@@ -61,18 +61,31 @@
 
   /* Vrai tant que le projet est l'exemple de départ, sans aucune modification. */
   const intact=()=>{const k=E.nid,j=JSON.stringify(depart());E.nid=k;return j===JSON.stringify(E.S)};
+  /* Références des parcelles du projet : celles du terrain, ou à défaut celles demandées à l'ouverture. */
+  function parcelles(){
+   const de=terrains().flatMap(o=>o.de||[]);
+   return de.length||!E.S.site?de:E.S.site.split(':')[1].split(',');
+  }
+  const memePerimetre=ids=>{const a=parcelles();return a.length>0&&a.slice().sort().join()===ids.slice().sort().join()};
+  function garderTerrain(t){try{stockage().setItem(CLE_TERRAIN,JSON.stringify(t))}catch{}}
+  /* Enregistrer l'adresse postale du terrain avec la maquette. */
+  function situer(adresse){const t=sites.get(E.S.site);if(t){t.adresse=adresse;garderTerrain(t)}}
   /* Ouvrir un vrai terrain : nouveau projet, avec les parcelles choisies regroupées. */
-  function ouvrirTerrain(t){
+  function ouvrirTerrain(t,{garder:meme=E.S.site===t.id}={}){
+   if(meme)t.id=E.S.site;
+   const exempleSeul=intact();
    sites.set(t.id,t);
    // Les parcelles de ce projet avaient disparu du navigateur : les remettre sans toucher au dessin.
-   if(E.S.site===t.id){
+   if(meme){
     E.S.parc=E.S.objs.flatMap(o=>o.de||[]).map(id=>t.parcelles.findIndex(p=>p.id===id)).filter(i=>i>=0);
-    garder();return;
+    garderTerrain(t);garder();return;
    }
    E.S={parc:[],mes:[],objs:[],site:t.id};
    for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
    E.S.objs=terrainsDe(E.S.parc);
-   E.sel=null;E.outil='choisir';E.trace=E.mesure=null;valider();
+   E.sel=null;E.outil='choisir';E.trace=E.mesure=null;garderTerrain(t);valider();
+   // Rien à retrouver avant ce terrain : « Annuler » ne doit pas faire apparaître l'exemple fictif.
+   if(exempleSeul){E.hist=[];surChange()}
   }
 
   /* ---------- actions ---------- */
@@ -127,7 +140,7 @@
   function poserVoisins(id,liste,limites){
    const t=sites.get(id);if(!t)return;
    Object.assign(t,{voisins:liste,batiments:{limites}});
-   if(E.S.site===id)try{stockage().setItem(CLE_TERRAIN,JSON.stringify(t))}catch{}
+   if(E.S.site===id)garderTerrain(t);
   }
   /* Contenance cadastrale des parcelles d'un terrain. null si le terrain est fictif ou dessiné à la main. */
   function contenance(o){
@@ -166,7 +179,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,site,intact,ouvrirTerrain,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
+  return{etat:E,site,intact,parcelles,memePerimetre,situer,ouvrirTerrain,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler};
  }
 
  const api={creer,lettre,lire,CLE};
