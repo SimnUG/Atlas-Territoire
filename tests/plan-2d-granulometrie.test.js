@@ -62,3 +62,19 @@ test('Le calcul répond en moins de 3 secondes, refus compris',()=>{
  for(const f of ['u','coude','pentagone','biais']){const h=H.hasard(9000+f.length*13),{p}=H.contour(h,f);chrono(f,{contour:p,demande:H.demande(h,aire(p),.75)})}
  for(const [nom,s] of temps)assert.ok(s<3.3,`${nom} : ${s.toFixed(2)} s`);
 });
+/* Une façade n'est pas coupée en deux par un escalier toujours au milieu : il se décale quand les logements le demandent. */
+test('Bâtiment neuf : l’escalier reste au milieu si possible, et se décale plutôt que de refuser',()=>{
+ const barre=[[0,0],[30,0],[30,12],[0,12]],esc=r=>r.niveau.pieces.find(p=>p.nom==='Escalier').p;
+ for(const d of ['4/T2/43 1/T3/62','6/T2/40','1/T1/30 2/T2/43 2/T3/62','5/T2/43 1/T1/28'])for(const a of [0,.7]){
+  const p=barre.map(q=>tour(q,a,[0,0]));juste(appliquer(p,D(d)),p,D(d));
+ }
+ const r=appliquer(barre,D('3/T2/43 1/T3/62'));juste(r,barre,D('3/T2/43 1/T3/62'));assert.ok(Math.abs(esc(r)[0]-15)<2.6,'au milieu : '+esc(r));
+ for(const [p,d] of [[[[0,0],[30,0],[30,13],[0,11.5]],'2/T3/59 1/T2/41.5 1/T4/83.5'],[[[0,0],[30,0],[30,13],[0,11.5]],'1/T1/31.5 2/T3/60 2/T2/44'],[[[0,0],[34,0],[34,12],[23,12],[23,24],[11,24],[11,12],[0,12]],'2/T2/41 1/T4/76.5 2/T3/59.5']])juste(appliquer(p,D(d)),p,D(d));
+});
+test('Un escalier décalé doit pouvoir continuer dans les autres étages',()=>{
+ const barre=[[0,0],[30,0],[30,12],[0,12]],haut=retrait(barre,2),demande=D('4/T2/43 1/T3/62'),r=appliquer(barre,demande,{etages:[haut]});
+ if(r.niveau){const e=r.niveau.pieces.find(p=>p.nom==='Escalier').p;assert.ok(e[0]>4&&e[0]<26,'dans l’attique : '+e)}else assert.ok(r.conseil);
+});
+test('Deux logements qui prennent chacun un bout du palier : la porte d’un voisin reste devant le palier raccourci',()=>{
+ const h=H.hasard(6362),{p}=H.contour(h,'plot',true),demande=H.demande(h,aire(p),.5);juste(appliquer(p,demande,{balconDedans:true}),p,demande,{dedans:true});
+});

@@ -225,11 +225,14 @@
   const r=[],groupes=[I,K,...gardes.map(g=>g.face)],c=I.reduce((s,p)=>add(s,p,1/I.length),[0,0]);
   for(const k of K)k.forEach((a,i)=>{
    const b=k[(i+1)%k.length],T=lg(sub(b,a));if(T<4.9)return;const U=uni(sub(b,a)),V=[U[1],-U[0]],R=repere(a,U,V),segs=profil(R,groupes,0,T);
-   for(const f of [NOYAU,COUCHE])for(let u=0;u<=T-f.l+.001;u+=Math.max(.1,(T-f.l)/14)){
-    const s=segs.filter(x=>x.b>u+.02&&x.a<u+f.l-.02);if(!s.length||s.some(x=>x.vide||!x.sol||Math.min(x.da,x.db)<f.p-.05))continue;
+   for(const f of [NOYAU,COUCHE]){
+    const la=u=>{ // l'escalier à cette place, ou null s'il n'y tient pas
+    if(u<-.001||u>T-f.l+.001)return null;const s=segs.filter(x=>x.b>u+.02&&x.a<u+f.l-.02);if(!s.length||s.some(x=>x.vide||!x.sol||Math.min(x.da,x.db)<f.p-.05))return null;
     let perte=0,arriere=99;for(const x of s){const w=Math.min(x.b,u+f.l)-Math.max(x.a,u),d=(x.da+x.db)/2;if(x.fac&&d<=DMAX){perte+=w*d;arriere=Math.min(arriere,Math.min(x.da,x.db)-f.p)}else arriere=0}
-    if(f===COUCHE&&perte&&s.some(x=>Math.min(x.da,x.db)>=NOYAU.p))continue; // debout quand il y a la place
-    const m=R.vers(u+f.l/2,f.p/2),hors=etages.filter(e=>[[.1,.1],[f.l-.1,.1],[f.l-.1,f.p-.1],[.1,f.p-.1],[.7,.1-PALIER],[f.l-.7,.1-PALIER]].some(([a,b])=>!dans(R.vers(u+a,b),e))).length;r.push({R,u,f,perte,hors,arriere:perte?arriere:0,x:perte+hors*60+lg(sub(m,c))*.9+(u>.05&&u<2.8||T-f.l-u>.05&&T-f.l-u<2.8?6:0)});
+    if(f===COUCHE&&perte&&s.some(x=>Math.min(x.da,x.db)>=NOYAU.p))return null; // debout quand il y a la place
+    const m=R.vers(u+f.l/2,f.p/2),hors=etages.filter(e=>[[.1,.1],[f.l-.1,.1],[f.l-.1,f.p-.1],[.1,f.p-.1],[.7,.1-PALIER],[f.l-.7,.1-PALIER]].some(([a,b])=>!dans(R.vers(u+a,b),e))).length;return{R,u,f,la,perte,hors,arriere:perte?arriere:0,x:perte+hors*60+lg(sub(m,c))*.9+(u>.05&&u<2.8||T-f.l-u>.05&&T-f.l-u<2.8?6:0)};
+    };
+    for(let u=0;u<=T-f.l+.001;u+=Math.max(.1,(T-f.l)/14)){const x=la(u);if(x)r.push(x)}
    }
   });
   r.sort((a,b)=>a.x-b.x);const choix=[];for(const x of r){if(choix.length>=4)break;if(!choix.some(y=>lg(sub(y.R.vers(y.u,0),x.R.vers(x.u,0)))<3))choix.push(x)}

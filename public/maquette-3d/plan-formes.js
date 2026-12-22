@@ -36,10 +36,9 @@
   for(const l0 of K.reseaux(I,noyau,gardes,plus)){
    const {neuf,seul}=l0,l=K.raccorder(l0.map(s=>({...s})),noyau,I,gardes)?.map(s=>({...s}));if(!l)continue;
    const pal=unir(l,I,faces,noyau);if(!pal)continue;
-   for(const n of noyau?[null]:neuf?[neuf]:K.placesNoyau(l,I,gardes,pal,etages).slice(0,3)){
+   const faire=(n,angles)=>{
     const rn=n&&[[0,0],[1,0],[1,1],[0,1]].map(([a,b])=>n.R.vers(n.u+a*n.f.l,b*n.f.p)),obst=n?[...faces,rn]:faces;
-    for(const angles of seul&&pal[0].length===4?ANGLES:[null]){
-    const bandes=K.bandes(pal,I,obst,angles);if(!bandes.length)continue;
+    const bandes=K.bandes(pal,I,obst,angles);if(!bandes.length)return null;
     const portes=n?[n.R.vers(n.u+n.f.l*.27,-.4),n.R.vers(n.u+n.f.l*.77,-.4)]:noyau.portes.map(p=>add(p.p,p.n,.4));
     const bouts=K.bouts(l,portes).map(e=>{
      const s=l[e.i],P=v=>K.coin(s,e.cote>0?s.b:s.a,v);let voisines=[];
@@ -47,8 +46,12 @@
       const haut=dot(B.U,s.U)*e.cote>0;if(haut?B.u1>=w[0][0]-.3&&w[0][0]>B.porte[0]+2:B.u0<=w[0][0]+.3&&w[0][0]<B.porte[1]-2)voisines.push({j,haut,u:w[0][0]})});
      return{...e,voisines};
     }).filter(e=>e.voisines.length);
-    r.push({l,pal,n,rn,obst,bandes,bouts,noyau,cap:bandes.reduce((s,B)=>s+B.surface(B.u0,B.u1),0)});}
-   }
+    const lieu={l,pal,n,rn,obst,bandes,bouts,noyau,cap:bandes.reduce((s,B)=>s+B.surface(B.u0,B.u1),0)},faits=new Map();
+    // Le même lieu, l'escalier neuf glissé de x mètres le long du palier.
+    if(n?.la&&n.perte)lieu.glisser=x=>{const u=Math.round((n.u+x)*100)/100;if(!faits.has(u)){const m=n.la(u),y=m&&m.hors<=n.hors?faire(m,angles):null;faits.set(u,y&&{...y,glisser:null})}return faits.get(u)};
+    return lieu;
+   };
+   for(const n of noyau?[null]:neuf?[neuf]:K.placesNoyau(l,I,gardes,pal,etages).slice(0,3))for(const angles of seul&&pal[0].length===4?ANGLES:[null]){const x=faire(n,angles);if(x)r.push(x)}
   }
   return r.sort((a,b)=>b.cap-a.cap);
  }
@@ -208,7 +211,7 @@
  /* ---------- composer ---------- */
  /* Les façons de prolonger des séjours jusqu'au bout des paliers : chaque bout va à l'une des bandes voisines, ou à aucune. */
  function prolongements(lieu,items){
-  const grand=c=>c.m>=75,permis=e=>e.voisines.length<2||lieu.compact?()=>true:grand,bouts=lieu.bouts.filter(e=>items.some(permis(e))).slice(0,4);let l=[[]];
+  const grand=c=>c.m>=54,permis=e=>e.voisines.length<2||lieu.compact?()=>true:grand,bouts=lieu.bouts.filter(e=>items.some(permis(e))).slice(0,4);let l=[[]];
   for(const e of bouts){const p=permis(e);l=l.flatMap(x=>[...e.voisines.map(v=>[...x,{e,v,permis:p}]),x])}
   // Une bande ne peut pas prendre deux fois le même bout ; dans une aile, on garde d'abord le palier entier.
   l.sort((a,b)=>lieu.compact?b.length-a.length:!a.length?-1:!b.length?1:b.length-a.length);return l.slice(0,10);
@@ -220,7 +223,21 @@
  }
  const casesDe=lieu=>lieu.bandes.map(B=>({cap:B.surface(B.u0,B.u1)-.35,d:B.surface(B.u0,B.u1)/(B.u1-B.u0),l:B.u1-B.u0}));
  /* Sans rien dessiner : ces logements ont-ils une chance d'entrer ? */
- const enGros=(L,items,dedans)=>L.some(l=>ranger(items,casesDe(l),dedans,120,()=>true,1).length>0);
+ const entre=(l,items,dedans)=>ranger(items,casesDe(l),dedans,120,()=>true,1).length>0;
+ const enGros=(L,items,dedans)=>L.some(l=>entre(l,items,dedans))||L.some(l=>glissements(l,items,dedans).length>0);
+ /* Un escalier neuf coupe une bande en deux : les places qui laissent de chaque côté la longueur d'un ou de plusieurs logements demandés. */
+ function glissements(lieu,items,dedans){
+  if(!lieu.glisser)return[];const {n}=lieu,total=items.reduce((s,x)=>s+x.m,0);if(lieu.cap<total*1.04)return[];
+  let g=null,h=null;for(const B of lieu.bandes){if(dot(B.U,n.R.U)<.999)continue;const w=sub(n.R.vers(n.u,0),B.O),c=dot(w,B.U);if(Math.abs(dot(w,B.V))>.02)continue;if(Math.abs(B.u1-c)<.05)g=B;if(Math.abs(B.u0-c-n.f.l)<.05)h=B}
+  const G=g?g.u1-g.u0:0,H=h?h.u1-h.u0:0;if(G+H<4)return[];const d=((g?g.surface(g.u0,g.u1):0)+(h?h.surface(h.u0,h.u1):0))/(G+H);
+  const types=new Map();for(const x of items){const t=types.get(x.i);if(t)t.n++;else{const c=cout(x.k,d,dedans);if(c)types.set(x.i,{n:1,w:(c.c0+c.c1*Math.max(x.m,c.mini))/d})}}
+  const w=[...types.values()],longueurs=new Set([0]);(function suite(i,x){for(let j=i;j<w.length;j++){let y=x;for(let k=1;k<=w[j].n&&(y+=w[j].w)<=G+H;k++){longueurs.add(y);suite(j+1,y)}}})(0,0);
+  const vus=[0],r=[];let essais=0;
+  for(const x of [...longueurs].flatMap(x=>{const y=x?x+.4:0;return[y-G,H-y]}).filter(x=>x>-G-.01&&x<H+.01).sort((a,b)=>Math.abs(a)-Math.abs(b))){
+   if(r.length>2||essais>9)break;if(vus.some(y=>Math.abs(x-y)<.35))continue;vus.push(x);essais++;const l=lieu.glisser(x);if(l&&entre(l,items,dedans))r.push({...l,compact:lieu.compact});
+  }
+  return r;
+ }
  function composer({contour,etage,gardes,items,dedans,limite=1400,plus=4,ou=null}){
   const depart=Date.now(),I=C.facades(contour).map(f=>f.a),total=items.reduce((s,x)=>s+x.m,0);if(I.length<3)return{cause:'etroit'};
   const L=ou||reperer({contour,gardes,plus});if(!L.length)return{cause:'etroit'};
@@ -229,7 +246,9 @@
   // secours : un niveau juste, mais dont un balcon n'est pas devant le séjour. Il sert si rien de mieux n'est trouvé.
   let essais=[],bon=null,secours=null;const RANG=.6;
   const dessinerJusque=x=>{essais.sort((a,b)=>a.x-b.x);while(!bon&&essais.length&&essais[0].x<=x&&Date.now()-depart<limite*(secours?.5:1)){const r=construire(essais.shift());if(r?.loin)secours??=r;else bon=r}};
-  for(const [n,lieu] of L.entries()){
+  // Un lieu où l'estimation ne fait pas entrer les logements laisse d'abord sa place aux mêmes paliers, escalier décalé.
+  const suite=L.flatMap((l,i)=>{const g=i<4?glissements(l,items,dedans):[];return entre(l,items,dedans)?[l,...g]:[...g,l]});
+  for(const [n,lieu] of suite.entries()){
    dessinerJusque(n*RANG);if(bon)return bon;
    if(secours&&Date.now()-depart>limite*.5)break;
    lieu.vus=new Map();if(lieu.cap<total*1.04)continue;
@@ -255,10 +274,10 @@
 
   function construire(e){
    const {lieu}=e;let faits=e.faits.map(l=>l&&l.map(f=>({...f,c:{...f.c}})));if(faits.some(l=>!l))return null;
-   const tous=faits.flat().map(f=>f.c);arrondir(tous);
+   const tous=faits.flat().map(f=>f.c);arrondir(tous);let coupes=lieu.bandes.map(()=>[-1e9,1e9]); // où les autres bandes arrêtent le palier devant chacune
    for(let t=0;t<7;t++){
     // D'abord les bandes qui prennent un bout de palier : elles disent où il s'arrête.
-    const l=lieu.l.map(s=>({...s})),portes=lieu.bandes.map(B=>B.porte.slice()),bouts=[],n=[];
+    const l=lieu.l.map(s=>({...s})),portes=lieu.bandes.map((B,j)=>[Math.max(B.porte[0],coupes[j][0]),Math.min(B.porte[1],coupes[j][1])]),bouts=[],n=[],suivantes=lieu.bandes.map(()=>[-1e9,1e9]);let tard=false;
     const ordre=lieu.bandes.map((_,j)=>j).sort((a,b)=>e.ext.some(x=>x.v.j===b)-e.ext.some(x=>x.v.j===a));
     for(const j of ordre){
      const B={...lieu.bandes[j],porte:portes[j]},ext=e.ext.filter(x=>x.v.j===j);
@@ -267,14 +286,14 @@
       const f=n[j].find(z=>z.modele.o.bout&&(z.sens<0)===x.v.haut);if(!f)continue;
       const s=f.modele.coupe??f.modele.s,u=x.v.haut?f.q-s:f.p+s,p=lieu.l[x.e.i],k=dot(sub(B.vers(u,0),p.O),p.U);
       if(x.e.cote>0?k<p.besoin[1]+.2:k>p.besoin[0]-.2)return null;l[x.e.i][x.e.cote>0?'b':'a']=k;bouts.push({B,u,fin:x.v.haut?Math.max(f.q,x.v.u):Math.min(f.p,x.v.u)});
-      for(const v of x.e.voisines){const w=lieu.bandes[v.j].de(K.coin(p,k,0))[0];if(v.haut)portes[v.j][1]=Math.min(portes[v.j][1],w);else portes[v.j][0]=Math.max(portes[v.j][0],w)}
+      for(const v of x.e.voisines){const w=lieu.bandes[v.j].de(K.coin(p,k,0))[0];const s=v.haut?1:0,plus=v.haut?Math.min:Math.max;if(v.j!==j){suivantes[v.j][s]=plus(suivantes[v.j][s],w);if(n[v.j]&&Math.abs(coupes[v.j][s]-w)>.05)tard=true}portes[v.j][s]=plus(portes[v.j][s],w)}
      }
     }
-    faits=n;
+    faits=n;coupes=suivantes; // une bande déjà dessinée quand son palier a été raccourci se redessine
     const r=dessiner(lieu,l,faits,bouts);if(!r)return null;
     let pire=0;for(const c of tous){c.s=somme(r.lu,c.log);const d=c.a-c.s;pire=Math.max(pire,Math.abs(d));c.corr=(c.corr||0)+d}
     if(pire>12)return null;
-    if(pire<.004)return finir(r,tous,e);
+    if(pire<.004&&!tard)return finir(r,tous,e);
    }
    return null;
   }
@@ -343,6 +362,7 @@
  /* Un logement est bon s'il a une porte sur le palier, un séjour et des chambres éclairés, et un balcon. */
  function controle(n,lu,tous,libre=false){
   const mur=id=>lu.murs.find(m=>m.id===id),bords=p=>o=>{const m=mur(o.mur);if(!m)return false;const q=add(m.a,C.sens(m),o.d);return p.face.some((a,i)=>C.surMur(q,{a,b:p.face[(i+1)%p.face.length]},.06))};
+  if(n.ouvertures.some(o=>{const m=mur(o.mur);return m&&(o.d-o.l/2<-.01||o.d+o.l/2>lg(sub(m.b,m.a))+.01)}))return'ouverture hors du mur';
   for(const c of tous){
    const ps=lu.pieces.filter(p=>p.t.log===c.log),ch=ps.filter(p=>/^chambre/i.test(p.t.nom)),sj=ps.filter(p=>/^séjour/i.test(p.t.nom));
    if(sj.length!==1||ch.length!==c.k)return'pièces '+c.i;

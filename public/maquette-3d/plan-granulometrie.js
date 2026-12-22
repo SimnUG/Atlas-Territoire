@@ -57,7 +57,7 @@
   const maison=()=>seul&&g.every(x=>x.coeur)?valable(M.composer({contour,etage,gardes:g,item:l[0],dedans,limite:Math.min(700,limite)*x}),g,true):null;
   let r=petit?maison():null;
   // Barre, L, U : le calcul droit d'abord. Bâtiment ramassé ou forme libre : le calcul général d'abord.
-  const droit=()=>{const d=D.composer({contour,etage,gardes:g,demande,dedans,limite:Math.min(900*x,(fin-Date.now())*(o.compact?.5:.65))});o.libre=!!d.refus;r=valable(d,g,false)};
+  const droit=()=>{const d=D.composer({contour,etage,gardes:g,etages:o.etages,demande,dedans,limite:Math.min(900*x,(fin-Date.now())*(o.compact?.5:.65))});o.libre=!!d.refus;r=valable(d,g,false)};
   if(!r&&!o.compact)droit();
   if(!r&&Date.now()<fin)r=valable(F.composer({contour,etage,gardes:g,items:l,dedans,limite:Math.max(Date.now()+250*x<o.fin?250*x:60*x,(fin-Date.now())*(o.compact?.7:1)),ou:o.L??=reperer(o)}),g,false);
   if(!r&&o.compact)droit();

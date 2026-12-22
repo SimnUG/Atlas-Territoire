@@ -186,8 +186,24 @@
 
  /* ---------- composer ---------- */
  /* demande : [{type:'T2', n:4, m:42}, …]. Rend {niveau, lu, tous, reste, ecart}, {refus} hors de ce calcul, ou {plein}. */
- function composer({contour,etage,gardes:gardees=[],demande,dedans:avec=false,limite=1000}){
-  dedans=avec;const f=forme(contour);if(!f)return{refus:'forme'};
+ function composer(o){
+  const f=forme(o.contour);if(!f)return{refus:'forme'};dedans=!!o.dedans;
+  const arret=Date.now()+(o.limite??1000),b=place(f,(o.gardes||[]).map(g=>situer(g,f))).neuf?.milieu;if(!b)return essayer(o,f,arret);
+  // Escalier neuf dans une barre : au milieu si possible, sinon là où il laisse de chaque côté la longueur utile.
+  let bon=null;for(const x of placesNeuf(b,f,o)){const r=essayer(o,f,arret,x);if(!r.plein&&(!bon||r.ecart<bon.ecart-1e-6))bon=r;if(bon&&bon.ecart<1e-6||Date.now()>arret)break}
+  return bon||{plein:true};
+ }
+ /* Places d'un escalier neuf dans la bande b, de la plus proche du milieu à la plus éloignée : contre un ou plusieurs logements demandés. */
+ const LN=5;
+ function placesNeuf(b,f,{demande,etages=[]}){
+  const w=demande.filter(d=>d.n>0).map(d=>{const m=mesure(+d.type[1]-1,b.D);return{n:d.n,w:Math.max(m.mini,(d.m-m.base)/m.pente)}}),longueurs=new Set([0]),fin=b.L-LN,milieu=Math.max(.2,b.L/2-LN/2);
+  const suite=(i,x)=>{if(x>fin)return;longueurs.add(x);for(let j=i;j<w.length;j++){let y=x;for(let n=1;n<=w[j].n&&(y+=w[j].w)<=fin;n++)suite(j+1,y)}};suite(0,0);
+  const l=[milieu];for(const x of [...longueurs].flatMap(x=>{const y=x?x+.35:0;return[y,fin-y]}).filter(x=>x>=0&&x<=fin).sort((p,q)=>Math.abs(p-milieu)-Math.abs(q-milieu)))if(!l.some(y=>Math.abs(x-y)<.3))l.push(x);
+  // Il doit pouvoir continuer dans les autres étages.
+  const continu=x=>etages.every(e=>[[x+.1,b.D-.1],[x+LN-.1,b.D-.1],[x+.1,.1],[x+LN-.1,.1]].every(([u,v])=>dans(f.vers(add(add(b.O,b.U,u),b.V,v)),e)));
+  return l.filter((x,i)=>!i||continu(x)).slice(0,12);
+ }
+ function essayer({contour,etage,gardes:gardees=[],demande},f,arret,ou=null){
   let gardes=gardees.map(g=>situer(g,f));
   const lieu=place(f,gardes);if(lieu.refus)return{refus:lieu.refus};
   const items=demande.filter(d=>d.n>0).flatMap(d=>Array.from({length:d.n},()=>({i:d.type,k:+d.type[1]-1,m:d.m}))).sort((a,b)=>b.m-a.m||b.k-a.k);
@@ -197,17 +213,16 @@
    const r=[];let x=0;for(const [a,z] of [...pris,[b.L,b.L]]){if(a-x>.3)r.push({...b,O:add(b.O,b.U,x),L:a-x,porte:[b.porte[0]-x,b.porte[1]-x],parent:b,x});x=Math.max(x,z)}return r;
   };
   if(lieu.neuf?.milieu){ // escalier et ascenseur neufs, au milieu de la bande
-   const b=lieu.neuf.milieu,x=Math.max(.2,b.L/2-2.5);gardes=[...gardes,{neuf:true,x0:Math.min(b.O[0]+b.U[0]*x,b.O[0]+b.U[0]*(x+5)),x1:Math.max(b.O[0]+b.U[0]*x,b.O[0]+b.U[0]*(x+5)),y0:Math.min(b.O[1],b.O[1]+b.V[1]*b.D),y1:Math.max(b.O[1],b.O[1]+b.V[1]*b.D)}];lieu.neuf={boite:gardes.at(-1)};
+   const b=lieu.neuf.milieu,x=ou;gardes=[...gardes,{neuf:true,x0:Math.min(b.O[0]+b.U[0]*x,b.O[0]+b.U[0]*(x+LN)),x1:Math.max(b.O[0]+b.U[0]*x,b.O[0]+b.U[0]*(x+LN)),y0:Math.min(b.O[1],b.O[1]+b.V[1]*b.D),y1:Math.max(b.O[1],b.O[1]+b.V[1]*b.D)}];lieu.neuf={boite:gardes.at(-1)};
   }else if(lieu.neuf)lieu.neuf={boite:lieu.neuf,recoin:true};
   let meilleur=null;
   // Chaque bout d'aile est soit un grand logement, soit la fin du palier. L'angle d'un attique est un logement ou rien.
   const options=[[]];
   for(const b of lieu.bouts){const l=options.splice(0);for(const o of l){options.push([...o,null]);for(const t of new Set(items.map(x=>x.i))){const it=items.find(x=>x.i===t),ok=b.type==='bout'?it.k===2||it.k===3:it.k===2;if(ok)options.push([...o,it])}}}
-  const essayer=[];for(const o of options)for(const c of lieu.coin?[...new Set(items.filter(x=>x.k===1||x.k===2).map(x=>x.i)),null]:[null])essayer.push({o,c});
-  const compte=e=>e.o.filter(Boolean).length+(e.c?1:0);essayer.sort((a,b)=>compte(b)-compte(a));
-  const debut=Date.now();
-  for(const e of essayer){
-   if(Date.now()-debut>limite)break;if(meilleur&&meilleur.ecart<1e-6)break;
+  const essais=[];for(const o of options)for(const c of lieu.coin?[...new Set(items.filter(x=>x.k===1||x.k===2).map(x=>x.i)),null]:[null])essais.push({o,c});
+  const compte=e=>e.o.filter(Boolean).length+(e.c?1:0);essais.sort((a,b)=>compte(b)-compte(a));
+  for(const e of essais){
+   if(Date.now()>arret)break;if(meilleur&&meilleur.ecart<1e-6)break;
    const reste=items.slice(),prendre=t=>{const i=reste.findIndex(x=>x.i===t);return i<0?null:reste.splice(i,1)[0]};let ok=true;
    const coupes=new Map(),fixes=[];
    e.o.forEach((it,n)=>{
@@ -220,7 +235,7 @@
    if(e.c){const x=prendre(e.c);if(!x)continue;const s=mesCoin(lieu.coin,x.k,x.m);if(!s)continue;coin={it:x,...s,a:x.m};if(s.plus){const b=lieu.bandes[0];const y=coupes.get(b)||{debut:0,fin:0};y.debut=s.plus;coupes.set(b,y)}}
    const bandes=lieu.bandes.flatMap(b=>{const c=coupes.get(b)||{debut:0,fin:0};return morceler({...b,O:add(b.O,b.U,c.debut),L:b.L-c.debut-c.fin,porte:[b.porte[0]-c.debut,Math.min(b.porte[1],b.L-c.fin)-c.debut],origine:b})}).filter(b=>b.L>4);
    for(const jeu of [.1,.3,.6]){ // un peu plus de marge si la mise au point échoue
-    const r=ranger(reste,bandes,jeu,meilleur?250:900,debut+limite);if(!r||meilleur&&r.ecart>=meilleur.ecart-1e-6)break;
+    const r=ranger(reste,bandes,jeu,meilleur?250:900,arret);if(!r||meilleur&&r.ecart>=meilleur.ecart-1e-6)break;
     const c=construire({...r,reste,bandes,fixes,coin});if(c){meilleur=c;break}
    }
   }
