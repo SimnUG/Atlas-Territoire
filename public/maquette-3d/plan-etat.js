@@ -68,13 +68,21 @@
   });
  }
 
+ /* Copier un niveau vers un autre, puis le montrer. « Annuler » rend celui qui était là. */
+ function copier(de,vers){
+  const noms=[de,vers].map(i=>nomNiveau(i)),plein=T.plan.niv[vers];quitterLogement();debut();
+  const coupe=P.copier(T.plan,de,vers);T.iv=vers;T.sel=null;relire();fin();
+  T.message=coupe?{iv:vers,texte:'Ce niveau est plus petit : ce qui dépassait a été coupé. Vérifier les pièces et les logements.'}:null;
+  T.tout();T.cadrer();T.dire(noms[1]+' : copié depuis '+noms[0]+'. « Annuler » '+(L.dessine(plein)?'rend l’ancien plan.':'pour revenir en arrière.'));
+ }
+
  /* ---------- passer de la 3D à la 2D ---------- */
  const SANS='Dessiner d’abord un bâtiment en 3D : le plan 2D part de son contour.';
  const SUIVI='Le bâtiment a changé en 3D : les murs qui touchaient la façade l’ont suivie. Vérifier les pièces voisines.';
  /* Afficher le plan du bâtiment T.bat, dans la variante en cours. */
  function afficher(){
   P.brancher();T.plan=P.active.plans.get(T.bat);if(T.iv>=T.plan.niv.length)T.iv=T.plan.niv.length-1;
-  T.sel=null;T.actif=null;T.trait=T.mesure=null;T.lu=null;T.message=T.plan.change?SUIVI:null;relire();
+  T.sel=null;T.actif=null;T.trait=T.mesure=null;T.lu=null;T.message=T.plan.change?{texte:SUIVI}:null;relire();
  }
  function montrer(o){
   T.ouvert=o;document.querySelector('.app').classList.toggle('en2d',o);
@@ -95,5 +103,5 @@
  function changerBatiment(id){T.bat=id;T.iv=0;afficher();prendre('choisir');T.tout();T.cadrer()}
  function changerNiveau(i){T.iv=i;T.sel=null;T.lu=null;T.actif=null;relire();prendre('choisir');T.tout()}
 
- Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,prendre,supprimer,ouvrir,fermer,afficher,changerBatiment,changerNiveau,tout(){T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
+ Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,prendre,supprimer,copier,ouvrir,fermer,afficher,changerBatiment,changerNiveau,tout(){T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
 })();

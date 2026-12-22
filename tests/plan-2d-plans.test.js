@@ -86,6 +86,11 @@ test('Copier un niveau : les numéros suivent l’étage, l’attique coupe ce q
  assert.equal(P.copier(p,1,3),true);assert.ok(p.niv[3].logements.every(l=>/^3\d\d$/.test(l.nom)));const lu=C.lire(p.niv[3],p.contours[3]);pres(C.difference(lu,p.contours[3]),0);
  assert.equal(P.copier(p,3,1),false,'vers un niveau plus grand, rien ne dépasse');assert.equal(P.numero(p.niv[2],2),'211');assert.equal(P.numero(L.vide(),0),'001');
 });
+test('Le total suit chaque action : copie d’un niveau, niveau vidé, annulation',()=>{
+ const {P,plan}=exemple(),p=plan(),depart=P.photo(p);pres(shab(P),2019.9);
+ p.niv[2]=L.vide();pres(shab(P),2019.9-576.6);P.copier(p,1,2);pres(shab(P),2019.9);P.copier(p,1,3);assert.ok(Math.abs(shab(P)-2019.9)>5);
+ P.noter(p,depart);P.aller(p,'hist','futur');pres(shab(P),2019.9);
+});
 test('Historique : 80 étapes par bâtiment et par variante',()=>{
  const {P,plan}=exemple(),p=plan(),depart=P.photo(p);
  for(let i=0;i<90;i++){const a=P.photo(p);p.niv[1].logements[0].nom='n'+i;assert.ok(P.noter(p,a))}

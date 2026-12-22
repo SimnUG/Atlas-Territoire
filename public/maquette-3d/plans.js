@@ -24,7 +24,9 @@
  /* Le même plan, une fois que le bâtiment a changé en 3D. p reste intact : revenir en arrière en 3D ne perd rien.
   * change : vrai si un niveau dessiné a dû suivre la façade. */
  function suivre(p,o){
-  const r=repere(o),haut=aHaut(o),q={...p,r,n:o.n,haut,reserve:{...p.reserve}};let etages=p.niv.map((x,i)=>({x,c:p.contours[i]}));
+  const r=repere(o),haut=aHaut(o);
+  if(p.n===o.n&&p.haut===haut&&lg(sub(r.o,p.r.o))<1e-9&&Math.abs(r.w-p.r.w)<1e-12&&p.contours.every((c,i)=>pareil(c,contour(o,i))))return{p,change:false}; // rien n'a bougé
+  const q={...p,r,n:o.n,haut,reserve:{...p.reserve}};let etages=p.niv.map((x,i)=>({x,c:p.contours[i]}));
   if(p.n!==o.n||p.haut!==haut){
    // Un étage retiré est mis de côté : il revient s'il est remis. L'attique reste l'attique.
    etages.forEach((e,i)=>{const k=p.haut&&i===p.n?'haut':String(i);if(dessine(e.x)||e.x.gran||e.x.essai)q.reserve[k]=e;else delete q.reserve[k]});
