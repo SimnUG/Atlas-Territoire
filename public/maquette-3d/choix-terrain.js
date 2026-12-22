@@ -147,15 +147,20 @@
  }
  const champ1=champ($('recherche1')),champ2=champ($('recherche2'));
 
+ /* Des parcelles choisies ailleurs restent dans le terrain : le rappeler quand aucune n'est à l'écran. */
+ function rappel(){
+  const l=selection.liste(),v=vue(),n=l.length;
+  return n&&!l.some(p=>touche(p.cadre,v))?(n>1?n+' parcelles déjà choisies ailleurs sont gardées.':'Une parcelle déjà choisie ailleurs est gardée.')+' « Tout effacer » pour repartir de zéro.':'';
+ }
  function choisirAdresse(a){
   adresse=a;
-  const {zoom}=precision(a.type);
+  const {zoom,message}=precision(a.type);
   montrerParcelles();
-  dire('avis',precision(a.type).message);
   poserEpingle();panneau();
   carte.setView([a.latitude,a.longitude],zoom,{animate:false});
+  dire('avis',[message,rappel()].filter(Boolean).join(' '));
   // Vue d'une commune entière : son cadastre se prépare déjà, avant le zoom sur le terrain.
-  if(zoom<ZOOM_PARCELLES)preparerCommune(a);else charger();
+  if(zoom<ZOOM_PARCELLES)preparerCommune(a);else lancer();
  }
 
  /* ---------- passer d'un écran à l'autre ---------- */
@@ -198,8 +203,7 @@
   fonds=root.AtlasMaps?.create(carte,{google:false,maxZoom:21,onNotice:()=>dessiner()});
   // Pas de cadre bleu autour de la carte à la souris ; il reste au clavier.
   const boite=carte.getContainer();boite.addEventListener('pointerdown',()=>boite.classList.add('souris'));boite.addEventListener('keydown',()=>boite.classList.remove('souris'));
-  let attente=0;
-  carte.on('moveend',()=>{dessiner();garder();clearTimeout(attente);attente=setTimeout(()=>charger(),120)});
+  carte.on('moveend',()=>{dessiner();garder();clearTimeout(attente);attente=setTimeout(lancer,120)});
   carte.on('click',e=>cliquer([e.latlng.lng,e.latlng.lat]));
   if(matchMedia('(hover:hover)').matches){
    let point=null;
@@ -299,10 +303,10 @@
   const unique=new Set(l.map(texte)).size===1,t=unique?texte(l[0]):l.map(c=>c.nom+' : '+texte(c)).join('. ');
   dire('cadastre',t?t[0].toUpperCase()+t.slice(1)+'. Limites indicatives, sans valeur de bornage.':'');
  }
- $('effacer').onclick=()=>{selection.remplacer([]);changer()};
+ $('effacer').onclick=()=>{selection.remplacer([]);dire('avis','');changer()};
 
  /* ---------- parcelles de la zone affichée ---------- */
- let lues=[],pannes=new Set(),requete=null,suite=null;
+ let lues=[],pannes=new Set(),requete=null,suite=null,attente=0;
  function etat(t,bouton,action){dire('etat',t);$('suite').hidden=!bouton;$('suite').textContent=bouton||'';suite=action||null}
  $('suite').onclick=()=>suite?.();
  /* Une seule demande à la fois : la précédente, devenue inutile, est annulée. */
@@ -331,9 +335,9 @@
   if(!carte||!surCarte())return;
   if(!visible()){
    if(requete&&!requete.preparation){requete.abort();requete=null}
-   return etat($('avis').hidden||adresse?.type!=='municipality'?'Zoomer pour voir les parcelles.':'');
+   return etat($('avis').textContent.startsWith('Zoomer')?'':'Zoomer pour voir les parcelles.');
   }
-  if(adresse?.type==='municipality')dire('avis','');
+  if($('avis').textContent.startsWith('Zoomer'))dire('avis',rappel());
   const v=vue(),zones=lues.some(z=>contient(z,v))?[]:decouper(v,marge).filter(z=>!lues.some(x=>contient(x,z)));
   if(!zones.length){requete?.abort();requete=null;return bilan()}
   const r=nouvelle(),lent=setTimeout(()=>{if(r===requete&&$('etat').hidden)etat('Chargement des parcelles…')},400);
@@ -359,6 +363,8 @@
    echec(e,()=>charger());
   }finally{clearTimeout(lent)}
  }
+ /* Charger tout de suite, sans refaire la même demande quand la carte s'arrête. */
+ function lancer(){clearTimeout(attente);charger()}
  function bilan(){
   const noms=[...pannes].map(c=>communes.get(c).nom);
   if(noms.length)return etat('Le cadastre de '+et(noms)+' ne répond pas.','Réessayer',()=>{pannes.clear();charger()});
@@ -366,7 +372,7 @@
  }
  /* Vue d'une commune entière : lancer la lecture de son cadastre sans attendre le zoom. */
  async function preparerCommune(a){
-  charger();
+  lancer();
   const r=nouvelle();r.preparation=true;
   const y=20/METRES,x=20/largeur(a.latitude);
   try{const d=await zone([a.longitude-x,a.latitude-y,a.longitude+x,a.latitude+y],r);if(r===requete){ranger(d);panneau();requete=null}}
@@ -416,7 +422,7 @@
   if(e?.vue&&(e.adresse||e.parcelles.length)){
    adresse=e.adresse;for(const c of e.communes)if(c.etat!=='indisponible')communes.set(c.code,c);
    selection.remplacer(e.parcelles.map(parcelle));
-   montrerParcelles();poserEpingle();panneau();carte.setView(e.vue.slice(0,2),e.vue[2],{animate:false});return charger();
+   montrerParcelles();poserEpingle();panneau();carte.setView(e.vue.slice(0,2),e.vue[2],{animate:false});return lancer();
   }
   history.replaceState(null,'',location.pathname);afficher();
  }
