@@ -59,7 +59,7 @@
   const c=terrains().map(contenance);if(!c.length||c.some(x=>!x||x.inconnues.length))return'';
   const a=fr(c.reduce((s,x)=>s+x.total,0),0);return a===fr(totaux(E.S.objs).terrain,0)?'':' Contenance cadastrale : '+a+' m².';
  };
- const AIDES={choisir:()=>choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer. Cliquer sur une cote pour saisir une valeur exacte.':'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
+ const AIDES={choisir:()=>choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer, un « + » pour créer un angle. Cliquer sur une cote pour saisir une valeur exacte.':'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
   parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.')+officielle(),
   mesurer:()=>E.mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
   couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};

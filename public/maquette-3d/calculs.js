@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const G=typeof module==='object'&&module.exports?require('./geometrie'):root.MaquetteGeometrie;
- const {add,sub,cro,lg,uni,mil,aire,centre,dans,croise,propre,valide,pied,angle,fixerCote,retrait}=G;
+ const {add,sub,cro,lg,uni,mil,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,retrait}=G;
 
  /* ---------- hauteurs et surfaces d'un objet ---------- */
  const hautMur=o=>o.kind==='bat'?o.h1+(o.n-1)*o.h:0;
@@ -83,7 +83,7 @@
 
  /* ---------- saisies de cotes : l'objet change, ou la valeur est refusée (false) ---------- */
  function fixerLongueur(o,i,x){
-  if(x<.3)return false;
+  if(x<COTE_MIN)return false;
   const p=propre(fixerCote(o.pts,i,x));
   if(!valide(p))return false;
   o.pts=p;return true;

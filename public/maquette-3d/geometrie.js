@@ -20,6 +20,40 @@
   return d=>{const a=add(A,da,d/dot(da,nr)),b=add(B,db,d/dot(db,nr)),r=[];
    p.forEach((q,j)=>{if(j===i){if(pa)r.push(A);r.push(a)}else if(j===(i+1)%n){r.push(b);if(pb)r.push(B)}else r.push(q)});return r};
  }
+ /* Créer un angle en c sur le côté i. Rend null si la forme est impossible : côtés qui se croisent ou qui
+  * se replient l'un sur l'autre, ou côté de moins de 30 cm. */
+ const COTE_MIN=.3;
+ function creerAngle(p,i,c=mil(p[i],p[(i+1)%p.length])){
+  const r=p.slice();r.splice(i+1,0,c);
+  const n=r.length,cote=j=>sub(r[(j+1)%n],r[j%n]);
+  if(!valide(r)||lg(cote(i))<COTE_MIN-1e-6||lg(cote(i+1))<COTE_MIN-1e-6)return null;
+  for(const j of [i-1+n,i,i+1]){const u=uni(cote(j)),v=uni(cote(j+1));if(Math.abs(cro(u,v))<1e-3&&dot(u,v)<0)return null}
+  return r;
+ }
+ /* Où montrer, à l'écran et en pixels, le point « + » et la barrette de chaque côté.
+  * q : les coins ; m : les milieux ; obstacles : autres poignées [x, y, rayon].
+  * Chaque repère garde un rond de 32 px à lui seul, pour le doigt. Quand la place manque, la barrette
+  * glisse le long de son côté, puis disparaît, puis le point : zoomer les fait revenir. */
+ const DOIGT=16,COIN=15,ECARTS=[[0,34],[26,24],[-26,24],[44,24],[-44,24],[36,14],[-36,14],[56,14],[-56,14],[84,14],[-84,14]];
+ function reperes(q,m,obstacles=[]){
+  const n=q.length,pris=q.map(p=>[...p,COIN]),libre=p=>pris.every(x=>lg(sub(x,p))>=x[2]+DOIGT);
+  const demi=q.map((a,i)=>Math.min(lg(sub(a,m[i])),lg(sub(q[(i+1)%n],m[i])))),ordre=demi.map((_,i)=>i).sort((a,b)=>demi[b]-demi[a]);
+  const points=q.map(()=>null),barres=q.map(()=>null),dedans=aire(q)<0?-1:1;
+  for(const i of ordre)if(libre(m[i])){points[i]=m[i];pris.push([...m[i],DOIGT])}
+  pris.push(...obstacles);
+  const loin=(p,k)=>{const a=q[k],b=q[(k+1)%n],f=pied(p,a,b);return lg(sub(p,add(a,sub(b,a),Math.max(0,Math.min(1,f.t)))))};
+  for(const i of ordre){
+   if(!points[i]||demi[i]<40)continue;
+   const u=uni(sub(q[(i+1)%n],q[i])),v=[-u[1]*dedans,u[0]*dedans];
+   for(const [long,large] of ECARTS){
+    const p=add(add(m[i],u,long),v,large);
+    // À l'intérieur du contour, et plus près de son côté que des autres : on voit lequel elle pousse.
+    if(!libre(p)||!dans(p,q)||q.some((_,k)=>k!==i&&loin(p,k)<large-1))continue;
+    barres[i]=p;pris.push([...p,DOIGT]);break;
+   }
+  }
+  return{points,barres};
+ }
  function fixerCote(p,i,L){
   const n=p.length,A=p[i],B=p[(i+1)%n],d=sub(B,A),u=uni(d),x=L-lg(d),j=(i+1)%n,e=uni(sub(p[(j+1)%n],B)),nr=[e[1],-e[0]];
   if(Math.abs(cro(u,e))<.05){const r=p.slice();r[j]=add(B,u,x);return r}
@@ -45,7 +79,7 @@
   return res;
  }
  const arr=(x,k=.5)=>Math.round(x/k)*k;
- const api={add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,fixerCote,retrait,regrouper,arr};
+ const api={add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,retrait,regrouper,arr};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteGeometrie=api;
 })(typeof window==='undefined'?globalThis:window);

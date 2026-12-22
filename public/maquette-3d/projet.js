@@ -4,7 +4,7 @@
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque;
- const {add,sub,uni,mil,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
+ const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
  const FICTIF={id:null,parcelles:D.PARC.map(p=>({nom:p.nom,ps:[[p.p]]})),voisins:D.VOISINS.map(v=>({i:v.i,h:v.h,ps:[[v.p]]}))};
@@ -190,7 +190,7 @@
   }
   function niveaux(o,d){o.n=Math.max(1,Math.min(20,o.n+d));valider()}
   function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)){o.pts=p;valider()}}
-  function couperAuMilieu(o,i){const p=o.pts;p.splice(i+1,0,mil(p[i],p[(i+1)%p.length]));valider()}
+  function couperAuMilieu(o,i){const p=G.creerAngle(o.pts,i);if(p){o.pts=p;valider()}}
   /* Couper un côté à la distance l de son premier point, au demi-mètre. */
   function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];o.pts.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));E.outil='choisir';valider()}
   const ratioPossible=v=>v>=C.RATIO.min&&v<=C.RATIO.max;
