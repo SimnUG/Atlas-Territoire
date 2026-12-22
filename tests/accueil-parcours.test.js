@@ -16,7 +16,7 @@ test('Accueil : choisir entre les quatre outils sans perdre la recherche d’adr
  assert.match(portal,/id="toolContacts"/);
  assert.match(portal,/id="toolRechercheParcelles"/);
  assert.match(portal,/href="\/recherche-parcelles\.html"/);
- assert.match(portal,/href="\/maquette-3d\.html" id="toolMaquette3D"/);
+ assert.match(portal,/href="\/maquette-3d\/terrain\.html" id="toolMaquette3D"/);
  assert.match(portal,/quatre outils/);
  assert.doesNotMatch(portal,/id="toolParcelleRadar"/);
  assert.match(portal,/href="\/recherche-adresse\.html"/);
