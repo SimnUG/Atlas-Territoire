@@ -145,16 +145,25 @@ async function prepare(code,{edges=false,fetcher=fetch,signal=AbortSignal.timeou
    db?.close();fs.rmSync(temp,{force:true});if(!fs.existsSync(name))throw e;stale=true;
   }
  }
+ return {...ouvrir(name,code,edges),stale};
+}
+function ouvrir(name,code,edges){
  const db=connect(name);
  try{
   if(edges)neighbours(db);
   const meta=Object.fromEntries(db.prepare('SELECT * FROM meta').all().map(row=>[row.k,row.v]));
   if(meta.code!==code||!Number(meta.count))throw Error('Index non conforme');
-  return {db,meta,stale};
+  return {db,meta};
  }catch(e){db.close();throw e}
+}
+// Index déjà présent sur le serveur, sans aucun téléchargement. null s'il n'y en a pas.
+function local(code){
+ const name=file(code);
+ if(!fs.existsSync(name))return null;
+ try{return {...ouvrir(name,code,false),stale:Date.now()-fs.statSync(name).mtimeMs>ttl}}catch{return null}
 }
 function shape(db,id){
  const r=db.prepare('SELECT id,m,geo FROM parcelle WHERE id=?').get(id);
  return r?{id,surface_m2:r.m,geometry:JSON.parse(r.geo)}:null;
 }
-module.exports={prepare,shape,neighbours,segments,create,insert,ingest,bounds};
+module.exports={prepare,local,shape,neighbours,segments,create,insert,ingest,bounds};

@@ -238,7 +238,16 @@ http.createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/api/maquette-3d/terrain'){
     try{
       const {lire}=require('./maquette-3d-terrain'),code=url.searchParams.get('code_insee')||'';
-      const data=await require('./foncier-service').run('maquette',{code,ids:lire(code,url.searchParams.get('parcelles'))},res);
+      const data=await require('./foncier-service').run('maquette',{ids:lire(code,url.searchParams.get('parcelles'))},res);
+      if(!res.destroyed)return send(res,200,data);
+      return;
+    }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Cadastre temporairement indisponible.'})}
+  }
+  if(req.method==='GET'&&url.pathname==='/api/maquette-3d/parcelles'){
+    // rapide=1 : répond aussitôt avec les communes déjà lues et nomme celles qui restent à charger.
+    try{
+      const emprise=require('./maquette-3d-parcelles').lire(url.searchParams.get('emprise'));
+      const data=await require('./foncier-service').run('maquette-zone',{emprise,rapide:url.searchParams.get('rapide')==='1'},res);
       if(!res.destroyed)return send(res,200,data);
       return;
     }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Cadastre temporairement indisponible.'})}
