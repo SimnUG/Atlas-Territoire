@@ -84,7 +84,30 @@
   o.pts=o.pts.map(p=>add(p,u,x-d));return true;
  }
 
- const api={hautMur,attique,hautTout,faite,plancher,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ /* ---------- vue de départ ---------- */
+ /* Direction d'où le terrain n'est pas caché par les immeubles voisins : la vue habituelle si elle est
+  * dégagée, sinon un autre côté, sinon une vue plus plongeante. contours : terrains ; volumes : voisins {h, ps}. */
+ const PLONGEE=.92;
+ function regard(contours,volumes,az){
+  const hauts=volumes.filter(v=>v.h>0).flatMap(v=>v.ps.map(([p])=>({h:v.h,p})));
+  if(!hauts.length||!contours.length)return{az,pol:PLONGEE};
+  // Des points répartis sur le terrain, un peu en retrait des limites.
+  const cibles=contours.flatMap(p=>{const c=centre(p),n=Math.ceil(p.length/24);return[c,...p.filter((_,i)=>i%n===0).map(a=>add(c,sub(a,c),.85))]});
+  // Le regard part du sol en q, dans la direction d, et monte de « pente » mètres par mètre.
+  const cache=(q,d,pente)=>hauts.some(({h,p})=>dans(q,p)||p.some((a,i)=>{
+   const e=sub(p[(i+1)%p.length],a),k=cro(d,e);if(Math.abs(k)<1e-9)return false;
+   const w=sub(a,q),s=cro(w,e)/k,t=cro(w,d)/k;return s>0&&t>=0&&t<=1&&s*pente<h;
+  }));
+  let mieux=null;
+  for(const pol of [PLONGEE,.7,.5,.3])for(const tour of [0,1,3,2]){
+   const a=az+tour*Math.PI/2,d=[Math.sin(a),-Math.cos(a)],n=cibles.filter(q=>cache(q,d,1/Math.tan(pol))).length/cibles.length;
+   if(n<=.2)return{az:a,pol};
+   if(!mieux||n<mieux.n-.05)mieux={az:a,pol,n};
+  }
+  return{az:mieux.az,pol:mieux.pol};
+ }
+
+ const api={regard,hautMur,attique,hautTout,faite,plancher,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

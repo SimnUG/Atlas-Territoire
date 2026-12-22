@@ -175,3 +175,12 @@ test('Ouvrir un autre terrain : le dessin est remplacé, « Annuler » le rend',
  assert.equal(p.bats().length,0);assert.deepEqual(p.parcelles().sort(),[A,B]);assert.equal(JSON.parse(s.getItem('atlas-maquette-3d-terrain-v1')).adresse,null);
  p.annuler();assert.equal(p.bats().length,1);
 });
+test('Vue de départ : habituelle si elle est dégagée, sinon d’un autre côté ou plus haut',()=>{
+ const {regard}=require('../public/maquette-3d/calculs'),boite=(x,y,l,p,h)=>({h,ps:[[[[x,y],[x+l,y],[x+l,y+p],[x,y+p]]]]});
+ const sol=[[[-6,-5],[6,-5],[6,5],[-6,5]]]; // petit terrain de centre-ville, 12 × 10 m
+ assert.deepEqual(regard(sol,[],0),{az:0,pol:.92});
+ assert.deepEqual(regard(sol,[boite(-6,60,12,10,9)],0),{az:0,pol:.92},'immeuble loin derrière');
+ assert.deepEqual(regard(sol,[boite(-30,-19,60,14,12)],0),{az:Math.PI/2,pol:.92},'immeuble devant : regarder d’un autre côté');
+ const cour=[boite(-30,-19,60,14,12),boite(-30,5,60,14,12),boite(-20,-5,14,10,12),boite(6,-5,14,10,12)];
+ assert.ok(regard(sol,cour,0).pol<=.5,'cour fermée : vue plongeante');
+});

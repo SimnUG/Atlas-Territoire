@@ -70,13 +70,16 @@
  /* D'où viennent les parcelles. L'exemple n'affiche rien de plus que son sous-titre. */
  const jour=d=>d.split('-').reverse().join('/');
  const ecrire=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
+ /* Adresse postale, complétée par la commune du terrain si ce n'est pas celle de l'adresse. */
+ const lieu=s=>s.adresse.texte+(s.commune===s.adresse.commune?s.adresse.texte.includes(s.commune)?'':', '+s.commune:', terrain à '+s.commune);
  function sources(){
   const s=site(),l=[];
-  ecrire('origine',!s.id?'Prototype, parcelles fictives':s.perdu?'Parcelles non retrouvées':(s.commune||s.code)+', parcelles réelles');
-  if(s.perdu)l.push('Les parcelles de ce projet ne sont plus dans ce navigateur. Rouvrir la maquette depuis l’Étude graphique.');
+  ecrire('origine',!s.id?'Prototype, parcelles fictives':s.perdu?'Parcelles non retrouvées':s.adresse?lieu(s):(s.commune||s.code)+', parcelles réelles');
+  if(s.perdu)l.push('Les parcelles de ce projet ne sont plus dans ce navigateur. Les retrouver avec « Changer de terrain ».');
   else if(s.id){
    l.push((s.cadastre.date?'Parcelles : cadastre publié le '+jour(s.cadastre.date)+'.':'Parcelles : cadastre, date de publication non fournie.')+(s.cadastre.ancien?' Mise à jour impossible aujourd’hui.':'')+' Contours indicatifs, sans valeur de bornage.');
    if(s.manquantes?.length)l.push('Absentes du cadastre publié : '+s.manquantes.join(', ')+'.');
+   if(s.absentes?.length)l.push('Parcelles voisines non affichées pour '+s.absentes.join(' et ')+' : cadastre indisponible.');
    if(s.limitees)l.push('Seules les parcelles voisines les plus proches sont affichées.');
    l.push(batiments(s));
   }

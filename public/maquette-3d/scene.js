@@ -4,8 +4,8 @@
  const M=window.Maquette3D;
  const {$,scene,A,oeil}=M,T=window.THREE;
  const {add,sub,lg,uni,tour}=window.MaquetteGeometrie;
- const {hautMur,attique,faite,places}=window.MaquetteCalculs;
- const {etat:E,site,voisins,terrains,bats}=M.projet;
+ const {hautMur,attique,faite,places,regard:degager}=window.MaquetteCalculs;
+ const {etat:E,site,voisins,terrains,bats,axe}=M.projet;
 
  let rendu,cam,camO,soleil,cv;
  const V=(x,y,z=0)=>new T.Vector3(x,z,-y);
@@ -95,7 +95,11 @@
  /* ---------- cadrage ---------- */
  const zoomer=k=>{oeil.d=Math.max(12,Math.min(Math.max(420,A.etendue*4),oeil.d*k));A.sale=true};
  function decaler(d){const k=oeil.d*.688/A.haut,c=Math.cos(oeil.az),s=Math.sin(oeil.az),x=-d[0]*k,y=d[1]*k/Math.max(.35,Math.cos(oeil.pol));if(oeil.mode==='face')oeil.c=[oeil.c[0]+x*c,oeil.c[1]+x*s];else oeil.c=[oeil.c[0]+x*c-y*s,oeil.c[1]+x*s+y*c];A.sale=true}
- function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));A.etendue=r;const as=A.larg/A.haut;if(oeil.mode==='3d')oeil.d=r*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22:e(1),e(0)/as)}}A.sale=true}
+ const RECUL=34; // un petit terrain réel s'affiche avec ses voisins immédiats, comme s'il faisait 34 m
+ function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));A.etendue=r;const as=A.larg/A.haut;if(oeil.mode==='3d')oeil.d=Math.max(r,site().id?RECUL:0)*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22:e(1),e(0)/as)}}A.sale=true}
 
- Object.assign(M,{demarrer3D,vue,placer,construire,V,auSol,touche,parcelleSous,zoomer,decaler,cadrer});
+ /* Vue 3D de départ. En ville, elle évite de placer l'œil dans un immeuble voisin. */
+ const regard=()=>site().id?degager(terrains().map(t=>t.pts),voisins().dessines,axe()+.65):{az:axe()+.65,pol:.92};
+
+ Object.assign(M,{regard,demarrer3D,vue,placer,construire,V,auSol,touche,parcelleSous,zoomer,decaler,cadrer});
 })();
