@@ -90,21 +90,58 @@
   for(const [x,k] of suivent){if(k==='a')for(const o of niv.ouvertures)if(o.mur===x.id)o.d-=dot(v,sens(x));x[k]=add(x[k],v)}
   m.a=add(m.a,v);m.b=add(m.b,v);
  }
- /* Adapter un plan à un autre contour : ce qui touchait la façade la suit, ce qui dépasse est coupé. */
- function adapter(niv,avant,apres,decal=[0,0]){
-  const n=JSON.parse(JSON.stringify(niv)),bouge=p=>add(p,decal);
-  for(const m of n.murs){m.a=bouge(m.a);m.b=bouge(m.b)}
-  for(const x of n.meubles)x.p=bouge(x.p);
-  const fa=facades(avant).map(f=>({...f,a:bouge(f.a),b:bouge(f.b)})),fb=facades(apres);
-  if(fa.length===fb.length)for(const m of n.murs)for(const k of ['a','b']){
-   const i=fa.findIndex(f=>surMur(m[k],f)&&Math.abs(cro(sens(f),sens(m)))>.2);if(i<0)continue;
-   const u=sens(m),v=sub(fb[i].b,fb[i].a),q=cro(u,v);if(Math.abs(q)<1e-6)continue;
-   const t=cro(sub(fb[i].a,m[k]),v)/q;if(k==='a')for(const o of n.ouvertures)if(o.mur===m.id)o.d-=t;
-   m[k]=add(m[k],u,t);
+ /* De quoi poser le contour d'avant sur celui d'après : une rotation w puis un décalage d. Un côté poussé, un angle
+  * ajouté ou un coin tiré laissent le reste du bâtiment en place : la meilleure position est celle qui garde le plus de
+  * longueur de façade. monde(w,d) départage deux positions aussi bonnes : le moindre déplacement sur le terrain. */
+ function recaler(avant,apres,monde=()=>0){
+  const cotes=p=>p.map((a,i)=>{const b=p[(i+1)%p.length],v=sub(b,a);return{a,b,u:uni(v),l:lg(v)}}),A=cotes(avant),B=cotes(apres),vus=new Set();let bon=null;
+  const ang=c=>Math.atan2(c.b[1]-c.a[1],c.b[0]-c.a[0]);
+  // Rien n'a tourné : chaque coin sur chaque coin. Sinon, chaque côté d'avant sur chaque côté d'après, calé à un bout ou à l'autre.
+  for(const p of avant)for(const q of apres)essayer({w:0,d:sub(q,p)});
+  for(const x of A)for(const y of B){const e=ang(y)-ang(x),w=Math.atan2(Math.sin(e),Math.cos(e));if(Math.abs(w)>1e-4)for(const k of ['a','b'])essayer({w,d:sub(y[k],tour(x[k],w))})}
+  return bon;
+  function essayer(e){
+   const c=e.w.toFixed(3)+e.d.map(x=>x.toFixed(2));if(vus.has(c))return;vus.add(c);
+   const cw=Math.cos(e.w),sw=Math.sin(e.w),mis=p=>[p[0]*cw-p[1]*sw+e.d[0],p[0]*sw+p[1]*cw+e.d[1]];
+   let s=0;for(const x of A){const a=mis(x.a),b=mis(x.b);
+    for(const y of B){
+     const ax=a[0]-y.a[0],ay=a[1]-y.a[1],bx=b[0]-y.a[0],by=b[1]-y.a[1];
+     if(Math.abs(y.u[0]*ay-y.u[1]*ax)>.02||Math.abs(y.u[0]*by-y.u[1]*bx)>.02)continue; // pas sur la même ligne
+     const t0=ax*y.u[0]+ay*y.u[1],t1=bx*y.u[0]+by*y.u[1],r=Math.min(t1,y.l)-Math.max(t0,0);if(r>0)s+=r;
+    }}
+   if(bon&&s<=bon.s-.05)return;
+   const m=monde(e.w,e.d)+Math.abs(e.w);if(!bon||s>bon.s+.05||m<bon.m-1e-6)bon={...e,s,m};
   }
+ }
+ /* Déplacer un plan entier : rotation w autour de l'origine, puis décalage d. */
+ function deplacer(niv,w,d){
+  const n=JSON.parse(JSON.stringify(niv)),f=p=>add(tour(p,w),d);
+  for(const m of n.murs){m.a=f(m.a);m.b=f(m.b)}
+  for(const x of n.meubles){x.p=f(x.p);x.rot=((x.rot+w*180/Math.PI)%360+360)%360}
+  for(const p of n.pieces)p.p=f(p.p);
+  return n;
+ }
+ /* Adapter un plan à un autre contour, dans le même repère : ce qui touchait la façade la suit, ce qui dépasse est coupé. */
+ function adapter(niv,avant,apres){
+  const n=JSON.parse(JSON.stringify(niv)),fa=facades(avant),fb=facades(apres),memes=fa.length===fb.length;
+  /* La façade d'après qui remplace la façade i, au droit du point q. */
+  const suivante=(i,q)=>{
+   const u=sens(fa[i]),l=fb.filter(f=>dot(sens(f),u)>.98);
+   return l.find(f=>surMur(q,f,.05))||(memes?fb[i]:l.map(f=>{const p=pied(q,f.a,f.b);return{f,d:lg(sub(p.p,q)),t:p.t}}).filter(x=>x.t>-.01&&x.t<1.01&&x.d<6).sort((a,b)=>a.d-b.d)[0]?.f);
+  };
+  for(const m of n.murs){const depart=[m.a,m.b],dir=sens(m);for(const k of ['a','b']){
+   const q=depart[k==='a'?0:1],i=fa.findIndex(f=>surMur(q,f)&&Math.abs(cro(sens(f),dir))>.2),f=i<0?null:suivante(i,q);if(!f)continue;
+   const v=sub(f.b,f.a),z=cro(dir,v);if(Math.abs(z)<1e-6)continue;
+   const t=cro(sub(f.a,q),v)/z;if(Math.abs(t)<1e-6||dot(sub(add(q,dir,t),depart[k==='a'?1:0]),dir)*(k==='a'?-1:1)<.05)continue;
+   if(k==='a')for(const o of n.ouvertures)if(o.mur===m.id)o.d-=t;
+   m[k]=add(q,dir,t);
+  }}
   const bord=fb.map(f=>f.a),murs=[];
-  // Une fenêtre ou un balcon garde sa place réelle quand le coin de la façade bouge.
-  for(const o of [...n.ouvertures,...n.balcons])if(o.mur[0]==='f'){const i=+o.mur.slice(1),f=fa[i],k=fb[i];if(f&&k)o.d=dot(sub(add(f.a,sens(f),o.d),k.a),sens(k))}
+  // Une fenêtre ou un balcon garde sa place réelle, même quand les façades changent de numéro.
+  for(const o of [...n.ouvertures,...n.balcons])if(o.mur[0]==='f'){
+   const i=+o.mur.slice(1),f=fa[i],q=f&&add(f.a,sens(f),o.d),k=f&&suivante(i,q);
+   if(k){o.d=dot(sub(q,k.a),sens(k));o.mur=k.id}else o.mur='f-';
+  }
   for(const m of n.murs){
    const l=long(m),u=sens(m),ts=[0,l];if(l<.1)continue;
    for(const f of fb){const v=sub(f.b,f.a),k=cro(u,v);if(Math.abs(k)<1e-6)continue;const w=sub(f.a,m.a),t=cro(w,v)/k,s=cro(w,u)/k;if(t>JEU&&t<l-JEU&&s>=-1e-6&&s<=1+1e-6)ts.push(t)}
@@ -118,11 +155,11 @@
    }
   }
   n.murs=murs;
-  n.ouvertures=n.ouvertures.filter(o=>{const m=[...fb,...murs].find(x=>x.id===o.mur),ok=o.mur[0]==='f'?m&&o.d-o.l/2>.1&&o.d+o.l/2<long(m)-.1:o.vu;delete o.vu;return ok});
+  n.ouvertures=n.ouvertures.filter(o=>{const m=[...fb,...murs].find(x=>x.id===o.mur),ok=o.mur[0]==='f'?!!m&&o.d-o.l/2>.1&&o.d+o.l/2<long(m)-.1:o.vu;delete o.vu;return ok});
   n.balcons=n.balcons.filter(o=>{const m=fb.find(x=>x.id===o.mur);return m&&o.d-o.l/2>=-.2&&o.d+o.l/2<=long(m)+.2});
   n.meubles=n.meubles.filter(x=>coins(x,.9).every(q=>dans(q,bord)));
   // Chaque pièce du nouveau plan reprend le nom et le logement de l'ancienne pièce qu'elle recouvre le plus.
-  const vieux=lire(niv,avant).pieces.filter(p=>p.t).map(p=>({t:p.t,net:p.net.map(q=>q.map(bouge))})),pris=new Set();n.pieces=[];
+  const vieux=lire(niv,avant).pieces.filter(p=>p.t),pris=new Set();n.pieces=[];
   lire(n,apres).pieces.sort((a,b)=>b.s-a.s).forEach((p,i)=>{
    let m=null;for(const v of vieux){const s=surf(clip(L.ClipType.ctIntersection,p.net,v.net));if(s>p.s*.2&&(!m||s>m.s))m={s,t:v.t}}
    if(!m)return;const bis=pris.has(m.t.id);pris.add(m.t.id);n.pieces.push({...m.t,id:bis?m.t.id+'c'+i:m.t.id,p:p.c.slice()});
@@ -142,7 +179,7 @@
   const dedans=ps.filter(p=>!HORS_SHAB.test(p.t.nom)),hors=ps.filter(p=>HORS_SHAB.test(p.t.nom)),chambres=ps.filter(p=>/^chambre/i.test(p.t.nom)).length;
   return{ps:dedans,hors,bal,s:dedans.reduce((a,p)=>a+p.s,0),b:bal.reduce((a,x)=>a+x.l*x.p,0)+hors.reduce((a,p)=>a+p.s,0),type:ps.some(p=>/^(séjour|studio)/i.test(p.t.nom))?'T'+(chambres+1):'à compléter'};
  }
- const api={EPAIS,JEU,MEUBLES,HORS_SHAB,coins,facades,sens,long,surMur,bande,faces,lire,pousserMur,adapter,surf,clip,interieur,difference,logement};
+ const api={EPAIS,JEU,MEUBLES,HORS_SHAB,coins,facades,sens,long,surMur,bande,faces,lire,pousserMur,recaler,deplacer,adapter,surf,clip,interieur,difference,logement};
  if(node)module.exports=api;
  else root.PlanCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

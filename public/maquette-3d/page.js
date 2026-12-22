@@ -16,7 +16,7 @@
   if(!A.monde)return;
   M.construire();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
-  document.querySelectorAll('.outils button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));
+  document.querySelectorAll('.outils:not(.outils2d) button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));
   M.bandeau();M.placer();M.dessiner();
  };
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
@@ -72,16 +72,6 @@
  $('variante').onclick=()=>{
   if(!A.monde)return;
   dire(M.projet.variante()?'Copie ouverte : « '+B.nom(M.projet.complete())+' ». L’original reste dans « Mes maquettes ».':'La copie n’a pas pu être enregistrée dans ce navigateur.');
- };
- $('changer').onclick=()=>{
-  const ids=E.S.site?M.projet.parcelles():demandees();
-  location.assign('/maquette-3d/terrain.html'+(ids.length?'?'+new URLSearchParams({parcelles:ids.join(','),...(E.fiche&&E.S.site?{maquette:E.fiche.id}:{})})+'#parcelles':''));
- };
- $('vide').onclick=M.projet.vider;
- $('exemple').onclick=()=>{
-  const aPart=M.projet.exemple();
-  if(!A.monde){if(!M.demarrer3D())return;M.maj()} // aucun terrain n'avait pu s'ouvrir
-  M.cadrer();if(aPart)dire('Exemple ouvert à part. La maquette précédente reste dans « Mes maquettes ».');
  };
  $('secours').onclick=()=>window.MaquetteBibliotheque.telecharger([M.projet.complete()]);
  $('zplus').onclick=()=>M.zoomer(.8);$('zmoins').onclick=()=>M.zoomer(1.25);$('cadrer').onclick=M.cadrer;
