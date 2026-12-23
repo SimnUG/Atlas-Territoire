@@ -302,7 +302,9 @@
     haut:()=>bat?suivre():altitude(b.haut),milieu:()=>bat?altitude(Z.rond(b.milieu)):suivre(),bas:()=>altitude(bat?Z.rond(b.bas):b.bas),
     // Le rez-de-jardin ajouté : sa hauteur, le retirer, le remettre, le compter.
     hj:()=>{if(!bat||v===null||v<Z.LIMITES.hj[0]||v>Z.LIMITES.hj[1])return false;if(v===o.h)delete o.hj;else o.hj=v;return true},
-    oter:()=>vrai('sansRdj',true),mettre:()=>vrai('sansRdj',false),compter:()=>vrai('rdjCompte',v)
+    oter:()=>vrai('sansRdj',true),mettre:()=>vrai('sansRdj',false),compter:()=>vrai('rdjCompte',v),
+    // Le bord d'un remblai : un talus de terre au départ, ou un mur.
+    mur:()=>{if(bat)return false;if(v)o.mur=true;else delete o.mur;return true}
    }[champ]();
    valider();return bon;
   }

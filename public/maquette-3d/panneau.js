@@ -90,7 +90,7 @@
    if(o.enclave)h+=`<p class="alerte">Une parcelle non choisie est enclavée : ${fr(o.enclave,0)} m² sont comptés en trop.</p>`;
    if(o.kind==='bat')h+=(deborde(o,terrains())?'<p class="alerte">Ce bâtiment dépasse du terrain.</p>':'')+ONGLETS[ouvert()](o);
    else if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
-   else h+=(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
+   else h+=(o.kind==='parking'||o.kind==='voirie'?M.ficheParking(o):'')+(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
     +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+(o.kind==='terrain'?M.ficheTerrain(o):'')+'</div>'+(o.kind==='terrain'?M.noteTerrain():'')+(o.kind==='parking'?M.blocPlaces():'');
    h+=actions(o);
   }

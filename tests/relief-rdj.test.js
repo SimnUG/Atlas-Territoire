@@ -73,7 +73,7 @@ test('Une rampe extérieure part du vrai sol à son point haut ; dedans, elle mo
  let vus=0;for(let k=0;k<4;k++){
   const [a,b]=[c[k],c[(k+1)%c.length]],rot=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+180,m=[(a[0]+b[0])/2,(a[1]+b[1])/2],e={id:'r'+k,p:m,rot,l:3.5,pente:15};
   q.ss[0].rampes=[e];const r=P0.rampes(q,-1,o).propres[0],w=r.rot*Math.PI/180,haut=[r.p[0]-Math.sin(w)*r.L/2,r.p[1]+Math.cos(w)*r.L/2];assert.ok(r.H>=.3);pres(r.L,S.longueurRampe(r.H,15),1e-9);
-  if(r.H>.31){pres(p.relief.pied(o)+P0.fond(o,-1)+r.H,p.relief.hauteur(monde(haut)),.03);vus++}
+  if(r.H>.31){pres(p.relief.pied(o)+P0.fond(o,-1)+r.H,p.relief.surface(monde(haut)),.03);vus++}
   for(const d of dehors(p).filter(d=>d.id===o.id))pres(d.z(monde(haut)),d.dessus(monde(haut)),.03);
  }
  assert.ok(vus>=2);

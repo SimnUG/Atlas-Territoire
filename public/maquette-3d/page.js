@@ -11,7 +11,8 @@
   if(!E.fiche||E.refus||E.fiche.id===ouverte)return;
   ouverte=E.fiche.id;history.replaceState(null,'',location.pathname+'?maquette='+ouverte);
  }
- M.maj=()=>{
+ M.maj=()=>M.relief.figer(toutRefaire);
+ function toutRefaire(){
   suivre();if(E.refus&&$('refus').hidden)M.montrerFiche(true); // l'alerte ne doit pas rester cachée avec la fiche
   $('refus').hidden=!E.refus;
   if(!A.monde)return;
@@ -19,7 +20,7 @@
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
   M.bandeau();M.placer();M.dessiner();
- };
+ }
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */

@@ -83,12 +83,13 @@
  /* ---------- le relief d'un projet ---------- */
  /* dessin : rend le dessin en cours ; autour : rend le sol, ou null ; places : les places d'un parking. */
  function creer({dessin,autour,places=C.places}){
-  let garder=memoire(900),garderPts=memoire(40),servi=null;
+  let garder=memoire(900),garderPts=memoire(40),servi=null,fige=null; // fige : ce qui a déjà été lu, le temps d'une image
   const S=()=>dessin(),objets=k=>S().objs.filter(o=>o.kind===k);
   /* Le sol en cours. Quand il change, rien de ce qui a été calculé avant ne reste. */
   const lesol=()=>{const s=autour();if(s!==servi){servi=s;garder=memoire(900);garderPts=memoire(40)}return s};
   /* Le relief est montré si la maquette le demande, et si toutes les altitudes sont là. */
-  const complet=()=>{const s=lesol();return!!s&&garder('complet'+JSON.stringify(objets('terrain').map(o=>o.pts)),()=>!manque(s,objets('terrain').map(o=>o.pts)))};
+  const complet=()=>{const s=lesol();if(!fige||fige.s!==s)return couvert(s);return fige.complet??=couvert(s)};
+  const couvert=s=>!!s&&garder('complet'+JSON.stringify(objets('terrain').map(o=>o.pts)),()=>!manque(s,objets('terrain').map(o=>o.pts)));
   const actif=()=>!!S().relief&&complet();
   const alt=a=>lesol().alt(a),REF=()=>lesol().REF,hauteur=a=>actif()?alt(a)-REF():0;
   const semis=p=>garderPts(JSON.stringify(p),()=>points(p).map(q=>[...q,alt(q)]));
@@ -145,8 +146,8 @@
   }
   /* Le RDJ ajouté sous le rez-de-chaussée, ou null. */
   const touche=o=>o.kind==='bat'&&!o.z0&&actif(),rdj=o=>{if(!touche(o))return null;const b=batiment(o);return b.ajoute?{h:b.hj,compte:!!o.rdjCompte}:null};
-  /* Ce que les plans 2D ont à savoir de la pente sous un bâtiment. sol(q) : hauteur du vrai sol, vue du rez-de-chaussée. null en terrain plat ou en hauteur. */
-  const pente=o=>touche(o)?{rdj:rdj(o),sol:q=>alt(q)-batiment(o).rdc}:null;
+  /* Ce que les plans 2D ont à savoir de la pente sous un bâtiment. sol(q) : hauteur du vrai sol, ou du parking qui l'a remplacé, vue du rez-de-chaussée. null en terrain plat ou en hauteur. */
+  const pente=o=>{if(!touche(o))return null;let k=null;return{rdj:rdj(o),sol:q=>figer(()=>(fini(q)??alt(q))-batiment(o).rdc,k??=fige||lire())}};
   /* La terre devant un niveau, façade par façade, tous les 50 cm au plus : e, hauteur de mur dégagée. null si le niveau n'a rien à voir avec le sol. */
   const devant=(o,i)=>{if(!touche(o)||i<=-1||i>=o.n)return null;const b=batiment(o),h=i===C.RDJ?b.hj:i?o.h:o.h1;return{h,tour:b.tour,cotes:(i===C.RDJ?b.dessous:i?degage(b.tour,b.rdc+o.h1+(i-1)*o.h,h,regle().h):b.premier).cotes}};
   /* Une ouverture est enterrée quand la terre monte devant elle, au-dessus de son bas. k : côté du bâtiment ; d, l : place et largeur le long du côté ; bas : hauteur au-dessus du plancher. */
@@ -162,7 +163,9 @@
   const altParking=o=>o.alt??niveau(o).milieu;
   /* Ce qui change la forme de la terre autour d'un parking. Un volume posé en hauteur ne touche pas le sol. */
   const poses=()=>objets('bat').filter(o=>!o.z0);
-  const entourage=()=>JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(o=>o.pts),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places]);
+  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(o=>o.pts),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places])});
+  /* Le temps d'une image ou d'un calcul, rien ne bouge : l'entourage n'est lu qu'une fois. */
+  const entourage=()=>(fige??lire()).cle,figer=(f,lu=fige)=>{const avant=fige;fige=lu??lire();try{return f()}finally{fige=avant}};
   /* Voie qui touche un parking : à son niveau devant l'allée, puis en rampe droite jusqu'au vrai sol. null si elle n'en touche aucun.
    * Rien à voir avec les rampes des sous-sols, dans rampes.js. */
   const raccord=o=>garder('r'+JSON.stringify(o.pts)+entourage(),()=>{
@@ -174,7 +177,8 @@
    return{P,pente:plat?0:Math.abs(P-zf)/L*100,L,z:a=>{const v=dot(a,ax),t=plat?0:borne((v-depart)/(f-depart),0,1);return P+(zf-P)*t}};
   });
   /* Surface finie d'un parking ou d'une voie raccordée, en altitude. null pour les autres objets. */
-  const finie=o=>{if(o.kind==='parking'){const z=altParking(o);return()=>z}return o.kind==='voirie'?raccord(o)?.z||null:null};
+  const finie=o=>{if(!fige)return dalle(o);const m=fige.dalles??=new Map();if(!m.has(o))m.set(o,dalle(o));return m.get(o)};
+  const dalle=o=>{if(o.kind==='parking'){const z=altParking(o);return()=>z}return o.kind==='voirie'?raccord(o)?.z||null:null};
   /* Là où deux objets se recouvrent, la terre n'est comptée qu'une fois : au bâtiment, puis au parking, puis à la voie ; à égalité, au premier dessiné. */
   const RANG={bat:0,parking:1,voirie:2},avant=(a,b)=>RANG[a.kind]-RANG[b.kind]||a.id-b.id;
   const ouvrages=()=>S().objs.filter(finie);
@@ -189,7 +193,8 @@
     const rayons=[],lancer=(a,w,part)=>{const h=z(a);let d=0,mur=0;const q=x=>add(a,w,x);
      if(h>alt(a)+.02){if(o.mur)mur=h-alt(a);else for(;;){const x=d+.1,r=q(x);if(!permis(r)){mur=Math.max(0,h-d/TALUS-alt(q(d)));break}d=x;if(h-d/TALUS<=alt(r))break;if(d>30)break}}
      else if(h<alt(a)-.02)mur=alt(a)-h;
-     const colle=contours.some(x=>dans(add(a,w,.3),x));rayons.push({a,w,h,d,pied:q(d),zp:h-d/TALUS,mur,part,colle,creuse:h<alt(a)-.02})};
+     // contre : hauteur du parking ou de la voie qui touche ce bord.
+     const x=autres.find(x=>dans(add(a,w,.3),x.pts)),colle=!!x,contre=x&&x.kind!=='bat'?finie(x)(a):null;rayons.push({a,w,h,d,pied:q(d),zp:h-d/TALUS,mur,part,colle,contre,creuse:h<alt(a)-.02})};
     p.forEach((a,i)=>{const b=p[(i+1)%p.length],c=p[(i+2)%p.length],L=lg(sub(b,a)),u=uni(sub(b,a)),w=[u[1],-u[0]],n=Math.max(1,Math.ceil(L/.5));
      for(let k=0;k<=n;k++)lancer(add(a,u,L*k/n),w,k<n?L/n:0);
      const v=uni(sub(c,b)),t=Math.atan2(cro(u,v),dot(u,v));if(t>.05)for(let k=1;k<6;k++){const r=t*k/6,x=Math.cos(r),y=Math.sin(r);lancer(b,[w[0]*x-w[1]*y,w[0]*y+w[1]*x],0)}});
@@ -222,12 +227,14 @@
 
   /* ---------- où est posé un objet, dans la scène ---------- */
   const auPied=(o,a)=>!actif()?0:(finie(o)?.(a)??alt(a))-REF();
+  /* Hauteur de ce qui porte les pas en un point : le parking, la voie ou le talus, sinon le vrai sol. */
+  const surface=q=>!actif()?0:(fini(q)??alt(q))-REF();
   /* Bas d'un bâtiment, ou hauteur du sol au milieu des autres objets. */
-  const pied=o=>!actif()?o.z0||0:o.kind==='bat'?batiment(o).rdc-REF()+o.z0:auPied(o,o.kind==='arbre'?o.pts[0]:centre(o.pts));
+  const pied=o=>!actif()?o.z0||0:o.kind==='bat'?batiment(o).rdc-REF()+o.z0:o.kind==='arbre'?surface(o.pts[0]):auPied(o,centre(o.pts));
   /* Volumes de tout le projet : bâtiments, parkings et voies raccordées. */
-  function total(){const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t}
+  const total=()=>figer(()=>{const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t});
 
-  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,total};
+  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,surface,figer,total};
  }
 
  const api={creer,preparer,cadres,sol,manque,serrer,ouvrir,incline,points,bord,vers,rond,REGLE,LIMITES,TALUS,RAIDE};

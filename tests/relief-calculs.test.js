@@ -23,7 +23,8 @@ test('Le terrain et le bâtiment de référence : les chiffres du road book',()=
 test('Le parking et la voie de référence : terre, talus, mur et rampe',()=>{
  const sol=R.sol(X.relief),p=P.creer({stockage:()=>null});p.ouvrirTerrain(structuredClone(X.terrain));const objs=[...p.terrains(),...X.projet()],r=sur(sol,objs),k=objs.find(o=>o.kind==='parking'),v=objs.find(o=>o.kind==='voirie');assert.equal(C.places(k).n,12);
  let g=r.ouvrage(k);pres(r.altParking(k),19.5,.001);pres(g.remblai,46,.5);pres(g.talus,7,.5);pres(g.deblai,42,.5);pres(g.murLong,19.7,.05);pres(g.murHaut,.95,.01);pres(r.raccord(v).pente,14.6,.05);
- k.alt=r.niveau(k).haut;g=r.ouvrage(k);pres(k.alt,20.45,.001);pres(g.remblai,286,2.9);pres(g.talus,52,1);pres(g.deblai,0,.5);assert.equal(g.murLong,0);pres(r.raccord(v).pente,22.3,.05);assert.ok(r.raccord(v).pente>R.RAIDE);
+ k.alt=r.niveau(k).haut;g=r.ouvrage(k);pres(k.alt,20.45,.001);pres(g.remblai,286,2.9);pres(g.talus,51.53,.52); // 51,53 dans la référence ; ici, les 0,3 m³ communs avec la voie ne sont comptés qu'une fois
+ pres(g.deblai,0,.5);assert.equal(g.murLong,0);pres(r.raccord(v).pente,22.3,.05);assert.ok(r.raccord(v).pente>R.RAIDE);
 });
 test('Terrain incliné régulier : pente, hauteurs et m³ sont ceux du calcul à la main',()=>{
  // 10 % vers le nord : le sol monte de 1 m tous les 10 m.

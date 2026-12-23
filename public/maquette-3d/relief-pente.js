@@ -1,7 +1,7 @@
 /* L'onglet « Pente » d'un bâtiment : altitude, façades dépliées, hauteurs depuis le vrai sol, terrassement. Et les lignes du relief dans le bilan. */
 (function(){
  'use strict';
- const M=window.Maquette3D,R=M.relief,{$,fr}=M,{li,alti,m3}=M.ecrits,{rond}=window.MaquetteRelief,{lettre,lire}=window.MaquetteProjet,{enM2,rdj}=window.MaquetteCalculs,{choisi}=M.projet;
+ const M=window.Maquette3D,R=M.relief,{$,fr}=M,{li,alti,m3}=M.ecrits,{rond,RAIDE}=window.MaquetteRelief,{lettre,lire}=window.MaquetteProjet,{enM2,rdj}=window.MaquetteCalculs,{choisi}=M.projet;
  const champ=(id,l,v,u)=>`<div class="lig"><label for="${id}">${l}</label><input class="champ" id="${id}" inputmode="decimal" autocomplete="off" value="${v}" aria-label="${l}${u?', '+u:''}"></div>`;
  /* La bande de couleur au pied des murs ne se montre que quand l'onglet est ouvert. */
  M.voirFacades=()=>R.actif()&&M.ongletOuvert()==='relief';
@@ -47,13 +47,24 @@
    +'<h3>Hauteur depuis le vrai sol</h3><div class="res">'+li('Côté haut, sol à '+alti(b.haut),fr(b.depuisHaut)+' m')+li('Côté bas, sol à '+alti(b.bas),fr(b.depuisBas)+' m')+'</div>'
    +'<h3>Terrassement estimé</h3><div class="res">'+li('Terre à enlever',m3(b.deblai))+li(b.ajoute?'Terre à ajouter':'Vide à remblayer',m3(b.remblai))+'</div><p class="note">Sous l’emprise seulement, sans les fondations, les talus ni les accès.</p>';
  };
+ /* ---------- la fiche d'un parking, ou d'une voie qui en touche un ---------- */
+ /* Les lignes à zéro ne s'affichent pas. */
+ const bilanTerre=g=>[[g.remblai>.5,'Terre à ajouter',m3(g.remblai)],[g.talus>.5,'dont le talus',m3(g.talus)],[g.deblai>.5,'Terre à enlever',m3(g.deblai)],[g.haut>.05,'Remblai, hauteur au plus',fr(g.haut)+' m'],[g.large>.15,'Talus, largeur au plus',fr(g.large,1)+' m'],[g.creux>.05,'Creusé, profondeur au plus',fr(g.creux)+' m'],[g.murLong>.5,'Mur à prévoir',fr(g.murLong,1)+' m, haut de '+fr(g.murHaut)+' m']].filter(l=>l[0]).map(([,a,b])=>li(a,b)).join('');
+ const choixBord=o=>`<div class="lig"><label for="p_bord">Bord du remblai</label><select class="champ" id="p_bord"><option value="0"${o.mur?'':' selected'}>Talus de terre</option><option value="1"${o.mur?' selected':''}>Mur</option></select></div>`;
+ M.ficheParking=o=>{
+  const g=R.ouvrage(o);if(!R.actif()||!g)return'';
+  if(o.kind==='voirie'){const r=R.raccord(o);return choixBord(o)+'<div class="res">'+li('Pente de la rampe',fr(r.pente,1)+' %')+li('Longueur de la rampe',fr(r.L,1)+' m')+bilanTerre(g)+'</div>'+(r.pente>RAIDE?'<p class="alerte">Rampe raide : l’allonger, ou baisser le parking.</p>':'')}
+  const n=R.niveau(o),terre=bilanTerre(g);
+  return M.blocAltitude('p_palt','Altitude du parking',R.altParking(o),[['r_haut',n.haut,'Côté haut'],['r_milieu',n.milieu,'Milieu'],['r_bas',n.bas,'Côté bas']])+choixBord(o)
+   +'<h3>Terrassement estimé</h3>'+(terre?'<div class="res">'+terre+'</div>':'')+'<p class="note">'+(terre?'':'Ni terre à ajouter, ni terre à enlever. ')+'Le parking est toujours plat. Talus : 3 m de large pour 2 m de haut.</p>';
+ };
  /* Le RDJ dont l'usage reste à choisir et les deux totaux de terre du projet, à la fin du bilan. b : le bilan. */
  M.lignesRelief=b=>{if(!R.actif())return'';const t=R.total();return(b.rdjLibre?li('RDJ, usage à choisir',enM2(b.rdjLibre)):'')+li('Terre à enlever',m3(t.deblai))+li('Terre à ajouter',m3(t.remblai))};
 
  /* ---------- les réglages ---------- */
  const REFUS='Cette valeur n’est pas possible ici. L’ancienne est conservée.',props=$('props');
  const dire=bon=>{if(!bon)$('aide').textContent=REFUS},regler=(champ,v)=>dire(M.projet.reglerPente(champ,v)),nombre=k=>e=>regler(k,lire(e.value)),regle=k=>e=>dire(M.projet.reglerRdj(k,lire(e.value)));
- const CHAMPS={p_alt:nombre('alt'),p_hj:nombre('hj'),p_rh:regle('h'),p_rp:regle('long'),p_rdjCompte:e=>regler('compter',e.checked)};
+ const CHAMPS={p_alt:nombre('alt'),p_palt:nombre('alt'),p_bord:e=>regler('mur',e.value==='1'),p_hj:nombre('hj'),p_rh:regle('h'),p_rp:regle('long'),p_rdjCompte:e=>regler('compter',e.checked)};
  // Avant les écouteurs de la page : ces champs ne sont pas les siens.
  props.addEventListener('change',e=>{const c=CHAMPS[e.target.id];if(!c||!choisi())return;e.stopImmediatePropagation();c(e.target)},true);
  const BOUTONS={r_plus:['monter',.1],r_moins:['monter',-.1],r_haut:['haut'],r_milieu:['milieu'],r_bas:['bas'],r_oter:['oter'],r_mettre:['mettre']};

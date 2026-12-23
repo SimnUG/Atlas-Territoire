@@ -36,8 +36,8 @@
  /* [contour, trous…] découpé par la trame. h et dz : hauteur en un point, et écart au-dessus. */
  function etaler(ps,dz=0,h=null){
   const t=maille(),{xs,ys,nx,ny}=t,v=[],n=[],[p]=ps,x=p.map(a=>a[0]),y=p.map(a=>a[1]);
-  const noeud=k=>{const i=k%nx,j=(k/nx)|0;v.push(xs[i],(h?h([xs[i],ys[j]]):t.z[k])+dz,-ys[j]);n.push(t.n[3*k],t.n[3*k+1],t.n[3*k+2])};
-  const mettre=a=>{const q=normale(t.sol.alt,a);v.push(a[0],(h?h(a):sol(a))+dz,-a[1]);n.push(q.x,q.y,q.z)};
+  const noeud=k=>{const i=k%nx,j=(k/nx)|0;if(h)return mettre([xs[i],ys[j]]);v.push(xs[i],t.z[k]+dz,-ys[j]);n.push(t.n[3*k],t.n[3*k+1],t.n[3*k+2])};
+  const mettre=a=>{const q=normale(h||t.sol.alt,a);v.push(a[0],(h?h(a):sol(a))+dz,-a[1]);n.push(q.x,q.y,q.z)};
   if(Math.max(...x)<=t.cadre[0]||Math.min(...x)>=t.cadre[2]||Math.max(...y)<=t.cadre[1]||Math.min(...y)>=t.cadre[3])return forme(v,n);
   const i0=rang(xs,Math.min(...x)),i1=rang(xs,Math.max(...x)),j0=rang(ys,Math.min(...y)),j1=rang(ys,Math.max(...y)),large=i1-i0+1,bord=new Uint8Array(large*(j1-j0+1));
   // Les carreaux traversés par un côté sont découpés ; les autres sont pris entiers, ou pas du tout.
@@ -73,15 +73,16 @@
 
  /* ---------- matières ---------- */
  /* Le sol n'est pas dessiné là où il est creusé : parkings, rampes des sous-sols. Les contours sont donnés à la carte graphique, sans refaire le sol à chaque geste. */
- const POINTS=512,TROUS=32,donnees=T?new Float32Array(4*POINTS):null,texture=new T.DataTexture(donnees,POINTS,1,T.RGBAFormat,T.FloatType),vides={n:{value:0},p:{value:texture},t:{value:Array.from({length:TROUS},()=>new T.Vector2())}};
+ const POINTS=512,TROUS=32,donnees=T?new Float32Array(4*POINTS):null,texture=new T.DataTexture(donnees,POINTS,1,T.RGBAFormat,T.FloatType),vides={n:{value:0},r:{value:0},p:{value:texture},t:{value:Array.from({length:TROUS},()=>new T.Vector2())}};
  let trous=[];
- function creuser(l){
-  trous=[];let d=0;for(const p of l){if(trous.length===TROUS||d+p.length>POINTS)break;vides.t.value[trous.length].set(d,p.length);p.forEach((a,i)=>{donnees[4*(d+i)]=a[0];donnees[4*(d+i)+1]=a[1]});d+=p.length;trous.push(p)}
-  vides.n.value=trous.length;texture.needsUpdate=true;
+ /* rampes : les trous des rampes de sous-sol, qui percent tout ; ouvrages : les parkings et les voies, qui ne percent que le vrai sol. */
+ function creuser(rampes,ouvrages){
+  const l=[...rampes,...ouvrages];trous=[];let d=0;for(const p of l){if(trous.length===TROUS||d+p.length>POINTS)break;vides.t.value[trous.length].set(d,p.length);p.forEach((a,i)=>{donnees[4*(d+i)]=a[0];donnees[4*(d+i)+1]=a[1]});d+=p.length;trous.push(p)}
+  vides.n.value=trous.length;vides.r.value=Math.min(trous.length,rampes.length);trous.length=vides.r.value;texture.needsUpdate=true;
  }
- function trouer(m){
+ function trouer(m,n=vides.n){
   m.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{tn:vides.n,tp:vides.p,tt:vides.t});
+   Object.assign(s.uniforms,{tn:n,tp:vides.p,tt:vides.t});
    s.vertexShader='varying vec2 vSol;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 pm=modelMatrix*vec4(position,1.);vSol=vec2(pm.x,-pm.z);');
    s.fragmentShader=`varying vec2 vSol;uniform int tn;uniform vec2 tt[${TROUS}];uniform highp sampler2D tp;
 vec2 coin(int i){return texture2D(tp,vec2((float(i)+.5)/${POINTS}.,.5)).xy;}
@@ -93,6 +94,8 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  /* Le sol devient transparent quand les sous-sols sont montrés, comme en terrain plat. */
  const verre=()=>A.fond?{transparent:true,opacity:.3,depthWrite:false}:{};
  const matiere=c=>garder('sol'+c+!!A.fond,()=>trouer(new T.MeshLambertMaterial({color:c,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,...verre()})));
+ /* Un parking, une voie ou un talus : percé seulement par les rampes. */
+ const dalle=c=>garder('dalle'+c+!!A.fond,()=>trouer(new T.MeshLambertMaterial({color:c,side:T.DoubleSide,...verre()}),vides.r)),filet=c=>garder('filet'+c,()=>trouer(new T.LineBasicMaterial({color:c}),vides.r));
  const trait=c=>garder('trait'+c,()=>trouer(new T.LineBasicMaterial({color:c})));
  const libre=c=>garder('libre'+c,()=>new T.MeshLambertMaterial({color:c,side:T.DoubleSide}));
 
@@ -157,7 +160,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  }
  /* Avant les objets du projet : le sol, percé là où il est creusé. rampes : les trous des rampes de sous-sol. */
  function commencer(C,nuit,creux){
-  tempo.splice(0).forEach(m=>m.geometry.dispose());creuser(creux);decorer(C,nuit);
+  tempo.splice(0).forEach(m=>m.geometry.dispose());creuser(creux,E.S.objs.filter(o=>R.ouvrage(o)).map(o=>o.pts));decorer(C,nuit);
   if($('c_courbes').checked){const [f,g]=lesCourbes().l;poser(new T.LineSegments(f,trait(nuit?0x5d636e:0xb9b4a6)));poser(new T.LineSegments(g,trait(nuit?0x99a0ab:0x8b8573)))}
  }
  const finir=()=>{for(const [k,g] of etales)if(!servies.has(k)){g.geo.dispose();etales.delete(k)}servies=new Set()};
@@ -167,11 +170,30 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  /* Rend false si l'objet est dessiné ailleurs : un bâtiment ou un arbre. */
  function objet(o,C,choisi,nuit){
   if(o.kind==='bat'||o.kind==='arbre')return false;
+  const g=R.ouvrage(o);if(g){ouvrage(o,g,C,choisi,nuit);return true}
   const id={id:o.id},dz=RANG[o.kind],ligne=choisi||o.kind==='terrain'?0xd50a71:C.lim;
   drape([o.pts],dz,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
   passer(segments(contour(o.pts,a=>sol(a)+dz+.06),trait(ligne)));
-  if(o.kind==='parking')M._.marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id,a=>sol(a)+dz);
   return true;
+ }
+ /* Un parking plat, ou la voie en rampe qui le touche. Autour : la terre ajoutée descend en talus, de la couleur du sol, avec un trait fin à son pied ;
+  * un mur gris ferme ce que le talus n'a pas la place de couvrir, et le côté où le terrain est creusé. */
+ function ouvrage(o,g,C,choisi,nuit){
+  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,REF=R.REF(),gris=nuit?0x6b6e75:0xa7a59f;
+  passer(plein(etaler([g.p],0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(contour(g.p,a=>z(a)+.05),filet(choisi?0xd50a71:C.lim)));
+  if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id,z);
+  const pt=(a,z)=>V(a[0],a[1],z),talus=[],murs=[],pied=[],quad=(l,a,b,c,d)=>l.push(a,b,c,a,c,d),r=g.rayons.map(a=>{
+   const h=a.h-REF+dz,bas=a.contre===null?sol(a.pied)-.05:a.contre-REF,plein=a.creuse&&a.contre===null;
+   return{...a,h,zp:a.mur>.05&&!a.creuse?h-a.d/1.5:Math.min(h-a.d/1.5,sol(a.pied)-.02),haut:plein?sol(a.a)+.07:h,bas:plein?h-.05:bas,plein};
+  });
+  r.forEach((a,i)=>{
+   const b=r[(i+1)%r.length],creuse=a.plein||b.plein;
+   if(a.d>.05||b.d>.05){quad(talus,pt(a.a,a.h),pt(a.pied,a.zp),pt(b.pied,b.zp),pt(b.a,b.h));for(const u of [0,.5]){const f=[u,u+.5].map(t=>{const q=add(a.pied,sub(b.pied,a.pied),t);return pt(q,Math.max(sol(q),a.zp+(b.zp-a.zp)*t)+.09)});pied.push(...f)}}
+   if(creuse){if(lg(sub(b.a,a.a))>.01)quad(murs,pt(a.a,a.plein?a.bas:a.h),pt(b.a,b.plein?b.bas:b.h),pt(b.a,Math.max(b.h,b.haut)),pt(a.a,Math.max(a.h,a.haut)))}
+   else if(a.zp-a.bas>.06||b.zp-b.bas>.06)quad(murs,pt(a.pied,Math.min(a.bas,a.zp)),pt(b.pied,Math.min(b.bas,b.zp)),pt(b.pied,b.zp),pt(a.pied,a.zp));
+  });
+  const forme=l=>{const b=new T.BufferGeometry().setFromPoints(l);b.computeVertexNormals();return b};
+  if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));
  }
  /* Au pied d'un bâtiment : le vide sous son niveau le plus bas est fermé par un soubassement gris.
   * Bâtiment choisi, onglet « Pente » ouvert : une bande de couleur dit ce qui est dégagé, en partie enterré ou enterré. */

@@ -18,9 +18,9 @@
  /* Un contour avec un point tous les mètres au plus : dans la pente, ce qui le borde suit le sol. */
  const suivre=p=>p.flatMap((a,i)=>{const d=sub(p[(i+1)%p.length],a),n=Math.max(1,Math.ceil(lg(d)));return Array.from({length:n},(_,k)=>add(a,d,k/n))});
  /* Les rampes qui montent jusqu'au sol et se voient dehors : celles du premier sous-sol, et celles d'un rez-de-jardin en parking. Une rampe qui dépasse du terrain n'est pas montrée.
-  * z(q) : hauteur de la pente au point q ; dessus(q) : celle du sol, 0 en terrain plat. murs : ses côtés ; ouvert quand elle passe sous le bâtiment. bord : muret autour du trou. */
+  * z(q) : hauteur de la pente au point q ; dessus(q) : celle du sol ou du parking, 0 en terrain plat. murs : ses côtés ; ouvert quand elle passe sous le bâtiment. bord : muret autour du trou. */
  function dehors(projet){
-  const bats=projet.bats(),ter=projet.terrains().map(t=>t.pts),r=[],{plans:P,relief:R}=projet,pente=!!R?.actif(),dessus=q=>pente?R.hauteur(q):0,fil=pente?suivre:p=>p;
+  const bats=projet.bats(),ter=projet.terrains().map(t=>t.pts),r=[],{plans:P,relief:R}=projet,pente=!!R?.actif(),dessus=q=>pente?R.surface(q):0,fil=pente?suivre:p=>p;
   for(const o of bats){
    const garde=P.active.plans.get(o.id),niveaux=[...(garde?.rdj?.rampes?.length&&R?.rdj(o)?[K.RDJ]:[]),...(K.sousSols(o).length&&garde?.ss?.[0]?.rampes.length?[-1]:[])];if(!niveaux.length)continue;
    const p=P.vue(P.active,o).p,sol0=pente?R.pied(o):0,ici=q=>add(tour(q,p.r.w),p.r.o);
