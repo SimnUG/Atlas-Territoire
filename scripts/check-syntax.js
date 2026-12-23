@@ -21,6 +21,7 @@ const files=[
   "foncier-index.js",
   "foncier-service.js",
   "foncier-lien-public.js",
+  "pages-retirees.js",
   "foncier-retours-store.js",
   "public/foncier-apprentissage.js",
   "public/foncier-retours.js",

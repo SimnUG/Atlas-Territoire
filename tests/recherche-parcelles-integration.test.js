@@ -28,11 +28,11 @@ test('Le moteur rejette les paramètres invalides et conserve la saisie manuelle
  assert.throws(()=>engine.validate({code_insee:'44109',surface_terrain:-1}));
  assert.equal(engine.validate({code_insee:'85081',type_bien:'terrain',surface_terrain:800}).p.surface_terrain,800);
 });
-test('Interface : trois entrées et route POST, accueil indépendant',()=>{
+test('Interface du Radar, gardée hors du site : trois entrées et route POST',()=>{
  const html=fs.readFileSync('public/recherche-parcelles.html','utf8');
  const js=fs.readFileSync('public/recherche-parcelles-pilote.js','utf8');
  for(const id of ['listing','listingText','search','energy','ges','mode','map','results'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.doesNotThrow(()=>new Function(js));
  assert.match(js,/method:'POST'/);
- assert.match(fs.readFileSync('public/index.html','utf8'),/href="\/recherche-parcelles\.html"/);
+ assert.doesNotMatch(fs.readFileSync('public/index.html','utf8'),/recherche-parcelles/);
 });

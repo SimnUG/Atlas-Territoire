@@ -38,6 +38,7 @@ const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
 const communesContour = require('./communes-contour');
 const parcelleCarto = require('./cadastre-parcelle-ign');
+const {retiree}=require('./pages-retirees');
 const parcelleRadar=require('./parcelle-radar-search');
 const annonceRadar=require('./parcelle-radar-annonce');
 const scope4485 = require('./scope-44-85');
@@ -146,8 +147,11 @@ http.createServer(async(req,res)=>{
   if(!privateAccess.allow(req,res))return;
   const url = new URL(req.url,'http://localhost');
   if(req.method==='GET'&&url.pathname==='/prive'){
-    res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
+    res.writeHead(302,{Location:'/'});return res.end();
   }
+  const retrait=retiree(url);
+  if(retrait?.vers){res.writeHead(302,{Location:retrait.vers});return res.end()}
+  if(retrait)return send(res,410,{erreur:'Cette partie a été retirée du site.'});
   if(req.method==='POST'&&['/api/synthese-word','/api/synthese-pdf'].includes(url.pathname)){
    // Le fichier est constitué uniquement de fragments déjà affichés dans
    // le navigateur de l'utilisateur. Aucune sauvegarde serveur permanente.
@@ -207,9 +211,6 @@ http.createServer(async(req,res)=>{
     }catch(error){
       return send(res,error.status||500,{erreur:error.status?error.message:'La note PDF ne peut pas être générée actuellement.'});
     }
-  }
-  if(req.method==='GET'&&url.pathname==='/parcelle-radar.html'){
-    res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
   }
   if(req.method==='GET'&&url.pathname==='/api/foncier-veille'){
     const [volumes,flux]=await Promise.all([

@@ -8,16 +8,16 @@ function read(name){return fs.readFileSync(path.join(publicFolder,name),'utf8')}
 function scripts(source){
  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 }
-test('Accueil : choisir entre les quatre outils sans perdre la recherche d’adresse',()=>{
+test('Accueil : choisir entre les trois outils sans perdre la recherche d’adresse',()=>{
  const portal=read('index.html');
  const search=read('recherche-adresse.html');
  const market=read('etude-marche.html');
  assert.match(portal,/id="toolEtudes"/);
  assert.match(portal,/id="toolContacts"/);
- assert.match(portal,/id="toolRechercheParcelles"/);
- assert.match(portal,/href="\/recherche-parcelles\.html"/);
+ assert.equal((portal.match(/<a class="tool /g)||[]).length,3);
+ assert.doesNotMatch(portal,/toolRechercheParcelles|recherche-parcelles\.html|Radar foncier|graphique/i);
  assert.match(portal,/href="\/maquette-3d\/terrain\.html" id="toolMaquette3D"/);
- assert.match(portal,/quatre outils/);
+ assert.match(portal,/trois outils/);
  assert.doesNotMatch(portal,/id="toolParcelleRadar"/);
  assert.match(portal,/href="\/recherche-adresse\.html"/);
  assert.match(portal,/href="\/contacts\.html"/);
@@ -26,14 +26,18 @@ test('Accueil : choisir entre les quatre outils sans perdre la recherche d’adr
  assert.match(search,/id="address"/);
  assert.match(search,/id="historyGrid"/);
  assert.match(search,/\/chargement\.html\?/);
- assert.match(search,/return '\/choix-etude\.html\?'\+params/);
+ assert.match(search,/return '\/dashboard\.html\?'\+params/);
+ for(const page of [search,market])assert.doesNotMatch(page,/graphique|choix-etude/i);
  assert.match(market,/id="form" class="search"/);
  for(const script of scripts(search))assert.doesNotThrow(()=>new Function(script));
 });
-test('Après chargement : page dédiée de choix pour la même adresse',()=>{
- const chooser=read('choix-etude.html');
+test('Après chargement : l’étude de marché s’ouvre directement pour la même adresse',()=>{
  const preload=read('atlas-preload.js');
- assert.match(preload,/location\.replace\('\/choix-etude\.html\?'\+next\)/);
+ assert.match(preload,/location\.replace\('\/dashboard\.html\?'\+next\)/);
+ assert.doesNotMatch(preload,/choix-etude/);
+});
+test('Page de choix, gardée hors du site : même adresse pour les deux études',()=>{
+ const chooser=read('choix-etude.html');
  assert.match(chooser,/id="chosenAddress"/);
  assert.match(chooser,/id="marketChoice"/);
  assert.match(chooser,/id="graphicChoice"/);
@@ -96,12 +100,10 @@ test('Le cadastre ne charge que le contour de la commune choisie',()=>{
  assert.match(layer,/pane:'atlasCadastre'/);
 });
 
-test('Navigation directe entre marché et graphique conserve l’identité de l’étude',()=>{
+test('L’étude de marché ne mène plus à l’étude graphique, gardée hors du site',()=>{
  const dashboard=read('dashboard.html'),dashboardJs=read('mockup-live.js');
  const graphic=read('etude-graphique.html');
- assert.match(dashboard,/id="openGraphic"/);
- assert.match(dashboardJs,/\$\('openGraphic'\)\.onclick=/);
- assert.match(dashboardJs,/params\.set\('historique',savedHistoryId\)/);
+ assert.doesNotMatch(dashboard+dashboardJs,/openGraphic|etude-graphique/);
  assert.match(graphic,/const requested=\(params\.get\('adresse'\)/);
  assert.match(graphic,/\$\('marketDirect'\)\.href='\/dashboard\.html\?'/);
  assert.doesNotMatch(graphic,/id="communeForm"/);

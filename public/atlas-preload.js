@@ -38,8 +38,8 @@
   field('progressBar').style.width='100%';
   field('progressBar').setAttribute('aria-valuenow','100');
   field('progressPercent').textContent='100 %';
-  field('progressMessage').textContent='Adresse identifiée. Ouverture des études…';
-  location.replace('/choix-etude.html?'+next);
+  field('progressMessage').textContent='Adresse identifiée. Ouverture de l’étude…';
+  location.replace('/dashboard.html?'+next);
  }catch(e){
   field('progressHeadline').textContent='Localisation à reprendre';
   field('progressMessage').textContent=e.name==='AbortError'?'Le géocodage a dépassé le délai de réponse.':e.message;

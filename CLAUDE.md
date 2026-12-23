@@ -8,6 +8,8 @@
 - Simon saisit lui-même les réglages secrets dans Render.
 - Ne jamais inventer une donnée : si une source manque, le dire à l'écran.
 - Demander avant toute dépense, suppression de données ou changement d'accès.
+- Étude graphique et Radar foncier : retirés du site à la demande de Simon (23 décembre 2026), voir pages-retirees.js.
+  Leur code et leurs données sont gardés. Ne pas remettre de lien vers eux sans une demande de Simon.
 - Maquette 3D : suivre docs/ROADBOOK-MAQUETTE-3D.md.
   docs/reference/maquette-3d-reference.html fait foi et ne se modifie pas.
 - Maquette 3D, choix de l'adresse et des parcelles : suivre

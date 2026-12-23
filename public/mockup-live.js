@@ -1333,23 +1333,6 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('atlas-market-saved',redraw);
 $('print').onclick=()=>window.print();
 $('reset').onclick=()=>pick('programmation');
-$('openGraphic').onclick=()=>{
- const loc=state.loc;
- if(!loc?.code_insee){
-  if(requested){
-   const params=new URLSearchParams({adresse:requested});
-   if(selectedCode)params.set('code_insee',selectedCode);
-   if(selectedBan)params.set('ban_id',selectedBan);
-   if(savedHistoryId)params.set('historique',savedHistoryId);
-   location.assign('/etude-graphique.html?'+params);
-  }else location.assign('/recherche-adresse.html');
-  return;
- }
- const params=new URLSearchParams({adresse:loc.adresse||requested,code_insee:loc.code_insee});
- if(loc.ban_id)params.set('ban_id',loc.ban_id);
- if(savedHistoryId)params.set('historique',savedHistoryId);
- location.assign('/etude-graphique.html?'+params);
-};
 $('homeSearch').onclick=()=>location.assign('/recherche-adresse.html');
 $('viewAll').onclick=()=>{compact=false;redraw()};
 $('viewCompact').onclick=()=>{compact=true;redraw()};
