@@ -34,6 +34,10 @@
 @media(max-width:1450px){.r-coupe header{gap:10px}.r-coupe input[type=range]{width:92px}.r-cles i{margin-left:3px}}
 @media(max-width:1330px){.r-cles{display:none}.r-coupe #r_lu{display:block}}
 .c-fini{fill:none;stroke:light-dark(#6d5236,#c9a27a);stroke-width:1.6}.c-petit{paint-order:stroke;stroke:var(--papier);stroke-width:3px;stroke-linejoin:round}
+/* Le plan 2D : la terre devant les façades, et les ouvertures qu'elle cache. */
+.terre2{stroke:none;fill-opacity:.13;pointer-events:none}.terre2.t-enterre{fill:#8a5a3a}.terre2.t-partie{fill:#e0952b}
+.hachures{fill:none;stroke-width:1.2;pointer-events:none}.hachures.t-enterre{stroke:#8a5a3a}.hachures.t-partie{stroke:#e0952b}
+.enterree{cursor:pointer}.enterree path{stroke:#8a5a3a;stroke-width:5;fill:none}.enterree rect{fill:#8a5a3a}.enterree text{fill:#fff;font-size:11px;font-weight:600;text-anchor:middle}
 /* Écrans moins larges : la phrase passe sous les boutons, la coupe garde l'essentiel. */
 @media(max-width:1000px){.r-coupe header{gap:8px;flex-wrap:wrap}.r-coupe header b{display:none}}
 @media(max-width:860px){.r-barre{left:8px;top:8px;gap:6px;max-width:calc(100% - 72px)}.r-barre p{white-space:normal;line-height:1.35;padding:7px 11px;font-size:13.5px}.r-coupe{left:8px;right:8px;bottom:8px;height:min(56%,340px)}}

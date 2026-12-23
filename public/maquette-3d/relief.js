@@ -144,7 +144,17 @@
    return n&&i<o.n?n[i]??'R+'+(i-1):C.etages(o)[i].nom;
   }
   /* Le RDJ ajouté sous le rez-de-chaussée, ou null. */
-  const rdj=o=>{if(o.kind!=='bat'||o.z0||!actif())return null;const b=batiment(o);return b.ajoute?{h:b.hj,plancher:b.plancher,compte:!!o.rdjCompte}:null};
+  const touche=o=>o.kind==='bat'&&!o.z0&&actif(),rdj=o=>{if(!touche(o))return null;const b=batiment(o);return b.ajoute?{h:b.hj,compte:!!o.rdjCompte}:null};
+  /* Ce que les plans 2D ont à savoir de la pente sous un bâtiment. sol(q) : hauteur du vrai sol, vue du rez-de-chaussée. null en terrain plat ou en hauteur. */
+  const pente=o=>touche(o)?{rdj:rdj(o),sol:q=>alt(q)-batiment(o).rdc}:null;
+  /* La terre devant un niveau, façade par façade, tous les 50 cm au plus : e, hauteur de mur dégagée. null si le niveau n'a rien à voir avec le sol. */
+  const devant=(o,i)=>{if(!touche(o)||i<=-1||i>=o.n)return null;const b=batiment(o),h=i===C.RDJ?b.hj:i?o.h:o.h1;return{h,tour:b.tour,cotes:(i===C.RDJ?b.dessous:i?degage(b.tour,b.rdc+o.h1+(i-1)*o.h,h,regle().h):b.premier).cotes}};
+  /* Une ouverture est enterrée quand la terre monte devant elle, au-dessus de son bas. k : côté du bâtiment ; d, l : place et largeur le long du côté ; bas : hauteur au-dessus du plancher. */
+  const JOUR=.15;
+  function enterree(o,i,k,d,l,bas){
+   if(!touche(o)||i<=-1)return false;const b=batiment(o),z=(i===C.RDJ?b.rdc-b.hj:i?b.rdc+o.h1+(i-1)*o.h:b.rdc)+bas+JOUR,c=b.tour[k],u=uni(sub(c.b,c.a));
+   return[-.5,-.25,0,.25,.5].some(s=>alt(add(c.a,u,borne(d+l*s,0,c.L)))>z);
+  }
 
   /* ---------- parkings et voies d'accès ---------- */
   /* Un parking est toujours plat, au milieu de la pente tant que son altitude n'est pas choisie. */
@@ -217,7 +227,7 @@
   /* Volumes de tout le projet : bâtiments, parkings et voies raccordées. */
   function total(){const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t}
 
-  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,teinte,noms,nomNiveau,rdj,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,total};
+  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,total};
  }
 
  const api={creer,preparer,cadres,sol,manque,serrer,ouvrir,incline,points,bord,vers,rond,REGLE,LIMITES,TALUS,RAIDE};

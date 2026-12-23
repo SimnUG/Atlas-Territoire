@@ -22,8 +22,8 @@ test('Sans altitude choisie le bâtiment suit le terrain ; avec une altitude cho
 });
 test('En terrain plat, aucun réglage de la pente ne passe',()=>{const p=ouvrir();p.montrerRelief(false);const avant=JSON.stringify(p.etat.S);for(const c of ['haut','bas','milieu'])assert.equal(p.reglerPente(c),false);assert.equal(p.reglerPente('alt',20),false);assert.equal(JSON.stringify(p.etat.S),avant)});
 test('Les noms des niveaux suivent la pente, sans toucher aux surfaces ni aux numéros',()=>{
- const p=ouvrir(),o=p.choisi(),R=p.relief,surfaces=JSON.stringify(p.bilan());assert.deepEqual([0,1,2].map(i=>R.nomNiveau(o,i)),['RDC','R+1','Attique']);
- p.reglerPente('bas');assert.deepEqual([0,1,2].map(i=>R.nomNiveau(o,i)),['RDJ','RDC','Attique']);assert.equal(JSON.stringify(p.bilan()),surfaces);
+ const p=ouvrir(),o=p.choisi(),R=p.relief,bilan=()=>JSON.stringify({...p.bilan(),rdjLibre:0}),surfaces=bilan();assert.deepEqual([0,1,2].map(i=>R.nomNiveau(o,i)),['RDC','R+1','Attique']);
+ p.reglerPente('bas');assert.deepEqual([0,1,2].map(i=>R.nomNiveau(o,i)),['RDJ','RDC','Attique']);assert.equal(bilan(),surfaces);assert.equal(p.bilan().rdjLibre,0);
  o.sous=1;p.valider();assert.equal(R.nomNiveau(o,-1),'Sous-sol');const r=p.relief.batiment(o);assert.equal(r.lui,true);
  p.etat.S.rdj={long:200};p.valider();assert.equal(R.batiment(o).sousSol,true);assert.deepEqual([-1,0,1].map(i=>R.nomNiveau(o,i)),['Sous-sol −1','Sous-sol','RDC'],'deux niveaux ne portent pas le même nom');
  p.montrerRelief(false);assert.deepEqual([-1,0,1,2].map(i=>R.nomNiveau(o,i)),['Sous-sol','RDC','R+1','Attique']);

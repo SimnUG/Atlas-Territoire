@@ -237,7 +237,7 @@
   * Rend les triangles par matière, les arêtes, et le compte de ce qui a été dessiné. */
  function construire(o,plan,lire,s,trianguler,relief=null){
   const W=atelier(trianguler),n=o.n,sousToit=K.etages(o).length>n,attique=o.toit==='attique'&&sousToit,pente=o.toit==='pente'&&sousToit;
-  const rdj=relief?.rdj||0,premier=rdj?-1:0,cont=i=>plan?plan.contours[Math.max(0,i)]:L.contour(o,Math.max(0,i)),bas=i=>o.z0+(i<0?-rdj:i?o.h1+(i-1)*o.h:0),niveau=i=>i<0?plan?.rdj?.x:plan?.niv[i];
+  const rdj=relief?.rdj||0,premier=rdj?-1:0,cont=i=>plan?plan.contours[Math.max(0,i)]:L.contour(o,Math.max(0,i)),bas=i=>o.z0+(i<0?-rdj:i?o.h1+(i-1)*o.h:0),niveau=i=>i<0?plan?.rdj:plan?.niv[i];
   /* Le terrain le long d'une façade, entre t0 et t1 et jusqu'à d devant elle : [plus bas, plus haut]. */
   const terre=(f,t0,t1,d=0)=>{if(!relief)return[0,0];const l=[];for(let k=0;k<=4;k++)for(const e of d?[0,d]:[0])l.push(relief.sol(add(add(f.a,f.u,t0+(t1-t0)*k/4),f.n,e)));return[Math.min(...l),Math.max(...l)]};
   /* Un mur en partie enterré n'a pas de fenêtre indicative : il faut que ce niveau soit dégagé, comme pour un RDJ. */
@@ -362,6 +362,6 @@
   if(s.traits)for(let i=1;i<n;i++)tour(c,bas(i));
   return{lots:W.M,traits:W.traits,compte};
  }
- const api={construire,arrondi,HAUT,BAIE,RETRAIT,DEBORD};
+ const api={hauteurs,devant,construire,arrondi,HAUT,BAIE,RETRAIT,DEBORD};
  if(node)module.exports=api;else root.MaquetteFacades=api;
 })(typeof window==='undefined'?globalThis:window);

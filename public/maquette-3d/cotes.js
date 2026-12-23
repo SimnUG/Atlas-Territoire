@@ -3,7 +3,7 @@
  'use strict';
  const M=window.Maquette3D;
  const {$,fr,esc,scene,A,oeil,V,vue}=M,T=window.THREE;
- const {add,sub,dot,cro,lg,uni,mil,centre,angle,dans,pied,COTE_MIN,reperes}=window.MaquetteGeometrie;
+ const {add,sub,dot,cro,lg,uni,mil,centre,aire,angle,dans,pied,COTE_MIN,reperes}=window.MaquetteGeometrie;
  const {hautMur,hautTout,distances,fixerLongueur,fixerHauteur,fixerDistance}=window.MaquetteCalculs;
  const {lire}=window.MaquetteProjet;
  const {etat:E,choisi,terrains,bats,valider}=M.projet;
@@ -71,6 +71,12 @@
   if(E.mesure){const a=P(E.mesure.a,E.mesure.a[2]);s+=`<circle cx="${a[0]}" cy="${a[1]}" r="5" fill="var(--plein)"/>`;if(E.mesure.b){const b=P(E.mesure.b,E.mesure.b[2]);s+=`<path class="cote r" d="M${a.slice(0,2)}L${b.slice(0,2)}"/>`;lab(...mil(a,b),fr(Math.hypot(E.mesure.a[0]-E.mesure.b[0],E.mesure.a[1]-E.mesure.b[1],E.mesure.a[2]-E.mesure.b[2]))+' m','r',null)}}
   if(E.trace){const h=a=>P(a,R.hauteur(a)+.2),q=E.trace.pts.map(h),c=E.trace.cur&&h(E.trace.cur);if(q.length){s+=`<path d="M${[...q,...(c?[c]:[])].map(a=>a.slice(0,2)).join('L')}" fill="${q.length>1?'#d50a7122':'none'}" stroke="var(--plein)" stroke-width="2.500"/>`;q.forEach((a,i)=>s+=`<circle class="pt" cx="${a[0]}" cy="${a[1]}" r="${i?5:8}"/>`);
     const t=[...E.trace.pts,...(E.trace.cur?[E.trace.cur]:[])];t.slice(1).forEach((b,i)=>{const m=h(mil(t[i],b)),L=lg(sub(b,t[i]));if(L>.3)lab(m[0],m[1]-16,fr(L)+' m','r',null)})}}
+  // Le nom « RDJ » sur la façade dégagée la plus visible du bâtiment choisi.
+  if(o?.kind==='bat'&&!o.z0&&R.actif()&&!M.perspective){
+   const b=R.batiment(o),bas=b.ajoute?b.dessous:b.lui?b.premier:null,sens=aire(o.pts)<0?-1:1;let m=null;
+   if(bas)b.tour.forEach((c,i)=>{const u=uni(sub(c.b,c.a)),v=sens*dot([u[1],-u[0]],[Math.sin(oeil.az),-Math.cos(oeil.az)])*bas.cotes[i].long;if(v>.5&&(!m||v>m.v))m={v,c}});
+   if(m){const q=P(mil(m.c.a,m.c.b),(b.ajoute?b.plancher:b.rdc)-R.REF()+(b.ajoute?b.hj:o.h1)*.55);lab(q[0],q[1],'RDJ','rdj',null)}
+  }
   M.etiquettesRelief?.(lab);
   $('dessin').innerHTML=s;$('etiq').innerHTML=e;
  }

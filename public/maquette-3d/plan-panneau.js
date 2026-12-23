@@ -2,12 +2,12 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,T=window.Plan2D,{$,fr,esc}=M,{P}=T;
- const {lg,sub}=window.MaquetteGeometrie,{long}=window.PlanCalculs,{enM2}=window.MaquetteCalculs,L=window.PlanProjet;
+ const {lg,sub}=window.MaquetteGeometrie,{long}=window.PlanCalculs,K=window.MaquetteCalculs,{enM2}=K,L=window.PlanProjet;
  const {niv,contour,objet,niveaux,nomNiveau,couleur,logement,exterieur}=T;
  const SOUS=['Parking','Cave','Local vélos','Local déchets','Local technique','Palier','Escalier','Ascenseur','Gaine technique','Pièce'];
  const USAGES=['Séjour-cuisine','Séjour','Cuisine','Chambre','Entrée','Dégagement','SDB','SDE','WC','Dressing','Cellier','Bureau','Palier','Hall d’entrée','Escalier','Ascenseur','Local vélos','Local déchets','Gaine technique','Balcon','Loggia','Pièce'];
  /* Les noms de pièces proposés : ceux d'un sous-sol, ceux d'un rez-de-chaussée en parking, ou ceux d'un étage. */
- const usages=()=>T.iv<0?SOUS:T.enParking()?['Parking','Commerce','Local technique',...USAGES]:USAGES;
+ const usages=()=>T.sousTerre()?SOUS:T.enParking()?['Parking','Commerce','Local technique',...USAGES]:USAGES;
  const TYPES={cloison:['Cloison','Cloison, 7 cm'],mur:['Mur','Mur, 18 cm'],facade:['Mur extérieur','Mur extérieur, 30 cm']};
 
  const li=(a,b)=>`<div><span>${a}</span><strong>${b}</strong></div>`;
@@ -33,10 +33,10 @@
   },
   piece(o){
    const p=T.lu.pieces.find(x=>x.t===o),l=niv().logements.find(x=>x.id===o.log);
-   return`<h2>${esc(o.nom)}</h2><div class="lig"><label for="q_usage">Pièce</label><select class="champ" id="q_usage">${options([...new Set([o.nom,...usages()])].map(u=>[u,u]),o.nom)}</select></div><div class="lig"><label for="q_nom">Nom affiché</label><input class="champ large" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.iv<0||!T.habitable(o)?'':appartient(o.log))
+   return`<h2>${esc(o.nom)}</h2><div class="lig"><label for="q_usage">Pièce</label><select class="champ" id="q_usage">${options([...new Set([o.nom,...usages()])].map(u=>[u,u]),o.nom)}</select></div><div class="lig"><label for="q_nom">Nom affiché</label><input class="champ large" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.sousTerre()||!T.habitable(o)?'':appartient(o.log))
     +(p?`<div class="res">${li('Surface',enM2(p.s))}${li('Plus grande longueur',fr(Math.max(p.l,p.h))+' m')}${li('Plus grande largeur',fr(Math.min(p.l,p.h))+' m')}</div>`:'')+(l?`<div class="act"><button data-va="log" data-i="${l.id}">Voir le logement ${esc(l.nom)}</button></div>`:'');
   },
-  ouv:o=>`<h2>${T.OUVERTURES[o.type][0]}</h2>`+champ('q_l','Largeur, m',fr(o.l))+(o.type==='porte'?'<div class="act"><button id="q_cote">Changer de côté</button><button id="q_charn">Inverser les gonds</button></div>':'')+'<div class="act"><button id="q_suppr">Supprimer</button></div>',
+  ouv:o=>`<h2>${T.OUVERTURES[o.type][0]}</h2>`+(T.enterree(o)?'<p class="alerte">Enterrée : la terre monte devant cette ouverture. Elle est gardée. La déplacer vers une façade dégagée, ou changer l’altitude du bâtiment.</p>':'')+champ('q_l','Largeur, m',fr(o.l))+(o.type==='porte'?'<div class="act"><button id="q_cote">Changer de côté</button><button id="q_charn">Inverser les gonds</button></div>':'')+'<div class="act"><button id="q_suppr">Supprimer</button></div>',
   balcon:o=>'<h2>'+exterieur()+'</h2>'+champ('q_l','Longueur, m',fr(o.l))+champ('q_p','Profondeur, m',fr(o.p))+appartient(o.log)+`<div class="res">${li('Surface',enM2(o.l*o.p))}</div><p class="note">Hors SHAB : cette surface va dans les annexes.</p><div class="act"><button id="q_suppr">Supprimer</button></div>`,
   ...T.fichesParking,
   meuble:o=>`<h2>${T.NOMS[o.type]}</h2><p class="note">Glisser pour déplacer.</p><div class="act"><button id="q_tourner">Tourner</button><button id="q_dup">Dupliquer</button><button id="q_suppr">Supprimer</button></div>`,
@@ -65,9 +65,11 @@
  let page='composer';
  const montrerOnglet=M.onglets('onglets2',k=>{page=k;panneau()});
  const boutons=(l,cle,t)=>`<div class="act">${l.map(i=>`<button data-${cle}="${i}">${t(nomNiveau(i))}</button>`).join('')}</div>`,autres=()=>T.numeros().filter(i=>i!==T.iv&&memeUsage(i));
- /* Un niveau se copie vers un niveau du même usage : entre sous-sols, ou entre étages. */
- const memeUsage=i=>(i<0)===(T.iv<0)&&L.enParking(L.lireNiv(T.plan,i))===T.enParking();
+ /* Un niveau se copie vers un niveau du même usage : entre sous-sols, ou entre étages, rez-de-jardin compris. */
+ const memeUsage=i=>T.sousTerre(i)===T.sousTerre()&&L.enParking(L.lireNiv(T.plan,i))===T.enParking();
  const somme=l=>l.reduce((a,p)=>a+p.s,0);
+ /* Ce que la 3D estime pour ce niveau. */
+ const leNiveau=()=>T.iv===K.RDJ?K.rdj(objet(),undefined,M.projet.info(objet())):niveaux()[T.iv];
  const ONGLETS={
   composer:()=>T.caseParking()+(T.enParking()?T.parking():T.granulometrie()),
   logements(){
@@ -76,22 +78,23 @@
   },
   niveau(){
    const l=autres(),copier=l.length?'<h3>Copier ce niveau vers</h3>'+boutons(l,'vers',t=>t):'';if(T.enParking())return T.niveauParking()+copier;
-   const shab=somme(niv().logements.map(l=>logement(l))),e=niveaux()[T.iv],d=shab-e.habitable;
-   return`<div class="res">${li('SHAB dessinée',enM2(shab))}${li('Estimée dans la 3D',enM2(e.habitable))}${li('Écart',(d>=0?'+':'−')+' '+enM2(Math.abs(d)))}${li('Communs',enM2(somme(T.lu.pieces.filter(p=>p.t.log==='commun'))))}</div>`
+   const shab=somme(niv().logements.map(l=>logement(l))),e=leNiveau(),d=shab-e.habitable;
+   return`<div class="res">${li('SHAB dessinée',enM2(shab))}${li('Estimée dans la 3D',enM2(e.habitable))}${li('Écart',(d>=0?'+':'−')+' '+enM2(Math.abs(d)))}${li('Communs',enM2(somme(T.lu.pieces.filter(p=>p.t.log==='commun'))))}</div>`+(e.hors?'<p class="note">Ce RDJ est hors total : ses surfaces ne comptent pas encore dans le projet.</p>':'')
     +copier;
   }
  };
  /* Un niveau sans aucun dessin : comment commencer, le même mot dans les trois onglets. */
  function vide(){
   if(T.enParking())return T.parkingVide(autres().filter(i=>L.occupe(L.lireNiv(T.plan,i))),l=>boutons(l,'depuis',t=>'Partir du '+t.replace('Sous','sous')));
-  const src=autres().filter(i=>L.dessine(T.plan.niv[i]));
+  const src=autres().filter(i=>L.dessine(L.lireNiv(T.plan,i)));
   return'<p class="note">Ce niveau est vide. Remplir la granulométrie, tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t==='Attique'?'de l’attique':t==='Combles'?'des combles':'du '+t)):'');
  }
  function niveau(){
-  const nom=nomNiveau(),plein=T.enParking()?L.occupe(niv()):L.dessine(niv());if(T.iv<0&&page==='logements')page='composer';montrerOnglet(page);
-  $('onglets2').querySelector('[data-tab=logements]').hidden=T.iv<0;
+  const nom=nomNiveau(),plein=T.enParking()?L.occupe(niv()):L.dessine(niv());if(T.sousTerre()&&page==='logements')page='composer';montrerOnglet(page);
+  $('onglets2').querySelector('[data-tab=logements]').hidden=T.sousTerre();
   return`<h2>${esc(objet().nom)}, ${nom}</h2>`+(T.message&&(T.message.iv??T.iv)===T.iv?`<p class="alerte">${T.message.texte}</p>`:'')
    +(nom==='Combles'?'<p class="alerte">Combles : la surface sous 1,80 m de hauteur n’est pas encore retirée de la SHAB.</p>':'')
+   +T.motEnterrees()
    +(plein||page==='composer'?ONGLETS[page]():'')+(plein?'':vide());
  }
  function panneau(){

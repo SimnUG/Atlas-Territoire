@@ -38,7 +38,7 @@
  T.dessinTerrain=()=>L.enParking(T.niv())&&(rampes().length||T.outil==='rampe')?`<path class="limite" d="${ch(terrain())}"/>`:'';
  /* Sous les murs : les rampes et les places. */
  T.dessinParking=()=>{
-  const n=T.niv(),r=T.iv<=0?rampes():[];if(!L.enParking(n))return r.map(x=>dRampe(x)).join('');
+  const n=T.niv(),r=rampes();if(!L.enParking(n))return r.map(x=>dRampe(x)).join('');
   const e=etats();return r.map(x=>dRampe(x)).join('')+n.places.map(x=>dPlace(x,e.get(x.id))).join('');
  };
  /* Par-dessus les murs : les poteaux, l'aperçu et la poignée qui tourne. */

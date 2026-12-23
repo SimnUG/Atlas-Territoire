@@ -88,6 +88,6 @@ test('Contre une limite, un mur est annoncé ; deux parkings voisins ne comptent
 test('De « Terrain plat » à « Relief » et retour : ni surface ni réglage ne change',()=>{
  const p=P.creer({stockage:()=>null});p.ouvrirTerrain(structuredClone(X.terrain));p.etat.S.objs.push(...X.projet());delete p.etat.S.relief;p.valider();const plat=JSON.stringify(p.etat.S),t=p.bilan();
  assert.equal(p.relief.actif(),false);p.poserRelief(p.etat.S.site,X.relief);assert.equal(p.relief.actif(),false);assert.equal(p.relief.pied(p.bats()[0]),0);
- p.montrerRelief(true);assert.equal(p.relief.actif(),true);assert.deepEqual(p.bilan(),t);pres(p.relief.pied(p.bats()[0]),1.65,1e-9);
+ p.montrerRelief(true);assert.equal(p.relief.actif(),true);assert.deepEqual({...p.bilan(),rdjLibre:0},t);assert.ok(p.bilan().rdjLibre>600,'le RDJ est annoncé, hors total');pres(p.relief.pied(p.bats()[0]),1.65,1e-9);
  p.montrerRelief(false);assert.equal(JSON.stringify(p.etat.S),plat);p.annuler();assert.equal(p.relief.actif(),true);p.annuler();assert.equal(JSON.stringify(p.etat.S),plat);
 });

@@ -17,9 +17,9 @@
   return fr(c.total,0)===fr(aire(o.pts),0)?'':li('Contenance cadastrale',fr(c.total,0)+' m²');
  };
  /* Les niveaux en parking d'un bâtiment. Pendant un geste qui change sa forme, les derniers chiffres connus restent : les relire à chaque image serait long. */
- const connus=new Map();
+ const connus=new Map(),couverts=i=>i?[i.rdc,i.rdj?.parking,...i.ss].filter(Boolean):[];
  function info(o){
-  const forme=JSON.stringify([o.n,o.toit,o.ret,o.pts.map((a,i)=>Math.round(longueur(o,i)*1e4))]),m=connus.get(o.id);if(m&&m.forme!==forme&&M.enGeste?.())return m.i;
+  const forme=JSON.stringify([o.n,o.toit,o.ret,o.pts.map((a,i)=>Math.round(longueur(o,i)*1e4))]),m=connus.get(o.id);if(m&&m.forme!==forme&&couverts(m.i).length&&M.enGeste?.())return m.i;
   const i=M.projet.info(o);connus.set(o.id,{forme,i});return i;
  }
  const bilan=()=>totaux(E.S.objs,ratio(),{dim:dimensions(),info});
@@ -31,8 +31,8 @@
  const LIGNES=6;
  function detail(o){
   // Du plus profond au plus haut. data-iv : le niveau du plan 2D, négatif pour un sous-sol.
-  const vu=info(o),ss=sousSols(o,vu),l=[...ss.map((e,i)=>({...e,iv:-1-i})).reverse(),...etages(o,ratio(),vu).map((e,i)=>({...e,iv:i}))].map(e=>({...e,nom:R.nomNiveau(o,e.iv)})),long=l.length>LIGNES;
-  const ligne=(t,e)=>`<tr${e.iv===undefined?'':` data-iv="${e.iv}"`}><th scope="row">${t}${e.parking?`<small>Parking, ${nbPlaces(e.parking.places)}</small>`:''}</th><td>${enM2(e.plancher)}</td><td>${enM2(e.habitable)}</td></tr>`;
+  const vu=info(o),ss=sousSols(o,vu),j=K.rdj(o,ratio(),vu),l=[...ss.map((e,i)=>({...e,iv:-1-i})).reverse(),...(j?[{...j,iv:K.RDJ}]:[]),...etages(o,ratio(),vu).map((e,i)=>({...e,iv:i}))].map(e=>({...e,nom:R.nomNiveau(o,e.iv)})),long=l.length>LIGNES;
+  const ligne=(t,e)=>`<tr${e.iv===undefined?'':` data-iv="${e.iv}"`}><th scope="row">${t}${e.parking?`<small>Parking, ${nbPlaces(e.parking.places)}</small>`:e.hors?'<small>hors total</small>':''}</th><td>${enM2(e.plancher)}</td><td>${enM2(e.habitable)}</td></tr>`;
   const bouton=long?`<div class="act"><button id="niveaux" aria-expanded="${!!M.tousNiveaux}">${M.tousNiveaux?'Replier les niveaux':'Voir tous les niveaux'}</button></div>`:'';
   if(long&&!M.tousNiveaux)return bouton;
   return'<table class="niveaux"><thead><tr><th scope="col">Niveau</th><th scope="col">Surface de plancher</th><th scope="col">Surface habitable</th></tr></thead><tbody>'+l.map(e=>ligne(e.nom,e)).join('')+'</tbody><tfoot>'+ligne('Total',{plancher:plancher(o,vu),habitable:habitable(o,ratio(),vu)})+'</tfoot></table>'+bouton;
@@ -68,18 +68,20 @@
   relief:o=>M.fichePente(o),
   style:o=>defautToit(o)+M.blocStyle(o,`<p class="note" id="facades">${facades(o)}</p>`),
   surfaces:o=>defautToit(o)+champ('p_ratio','Ratio habitable',enRatio(ratioDe(o,ratio())))+(o.ratio===undefined?'':'<div class="act"><button id="ratioProjet">Reprendre le ratio du projet</button></div>')
-   +'<div class="res">'+li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o,info(o))))+li('Surface habitable',enM2(habitable(o,ratio(),info(o))))+lignesParking(info(o))+li('Hauteur totale',fr(hautTout(o))+' m')+'</div>'+detail(o)
+   +'<div class="res">'+li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o,info(o))))+li('Surface habitable',enM2(habitable(o,ratio(),info(o))))+lignesParking(info(o))+li('Hauteur totale',fr(hautTout(o))+' m')+'</div>'+deCote([o])+detail(o)
  };
  /* Le stationnement d'un bâtiment, dans l'onglet « Surfaces ». */
  function lignesParking(i){
-  if(!i)return'';const l=[...(i.rdc?[i.rdc]:[]),...i.ss],s=k=>l.reduce((a,x)=>a+x[k],0);return li('Stationnement couvert',enM2(s('couvert')))+li('Places couvertes',s('places'));
+  const l=couverts(i);if(!l.length)return'';const s=k=>l.reduce((a,x)=>a+x[k],0);return li('Stationnement couvert',enM2(s('couvert')))+li('Places couvertes',s('places'));
  }
  /* Le stationnement du projet. Sans parking couvert, une seule ligne, comme avant. */
  function stationnement(t){
   const n=P.commence()?M.logementsDessines?.():0,par=n?li('Places par logement',fr(t.places/n)):'';
   if(!t.avecCouvert)return li('Stationnement',nbPlaces(t.places))+par;
-  return li('Stationnement couvert',enM2(t.couvert))+li('Places extérieures',t.exterieures)+li('Places au RDC',t.rdc)+li('Places en sous-sol',t.sousSol)+li('Total des places',t.places)+par;
+  return li('Stationnement couvert',enM2(t.couvert))+li('Places extérieures',t.exterieures)+li('Places au RDC',t.rdc)+(t.rdj?li('Places au RDJ',t.rdj):'')+li('Places en sous-sol',t.sousSol)+li('Total des places',t.places)+par;
  }
+ /* En terrain plat, un rez-de-jardin qui comptait dans les surfaces est mis de côté : le dire. */
+ const deCote=l=>l.some(M.projet.rdjDeCote)?'<p class="note">RDJ mis de côté en terrain plat</p>':'';
  function panneau(){
   const o=choisi();let h='';
   if(!o)h='<h2>Rien de choisi</h2><p class="note">Cliquer sur un bâtiment pour le modifier, ou en ajouter un avec les outils.</p>';
@@ -95,7 +97,7 @@
   $('ongletPente').hidden=!R.actif();montrerOnglet(ouvert());
   const actif=document.activeElement?.id;$('props').innerHTML=h;if($('p_toit'))$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
   const t=bilan(),pc=x=>x===null?'':' · '+fr(x,0)+' %';
-  $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Surface de plancher',enM2(t.plancher))+li('Surface habitable',enM2(t.habitable))+(M.lignesPlan?.()||'')+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+stationnement(t)+M.lignesRelief();
+  $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Surface de plancher',enM2(t.plancher))+li('Surface habitable',enM2(t.habitable))+(M.lignesPlan?.()||'')+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+stationnement(t)+M.lignesRelief(t)+deCote(M.projet.bats());
   ecrire('ratio','Ratio : '+enRatio(ratio()));
   M.chiffres('chiffres',[['Terrain',fr(t.terrain,0)+' m²'],['Emprise',t.partEmprise===null?fr(t.emprise,0)+' m²':fr(t.partEmprise,0)+' %'],['Plancher',enM2(t.plancher)],['Habitable',enM2(t.habitable)],['Places',t.places]]);
  }

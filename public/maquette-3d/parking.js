@@ -110,20 +110,20 @@
 
  /* ---------- le rez-de-chaussée ---------- */
  const BORD=.6,ECART=1.5; // mur gardé à chaque angle, et entre deux ouvertures grillagées
- /* Parties d'une façade derrière lesquelles se trouve le parking, sans ce qui y est déjà ouvert. */
- function pansLibres(x,lu,m){
+ /* Parties d'une façade derrière lesquelles se trouve le parking, sans ce qui y est déjà ouvert. libre(d) : vrai si la façade sort de terre à cet endroit. */
+ function pansLibres(x,lu,m,libre=()=>true){
   const u=sens(m),n=[-u[1],u[0]],L=long(m),pris=x.ouvertures.filter(o=>o.mur===m.id),l=[];let de=null;
-  const ok=t=>t>=BORD&&t<=L-BORD&&pris.every(o=>Math.abs(o.d-t)>o.l/2+BORD)&&(p=>!p||estParking(p.t))(pieceEn(lu,add(add(m.a,u,t),n,.3)));
+  const ok=t=>t>=BORD&&t<=L-BORD&&libre(t)&&pris.every(o=>Math.abs(o.d-t)>o.l/2+BORD)&&(p=>!p||estParking(p.t))(pieceEn(lu,add(add(m.a,u,t),n,.3)));
   for(let t=0;t<=L+.1;t+=.1){const o=ok(t);if(o&&de===null)de=t;if(!o&&de!==null){if(t-.1-de>=1.2)l.push([de,t-.1]);de=null}}
   return l;
  }
  const auSegment=(q,[a,b])=>{const f=pied(q,a,b);return lg(sub(q,add(a,sub(b,a),Math.max(0,Math.min(1,f.t)))))};
  /* Où poser la porte de parking : au plus près de l'accès voiture, sinon de la rue. cibles : côtés [a, b], dans le repère du plan. */
- function placerPorte(x,contour,lu,cibles=[]){
+ function placerPorte(x,contour,lu,cibles=[],libre=()=>true){
   let m=null;
   for(const f of C.facades(contour)){
    const u=sens(f),n=[u[1],-u[0]];
-   for(const [a,b] of pansLibres(x,lu,f)){
+   for(const [a,b] of pansLibres(x,lu,f,d=>libre(f.id,d,.04))){
     if(b-a<PORTE)continue;const milieu=(a+b)/2;
     for(let d=a+PORTE/2;d<=b-PORTE/2+1e-6;d+=.25){
      const q=add(add(f.a,u,d),n,EPAIS.facade/2),s=cibles.length?Math.min(...cibles.map(c=>auSegment(q,c)+(Math.max(dot(sub(c[0],q),n),dot(sub(c[1],q),n))<0?50:0))):-(b-a),note=s+Math.abs(d-milieu)*.002;
@@ -135,17 +135,18 @@
  }
  const neufId=(l,k)=>{let i=0,s;do s=k+(++i);while(l.some(e=>e.id===s));return s};
  /* Des ouvertures grillagées régulières partout où le parking touche la façade. */
- function grillager(x,contour,lu){
-  for(const f of C.facades(contour))for(const [a,b] of pansLibres(x,lu,f)){
+ function grillager(x,contour,lu,libre=()=>true){
+  for(const f of C.facades(contour))for(const [a,b] of pansLibres(x,lu,f,d=>libre(f.id,d,.9))){
    const n=Math.max(1,Math.floor((b-a+ECART)/(GRILLE+ECART)+1e-6)),l=Math.min(GRILLE,b-a),pas=(b-a)/n;
    for(let i=0;i<n;i++)x.ouvertures.push({id:neufId(x.ouvertures,'gr'),type:'grille',mur:f.id,d:Math.round((a+pas*(i+.5))*1e3)/1e3,l:Math.round(l*100)/100,cote:1,charn:0});
   }
  }
- /* Le rez-de-chaussée en parking : l'escalier, l'ascenseur, le hall et les locaux communs restent. cibles : voir placerPorte. */
- function enParking(niv,contour,cibles){
-  const x=extraire(niv,contour,estCommun),lu=C.lire(x,contour),p=placerPorte(x,contour,lu,cibles);
+ /* Le rez-de-chaussée en parking : l'escalier, l'ascenseur, le hall et les locaux communs restent. cibles : voir placerPorte.
+  * libre(mur, d, bas) : dans la pente, ni porte ni grille derrière la terre. */
+ function enParking(niv,contour,cibles,libre){
+  const x=extraire(niv,contour,estCommun),lu=C.lire(x,contour),p=placerPorte(x,contour,lu,cibles,libre);
   if(!x.pieces.length)nommer(x,contour);
-  if(p)x.ouvertures.push({id:neufId(x.ouvertures,'gr'),...p});grillager(x,contour,lu);return x;
+  if(p)x.ouvertures.push({id:neufId(x.ouvertures,'gr'),...p});grillager(x,contour,lu,libre);return x;
  }
 
  /* ---------- ranger des places ---------- */

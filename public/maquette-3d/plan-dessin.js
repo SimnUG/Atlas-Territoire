@@ -124,7 +124,7 @@
  function dessiner(){
   if(!T.ouvert)return;
   const n=niv(),lu=T.lu,{sel,actif,trait,mesure,outil}=T,col=$('c_log').checked,surfs=$('c_surf').checked,mob=$('c_mob').checked;let h='',txt='';
-  const c=contour();h+=`<path class="sol" d="${ch([c])}"/>`;
+  const c=contour();h+=T.dessinPente()+`<path class="sol" d="${ch([c])}"/>`;
   h+=n.balcons.map(dBalcon).join('');
   for(const p of lu.pieces){
    const cl=col&&couleur(p.t.log),on=choisi('piece',p.t.id)||actif&&p.t.log===actif;
@@ -134,7 +134,7 @@
   if(mob)for(const m of n.meubles){const [w,l]=MEUBLES[m.type],q=ec(m.p),on=choisi('meuble',m.id);h+=`<g class="meuble${on?' on':vue.k<32?' loin':''}" data-k="meuble" data-i="${m.id}" transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${-m.rot}) scale(${vue.k})"><rect class="prise" x="${-w/2}" y="${-l/2}" width="${w}" height="${l}"/>${dessinMeuble[m.type](w,l)}</g>`}
   h+=`<path class="pleins" fill-rule="evenodd" d="${ch(lu.pleins)}"/>`;
   for(const m of lu.murs){const on=choisi('mur',m.id);h+=`<path class="mur${on?' on':''}" data-k="mur" data-i="${m.id}" stroke-width="${n1(Math.max(on?0:12,EPAIS[m.type]*vue.k+(on?2:0)))}" d="M${pt(m.a)}L${pt(m.b)}"/>`}
-  h+=n.ouvertures.map(dOuverture).join('')+T.dessinDessus();
+  h+=n.ouvertures.map(dOuverture).join('')+T.dessinEnterrees()+T.dessinDessus();
   if($('c_cotes').checked)h+=dCotes()+(vue.k>46?dCotesPieces():'');
   /* noms, surfaces et étiquettes des logements */
   const larg=t=>t.length*6.1,grandes=new Map();

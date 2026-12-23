@@ -123,7 +123,9 @@
   function ecrireTout(f){if(ecrire(f)&&(!f.plans||ecrirePlans(f.id,f.plans))&&(!f.vues||ecrireVues(f.id,f.vues)))return true;supprimer(f.id);return false}
   /* Les chiffres d'une maquette, dans sa variante active, avec ses parkings et ses sous-sols. */
   function bilan(f){
-   const bats=f.S.objs.filter(o=>o.kind==='bat'),d=f.plans===undefined?json(PLANS+f.id):f.plans,p=L.creer({batiments:()=>bats});p.charger(d&&L.controler(d,bats.map(o=>o.id)));
+   // Un rez-de-jardin n'existe que dans la pente : il faut les altitudes gardées avec la maquette pour savoir s'il compte.
+   const t=f.S.relief&&f.S.site&&terrain(f.id),sol=t&&t.id===f.S.site&&t.relief?Z.sol(t.relief):null,pente=sol&&Z.creer({dessin:()=>f.S,autour:()=>sol}).pente;
+   const bats=f.S.objs.filter(o=>o.kind==='bat'),d=f.plans===undefined?json(PLANS+f.id):f.plans,p=L.creer({batiments:()=>bats,...(pente?{pente}:{})});p.charger(d&&L.controler(d,bats.map(o=>o.id)));
    return totaux(f.S.objs,f.S.ratio,{dim:{...PLACE,...f.S.places},info:o=>p.info(p.active,o)});
   }
   const ecrireTerrain=(id,t)=>stocker(TERRAIN+id,JSON.stringify(t),id);

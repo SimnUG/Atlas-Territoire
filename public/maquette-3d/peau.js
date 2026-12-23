@@ -79,7 +79,7 @@
  * essai : montrer un autre style le temps d'une image, sans toucher au bâtiment ni à ce qui est déjà dessiné. */
  M.habiller=(o,choisi,essai)=>{
   if(essai)return essayer(o,essai);
-  const s=S.complet(o),brut=P.active.plans.get(o.id),relief=auPied(o),bas=relief?.rdj&&brut?.rdj?.x,dessine=!!brut?.niv.some(L.dessine)||!!bas&&L.dessine(bas);
+  const s=S.complet(o),brut=P.active.plans.get(o.id),relief=auPied(o),bas=relief?.rdj&&brut?.rdj,dessine=!!brut?.niv.some(L.dessine)||!!bas&&L.dessine(bas);
   const forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,o.toit,o.ret,relief?.rdj]);let g=faits.get(o.id);
   if(g&&dessine&&g.forme!==forme){
    jeter(g);const n=g={forme,...dresser(o,null,s,relief)};

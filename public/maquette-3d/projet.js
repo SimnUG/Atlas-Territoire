@@ -25,7 +25,7 @@
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
   const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
   /* Les plans 2D de la maquette en cours, et leur dernier enregistrement. */
-  const plans=L.creer({batiments:bats,surChange:()=>garderPlans(),reglage:{lire:()=>JSON.stringify(E.S.places||{}),ecrire:t=>dimensionner(JSON.parse(t))}});let plansGardes=null;
+  const plans=L.creer({batiments:bats,pente:o=>relief.pente(o),compter:(o,v)=>{if(v)o.rdjCompte=true;else delete o.rdjCompte;valider()},surChange:()=>garderPlans(),reglage:{lire:()=>JSON.stringify(E.S.places||{}),ecrire:t=>dimensionner(JSON.parse(t))}});let plansGardes=null;
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
   /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
   const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
@@ -34,7 +34,10 @@
   const places=o=>C.places(o,dimensions());
   /* Tous les chiffres du projet, dans la variante active. */
   const bilan=()=>C.totaux(E.S.objs,ratio(),{dim:dimensions(),info});
-  const info=o=>plans.info(plans.active,o);
+  /* bas : le nom du niveau bas quand la pente en a fait un RDJ ou un sous-sol. */
+  const info=o=>{const i=plans.info(plans.active,o),bas=i?.rdc&&relief.noms(o)?.[0];return bas?{...i,bas}:i};
+  /* Vrai si le rez-de-jardin de ce bâtiment comptait dans les surfaces, et qu'il est mis de côté parce que le terrain est montré plat. */
+  const rdjDeCote=o=>!relief.actif()&&!o.z0&&!o.sansRdj&&!!(o.rdjCompte||L.enParking(plans.active.plans.get(o.id)?.rdj))&&(!relief.complet()||relief.batiment(o).ajoute);
   /* Le sol relevé par l'IGN, gardé avec les parcelles, et les calculs du relief. null : pas d'altitudes ici. */
   let releve={};
   const solDe=()=>{const r=E.S.site&&autour?.id===E.S.site?autour.relief||null:null;if(releve.de!==r)releve={de:r,sol:r&&Z.sol(r)};return releve.sol||null};
@@ -282,21 +285,30 @@
    valider();return bon;
   }
 
+  /* La règle du RDJ, pour tout le projet : seul ce qui diffère de celle de départ est écrit. */
+  function reglerRdj(champ,v){
+   if(!relief.actif()||v===null||v<Z.LIMITES[champ][0]||v>Z.LIMITES[champ][1])return false;
+   const r={...E.S.rdj,[champ]:v};for(const k of Object.keys(r))if(r[k]===Z.REGLE[k])delete r[k];if(Object.keys(r).length)E.S.rdj=r;else delete E.S.rdj;valider();return true;
+  }
   /* Les réglages de la pente, pour l'objet choisi. Rend false si la valeur est refusée ; l'ancienne reste.
    * Sans altitude choisie, un bâtiment suit le point haut du sol sous lui, et un parking son milieu. */
   function reglerPente(champ,v){
    const o=choisi();if(!o||!relief.actif())return false;
    const bat=o.kind==='bat',b=bat?relief.batiment(o):relief.niveau(o),[mini,maxi]=Z.LIMITES.alt;
+   const vrai=(k,oui)=>{if(!bat)return false;if(oui)o[k]=true;else delete o[k];return true};
    const altitude=z=>{const x=Math.round(z*100)/100;if(!(x>=Math.max(mini,b.bas-12)&&x<=Math.min(maxi,b.haut+12)))return false;o.alt=x;return true},suivre=()=>{delete o.alt;return true};
    const bon={
     alt:()=>v!==null&&altitude(v),monter:()=>altitude((bat?b.rdc:relief.altParking(o))+v),
-    haut:()=>bat?suivre():altitude(b.haut),milieu:()=>bat?altitude(Z.rond(b.milieu)):suivre(),bas:()=>altitude(bat?Z.rond(b.bas):b.bas)
+    haut:()=>bat?suivre():altitude(b.haut),milieu:()=>bat?altitude(Z.rond(b.milieu)):suivre(),bas:()=>altitude(bat?Z.rond(b.bas):b.bas),
+    // Le rez-de-jardin ajouté : sa hauteur, le retirer, le remettre, le compter.
+    hj:()=>{if(!bat||v===null||v<Z.LIMITES.hj[0]||v>Z.LIMITES.hj[1])return false;if(v===o.h)delete o.hj;else o.hj=v;return true},
+    oter:()=>vrai('sansRdj',true),mettre:()=>vrai('sansRdj',false),compter:()=>vrai('rdjCompte',v)
    }[champ]();
    valider();return bon;
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,sousSols,reglerPlaces,reglerPente,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

@@ -1,7 +1,7 @@
 /* L'onglet « Pente » d'un bâtiment : altitude, façades dépliées, hauteurs depuis le vrai sol, terrassement. Et les lignes du relief dans le bilan. */
 (function(){
  'use strict';
- const M=window.Maquette3D,R=M.relief,{$,fr}=M,{li,alti,m3}=M.ecrits,{rond}=window.MaquetteRelief,{lettre,lire}=window.MaquetteProjet,{choisi}=M.projet;
+ const M=window.Maquette3D,R=M.relief,{$,fr}=M,{li,alti,m3}=M.ecrits,{rond}=window.MaquetteRelief,{lettre,lire}=window.MaquetteProjet,{enM2,rdj}=window.MaquetteCalculs,{choisi}=M.projet;
  const champ=(id,l,v,u)=>`<div class="lig"><label for="${id}">${l}</label><input class="champ" id="${id}" inputmode="decimal" autocomplete="off" value="${v}" aria-label="${l}${u?', '+u:''}"></div>`;
  /* La bande de couleur au pied des murs ne se montre que quand l'onglet est ouvert. */
  M.voirFacades=()=>R.actif()&&M.ongletOuvert()==='relief';
@@ -25,23 +25,38 @@
   return`<svg class="r-facades" viewBox="0 0 ${W} ${H+22}" role="img" aria-label="Façades du niveau bas, dépliées, avec le sol devant">${s}<rect class="f-cadre" x=".5" y="4" width="${W-1}" height="${H}"/></svg><p class="r-legende"><span><i class="f-degage"></i>Dégagée</span><span><i class="f-partie"></i>En partie enterrée</span><span><i class="f-enterre"></i>Enterrée</span></p>`;
  }
 
+ /* ---------- le rez-de-jardin ---------- */
+ let regleOuverte=false; // « Quand appeler un niveau « RDJ » » ouvert
+ /* Atlas dit ce qui est dégagé et ce qui ne l'est pas. Il ne propose jamais l'usage du RDJ. */
+ function blocRdj(o,b){
+  const r=R.regle(),dit=d=>`${fr(d.long,1)} m de façade dégagés sur au moins ${fr(r.h)} m`,j=M.projet.info(o)?.rdj;let h='';
+  const compter=()=>j?.parking?'<p>RDJ en parking couvert dans cette variante : mêmes règles de surface qu’un RDC en parking.</p>':`<label class="r-case"><input type="checkbox" id="p_rdjCompte"${o.rdjCompte?' checked':''}>Compter ses ${enM2(rdj(o,undefined,{rdj:{}}).plancher)} en surface de plancher</label>`;
+  if(b.ajoute)h=`<div class="r-carte"><b>RDJ</b><p>${dit(b.dessous)}. Le reste est enterré, en tout ou en partie.${j?.parking||j?.logements?'':' L’usage reste à choisir.'}</p>${champ('p_hj','Hauteur du RDJ, m',fr(b.hj))}${compter()}<div class="act"><button id="r_oter">Retirer le RDJ</button></div></div>`;
+  else if(b.possible)h=`<div class="r-carte"><b>Un RDJ tient ici</b><p>${dit(b.dessous)}. Sans lui, ce volume est remblayé.</p><div class="act"><button class="rose" id="r_mettre">Remettre le RDJ</button></div></div>`;
+  else if(b.lui)h=`<div class="r-carte"><b>Le niveau bas devient le RDJ</b><p>${dit(b.premier)}. Le niveau au-dessus devient le RDC. Les surfaces ne changent pas.</p></div>`;
+  else if(b.sousSol)h=`<div class="r-carte"><b>Le niveau bas est un sous-sol</b><p>${b.premier.long<.1?'Aucune façade n’est assez dégagée':fr(b.premier.long,1)+' m de façade seulement sont assez dégagés'} pour un RDJ.</p></div>`;
+  else h=`<p class="note">Pas de RDJ ici : sous le rez-de-chaussée, ${b.dessous.long<.1?`le côté bas n’est dégagé que de ${fr(Math.max(0,b.dessous.max))} m au plus`:`${fr(b.dessous.long,1)} m de façade seulement sont assez dégagés`}.</p>`;
+  return h+`<button class="plusfin" id="r_regle" aria-expanded="${regleOuverte}">Quand appeler un niveau « RDJ »</button>`+(regleOuverte?champ('p_rh','Hauteur dégagée, m',fr(r.h))+champ('p_rp','Longueur de façade dégagée, m',fr(r.long,1).replace(',0',''))+'<p class="note">Pour tout le projet. Il doit aussi être enterré au moins à moitié à un autre endroit.</p>':'');
+ }
+
  /* ---------- la fiche ---------- */
  M.fichePente=o=>{
   if(o.z0>0)return'<p class="note">Ce volume est posé en hauteur : il ne touche pas le sol.</p>';const b=R.batiment(o);
   return M.blocAltitude('p_alt','Altitude du '+(b.lui?'RDJ':b.sousSol?'sous-sol':'RDC'),b.rdc,[['r_haut',b.auto,'Côté haut'],['r_milieu',rond(b.milieu),'Milieu'],['r_bas',rond(b.bas),'Côté bas']])
-   +`<h3>${b.ajoute?'Façades du RDJ':'Façades du niveau bas'}</h3>`+depliee(o,b)+(M.blocRdj?.(o,b)||'')
+   +`<h3>${b.ajoute?'Façades du RDJ':'Façades du niveau bas'}</h3>`+depliee(o,b)+blocRdj(o,b)
    +'<h3>Hauteur depuis le vrai sol</h3><div class="res">'+li('Côté haut, sol à '+alti(b.haut),fr(b.depuisHaut)+' m')+li('Côté bas, sol à '+alti(b.bas),fr(b.depuisBas)+' m')+'</div>'
    +'<h3>Terrassement estimé</h3><div class="res">'+li('Terre à enlever',m3(b.deblai))+li(b.ajoute?'Terre à ajouter':'Vide à remblayer',m3(b.remblai))+'</div><p class="note">Sous l’emprise seulement, sans les fondations, les talus ni les accès.</p>';
  };
- /* Les deux totaux de terre du projet, à la fin du bilan. */
- M.lignesRelief=()=>{if(!R.actif())return'';const t=R.total();return li('Terre à enlever',m3(t.deblai))+li('Terre à ajouter',m3(t.remblai))};
+ /* Le RDJ dont l'usage reste à choisir et les deux totaux de terre du projet, à la fin du bilan. b : le bilan. */
+ M.lignesRelief=b=>{if(!R.actif())return'';const t=R.total();return(b.rdjLibre?li('RDJ, usage à choisir',enM2(b.rdjLibre)):'')+li('Terre à enlever',m3(t.deblai))+li('Terre à ajouter',m3(t.remblai))};
 
  /* ---------- les réglages ---------- */
- const REFUS='Cette valeur n’est pas possible ici. L’ancienne est conservée.',CHAMPS={p_alt:'alt'},props=$('props');
- const regler=(champ,v)=>{if(!M.projet.reglerPente(champ,v))$('aide').textContent=REFUS};
+ const REFUS='Cette valeur n’est pas possible ici. L’ancienne est conservée.',props=$('props');
+ const dire=bon=>{if(!bon)$('aide').textContent=REFUS},regler=(champ,v)=>dire(M.projet.reglerPente(champ,v)),nombre=k=>e=>regler(k,lire(e.value)),regle=k=>e=>dire(M.projet.reglerRdj(k,lire(e.value)));
+ const CHAMPS={p_alt:nombre('alt'),p_hj:nombre('hj'),p_rh:regle('h'),p_rp:regle('long'),p_rdjCompte:e=>regler('compter',e.checked)};
  // Avant les écouteurs de la page : ces champs ne sont pas les siens.
- props.addEventListener('change',e=>{const c=CHAMPS[e.target.id];if(!c||!choisi())return;e.stopImmediatePropagation();regler(c,lire(e.target.value))},true);
- const BOUTONS={r_plus:['monter',.1],r_moins:['monter',-.1],r_haut:['haut'],r_milieu:['milieu'],r_bas:['bas']};
- props.addEventListener('click',e=>{const b=BOUTONS[e.target.closest('button')?.id];if(b&&choisi())regler(...b)});
+ props.addEventListener('change',e=>{const c=CHAMPS[e.target.id];if(!c||!choisi())return;e.stopImmediatePropagation();c(e.target)},true);
+ const BOUTONS={r_plus:['monter',.1],r_moins:['monter',-.1],r_haut:['haut'],r_milieu:['milieu'],r_bas:['bas'],r_oter:['oter'],r_mettre:['mettre']};
+ props.addEventListener('click',e=>{const id=e.target.closest('button')?.id,b=BOUTONS[id];if(id==='r_regle'){regleOuverte=!regleOuverte;M.panneau();$('r_regle')?.focus({preventScroll:true})}if(b&&choisi())regler(...b)});
  Object.assign(M.ecrits,{champ,CHAMPS,BOUTONS,regler});
 })();

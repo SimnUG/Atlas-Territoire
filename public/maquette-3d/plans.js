@@ -1,7 +1,8 @@
 /* Les plans 2D d'une maquette : variantes, bâtiments, niveaux et historique. Aucun lien avec l'écran.
  * Un plan par niveau, d'un bâtiment, dans une variante. Le bâtiment 3D commande le contour, le plan l'intérieur.
  * Les sous-sols sont rangés à part, dans ss, du plus haut au plus profond : les numéros des autres niveaux ne changent jamais.
- * Partout, le niveau -1 est le premier sous-sol. Un niveau en parking porte usage:'parking'. */
+ * Partout, le niveau -1 est le premier sous-sol. Un niveau en parking porte usage:'parking'.
+ * Le rez-de-jardin ajouté dans la pente (road book 8) est lui aussi rangé à part, dans rdj, au numéro K.RDJ : entre le rez-de-chaussée et le premier sous-sol. */
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
@@ -22,8 +23,15 @@
  const enParking=n=>n?.usage==='parking',dessine=n=>n.murs.length>0||enParking(n);
  /* Un sous-sol où quelque chose est dessiné. */
  const occupe=n=>['murs','ouvertures','meubles',...PARKING].some(k=>n[k]?.length);
- /* Un niveau par son numéro : 0 et plus pour les étages, -1 et moins pour les sous-sols. Tous les sous-sols ont le contour du bâtiment. */
- const lireNiv=(p,i)=>i<0?p.ss?.[-1-i]:p.niv[i],mettreNiv=(p,i,n)=>{if(i<0)p.ss[-1-i]=n;else p.niv[i]=n},contourDe=(p,i)=>p.contours[Math.max(0,i)];
+ /* Ce qui mérite d'être gardé dans un rez-de-jardin : un dessin, un réglage, ou la version mise de côté. */
+ const utile=n=>!!n&&(dessine(n)||occupe(n)||n.balcons.length>0||n.pieces.some(p=>p.log||p.nom!=='Pièce')||!!(n.gran||n.essai||n.autre));
+ /* Un niveau par son numéro : 0 et plus pour les étages, K.RDJ pour le rez-de-jardin ajouté, -1 et moins pour les sous-sols. Ces derniers ont tous le contour du bâtiment. */
+ const estSous=i=>i<=-1,lireNiv=(p,i)=>i===K.RDJ?p.rdj:i<0?p.ss?.[-1-i]:p.niv[i],mettreNiv=(p,i,n)=>{if(i===K.RDJ)p.rdj=n;else if(i<0)p.ss[-1-i]=n;else p.niv[i]=n},contourDe=(p,i)=>p.contours[Math.max(0,i)];
+ /* Numéro d'un logement : 001, 002… au rez-de-chaussée, 101 au R+1, J01 au rez-de-jardin ajouté. */
+ const nommer=(i,k)=>i===K.RDJ?'J'+String(k).padStart(2,'0'):String(i*100+k).padStart(3,'0');
+ const rangDe=(i,nom)=>{const m=i===K.RDJ?/^(J)(\d\d)$/.exec(nom):/^(\d+)(\d\d)$/.exec(nom);return m&&(i===K.RDJ||+m[1]===i)?+m[2]:null};
+ /* Donner à des logements composés ailleurs les numéros de leur niveau. */
+ const renumeroter=(n,de,vers)=>{for(const l of n.logements){const k=rangDe(de,l.nom);if(k!==null)l.nom=nommer(vers,k)}};
  /* Passer un rez-de-chaussée du parking aux logements, ou l'inverse. L'autre version reste rangée dans « autre » : elle revient telle quelle. */
  function basculer(n,neuf){const {autre,suspendu,...x}=n;return{...(autre||neuf()),autre:x}}
 
@@ -55,6 +63,8 @@
   };
   q.niv=etages.map(({x,c},i)=>amener(x,c,contour(o,i)));
   q.contours=q.niv.map((_,i)=>contour(o,i));
+  // Le rez-de-jardin suit la façade comme les autres, même quand la pente ne le montre plus.
+  if(p.rdj)q.rdj=amener(p.rdj,base,bas);
   // Un sous-sol retiré est mis de côté, comme un étage. Un sous-sol neuf reprend l'escalier et l'ascenseur du rez-de-chaussée.
   ss.forEach((x,i)=>{if(i>=ns){if(occupe(x))q.reserve['s'+i]={x,c:base};else delete q.reserve['s'+i]}});
   q.ss=Array.from({length:ns},(_,i)=>{
@@ -65,8 +75,10 @@
   return{p:q,change};
  }
 
- /* batiments : fonction qui rend les bâtiments du terrain ; surChange : à appeler pour enregistrer. */
- function creer({batiments,surChange=()=>true,reglage=null}){
+ /* batiments : fonction qui rend les bâtiments du terrain ; surChange : à appeler pour enregistrer.
+  * pente(o) : ce que le relief dit d'un bâtiment, {rdj : {h, compte} ou null, sol(q) : hauteur du vrai sol au point q, vue du rez-de-chaussée}, ou null en terrain plat.
+  * compter(o, v) : compter ou non le rez-de-jardin du bâtiment dans les surfaces. */
+ function creer({batiments,surChange=()=>true,reglage=null,pente=()=>null,compter=()=>{}}){
   let V=[],active=null,nid=1;const vues=new WeakMap(),lectures=new WeakMap();
   const id=x=>x+'n'+(nid++);
   const nomLibre=()=>{let i=0;const n=()=>'Variante '+String.fromCharCode(65+i%26)+(i>25?Math.floor(i/26):'');while(V.some(v=>v.nom===n()))i++;return n()};
@@ -81,8 +93,16 @@
    const m=vues.get(p),k=cle(o);if(m?.k===k)return m.r;
    const r=suivre(p,o);vues.set(p,{k,r});return r;
   }
-  /* Entrer en 2D : les plans prennent la forme actuelle des bâtiments. */
+  /* ---------- le rez-de-jardin ajouté dans la pente ---------- */
+  const leRdj=o=>pente(o)?.rdj||null;
+  /* Les niveaux du plan p, du plus profond au plus haut ; et le niveau juste au-dessous ou au-dessus d'un autre. */
+  const numeros=(p,o)=>[...(p.ss||[]).map((_,i)=>-1-i).reverse(),...(leRdj(o)?[K.RDJ]:[]),...p.niv.keys()];
+  const dessous=(o,i)=>i===K.RDJ?-1:i===0&&leRdj(o)?K.RDJ:i-1,dessus=(o,i)=>i===K.RDJ?0:i===-1&&leRdj(o)?K.RDJ:i+1;
+  /* Entrer en 2D : les plans prennent la forme actuelle des bâtiments. Un rez-de-jardin sans plan en reçoit un, vide. */
   function brancher(){
+   suivreTous();for(const v of V)for(const o of batiments())if(leRdj(o))v.plans.get(o.id).rdj??=vide();
+  }
+  function suivreTous(){
    for(const v of V)for(const o of batiments()){
     if(!v.plans.has(o.id)){v.plans.set(o.id,Object.assign(neuf(o),{hist:[],futur:[]}));continue}
     const p=v.plans.get(o.id),r=vue(v,o),etages=p.n!==o.n||p.haut!==r.p.haut||(p.ss||[]).length!==(r.p.ss||[]).length||p.niv[0].usage!==r.p.niv[0].usage;if(r.p===p)continue;
@@ -99,16 +119,26 @@
   function total(v){
    const t={s:0,b:0,n:0,faits:0,niveaux:0,parType:{}};
    for(const o of batiments()){
-    t.niveaux+=niveaux(o).length;const p=vue(v,o)?.p;if(!p)continue;
-    p.niv.forEach((x,i)=>{if(!dessine(x))return;t.faits++;const lu=lire(x,p.contours[i]);for(const l of x.logements){const b=C.logement(l,x,lu);t.n++;t.s+=b.s;t.b+=b.b;t.parType[b.type]=(t.parType[b.type]||0)+1}});
+    const j=leRdj(o);t.niveaux+=niveaux(o).length+(j?1:0);const p=vue(v,o)?.p;if(!p)continue;
+    [...(j&&p.rdj?[K.RDJ]:[]),...p.niv.keys()].forEach(i=>{const x=lireNiv(p,i);if(!dessine(x))return;t.faits++;const lu=lire(x,contourDe(p,i));for(const l of x.logements){const b=C.logement(l,x,lu);t.n++;t.s+=b.s;t.b+=b.b;t.parType[b.type]=(t.parType[b.type]||0)+1}});
    }
    t.types=Object.keys(t.parType).sort().map(k=>t.parType[k]+' '+k).join(', ');return t;
   }
-  const commence=()=>V.length>1||V.some(v=>[...v.plans.values()].some(p=>p.niv.some(n=>dessine(n)||n.autre)||Object.keys(p.reserve).length||p.ss?.some(occupe)));
+  const commence=()=>V.length>1||V.some(v=>[...v.plans.values()].some(p=>p.niv.some(n=>dessine(n)||n.autre)||Object.keys(p.reserve).length||p.ss?.some(occupe)||p.rdj&&utile({...p.rdj,gran:null,essai:null})));
 
   /* ---------- niveaux en parking ---------- */
-  /* Les rampes vues sur un niveau : celles qui en partent, et celles qui montent du niveau d'en dessous. Leur longueur vient de la hauteur à franchir. */
-  function rampes(p,i,o){const h=K.hautSous(o),l=n=>(n?.rampes||[]).map(e=>({...e,L:S.longueurRampe(h,e.pente)}));return{propres:i<0?l(lireNiv(p,i)):[],dessous:l(lireNiv(p,i-1))}}
+  /* Hauteur d'un niveau sous le rez-de-chaussée, et celle de son plancher vu du rez-de-chaussée. */
+  const hautDe=(o,i)=>i===K.RDJ?leRdj(o)?.h||0:K.hautSous(o),fond=(o,i)=>i>=0?0:-(leRdj(o)?.h||0)+(i===K.RDJ?0:i*K.hautSous(o));
+  /* Une rampe qui part du niveau i, avec sa hauteur H et sa longueur L. Elle monte d'un niveau.
+   * Dans la pente, quand son haut sort du bâtiment, elle monte jusqu'au vrai sol : sa longueur et la hauteur du sol à son bout dépendent l'une de l'autre. */
+  const RAMPE_MINI=.3;
+  function monter(p,i,o,e){
+   const w=e.rot*Math.PI/180,v=[-Math.sin(w),Math.cos(w)],bout=h=>add(e.p,v,S.longueurRampe(h,e.pente)/2);let h=hautDe(o,i);
+   const z=i>-2&&pente(o);if(z&&!G.dans(bout(h),p.contours[0])){const f=fond(o,i);for(let k=0;k<40;k++){const n=Math.max(RAMPE_MINI,z.sol(add(tour(bout(h),p.r.w),p.r.o))-f);if(Math.abs(n-h)<.005)break;h+=(n-h)*(k<8?1:.5)}}
+   return{...e,H:h,L:S.longueurRampe(h,e.pente)};
+  }
+  /* Les rampes vues sur un niveau : celles qui en partent, et celles qui montent du niveau d'en dessous. */
+  function rampes(p,i,o){const l=j=>(lireNiv(p,j)?.rampes||[]).map(e=>monter(p,j,o,e));return{propres:i<0?l(i):[],dessous:l(dessous(o,i))}}
   const mesures=new WeakMap();
   /* Places et surfaces d'un niveau en parking, gardées tant qu'il ne change pas. */
   function mesurer(p,i,o){
@@ -117,46 +147,53 @@
   }
   /* Chaque place d'un niveau : comptée ou non, et pourquoi. */
   function etats(p,i,o,allee){const x=lireNiv(p,i),c=contourDe(p,i),r=rampes(p,i,o);return S.controler(x,c,lire(x,c),[...r.propres,...r.dessous],allee)}
-  /* Ce que les surfaces et les places du projet doivent savoir d'un bâtiment. null : aucun niveau en parking. */
+  /* Ce que les surfaces et les places du projet doivent savoir d'un bâtiment. null : ni niveau en parking, ni rez-de-jardin ajouté. */
   function info(v,o){
-   const n=K.sousSols(o).length,avant=v.plans.get(o.id)?.niv[0];
-   // Sans sous-sol ni parking au RDC, rien à lire : adapter le plan à chaque changement de forme serait long pour rien.
-   if(!n&&!(enParking(avant)||avant?.suspendu))return null;const p=vue(v,o)?.p||neuf(o);if(!n&&!enParking(p.niv[0]))return null;
-   return{rdc:enParking(p.niv[0])?mesurer(p,0,o):null,ss:p.ss?p.ss.map((_,i)=>mesurer(p,-1-i,o)):[]};
+   const n=K.sousSols(o).length,q=v.plans.get(o.id),avant=q?.niv[0],j=leRdj(o),rdj=parking=>j?{rdj:{compte:j.compte,logements:q?.rdj?.logements.length||0,parking}}:{};
+   // Sans sous-sol ni parking au niveau bas, rien à lire : adapter le plan à chaque changement de forme serait long pour rien.
+   if(!n&&!(enParking(avant)||avant?.suspendu)&&!(j&&enParking(q?.rdj)))return j?{rdc:null,ss:[],...rdj(null)}:null;
+   const p=vue(v,o)?.p||neuf(o);if(!n&&!j&&!enParking(p.niv[0]))return null;
+   return{rdc:enParking(p.niv[0])?mesurer(p,0,o):null,ss:p.ss?p.ss.map((_,i)=>mesurer(p,-1-i,o)):[],...rdj(j&&enParking(p.rdj)?mesurer(p,K.RDJ,o):null)};
   }
-  /* Cocher ou décocher « RDC en parking couvert ». cibles : où passe la voiture, pour poser la porte de parking. */
-  function rdcParking(p,oui,cibles){
-   const n=p.niv[0];if(enParking(n)===oui)return false;
-   p.niv[0]=basculer(n,oui?()=>S.enParking(n,p.contours[0],cibles):vide);return true;
+  /* Cocher ou décocher « RDC en parking couvert », ou la même case du rez-de-jardin. cibles : où passe la voiture, pour poser la porte de parking.
+   * libre(mur, d, bas) : vrai si la façade est hors de terre à cet endroit, à cette hauteur au-dessus du plancher. */
+  function rdcParking(p,oui,cibles,{niveau=0,libre}={}){
+   const n=lireNiv(p,niveau);if(enParking(n)===oui)return false;
+   mettreNiv(p,niveau,basculer(n,oui?()=>S.enParking(n,p.contours[0],cibles,libre):vide));return true;
   }
 
   /* ---------- historique d'un bâtiment dans une variante ---------- */
-  const photo=p=>{const niv=p.niv.map(({essai,...n})=>n);return JSON.stringify(p.ss?{niv,ss:p.ss}:niv)};
-  function noter(p,avant){
+  const photo=p=>{const sans=({essai,...n})=>n,niv=p.niv.map(sans);return JSON.stringify(p.ss||p.rdj?{niv,...(p.ss?{ss:p.ss}:{}),...(p.rdj?{rdj:sans(p.rdj)}:{})}:niv)};
+  /* o : le bâtiment du plan. Le premier logement dessiné au rez-de-jardin le fait compter dans les surfaces ; « Annuler » rend les deux. */
+  const loge=n=>!!n&&!enParking(n)&&n.logements.length>0;
+  function noter(p,avant,o){
    if(avant===null||avant===photo(p))return false;
-   p.hist.push(avant);if(p.hist.length>RETOURS)p.hist.shift();p.futur=[];p.change=false;return true;
+   const j=o&&leRdj(o),coche=j&&!j.compte&&loge(p.rdj)&&!loge(JSON.parse(avant).rdj);
+   p.hist.push(coche?{photo:avant,compte:false}:avant);if(p.hist.length>RETOURS)p.hist.shift();p.futur=[];p.change=false;if(coche)compter(o,true);return true;
   }
   /* Un réglage du projet changé depuis ce plan, comme les dimensions des places : « Annuler » le rend aussi. reglage : {lire, ecrire}. */
   function changerReglage(p,f){const avant=reglage.lire();f();if(avant===reglage.lire())return false;p.hist.push({reglage:avant});if(p.hist.length>RETOURS)p.hist.shift();p.futur=[];return true}
-  function aller(p,de,vers){
+  function aller(p,de,vers,o){
    if(!p[de].length)return false;const t=p[de].pop();
-   if(typeof t==='object'){p[vers].push({reglage:reglage.lire()});reglage.ecrire(t.reglage)}else{p[vers].push(photo(p));remettre(p,t)}
+   if(t.reglage!==undefined){p[vers].push({reglage:reglage.lire()});reglage.ecrire(t.reglage)}
+   else if(t.photo){p[vers].push({photo:photo(p),compte:!!o.rdjCompte});remettre(p,t.photo);compter(o,t.compte)}
+   else{p[vers].push(photo(p));remettre(p,t)}
    return true;
   }
   /* Remettre une photo. Les réglages saisis et pas encore appliqués ne font pas partie de l'historique : ils restent. */
   function remettre(p,t){
-   const avant=p.niv,d=JSON.parse(t);p.niv=d.niv||d;if(d.ss)p.ss=d.ss;
-   p.niv.forEach((n,i)=>{const e=[avant[i],avant[i]?.autre].find(x=>x&&enParking(x)===enParking(n))?.essai;if(e)n.essai=e});
+   const avant=p.niv,bas=p.rdj,d=JSON.parse(t),essai=(n,de)=>{const e=[de,de?.autre].find(x=>x&&enParking(x)===enParking(n))?.essai;if(e)n.essai=e};
+   p.niv=d.niv||d;if(d.ss)p.ss=d.ss;p.niv.forEach((n,i)=>essai(n,avant[i]));if(d.rdj)essai(p.rdj=d.rdj,bas);
   }
 
   /* ---------- actions ---------- */
-  /* Premier numéro libre d'un niveau : 101, 102… au R+1, 001… au RDC. */
-  function numero(n,etage){let k=1;const t=()=>String(etage*100+k).padStart(3,'0');while(n.logements.some(l=>l.nom===t()))k++;return t()}
+  /* Premier numéro libre d'un niveau. */
+  function numero(n,etage){let k=1;while(n.logements.some(l=>l.nom===nommer(etage,k)))k++;return nommer(etage,k)}
   /* Copier un niveau vers un autre du même bâtiment. Rend vrai si quelque chose dépassait et a été coupé. */
   function copier(p,de,vers){
    const a=contourDe(p,de),b=contourDe(p,vers),x=lireNiv(p,de),memes=pareil(a,b),n=memes?copie(x):C.adapter(x,a,b),{autre}=lireNiv(p,vers);
    delete n.essai;delete n.autre;if(autre)n.autre=autre; // la version mise de côté du niveau remplacé reste
-   for(const l of n.logements){const m=/^(\d+)(\d\d)$/.exec(l.nom);if(m&&+m[1]===de)l.nom=String(vers*100+ +m[2]).padStart(3,'0')}
+   renumeroter(n,de,vers);
    if(!memes&&n.gran)delete n.gran;
    mettreNiv(p,vers,n);return!memes&&aire(b)<aire(a)-.01;
   }
@@ -176,17 +213,17 @@
   /* Ce qui s'enregistre : tout sauf l'historique. Un bâtiment supprimé n'emporte pas ses plans dans le fichier. */
   function donnees(){
    const ids=new Set(batiments().map(o=>o.id));
-   return{format:FORMAT,active:active.id,nid,variantes:V.map(v=>({id:v.id,nom:v.nom,plans:[...v.plans].filter(([k])=>ids.has(k)).map(([k,{hist,futur,change,...p}])=>({bat:k,...net(p),...(change?{change}:{})}))}))};
+   return{format:FORMAT,active:active.id,nid,variantes:V.map(v=>({id:v.id,nom:v.nom,plans:[...v.plans].filter(([k])=>ids.has(k)).map(([k,{hist,futur,change,rdj,...p}])=>({bat:k,...net(p),...(utile(rdj)?{rdj:net(rdj)}:{}),...(change?{change}:{})}))}))};
   }
   /* Rien à garder : une seule variante, au nom d'origine, sans aucun plan ni réglage. */
-  const rien=()=>!commence()&&V[0].nom==='Variante A'&&[...V[0].plans.values()].every(p=>p.niv.every(n=>!n.gran&&!n.essai));
+  const rien=()=>!commence()&&V[0].nom==='Variante A'&&[...V[0].plans.values()].every(p=>[...p.niv,...(p.rdj?[p.rdj]:[])].every(n=>!n.gran&&!n.essai));
   /* Reprendre des plans enregistrés. Sans plans, une seule variante vide. */
   function charger(d){
    debuter();const l=d&&d.variantes?.length?d.variantes:null;if(!l)return;
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{rampes,mesurer,etats,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
+  return{numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */
@@ -232,7 +269,9 @@
   const reserve={};for(const [k,e] of Object.entries(p.reserve||{})){const sous=/^s[0-2]$/.test(k),x=k==='0'?rez(e?.x,signaler):niveau(e?.x),c=trace(e?.c);if(sous&&(!x||!c||!enParking(x))){signaler();continue}if(!/^(haut|\d{1,3}|s[0-2])$/.test(k)||!x||!c)return null;reserve[k]={x,c}}
   // Un sous-sol abîmé redevient un sous-sol vide.
   const ss=Array.isArray(p.ss)&&p.ss.length?p.ss.slice(0,K.SOUS_SOL.max).map(x=>{const n=niveau(x);return enParking(n)?n:(signaler(),S.parking())}):null;
-  return{bat:o,r:{o:p.r.o.slice(),w:p.r.w},n:p.n,haut:p.haut,niv,contours,reserve,...(ss?{ss}:{}),...(p.change===true?{change:true}:{})};
+  // Un rez-de-jardin illisible est laissé de côté : le reste du plan est gardé.
+  const rdj=p.rdj===undefined?null:rez(p.rdj,signaler);if(p.rdj!==undefined&&!rdj)signaler();
+  return{bat:o,r:{o:p.r.o.slice(),w:p.r.w},n:p.n,haut:p.haut,niv,contours,reserve,...(ss?{ss}:{}),...(rdj?{rdj}:{}),...(p.change===true?{change:true}:{})};
  }
  /* Seuls les champs connus et corrects passent. bats : numéros des bâtiments de la maquette.
   * Le plan abîmé d'un bâtiment est refusé et signalé ; les autres restent. null si rien n'est lisible. */
@@ -248,7 +287,7 @@
   return{format:FORMAT,active:V.some(v=>v.id===d.active)?d.active:V[0].id,nid:Number.isInteger(d.nid)&&d.nid>0?d.nid:1e6,variantes:V};
  }
 
- const api={creer,controler,suivre,neuf,vide,copie,pareil,repere,local,niveaux,contour,dessine,enParking,occupe,lireNiv,mettreNiv,contourDe,TYPES,LISTES};
+ const api={creer,controler,suivre,neuf,vide,copie,pareil,repere,local,niveaux,contour,dessine,enParking,occupe,estSous,renumeroter,lireNiv,mettreNiv,contourDe,TYPES,LISTES};
  if(node)module.exports=api;
  else root.PlanProjet=api;
 })(typeof window==='undefined'?globalThis:window);

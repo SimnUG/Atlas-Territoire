@@ -47,7 +47,7 @@
     }
     etat='';return R.complet();
    }catch{etat='panne';return false}
-   finally{encours=null;M.maj()}
+   finally{encours=null;M.maj();window.Plan2D.niveler()}
   })();
  }
  /* À l'ouverture, après les bâtiments voisins : seulement si la maquette montre le relief. */
