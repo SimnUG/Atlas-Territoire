@@ -4,7 +4,7 @@
  const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,scene,vue,niv}=T,C=window.PlanCalculs,L=window.PlanProjet;
  const {add,sub,dot,cro,lg,mil,pied,dans,aire}=window.MaquetteGeometrie,{EPAIS,sens,long,surMur}=C;
  const NOMS={lit:'Lit',canape:'Canapé',table:'Table',cuisine:'Cuisine',baignoire:'Baignoire',douche:'Douche',wc:'WC',lavabo:'Lavabo',placard:'Placard',escalier:'Escalier',escalierm:'Escalier',ascenseur:'Ascenseur'};
- const OUVERTURES={porte:['Porte',.83],fenetre:['Fenêtre',1.4],coulissante:['Porte coulissante',.9],ouvert:['Garde-corps',3]},BALCON={l:3.4,p:1.5};
+ const OUVERTURES={porte:['Porte',.83],fenetre:['Fenêtre',1.4],coulissante:['Porte coulissante',.9],ouvert:['Garde-corps',3],parking:['Porte de parking',window.PlanParking.PORTE],grille:['Ouverture grillagée',window.PlanParking.GRILLE]},BALCON={l:3.4,p:1.5};
  const {lire:nombre}=window.MaquetteProjet;
 
  const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};

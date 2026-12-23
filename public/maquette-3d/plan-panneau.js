@@ -68,7 +68,7 @@
  const memeUsage=i=>(i<0)===(T.iv<0)&&L.enParking(L.lireNiv(T.plan,i))===T.enParking();
  const somme=l=>l.reduce((a,p)=>a+p.s,0);
  const ONGLETS={
-  composer:()=>T.enParking()?T.parking():T.granulometrie(),
+  composer:()=>T.caseParking()+(T.enParking()?T.parking():T.granulometrie()),
   logements(){
    const sans=T.lu.pieces.filter(p=>!p.t.log);
    return typologies()+(sans.length?`<p class="alerte">${sans.length>1?sans.length+' pièces ne sont attribuées':'Une pièce n’est attribuée'} à aucun logement (${enM2(somme(sans))}).</p>`:'');

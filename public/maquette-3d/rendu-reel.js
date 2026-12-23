@@ -102,7 +102,7 @@
    verre:()=>jetable(new T.MeshStandardMaterial({color:lin('#bcd0d4'),roughness:.05,metalness:0,envMap:R.ambiance||null,envMapIntensity:1.2,...(({pied,...v})=>v)(voile(.26))})),tole:()=>mat(s.gardeC,'lisse',voile(.8)),grille:()=>mat(s.gardeC,'lisse',voile(.5)),
    deco:()=>mat(s.decoC,'enduit',{pied:false}),colombage:()=>mat(s.boisC,'lisse',{roughness:.75,pied:false}),claustra:()=>mat(s.boisC,'lisse',{roughness:.75,pied:false}),sousToit:()=>mat(s.boisC,'bois',{pied:false}),rive:()=>mat(s.colombages==='oui'?s.boisC:s.toitC,'lisse',peint),
    toit:()=>mat(s.toitC,s.toit==='lisse'?'zinc':s.toit,{pied:false}),terrasse:()=>mat('#b5b2aa','bitume',{pied:false}),couvertine:()=>mat(s.traits?'#d8d8d6':s.corniche==='oui'||s.bandeaux!=='non'?s.decoC:s.haut!=='non'?s.hautC:s.cadreC,'lisse',metal),
-   indicatif:()=>mat(mix2(s.murC,s.vitreC,.38),'lisse')};
+   creux:()=>mat('#1b1d21','lisse',{roughness:1,pied:false}),indicatif:()=>mat(mix2(s.murC,s.vitreC,.38),'lisse')};
  }
  const planDe=o=>{const b=P.active.plans.get(o.id);return b?.niv.some(L.dessine)?P.vue(P.active,o).p:null};
  /* Ce que l'on sait du terrain : rue, murs, portes, balcons. Relu par charger(). */

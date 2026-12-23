@@ -84,3 +84,4 @@
 .rampe .fond{fill:var(--doux);fill-opacity:.2;stroke:var(--encre);stroke-width:1.6}.rampe .fleche{fill:none;stroke:var(--encre);stroke-width:1.5}.rampe.haut .fond{stroke-dasharray:7 4;fill-opacity:.1}.rampe.mal .fond{fill:#d3322b;stroke:#d3322b}.rampe.on .fond{stroke:var(--rose);stroke-width:2.6}.rampe.on .fleche{stroke:var(--rose)}
 .poteau{fill:var(--encre);stroke:transparent;paint-order:stroke}.poteau:hover,.poteau.on{fill:var(--rose)}
 .essai{pointer-events:none;opacity:.6}.guide{stroke:var(--rose);stroke-width:1.2;fill:none;pointer-events:none}.zone{fill:transparent}[data-k=pivot]{cursor:grab}
+.balc.oui{border-color:var(--rose);box-shadow:inset 0 0 0 1px var(--rose)}

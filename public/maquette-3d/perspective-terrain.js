@@ -28,7 +28,7 @@
  /* ---------- ce qui touche les façades : portes, balcons, pied des murs ---------- */
  /* Dans le plan de la maquette, d'après la variante en cours. Le bâtiment sans plan n'a ni porte ni balcon connu. */
  function facades(projet){
-  const {plans:P}=projet,portes=[],pots=[],pieds=[],murs=[];
+  const {plans:P}=projet,portes=[],garages=[],pots=[],pieds=[],murs=[];
   for(const o of projet.bats()){
    const garde=P.active.plans.get(o.id),plan=garde?.niv.some(L.dessine)?P.vue(P.active,o).p:null;
    const {o:org,w}=L.repere(o),co=Math.cos(w),si=Math.sin(w),dir=p=>[p[0]*co-p[1]*si,p[0]*si+p[1]*co],la=p=>add(org,dir(p));
@@ -37,17 +37,17 @@
     const {u,v,l}=face(m),n=!plan?0:plan.niv.reduce((t,x)=>t+x.balcons.filter(b=>b.mur===m.id).length*3+x.ouvertures.filter(b=>b.mur===m.id).length,0);
     murs.push({m:la(add(m.a,u,l/2)),u:dir(u),n:dir(v),l,ouvert:n});
     if(!plan||!L.dessine(plan.niv[0]))continue;
-    const bas=plan.niv[0],gene=bas.ouvertures.filter(q=>q.mur===m.id&&q.type!=='fenetre');
+    const bas=plan.niv[0],gene=bas.ouvertures.filter(q=>q.mur===m.id&&q.type!=='fenetre'&&q.type!=='grille');
     for(let d=.7;d<l-.5;d+=.62)if(gene.every(q=>Math.abs(q.d-d)>q.l/2+.75)&&bas.balcons.every(b=>b.mur!==m.id||Math.abs(b.d-d)>b.l/2+.5))pieds.push(la(add(add(m.a,u,d),v,.75)));
    }
    plan?.niv.forEach((n,i)=>{
     if(!L.dessine(n)||o.toit==='pente'&&i===o.n)return;
     const f=new Map(C.facades(plan.contours[i]).map(m=>[m.id,m])),z=o.z0+(i?o.h1+(i-1)*o.h:0);
-    if(!i)for(const q of n.ouvertures)if(q.type==='porte'&&f.has(q.mur)){const m=f.get(q.mur),{u,v}=face(m);portes.push({p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v)})}
+    if(!i)for(const q of n.ouvertures)if((q.type==='porte'||q.type==='parking')&&f.has(q.mur)){const m=f.get(q.mur),{u,v}=face(m);(q.type==='porte'?portes:garages).push({p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v),l:q.type==='porte'?1.7:q.l})}
     for(const b of n.balcons)if(f.has(b.mur)){const m=f.get(b.mur),{u,v}=face(m),e=i%2?1:-1;pots.push({u:dir([u[0]*e,u[1]*e]),n:dir(v),p:la(add(add(m.a,u,b.d+e*(b.l/2-.42)),v,b.p-.28)),z:z+(i&&i<=o.n-1?.02:.05)})}
    });
   }
-  return{portes,pots,pieds,murs};
+  return{portes,garages,pots,pieds,murs};
  }
 
  /* ---------- la rue ---------- */
@@ -71,11 +71,11 @@
   const occupe=ranger([...projetes,...hauts]),bati=ranger([...projetes,...dessines.flatMap(v=>v.ps)]);
   const murs=[...projetes,...dessines.flatMap(v=>v.ps)].flatMap(q=>q.flatMap(c=>c.map((a,i)=>[a,c[(i+1)%c.length]])));
   const loinDe=p=>murs.reduce((d,[a,b])=>Math.min(d,auMur(p,a,b)),99);
-  // un chemin de chaque entrée jusqu'à la rue, au parking ou à l'accès ; il s'arrête devant un autre bâtiment
+  // un chemin de chaque entrée et de chaque porte de parking jusqu'à la rue, au parking ou à l'accès ; il s'arrête devant un autre bâtiment
   const dur=[...objs('voirie'),...objs('parking')],surTerrain=ranger(ter.map(t=>[t])),surDur=ranger(dur.map(t=>[t])),chemin=[];
-  for(const d of f.portes){
+  for(const d of [...f.portes,...f.garages]){
    let k=.6;while(k<26&&surTerrain(add(d.p,d.n,k))&&!surDur(add(d.p,d.n,k))&&!occupe(add(d.p,d.n,k+1)))k+=.25;
-   const u=[-d.n[1],d.n[0]],a=add(d.p,d.n,.05),b=add(d.p,d.n,k<26?k+.1:4);chemin.push([add(a,u,-.85),add(b,u,-.85),add(b,u,.85),add(a,u,.85)]);
+   const u=[-d.n[1],d.n[0]],a=add(d.p,d.n,.05),b=add(d.p,d.n,k<26?k+.1:4);chemin.push([add(a,u,-d.l/2),add(b,u,-d.l/2),add(b,u,d.l/2),add(a,u,d.l/2)]);
   }
   const T=ter.map(t=>sens(t)),B=bats.map(o=>sens(o.pts)),CH=chemin.map(c=>sens(c)),D=dur.map(c=>sens(c)),pied=elargir(B,.35);
   const parcelles=elargir(elargir([...chemins(s.parcelles.flatMap(p=>p.ps)),...T],.05),-.05);

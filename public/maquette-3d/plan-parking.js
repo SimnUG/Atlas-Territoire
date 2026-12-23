@@ -7,6 +7,16 @@
  const surfaces=m=>li('Surface du parking',enM2(m.couvert))+(m.places?li('Surface par place',enM2(m.couvert/m.places)):'');
 
  /* ---------- onglet « Composer » ---------- */
+ /* La case en haut du rez-de-chaussée, au-dessus de la granulométrie. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
+ T.caseParking=()=>{
+  if(T.iv||T.objet().z0>0)return'';const oui=T.enParking(),gardes=niv().autre;
+  const garde=oui?gardes?.logements.length?'Tes logements sont gardés : décoche pour les retrouver.':'':gardes&&L.occupe(gardes)?'Ton parking est gardé : coche pour le retrouver.':'';
+  return`<label class="balc${oui?' oui':''}"><input type="checkbox" id="k_rdc"${oui?' checked':''}><span><b>RDC en parking couvert</b><small>${oui?'RDC en parking couvert. '+garde:garde||'Pour ce bâtiment, dans cette variante.'}</small></span></label>`;
+ };
+ function basculer(oui){
+  T.quitterLogement();T.debut();T.sel=null;P.rdcParking(T.plan,oui,M.projet.acces(T.objet()));T.relire();T.fin();$('k_rdc')?.focus({preventScroll:true});
+  T.dire(oui?'RDC en parking couvert.'+(niv().autre?.logements.length?' Tes logements sont gardés : décoche pour les retrouver.':''):niv().logements.length?'Tes logements sont revenus. Le parking est gardé.':'RDC en logements. Le parking est gardé.');
+ }
  T.parking=()=>{const m=mesure();return`<div class="res">${li('Places',m.places)}${li('dont PMR',m.pmr)}${surfaces(m)}</div>`};
  /* ---------- onglet « Niveau » ---------- */
  T.niveauParking=()=>{
@@ -22,5 +32,6 @@
  const BOUTONS={
   k_noyau(){T.debut();L.mettreNiv(T.plan,T.iv,S.enSousSol(T.plan.niv[0],T.contour()));T.relire();T.fin()}
  };
+ $('props2d').addEventListener('change',e=>{if(e.target.id==='k_rdc')basculer(e.target.checked)});
  $('props2d').addEventListener('click',e=>{const b=e.target.closest('button');if(b)BOUTONS[b.id]?.(b)});
 })();

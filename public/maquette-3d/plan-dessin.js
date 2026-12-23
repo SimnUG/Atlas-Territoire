@@ -56,6 +56,8 @@
   const u=sens(m),n=[-u[1]*o.cote,u[0]*o.cote],e=EPAIS[m.type]/2,c=add(m.a,u,o.d),a=add(c,u,-o.l/2),b=add(c,u,o.l/2),j=.012,on=choisi('ouv',o.id);
   const trou=[add(a,n,-e-j),add(b,n,-e-j),add(b,n,e+j),add(a,n,e+j)];let d='';
   if(o.type==='fenetre')for(const k of [-e,-.03,.03,e])d+='M'+pt(add(a,n,k))+'L'+pt(add(b,n,k));
+  else if(o.type==='parking'){for(const k of [-.05,.05])d+='M'+pt(add(a,n,k))+'L'+pt(add(b,n,k));const s=Math.max(1,Math.round(o.l/.5));for(let i=1;i<s;i++)d+='M'+pt(add(add(a,u,o.l*i/s),n,-.05))+'L'+pt(add(add(a,u,o.l*i/s),n,.05))}
+  else if(o.type==='grille'){for(const k of [-e,e])d+='M'+pt(add(a,n,k))+'L'+pt(add(b,n,k));const s=Math.max(2,Math.round(o.l/.25));for(let i=1;i<s;i++)d+='M'+pt(add(add(a,u,o.l*i/s),n,-.08))+'L'+pt(add(add(a,u,o.l*i/s),n,.08))}
   else if(o.type==='ouvert')d+='M'+pt(add(a,n,-.04))+'L'+pt(add(b,n,-.04))+'M'+pt(add(a,n,.04))+'L'+pt(add(b,n,.04));
   else if(o.type==='coulissante')d+='M'+pt(add(a,n,.03))+'L'+pt(add(add(c,u,.04),n,.03))+'M'+pt(add(add(c,u,-.04),n,-.03))+'L'+pt(add(b,n,-.03));
   else{

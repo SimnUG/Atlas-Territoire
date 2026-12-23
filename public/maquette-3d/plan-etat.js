@@ -117,5 +117,5 @@
  function changerBatiment(id){T.bat=id;T.iv=0;afficher();prendre('choisir');T.tout();T.cadrer()}
  function changerNiveau(i){T.iv=i;T.sel=null;T.lu=null;T.actif=null;relire();prendre('choisir');T.tout()}
 
- Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,numeros,enParking,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,prendre,trier,supprimer,copier,ouvrir,fermer,rafraichir,afficher,changerBatiment,changerNiveau,tout(){T.trier();T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
+ Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,numeros,enParking,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,quitterLogement,prendre,trier,supprimer,copier,ouvrir,fermer,rafraichir,afficher,changerBatiment,changerNiveau,tout(){T.trier();T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
 })();

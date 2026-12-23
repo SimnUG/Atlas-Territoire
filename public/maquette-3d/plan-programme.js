@@ -46,7 +46,8 @@
   const autres=plan.niv.map((x,k)=>({niveau:x,contour:plan.contours[k],k})).filter(x=>x.k!==i&&L.dessine(x.niveau)).sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i));
   const x=G.composer({contour:T.contour(),etage:i,niveau:n,autres,etages:plan.contours.filter((_,k)=>k!==i),balconDedans:r.balcon,demande});
   if(!x.niveau)return annoncer(`<p class="alerte">${x.refus}</p>`+(x.conseil?`<p class="note">Ce qui tiendrait, avec les mêmes nombres : ${x.conseil.map(d=>d.n+' '+d.type+' de '+enM2(d.m)).join(', ')}.</p><div class="act"><button id="g_conseil">Reprendre ces surfaces</button></div>`:''),x.conseil);
-  T.debut();x.niveau.gran={demande,balcon:r.balcon};plan.niv[i]=x.niveau;T.sel=T.actif=null;T.relire();T.fin();
+  T.debut();x.niveau.gran={demande,balcon:r.balcon};if(n.autre)x.niveau.autre=n.autre; // le parking mis de côté au rez-de-chaussée reste
+  plan.niv[i]=x.niveau;T.sel=T.actif=null;T.relire();T.fin();
   const o=x.resultat;
   annoncer(`<table class="niveaux obtenu"><thead><tr><th scope="col">Obtenu</th><th scope="col">Total</th><th scope="col">De … à …</th></tr></thead><tbody>${o.lignes.map(l=>`<tr><th scope="row">${l.n} ${l.type}</th><td>${enM2(l.total)}</td><td>${fr(l.mini,1)} à ${fr(l.maxi,1)}</td></tr>`).join('')}</tbody></table>`
    +(o.reste>1?`<p class="note">Surface restante, à attribuer à la main : ${enM2(o.reste)}.</p>`:'')+(x.avis?`<p class="alerte">${x.avis}</p>`:''));

@@ -47,7 +47,7 @@
   garde:s=>matiere(s.gardeC),plein:s=>matiere(s.pleinC,s.plein),verre:()=>matiere('#a9c3cf','lisse',voile(.38)),tole:s=>matiere(s.gardeC,'lisse',voile(.72)),grille:s=>matiere(s.gardeC,'lisse',voile(.42)),
   deco:s=>matiere(s.decoC),colombage:s=>matiere(s.boisC),claustra:s=>matiere(s.boisC),sousToit:s=>matiere(s.boisC),rive:s=>matiere(s.colombages==='oui'?s.boisC:s.toitC),
   toit:s=>matiere(s.toitC,s.toit),terrasse:s=>matiere(s.traits?'#f6f5f2':'#c9c7c1'),couvertine:s=>matiere(s.traits?'#ffffff':s.corniche==='oui'||s.bandeaux!=='non'?s.decoC:s.haut!=='non'?s.hautC:s.cadreC),
-  indicatif:s=>matiere(melange(s.murC,s.vitreC,.38))
+  creux:()=>matiere('#23262b'),indicatif:s=>matiere(melange(s.murC,s.vitreC,.38))
  };
  const SANS_OMBRE=new Set(['indicatif','verre','tole','grille']);
  const LIGNES={choisi:new T.LineBasicMaterial({color:0xd50a71}),nette:new T.LineBasicMaterial({color:0x4c4f56}),douce:new T.LineBasicMaterial({color:0x4c4f56,transparent:true,opacity:.35})};
