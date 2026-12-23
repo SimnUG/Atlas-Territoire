@@ -2,7 +2,7 @@
  * Une image est la moyenne de nombreux passages : le soleil bouge un peu à chaque fois (ombres douces), et une lampe parcourt le ciel (lumière du jour, coins sombres). */
 (function(){
  'use strict';
- const M=window.Maquette3D,T=window.THREE,F=window.MaquetteFacades,S=window.MaquetteStyles,L=window.PlanProjet,K=window.MaquetteCalculs,{creer:lireTerrain,ranger}=window.PerspectiveTerrain,{add,sub,lg,uni,dans,aire}=window.MaquetteGeometrie;
+ const M=window.Maquette3D,T=window.THREE,F=window.MaquetteFacades,S=window.MaquetteStyles,L=window.PlanProjet,K=window.MaquetteCalculs,{creer:lireTerrain,ranger}=window.PerspectiveTerrain,{add,sub,lg,uni,dot,dans,aire}=window.MaquetteGeometrie;
  const {etat:E,site,voisins,bats,plans:P}=M.projet;if(!T)return;
  const V=(x,y,z=0)=>new T.Vector3(x,z,-y),lin=c=>new T.Color(c).convertSRGBToLinear(),lisse=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},mel=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
  let graine=1;const semer=n=>{graine=(n*7919+13)%2147483647||1},hz=(a=1,b=0)=>{graine=graine*16807%2147483647;return b+(a-b)*(graine-1)/2147483646};
@@ -237,6 +237,8 @@
  }
  /* Personnes : de vrais volumes habillés, éclairés comme le reste. */
  let habilles=null;
+ /* Rien juste devant l'œil, aux points de vue proposés : ni passant trop près, ni candélabre au milieu de l'image. */
+ const gene=(p,loin,angle)=>ici.vues.some(l=>{const d=sub(p,l.p),n=lg(d);return n<1||n<loin&&dot(uni(d),uni(sub(l.vers,l.p)))>Math.cos(angle)});
  function peupler(){
   vider(G.personnes);habilles=habilles||BIENS.gens.map(g=>g.map(o=>{const t=photo(o.t),m=new T.MeshStandardMaterial({map:t,roughness:.82,side:o.a?T.DoubleSide:T.FrontSide,alphaTest:o.a?.4:0,color:new T.Color(1.25,1.22,1.18)});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('vec3 outgoingLight =','reflectedLight.directSpecular*=.25;reflectedLight.indirectSpecular*=.2;vec3 outgoingLight =')};m.customProgramCacheKey=()=>'p';return{geo:solide(o),m,d:o.a?new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:t,alphaTest:.4,side:T.DoubleSide}):undefined}}));
   const poser=(k,p,z,w)=>{const gr=new T.Group();for(const o of habilles[k]){const x=maille(o.geo,o.m);x.partage=true;x.customDepthMaterial=o.d;gr.add(x)}gr.position.copy(V(p[0],p[1],z));gr.rotation.y=Math.atan2(Math.cos(w),-Math.sin(w));G.personnes.add(gr)};
@@ -244,13 +246,13 @@
   // dans quel sens va le chemin, à cet endroit ?
   const sensDe=(la,p)=>{let m=[0,-1];for(let i=0;i<24;i++){const w=i/24*6.2832;let k=0;while(k<9&&la(add(p,[Math.cos(w),Math.sin(w)],k)))k+=.5;if(k>m[1])m=[w,k]}return m[0]};
   let tour=0;const SCENES=[[[1,0,0],[0,.75,.1]],[[3,0,0]],[[2,0,0,'face'],[4,.95,0,'dos']],[[5,0,0],[6,-.7,.25],[7,-.55,-.55]],[[0,0,0]],[[4,0,0,'face'],[2,.9,0,'dos'],[1,.45,.8,'cote']]];
-  const place=(la,n,z)=>{for(let i=0,k=0;i<1500&&k<n;i++){const p=[hz(bx[1],bx[0]),hz(bx[3],bx[2])],marge=[[.5,0],[-.5,0],[0,.5],[0,-.5]];if(!marge.every(e=>la(add(p,e)))||ici.occupe(p)||ici.portes.some(d=>lg(sub(d.p,p))<4)||pris.some(q=>lg(sub(q,p))<7))continue;pris.push(p);k++;const w=sensDe(la,p)+(hz()<.5?0:Math.PI)*(la===sur.trottoir?1:0),u=[Math.cos(w),Math.sin(w)],t=[-u[1],u[0]];for(const [g,a,b,r] of SCENES[tour++%SCENES.length]){const q=add(add(p,t,a),u,b);if(![la,sur.pelouse,sur.trottoir,sur.rue].some(f=>f(q)))continue;poser(g,q,z,r==='face'?w+Math.PI/2:r==='dos'?w-Math.PI/2:r==='cote'?w+Math.PI:w)}}};
+  const place=(la,n,z)=>{for(let i=0,k=0;i<1500&&k<n;i++){const p=[hz(bx[1],bx[0]),hz(bx[3],bx[2])],marge=[[.5,0],[-.5,0],[0,.5],[0,-.5]];if(!marge.every(e=>la(add(p,e)))||ici.occupe(p)||ici.portes.some(d=>lg(sub(d.p,p))<4)||pris.some(q=>lg(sub(q,p))<7)||gene(p,7,.65))continue;pris.push(p);k++;const w=sensDe(la,p)+(hz()<.5?0:Math.PI)*(la===sur.trottoir?1:0),u=[Math.cos(w),Math.sin(w)],t=[-u[1],u[0]];for(const [g,a,b,r] of SCENES[tour++%SCENES.length]){const q=add(add(p,t,a),u,b);if(![la,sur.pelouse,sur.trottoir,sur.rue].some(f=>f(q)))continue;poser(g,q,z,r==='face'?w+Math.PI/2:r==='dos'?w-Math.PI/2:r==='cote'?w+Math.PI:w)}}};
   place(sur.trottoir,6,.12);place(sur.chemins,2,.03);place(sur.pelouse,3,.01);
   ici.pots.forEach((b,i)=>{if(i%7===3&&b.n)poser([2,4,2,1][(i/7|0)%4],add(add(b.p,b.u,-1.15),b.n,-.25),b.z,Math.atan2(b.n[1],b.n[0])+.5)});
  }
  /* Candélabres de rue : sur le trottoir, le bras vers la chaussée. */
  function eclairage(){
-  semer(19);const route=q=>sur.rue(q)&&!sur.trottoir(q),l=[],bx=ici.boite.map((v,i)=>v+(i%2?12:-12));for(let i=0;i<3000&&l.length<5;i++){const p=[hz(bx[1],bx[0]),hz(bx[3],bx[2])];if(!sur.trottoir(p)||l.some(q=>lg(sub(q.p,p))<24)||ici.loinDe(p)<(site().id?1.5:5))continue;let w=0,m=9;for(let k=0;k<16;k++){const a=k/16*6.283,u=[Math.cos(a),Math.sin(a)];let d=.2;while(d<m&&!route(add(p,u,d)))d+=.2;if(d<m){m=d;w=a}}if(m<.5||m>1.5)continue;l.push({p,w})}
+  semer(19);const route=q=>sur.rue(q)&&!sur.trottoir(q),l=[],bx=ici.boite.map((v,i)=>v+(i%2?12:-12));for(let i=0;i<3000&&l.length<5;i++){const p=[hz(bx[1],bx[0]),hz(bx[3],bx[2])];if(!sur.trottoir(p)||l.some(q=>lg(sub(q.p,p))<24)||ici.loinDe(p)<(site().id?1.5:5)||gene(p,12,.85)||gene(p,24,.45))continue;let w=0,m=9;for(let k=0;k<16;k++){const a=k/16*6.283,u=[Math.cos(a),Math.sin(a)];let d=.2;while(d<m&&!route(add(p,u,d)))d+=.2;if(d<m){m=d;w=a}}if(m<.5||m>1.5)continue;l.push({p,w})}
   const g0=[],cy=(a,b,h,x,y,z,r)=>{const c=new T.CylinderGeometry(a,b,h,12);if(r)c.rotateZ(r);c.translate(x,y,z);g0.push(c)};if(!l.length)return;cy(.05,.085,7.2,0,3.6,0);cy(.035,.045,1.5,.72,7.32,0,-1.42);const t=new T.BoxGeometry(.62,.07,.2);t.translate(1.65,7.42,0);g0.push(t);const geo=fusion(g0),m=mat('#6d7276','lisse',{roughness:.45,metalness:.5,pied:false});
   for(const q of l){const x=maille(geo,m);x.partage=true;x.position.copy(V(q.p[0],q.p[1],.1));x.rotation.y=q.w;G.loin.add(x)}
  }
@@ -355,7 +357,7 @@ jour.visible=jour.castShadow=true;jour.color.setRGB(...c);jour.intensity=1.78;la
 
  /* Refaire la scène à partir du projet tel qu'il est. */
  function charger(){
-  ici=lireTerrain(M.projet);R.centre=ici.centre;R.etendue=ici.etendue;batir();poserSol();
+  ici=lireTerrain(M.projet);ici.vues=ici.lieux();R.centre=ici.centre;R.etendue=ici.etendue;batir();poserSol();
   verdir();haies();entourer();garer();peupler();eclairage();herbeIci=null;R.neuf=true;R.ombre=false;
  }
  /* Une première image minuscule : la carte graphique prépare ses calculs pendant le message d'attente, pas au premier pas. */
