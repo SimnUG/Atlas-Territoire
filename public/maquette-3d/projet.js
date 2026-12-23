@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,L=node?require('./plans'):root.PlanProjet;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet;
  const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
@@ -35,6 +35,10 @@
   /* Tous les chiffres du projet, dans la variante active. */
   const bilan=()=>C.totaux(E.S.objs,ratio(),{dim:dimensions(),info});
   const info=o=>plans.info(plans.active,o);
+  /* Le sol relevé par l'IGN, gardé avec les parcelles, et les calculs du relief. null : pas d'altitudes ici. */
+  let releve={};
+  const solDe=()=>{const r=E.S.site&&autour?.id===E.S.site?autour.relief||null:null;if(releve.de!==r)releve={de:r,sol:r&&Z.sol(r)};return releve.sol||null};
+  const relief=Z.creer({dessin:()=>E.S,autour:solDe,places});
   const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
 
   /* ---------- historique et sauvegarde ---------- */
@@ -67,7 +71,8 @@
    if(plansGardes){try{d=JSON.parse(plansGardes)}catch{}d=L.controler(d,bats().map(o=>o.id),()=>{E.planAbime=true})}
    plans.charger(d);
   }
-  const garderAutour=()=>{if(E.fiche)biblio.ecrireTerrain(E.fiche.id,autour)};
+  /* Si la place manque, les altitudes seules sont laissées de côté : Atlas les relira à l'ouverture. */
+  const garderAutour=()=>{if(!E.fiche||biblio.ecrireTerrain(E.fiche.id,autour)||!autour.relief)return;const {relief:r,...reste}=autour;biblio.ecrireTerrain(E.fiche.id,reste)};
   function valider(){
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
@@ -204,6 +209,13 @@
    if(E.S.site!==id||autour?.id!==id)return;
    Object.assign(autour,{voisins:liste,batiments:{limites}});garderAutour();
   }
+  /* Ranger les altitudes arrivées après les parcelles. */
+  function poserRelief(id,r){
+   if(E.S.site!==id||autour?.id!==id)return;
+   autour.relief=r;garderAutour();
+  }
+  /* « Terrain plat » ou « Relief ». Les réglages de la pente sont mis de côté, jamais effacés. */
+  function montrerRelief(v){if(v)E.S.relief=true;else delete E.S.relief;valider()}
   /* Contenance cadastrale des parcelles d'un terrain. null si le terrain est fictif ou dessiné à la main. */
   function contenance(o){
    if(!o.de||!E.S.site||site().perdu)return null;
@@ -270,7 +282,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,sousSols,reglerPlaces,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,sousSols,reglerPlaces,acces};
  }
 
  const api={creer,lettre,lire};

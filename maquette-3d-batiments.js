@@ -11,13 +11,14 @@ function lire(texte){
  if((n-s)*111195>COTE_MAX||(e-w)*111195*Math.cos(s*Math.PI/180)>COTE_MAX)throw erreur('Terrain trop étendu pour charger les bâtiments voisins.');
  return b;
 }
-/* La BD TOPO donne aussi l'altitude de chaque point : la maquette n'a pas de relief, on ne garde que le plan. */
+/* La BD TOPO donne l'altitude de chaque point du contour, celle de la gouttière. Le plan est gardé d'un côté, l'altitude de l'autre. */
 const aPlat=g=>({type:'MultiPolygon',coordinates:(g.type==='Polygon'?[g.coordinates]:g.coordinates).map(p=>p.map(a=>a.map(([x,y])=>[x,y])))});
+const gouttiere=g=>{const z=(g.type==='Polygon'?[g.coordinates]:g.coordinates).flat(2).map(p=>p[2]).filter(v=>Number.isFinite(v)&&v>-500);return z.length?Math.min(...z):null}; // -1000 : altitude inconnue
 function extraire(json){
  if(!Array.isArray(json?.features))throw Error('Réponse IGN inattendue');
  return json.features
   .filter(f=>['Polygon','MultiPolygon'].includes(f?.geometry?.type)&&!/projet/i.test(f.properties?.etat_de_l_objet||''))
-  .map(f=>{const h=Number(f.properties?.hauteur);return{hauteur:h>0?h:null,geometry:aPlat(f.geometry)}});
+  .map(f=>{const h=Number(f.properties?.hauteur);return{hauteur:h>0?h:null,toit:gouttiere(f.geometry),geometry:aPlat(f.geometry)}});
 }
 async function batiments(emprise,{fetcher=fetch}={}){
  const crs='urn:ogc:def:crs:OGC:1.3:CRS84',url=new URL(endpoint);
