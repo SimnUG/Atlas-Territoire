@@ -74,7 +74,7 @@
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
+   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */

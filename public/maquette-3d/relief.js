@@ -33,7 +33,8 @@
    const [i,j,s,t]=place(x,y),l=k=>cub(val(i-1,j+k),val(i,j+k),val(i+1,j+k),val(i+2,j+k),s);
    return cub(l(-1),l(0),l(1),l(2),t);
   }
-  const connu=(x,y)=>{if(!trous)return true;const [i,j]=place(x,y);return[0,1].every(a=>[0,1].every(b=>brut[(j+b)*nx+i+a]!==null))};
+  const dehors=(x,y)=>x<x0-.01||x>x1+.01||y<y0-.01||y>y1+.01; // au-delà des points relevés, rien n'est connu
+  const connu=(x,y)=>{if(dehors(x,y))return false;if(!trous)return true;const [i,j]=place(x,y);return[0,1].every(a=>[0,1].every(b=>brut[(j+b)*nx+i+a]!==null))};
   return{alt,connu,cadre:[x0,y0,x1,y1],mini:Math.min(...z)};
  }
  /* Le sol d'un terrain : la trame fine au milieu, la trame large autour. null si l'enregistrement est illisible. */
@@ -82,10 +83,10 @@
  /* ---------- le relief d'un projet ---------- */
  /* dessin : rend le dessin en cours ; autour : rend le sol, ou null ; places : les places d'un parking. */
  function creer({dessin,autour,places=C.places}){
-  let garder=memoire(90),garderPts=memoire(40),servi=null;
+  let garder=memoire(900),garderPts=memoire(40),servi=null;
   const S=()=>dessin(),objets=k=>S().objs.filter(o=>o.kind===k);
   /* Le sol en cours. Quand il change, rien de ce qui a été calculé avant ne reste. */
-  const lesol=()=>{const s=autour();if(s!==servi){servi=s;garder=memoire(90);garderPts=memoire(40)}return s};
+  const lesol=()=>{const s=autour();if(s!==servi){servi=s;garder=memoire(900);garderPts=memoire(40)}return s};
   /* Le relief est montré si la maquette le demande, et si toutes les altitudes sont là. */
   const complet=()=>{const s=lesol();return!!s&&garder('complet'+JSON.stringify(objets('terrain').map(o=>o.pts)),()=>!manque(s,objets('terrain').map(o=>o.pts)))};
   const actif=()=>!!S().relief&&complet();
@@ -199,6 +200,9 @@
    return r;
   }
 
+  /* Un bâtiment voisin, contour par contour : il monte jusqu'à l'altitude relevée de sa gouttière. Sans elle, il est posé sur le sol avec sa hauteur. null : hauteur inconnue. */
+  const voisin=(v,c)=>v.h?garder('v'+JSON.stringify([c,v.h,v.toit]),()=>{const z=c.map(alt),bas=Math.min(...z),pose=z.reduce((a,b)=>a+b,0)/z.length;return{bas,haut:v.toit!==undefined&&v.toit>bas+.5?v.toit:pose+v.h}}):null;
+
   /* ---------- où est posé un objet, dans la scène ---------- */
   const auPied=(o,a)=>!actif()?0:(finie(o)?.(a)??alt(a))-REF();
   /* Bas d'un bâtiment, ou hauteur du sol au milieu des autres objets. */
@@ -206,7 +210,7 @@
   /* Volumes de tout le projet : bâtiments, parkings et voies raccordées. */
   function total(){const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t}
 
-  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,noms,nomNiveau,rdj,niveau,altParking,raccord,ouvrage,fini,pied,auPied,total};
+  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,noms,nomNiveau,rdj,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,total};
  }
 
  const api={creer,preparer,cadres,sol,manque,serrer,ouvrir,incline,points,bord,vers,rond,REGLE,LIMITES,TALUS,RAIDE};

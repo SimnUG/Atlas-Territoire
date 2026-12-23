@@ -115,7 +115,7 @@
    const f=biblio.variante(complete());if(!f)return false;
    E.fiche=entete(f);plansGardes=biblio.lirePlans(f.id);biblio.marquer(f.id);surChange();return true;
   }
-  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio(),...lesPlaces()};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio(),...lesPlaces(),...(E.S.relief?{relief:true}:{}),...(E.S.rdj?{rdj:E.S.rdj}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   /* Depuis un vrai terrain, l'exemple s'ouvre à part et la maquette en cours reste enregistrée : rend true. */
   function exemple(){
    if(E.S.site){
@@ -136,12 +136,13 @@
   function situer(adresse){if(E.fiche){E.fiche.adresse=adresse;garder(false)}}
   /* Ouvrir un vrai terrain, avec les parcelles choisies regroupées : une nouvelle maquette, les autres restent.
    * surPlace : le terrain change dans la maquette en cours, quand rien n'y est encore dessiné.
-   * seul : t est donné sans ses voisines, à relire à l'ouverture. */
+   * seul : t est donné sans ses voisines, à relire à l'ouverture.
+   * Un nouveau terrain se montre avec son relief dès que ses altitudes sont là ; d'ici là, il est plat. */
   function ouvrirTerrain(t,{adresse=null,surPlace=false,seul=false}={}){
    if(!surPlace)E.fiche=null;
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    Object.assign(E.fiche,{adresse,commune:t.commune||null,centre:t.centre});
-   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,...(surPlace?{...leRatio(),...lesPlaces()}:{})};
+   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,relief:true,...(surPlace?{...leRatio(),...lesPlaces(),...(E.S.rdj?{rdj:E.S.rdj}:{})}:{})};
    for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
    E.S.objs=terrainsDe(E.S.parc);
    E.sel=null;E.outil='choisir';E.trace=E.mesure=null;relirePlans();

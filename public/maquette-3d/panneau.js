@@ -86,7 +86,7 @@
    if(o.kind==='bat')h+=(deborde(o,terrains())?'<p class="alerte">Ce bâtiment dépasse du terrain.</p>':'')+ONGLETS[onglet](o);
    else if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
    else h+=(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
-    +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+'</div>'+(o.kind==='parking'?M.blocPlaces():'');
+    +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+(o.kind==='terrain'?M.ficheTerrain(o):'')+'</div>'+(o.kind==='terrain'?M.noteTerrain():'')+(o.kind==='parking'?M.blocPlaces():'');
    h+=actions(o);
   }
   montrerOnglet(o?.kind==='bat'?onglet:null);
@@ -135,7 +135,7 @@
    if(s.manquantes?.length)l.push('Absentes du cadastre publié : '+s.manquantes.join(', ')+'.');
    if(s.absentes?.length)l.push('Parcelles voisines non affichées pour '+s.absentes.join(' et ')+' : cadastre indisponible.');
    if(s.limitees)l.push('Seules les parcelles voisines les plus proches sont affichées.');
-   l.push(batiments(s));
+   l.push(batiments(s));const a=M.sourceRelief();if(a)l.push(a);
   }
   $('sources').hidden=!l.length;ecrire('sources',l.join(' '));
  }
