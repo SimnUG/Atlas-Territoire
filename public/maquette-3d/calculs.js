@@ -39,6 +39,8 @@
  const orientation=o=>((angle(o.pts)*180/Math.PI+90)%180+180)%180-90;
  /* ---------- places de parking (road book 3), pour toutes les formes ---------- */
  const PLACE={large:2.75,long:5,allee:5},JEU=.001; // en mètres ; un millimètre de jeu pour les arrondis
+ /* Une cote affichée « 5,00 m » peut mesurer 4,995 m : les places s'y dessinent quand même. */
+ const ARRONDI=.006;
  /* Une rangée le long du plus grand côté, une seconde en face s'il reste 5 m de circulation devant elle.
   * Rend le nombre de places, le contour de chacune et les lignes à tracer : le dessin et le nombre ne peuvent pas différer. */
  function places(o){
@@ -50,7 +52,7 @@
   const A=p[base],u=uni(sub(p[(base+1)%p.length],A)),v=[-u[1],u[0]],q=p.map(a=>[dot(sub(a,A),u),dot(sub(a,A),v)]),enPlan=(x,y)=>add(add(A,u,x),v,y);
   /* Débuts des places entre les abscisses g et d, là où rien ne coupe la bande de hauteur bas à haut. */
   function debuts(bas,haut,g,d){
-   const murs=[],r=[],b=bas+JEU,h=haut-JEU;
+   const murs=[],r=[],b=bas+ARRONDI,h=haut-ARRONDI;
    q.forEach((a,i)=>{
     const c=q[(i+1)%q.length];if(Math.max(a[1],c[1])<=b||Math.min(a[1],c[1])>=h)return;
     const x=y=>a[1]===c[1]?a[0]:a[0]+(c[0]-a[0])*Math.max(0,Math.min(1,(y-a[1])/(c[1]-a[1]))),xs=a[1]===c[1]?[a[0],c[0]]:[x(b),x(h)];
@@ -58,7 +60,7 @@
    });
    for(const [m,M] of [...murs.sort((a,c)=>a[0]-c[0]),[d,d]]){
     const fin=Math.min(m,d);
-    if(fin-g>=PLACE.large-JEU&&dans([(g+fin)/2,(bas+haut)/2],q))r.push(Array.from({length:Math.floor((fin-g+JEU)/PLACE.large)},(_,j)=>g+j*PLACE.large));
+    if(fin-g>=PLACE.large-ARRONDI&&dans([(g+fin)/2,(bas+haut)/2],q))r.push(Array.from({length:Math.floor((fin-g+ARRONDI)/PLACE.large)},(_,j)=>g+j*PLACE.large));
     g=Math.max(g,M);
    }
    return r;
@@ -71,7 +73,7 @@
   tracer(debuts(0,PLACE.long,0,L),0,PLACE.long);
   // En face : la rangée qui compte le plus de places, et à égalité la plus proche du bord opposé.
   const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),deux=2*PLACE.long+PLACE.allee;let mieux={n:0};
-  for(const h of [deux,...ys,...ys.map(y=>y+PLACE.long+PLACE.allee)])if(h>=deux-JEU&&h<=Math.max(...ys)+JEU){
+  for(const h of [deux,...ys,...ys.map(y=>y+PLACE.long+PLACE.allee)])if(h>=deux-ARRONDI&&h<=Math.max(...ys)+ARRONDI){
    const g=debuts(h-PLACE.long-PLACE.allee,h,Math.min(...xs),Math.max(...xs)),n=g.reduce((a,x)=>a+x.length,0);
    if(n>mieux.n||n&&n===mieux.n&&h>mieux.h)mieux={n,h,g};
   }
