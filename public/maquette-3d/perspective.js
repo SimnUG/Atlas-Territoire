@@ -3,7 +3,7 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,R=window.RenduReel;if(!M||!R)return;
- const {$,A,oeil}=M,{etat:E,plans,site,voisins,bats}=M.projet,{add,sub,lg}=window.MaquetteGeometrie,{hautTout}=window.MaquetteCalculs;
+ const {$,A,oeil}=M,{etat:E,plans,site,voisins,bats,relief:Z}=M.projet,{add,sub,lg}=window.MaquetteGeometrie,{hautTout}=window.MaquetteCalculs;
  const qa=(s,r)=>[...r.querySelectorAll(s)],app=document.querySelector('.app'),tete=app.querySelector('header'),bouton=$('vpersp'),borne=(x,a,b)=>Math.max(a,Math.min(b,x));
  const el=h=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild},ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
  const I={perso:'<circle cx="12" cy="5" r="2.500"/><path d="M12 8v7M8 11.500l4-2 4 2M12 15l-3 6M12 15l3 6"/>',photo:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>',haut:'<path d="M12 19V6M6.500 11L12 5.500 17.500 11"/>',bas:'<path d="M12 5v13M6.500 13L12 18.500 17.500 13"/>',gau:'<path d="M19 12H6M11 6.500L5.500 12 11 17.500"/>',dro:'<path d="M5 12h13M13 6.500L18.500 12 13 17.500"/>'};
@@ -41,7 +41,7 @@
  /* ---------- se placer dans la maquette ---------- */
  const terrain=()=>R.terrain(),libre=p=>terrain().libre(p);
  let pris=null; // glissé en cours : p, le point choisi ; cap, la direction du regard si la main s'est éloignée
- const ecran=(p,z=0)=>{const w=M.V(p[0],p[1],z).project(M.vue());return[(w.x+1)/2*A.larg,(1-w.y)/2*A.haut]};
+ const ecran=(p,z=0)=>{const w=M.V(p[0],p[1],z+terrain().hauteur(p)).project(M.vue());return[(w.x+1)/2*A.larg,(1-w.y)/2*A.haut]};
  const sous=e=>{const r=$('scene').getBoundingClientRect();return M.placeSous([e.clientX-r.left,e.clientY-r.top])};
  const possible=p=>libre(p)&&terrain().proche(p);
  /* Le bâtiment du projet le plus proche. */
@@ -49,7 +49,8 @@
  const vers=(p,c)=>Math.atan2(c[1]-p[1],c[0]-p[0]);
  function viser(p){
   const m=voisinDe(p);if(!m)return;
-  v.cap=vers(p,m.c);const ty=18/v.focale/FORMATS[etat.format];v.tang=borne(Math.atan((hautTout(m.o)*.52-v.z)/Math.max(6,m.d))*.9,0,Math.atan(ty*.46));
+  v.cap=vers(p,m.c);const ty=18/v.focale/FORMATS[etat.format],haut=Math.atan(ty*.46),pente=Z.actif(),pose=pente?Z.pied(m.o)-m.o.z0-terrain().hauteur(p):0; // en contrebas ou en surplomb du bâtiment
+  v.tang=borne(Math.atan((pose+hautTout(m.o)*.52-v.z)/Math.max(6,m.d))*.9,pente?-haut:0,haut);
  }
  function dessinerFantome(p,ok,cap){
   fantome.toggleAttribute('hidden',!p);if(!p)return;
@@ -85,7 +86,7 @@
 
  /* ---------- ouvrir, fermer ---------- */
  /* Ce que l'image montre : elle n'est refaite que si l'un de ces éléments a changé. */
- const signature=()=>JSON.stringify([E.S.objs,site().id,site().parcelles.length,voisins().dessines.length,bats().map(o=>{const b=plans.active.plans.get(o.id);return b&&[b.contours,Object.keys(b.reserve),b.niv.map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces]),b.ss?.[0]?.rampes]})]);
+ const signature=()=>JSON.stringify([E.S.objs,site().id,site().parcelles.length,voisins().dessines.length,bats().map(o=>{const b=plans.active.plans.get(o.id);return b&&[b.contours,Object.keys(b.reserve),[...b.niv,...(b.rdj?[b.rdj]:[])].map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces]),b.ss?.[0]?.rampes,b.rdj?.rampes]}),Z.actif()&&[Z.sol().REF,Z.sol().cadre,E.S.rdj,E.S.places]]);
  let sig='',essaye=false;
  function accorder(){
   const s=signature();if(s===sig)return;

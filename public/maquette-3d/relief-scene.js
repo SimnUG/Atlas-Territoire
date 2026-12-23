@@ -34,11 +34,13 @@
  /* ---------- une forme posée sur le sol ---------- */
  const K=1000,chemin=p=>p.map(a=>({X:Math.round(a[0]*K),Y:Math.round(a[1]*K)}));
  /* [contour, trous…] découpé par la trame. h et dz : hauteur en un point, et écart au-dessus. */
- function etaler(ps,dz=0,h=null){
-  const t=maille(),{xs,ys,nx,ny}=t,v=[],n=[],[p]=ps,x=p.map(a=>a[0]),y=p.map(a=>a[1]);
+ function etaler(ps,dz=0,h=null){const v=[],n=[];remplir(ps,dz,h,maille(),v,n);return forme(v,n)}
+ /* t : la trame qui découpe ; penche : normale en un point ; partout : dessiner aussi là où l'IGN n'a rien, pour l'horizon de la perspective. */
+ function remplir(ps,dz,h,t,v,n,penche=a=>normale(h||t.sol.alt,a),partout=false){
+  const {xs,ys,nx,ny}=t,[p]=ps,x=p.map(a=>a[0]),y=p.map(a=>a[1]);
   const noeud=k=>{const i=k%nx,j=(k/nx)|0;if(h)return mettre([xs[i],ys[j]]);v.push(xs[i],t.z[k]+dz,-ys[j]);n.push(t.n[3*k],t.n[3*k+1],t.n[3*k+2])};
-  const mettre=a=>{const q=normale(h||t.sol.alt,a);v.push(a[0],(h?h(a):sol(a))+dz,-a[1]);n.push(q.x,q.y,q.z)};
-  if(Math.max(...x)<=t.cadre[0]||Math.min(...x)>=t.cadre[2]||Math.max(...y)<=t.cadre[1]||Math.min(...y)>=t.cadre[3])return forme(v,n);
+  const mettre=a=>{const q=penche(a);v.push(a[0],(h?h(a):sol(a))+dz,-a[1]);n.push(q.x,q.y,q.z)};
+  if(Math.max(...x)<=t.cadre[0]||Math.min(...x)>=t.cadre[2]||Math.max(...y)<=t.cadre[1]||Math.min(...y)>=t.cadre[3])return;
   const i0=rang(xs,Math.min(...x)),i1=rang(xs,Math.max(...x)),j0=rang(ys,Math.min(...y)),j1=rang(ys,Math.max(...y)),large=i1-i0+1,bord=new Uint8Array(large*(j1-j0+1));
   // Les carreaux traversés par un côté sont découpés ; les autres sont pris entiers, ou pas du tout.
   for(const q of ps)q.forEach((a,k)=>{const b=q[(k+1)%q.length],dx=b[0]-a[0],dy=b[1]-a[1];
@@ -48,7 +50,7 @@
   const chemins=ps.map(chemin);
   for(let j=j0;j<=j1;j++){let dedans=null;for(let i=i0;i<=i1;i++){
    const k=j*nx+i,su=bord[(j-j0)*large+i-i0];if(su)dedans=null;
-   if(!t.connu[j*(nx-1)+i]){dedans=null;continue}
+   if(!partout&&!t.connu[j*(nx-1)+i]){dedans=null;continue}
    if(!su){
     if(dedans===null){const m=[(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2];dedans=dans(m,p)&&!ps.slice(1).some(q=>dans(m,q))}
     if(dedans)for(const q of [k,k+1,k+nx+1,k,k+nx+1,k+nx])noeud(q);continue;
@@ -59,9 +61,49 @@
     for(const q of r){if(q.length<3||CL.Clipper.Area(q)<=0)continue;const l=q.map(e=>new T.Vector2(e.X/K,e.Y/K));for(const f of T.ShapeUtils.triangulateShape(l,[]))for(const e of f)mettre([l[e].x,l[e].y])}
    }
   }}
-  return forme(v,n);
  }
  function forme(v,n){const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(v,3));b.setAttribute('normal',new T.Float32BufferAttribute(n,3));return b}
+ /* ---------- pour la perspective : le même sol, vu de près ---------- */
+ /* Une rue ou les parcelles d'un quartier ne font qu'une forme immense : elle est coupée en deux, encore et encore, le long de la trame. */
+ const MORCEAU=16;
+ function tailler(ps,t){
+  const [p]=ps,x=p.map(a=>a[0]),y=p.map(a=>a[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),i0=rang(t.xs,x0),i1=rang(t.xs,x1),j0=rang(t.ys,y0),j1=rang(t.ys,y1);
+  if(Math.max(i1-i0,j1-j0)<MORCEAU||ps.reduce((s,q)=>s+q.length,0)<24)return[ps];
+  const debout=i1-i0>=j1-j0,m=debout?t.xs[(i0+i1+1)>>1]:t.ys[(j0+j1+1)>>1],marge=1;
+  return[0,1].flatMap(k=>{
+   const [a,b,c,d]=debout?[k?m:x0-marge,y0-marge,k?x1+marge:m,y1+marge]:[x0-marge,k?m:y0-marge,x1+marge,k?y1+marge:m],cl=new CL.Clipper(),r=new CL.PolyTree();
+   cl.AddPaths(ps.map(chemin),CL.PolyType.ptSubject,true);cl.AddPath(chemin([[a,b],[c,b],[c,d],[a,d]]),CL.PolyType.ptClip,true);cl.Execute(CL.ClipType.ctIntersection,r,CL.PolyFillType.pftEvenOdd,CL.PolyFillType.pftNonZero);
+   return CL.JS.PolyTreeToExPolygons(r).flatMap(e=>tailler([e.outer,...(e.holes||[])].map(q=>q.map(w=>[w.X/K,w.Y/K])),t));
+  });
+ }
+ /* Normale du sol dessiné, entre les nœuds de la trame. */
+ function versant(a){
+  const {xs,ys,nx,n}=maille(),i=rang(xs,a[0]),j=rang(ys,a[1]),b=v=>Math.max(0,Math.min(1,v)),u=b((a[0]-xs[i])/(xs[i+1]-xs[i])),v=b((a[1]-ys[j])/(ys[j+1]-ys[j])),k=3*(j*nx+i),l=k+3*nx,w=e=>(1-v)*((1-u)*n[k+e]+u*n[k+3+e])+v*((1-u)*n[l+e]+u*n[l+3+e]);
+  return new T.Vector3(w(0),w(1),w(2)).normalize();
+ }
+ /* Des surfaces [contour, trous…] posées sur le sol, en une seule forme. */
+ function draper(l,dz,partout=false){const t=maille(),v=[],n=[];for(const ps of l)for(const q of tailler(ps,t))remplir(q,dz,null,t,v,n,versant,partout);return forme(v,n)}
+ /* La même chose sur une hauteur h(q) donnée, en carreaux de pas mètres : une dalle, une voie en rampe, une allée qui monte un talus. */
+ function dallage(l,dz,h,pas=.5){
+  const v=[],n=[];for(const ps of l){
+   const x=ps[0].map(a=>a[0]),y=ps[0].map(a=>a[1]),axe=l=>{const a=Math.min(...l)-.01,b=Math.max(...l)+.01,k=Math.max(1,Math.ceil((b-a)/pas));return Array.from({length:k+1},(_,i)=>a+(b-a)*i/k)},xs=axe(x),ys=axe(y);
+   remplir(ps,dz,h,{xs,ys,nx:xs.length,ny:ys.length,cadre:[xs[0],ys[0],xs.at(-1),ys.at(-1)]},v,n,undefined,true);
+  }return forme(v,n);
+ }
+ /* Au-delà des altitudes relevées, le sol rejoint doucement une hauteur moyenne : c'est l'horizon de la perspective, un décor. */
+ const FONDU=120;
+ function horizon(p){
+  const t=maille(),[x0,y0,x1,y1]=t.cadre,c=[Math.max(x0,Math.min(x1,p[0])),Math.max(y0,Math.min(y1,p[1]))],d=lg(sub(p,c)),k=Math.min(1,d/FONDU);if(!d)return sol(p);
+  if(t.moyenne===undefined){const l=[...t.xs.flatMap(x=>[[x,y0],[x,y1]]),...t.ys.flatMap(y=>[[x0,y],[x1,y]])].map(sol);t.moyenne=l.reduce((a,b)=>a+b,0)/l.length}
+  return sol(c)+(t.moyenne-sol(c))*k*k*(3-2*k);
+ }
+ function lointain(dz){
+  const {xs,ys,cadre:[x0,y0,x1,y1]}=maille(),bord=[],v=[],n=[],coin=(p,w)=>{for(let k=1;k<6;k++){const a=w+k*Math.PI/12;bord.push([p,[Math.cos(a),Math.sin(a)]])}};
+  for(const x of xs)bord.push([[x,y0],[0,-1]]);coin([x1,y0],-Math.PI/2);for(const y of ys)bord.push([[x1,y],[1,0]]);coin([x1,y1],0);for(const x of xs.slice().reverse())bord.push([[x,y1],[0,1]]);coin([x0,y1],Math.PI/2);for(const y of ys.slice().reverse())bord.push([[x0,y],[-1,0]]);coin([x0,y0],Math.PI);
+  const D=[0,12,30,60,90,FONDU,900];bord.forEach(([p,w],i)=>{const [q,z]=bord[(i+1)%bord.length];for(let k=0;k+1<D.length;k++){const c=[add(p,w,D[k]),add(p,w,D[k+1]),add(q,z,D[k+1]),add(q,z,D[k])];for(const a of [0,1,2,0,2,3]){const e=c[a];v.push(e[0],horizon(e)+dz,-e[1]);n.push(0,1,0)}}});
+  return forme(v,n);
+ }
+
  let geometries=new WeakMap(); // les parcelles ne changent pas de forme : la leur est gardée tant que le sol est le même
  const parcelle=q=>{maille();if(!geometries.has(q))geometries.set(q,etaler(q));return geometries.get(q)};
  /* Les formes du projet, par contour : la même n'est pas refaite à chaque mouvement. Celles qui ne servent plus sont jetées. */
@@ -179,10 +221,15 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  /* Un parking plat, ou la voie en rampe qui le touche. Autour : la terre ajoutée descend en talus, de la couleur du sol, avec un trait fin à son pied ;
   * un mur gris ferme ce que le talus n'a pas la place de couvrir, et le côté où le terrain est creusé. */
  function ouvrage(o,g,C,choisi,nuit){
-  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,REF=R.REF(),gris=nuit?0x6b6e75:0xa7a59f;
+  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,gris=nuit?0x6b6e75:0xa7a59f;
   passer(plein(etaler([g.p],0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(contour(g.p,a=>z(a)+.05),filet(choisi?0xd50a71:C.lim)));
   if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id,z);
-  const pt=(a,z)=>V(a[0],a[1],z),talus=[],murs=[],pied=[],quad=(l,a,b,c,d)=>l.push(a,b,c,a,c,d),r=g.rayons.map(a=>{
+  const {talus,murs,pied}=bords(g,dz),forme=l=>{const b=new T.BufferGeometry().setFromPoints(l);b.computeVertexNormals();return b};
+  if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));
+ }
+ /* Le bord d'un ouvrage : triangles du talus et des murs, et ligne au pied du talus. dz : écart de la dalle au-dessus de son niveau. */
+ function bords(g,dz){
+  const REF=R.REF(),pt=(a,z)=>V(a[0],a[1],z),talus=[],murs=[],pied=[],quad=(l,a,b,c,d)=>l.push(a,b,c,a,c,d),r=g.rayons.map(a=>{
    const h=a.h-REF+dz,bas=a.contre===null?sol(a.pied)-.05:a.contre-REF,plein=a.creuse&&a.contre===null;
    return{...a,h,zp:a.mur>.05&&!a.creuse?h-a.d/1.5:Math.min(h-a.d/1.5,sol(a.pied)-.02),haut:plein?sol(a.a)+.07:h,bas:plein?h-.05:bas,plein};
   });
@@ -192,8 +239,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
    if(creuse){if(lg(sub(b.a,a.a))>.01)quad(murs,pt(a.a,a.plein?a.bas:a.h),pt(b.a,b.plein?b.bas:b.h),pt(b.a,Math.max(b.h,b.haut)),pt(a.a,Math.max(a.h,a.haut)))}
    else if(a.zp-a.bas>.06||b.zp-b.bas>.06)quad(murs,pt(a.pied,Math.min(a.bas,a.zp)),pt(b.pied,Math.min(b.bas,b.zp)),pt(b.pied,b.zp),pt(a.pied,a.zp));
   });
-  const forme=l=>{const b=new T.BufferGeometry().setFromPoints(l);b.computeVertexNormals();return b};
-  if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));
+  return{talus,murs,pied};
  }
  /* Au pied d'un bâtiment : le vide sous son niveau le plus bas est fermé par un soubassement gris.
   * Bâtiment choisi, onglet « Pente » ouvert : une bande de couleur dit ce qui est dégagé, en partie enterré ou enterré. */
@@ -209,5 +255,5 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   });
   for(const [t,v] of Object.entries(par))passer(plein(new T.BufferGeometry().setFromPoints(v),garder('bande'+t,()=>new T.MeshBasicMaterial({color:TEINTES[t],side:T.DoubleSide})),id,false));
  }
- M.reliefScene={commencer,objet,bas,finir,sol,suivre,devant,percee:a=>trous.some(p=>dans(a,p))};
+ M.reliefScene={commencer,objet,bas,finir,sol,suivre,devant,mur,bords,draper,dallage,horizon,lointain,cadre:()=>maille().cadre,percee:a=>trous.some(p=>dans(a,p))};
 })();

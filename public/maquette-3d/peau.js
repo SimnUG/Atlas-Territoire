@@ -71,6 +71,7 @@
  const PAUSE=200; // millisecondes entre la fin d'un geste et le retour des façades du plan
  M.comptes={};
  /* Ce que les façades doivent savoir du relief : le terrain vu du rez-de-chaussée, et le rez-de-jardin ajouté dessous. null en terrain plat, ou pour un volume posé en hauteur. */
+ M.auPied=auPied;
  function auPied(o){
   const Z=M.relief;if(!Z.actif()||o.z0>0)return null;const b=Z.batiment(o),r=L.repere(o);
   return{rdj:b.ajoute?b.hj:0,seuil:Z.regle().h,sol:q=>Z.alt(add(tour(q,r.w),r.o))-b.rdc,trace:[Z.regle().h,b.tour.map(c=>c.z.map(z=>Math.round((z-b.rdc)*50)))]};
