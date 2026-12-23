@@ -19,6 +19,7 @@ test('Chaque bouton et chaque case d’avant existe encore, une seule fois',()=>
  for(const [a,l] of [['data-outil','arbre choisir mesurer parcelles'],['data-forme','barre l maison plot u'],['data-trace','bat parking terrain vert voirie'],
   ['data-o','ascenseur baignoire balcon canape choisir cloison cuisine douche escalier fenetre lavabo lit logement mesurer mur placard porte table wc']])assert.equal(attributs(page,a).sort().join(' '),l);
 });
+test('Le bouton « Perspective » est juste avant « Plan 2D »',()=>assert.match(page,/<button class="bt persp-bt" id="vpersp"[^>]*>.*<span>Perspective<\/span><\/button>\n<button class="plan2d" id="v2d"/));
 test('Les groupes d’outils : le rangement validé par Simon',()=>{
  const noms=id=>[...morceau(`<div class="boite" id="${id}"`).matchAll(/<button [^>]*>.*?<\/svg>(.*?)<\/button>/g)].map(m=>m[1]).join(', ');
  for(const [id,l] of Object.entries({g_bat:'Barre, En L, En U, Plot, Maison, Forme libre',g_ext:'Parking, Voirie, Espace vert, Arbre',g_ter:'Parcelles, Mon terrain',g_mur:'Cloison, Mur',g_ouv:'Porte, Fenêtre, Balcon',g_circ:'Escalier, Ascenseur',g_mob:'Lit, Canapé, Table, Cuisine, Baignoire, Douche, WC, Lavabo, Placard'}))assert.equal(noms(id),l,id);

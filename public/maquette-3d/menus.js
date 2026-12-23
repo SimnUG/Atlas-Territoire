@@ -51,7 +51,7 @@
  /* Des onglets : change(cle) est appelée au clic, et avec les flèches du clavier. Rend de quoi montrer l'onglet ouvert, ou les cacher tous (null). */
  M.onglets=(id,change)=>{
   const n=$(id),l=[...n.children];
-  const aller=b=>{n.closest('.fiche').scrollTop=0;change(b.dataset.tab)};
+  const aller=b=>{n.closest('.fiche,.p-fiche').scrollTop=0;change(b.dataset.tab)};
   n.addEventListener('click',e=>{const b=e.target.closest('button');if(b)aller(b)});
   n.addEventListener('keydown',e=>{
    const d={ArrowLeft:-1,ArrowRight:1}[e.key],i=l.indexOf(e.target);if(!d||i<0)return;

@@ -58,7 +58,7 @@
   s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const [c,...trous] of p.ps){plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},trous);traits(boucle2(c,.08),C.lim)}});
   // Sans hauteur connue, le bâtiment reste à plat au sol : seul son contour est sûr.
   if(!face)for(const v of voisins().dessines)for(const [c,...trous] of v.ps){
-   if(v.h)bloc(c,0,v.h,C.vois,{},trous);else plat(c,.05,C.vois,{},trous);
+   if(v.h)bloc(c,0,v.h,C.vois,{voisin:true},trous);else plat(c,.05,C.vois,{},trous);
    traits(boucle2(c,v.h||.09),C.lim);
   }
   decor={cle,objets:A.groupe.children.slice()};
@@ -102,6 +102,12 @@
  const viser=q=>{souris.set(q[0]/A.larg*2-1,1-q[1]/A.haut*2);lanceur.setFromCamera(souris,vue())};
  const auSol=(q,z=0)=>{viser(q);const v=new T.Vector3();return lanceur.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-z),v)?[v.x,-v.z]:null};
  const touche=q=>{viser(q);const t=lanceur.intersectObjects(A.groupe.children.filter(m=>m.isMesh&&!m.isInstancedMesh),false);return t.find(x=>x.object.userData.id!==undefined||x.object.userData.parc!==undefined)};
+ /* Ce qui est sous le curseur pour se placer au sol : { bati: vrai } sur un bâtiment, { p } au sol, null dans le ciel. Un arbre ne gêne pas. */
+ const placeSous=q=>{
+  viser(q);const vu=lanceur.intersectObjects(A.groupe.children.filter(m=>m.isMesh),false).find(x=>E.S.objs.find(o=>o.id===x.object.userData.id)?.kind!=='arbre')?.object.userData;
+  if(vu?.voisin||vu&&bats().some(o=>o.id===vu.id))return{bati:true};
+  const p=auSol(q);return p&&{p};
+ };
  /* Parcelle sous le curseur, même recouverte par un bâtiment. */
  const parcelleSous=q=>{viser(q);return lanceur.intersectObjects(A.groupe.children.filter(m=>m.userData.parc!==undefined))[0]?.object.userData.parc};
 
@@ -114,5 +120,5 @@
  /* Vue 3D de départ. En ville, elle évite de placer l'œil dans un immeuble voisin. */
  const regard=()=>site().id?degager(terrains().map(t=>t.pts),voisins().dessines,axe()+.65):{az:axe()+.65,pol:.92};
 
- Object.assign(M,{regard,demarrer3D,vue,placer,construire,photographier,V,auSol,touche,parcelleSous,zoomer,decaler,cadrer});
+ Object.assign(M,{regard,demarrer3D,vue,placer,construire,photographier,V,auSol,touche,placeSous,parcelleSous,zoomer,decaler,cadrer});
 })();

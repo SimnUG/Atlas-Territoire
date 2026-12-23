@@ -82,6 +82,7 @@
  addEventListener('keydown',e=>{
   if(e.target.closest('input,select,textarea'))return;
   const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(M.perspective&&!(c&&(k==='z'||k==='y')))return; // dans la perspective, le clavier sert à marcher : il ne change pas le projet
   if(c&&k==='z'){e.preventDefault();e.shiftKey?retablir():annuler()}
   else if(c&&k==='y'){e.preventDefault();retablir()}
   else if(c&&k==='d'){e.preventDefault();dupliquer()}

@@ -33,13 +33,21 @@
 
   /* ---------- historique et sauvegarde ---------- */
   /* Le nom, l'adresse et les dates d'une maquette, sans son dessin. */
-  const entete=({S,nid,plans,...fiche})=>fiche;
-  /* La maquette entière : son dessin et ses plans. */
-  const complete=()=>({...E.fiche,nid:E.nid,S:E.S,plans:plans.rien()?null:plans.donnees()});
+  const entete=({S,nid,plans,vues,...fiche})=>fiche;
+  const dessin=()=>({...E.fiche,nid:E.nid,S:E.S,plans:plans.rien()?null:plans.donnees()});
+  /* La maquette entière : son dessin, ses plans et ses vues. */
+  const complete=()=>biblio.complete(dessin());
+  /* Les vues de la perspective, gardées à côté du dessin : en prendre une ne change ni le projet, ni sa date, ni l'historique.
+   * Elles sont relues à chaque fois, un autre onglet a pu en ajouter. */
+  const vues={
+   lire:()=>E.fiche?biblio.lireVues(E.fiche.id):[],
+   ajouter(v){if(!E.fiche)garder();const l=vues.lire();return l.length<B.VUES_MAX&&biblio.ecrireVues(E.fiche.id,[v,...l])},
+   retirer(id){const l=vues.lire();return l.some(v=>v.id===id)&&biblio.ecrireVues(E.fiche.id,l.filter(v=>v.id!==id))}
+  };
   function garder(modifiee=true){
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    if(modifiee)E.fiche.modifie=biblio.heure();
-   const f=complete(),t=f.plans&&JSON.stringify(f.plans);
+   const f=dessin(),t=f.plans&&JSON.stringify(f.plans);
    E.refus=!biblio.ecrire(f)||(t!==plansGardes||E.refus)&&!biblio.ecrirePlans(f.id,t);if(!E.refus)plansGardes=t;
   }
   /* Enregistrer après une action sur les plans. Sans changement, la date de la maquette ne bouge pas. */
@@ -238,7 +246,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio};
  }
 
  const api={creer,lettre,lire};

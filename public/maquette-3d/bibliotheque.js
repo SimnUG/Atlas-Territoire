@@ -2,13 +2,13 @@
  * Une maquette par clé, sans liste à part : deux onglets ouverts ne peuvent pas se la voler.
  * Les parcelles et bâtiments voisins sont rangés à côté : s'il manque de place, eux seuls sont retirés,
  * car Atlas sait les relire. Un dessin n'est jamais retiré.
- * Les plans 2D ont aussi leur clé, une par maquette : le format du dessin ne change pas. */
+ * Les plans 2D ont aussi leur clé, une par maquette : le format du dessin ne change pas. Les vues de la perspective de même. */
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO}=node?require('./calculs'):root.MaquetteCalculs,L=node?require('./plans'):root.PlanProjet;
  const styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
- const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',DERNIERE='atlas-maquette-3d-derniere';
+ const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',VUES='atlas-maquette-3d-v-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
  const FORMAT='atlas-maquette-3d',VERSION=1;
 
@@ -42,6 +42,16 @@
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{})};
  }
+ /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
+ const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];
+ const VUES_MAX=12,IMAGE_MAX=90000; // une petite image de 320 px pèse de 10 000 à 40 000 caractères
+ function vue(v){
+  if(!v||typeof v.id!=='string'||!/^[a-z0-9]{6,24}$/.test(v.id)||!point(v.p,2)||!nombre(v.z,.8,12)||!nombre(v.cap,-1e3,1e3)||!nombre(v.tang,-.75,.75)||!nombre(v.h,7,21.5)||typeof v.droit!=='boolean')return null;
+  if(!Object.entries(REGLAGES).every(([k,l])=>l.includes(v[k]))||!v.decor||!DECOR.every(k=>typeof v.decor[k]==='boolean'))return null;
+  if(typeof v.image!=='string'||v.image.length>IMAGE_MAX||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v.image))return null;
+  return{id:v.id,nom:texte(v.nom,60)||'Vue',date:date(v.date),p:v.p.slice(),z:v.z,cap:v.cap,tang:v.tang,focale:v.focale,droit:v.droit,h:v.h,nu:v.nu,format:v.format,taille:v.taille,decor:Object.fromEntries(DECOR.map(k=>[k,v.decor[k]])),image:v.image};
+ }
+ const lesVues=l=>(Array.isArray(l)?l.slice(0,100):[]).map(vue).filter((v,i,a)=>v&&a.findIndex(x=>x?.id===v.id)===i).slice(0,VUES_MAX);
  /* Relire une maquette venue d'un fichier : seuls les champs connus et corrects passent. null si elle est abîmée.
   * Un plan 2D abîmé est laissé de côté et signalé : le bâtiment 3D et les autres plans restent. */
  function controler(f,signaler=()=>{}){
@@ -52,11 +62,11 @@
   const mes=Array.isArray(S.mes)?S.mes:[];if(!mes.every(m=>point(m?.a,3)&&point(m?.b,3)))return null;
   const parc=vrai||!Array.isArray(S.parc)?[]:S.parc.filter(i=>Number.isInteger(i)&&i>=0&&i<D.PARC.length);
   const plans=f.plans==null?null:L.controler(f.plans,objs.filter(o=>o.kind==='bat').map(o=>o.id),signaler);
-  const a=f.adresse,adresse=texte(a?.texte,200)?{texte:texte(a.texte,200),commune:texte(a.commune,80)||'',code_postal:texte(a.code_postal,5),code_insee:texte(a.code_insee,5),type:texte(a.type,30),longitude:a.longitude,latitude:a.latitude}:null;
+  const vues=lesVues(f.vues),a=f.adresse,adresse=texte(a?.texte,200)?{texte:texte(a.texte,200),commune:texte(a.commune,80)||'',code_postal:texte(a.code_postal,5),code_insee:texte(a.code_insee,5),type:texte(a.type,30),longitude:a.longitude,latitude:a.latitude}:null;
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio)},...(plans?{plans}:{})};
+   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */
@@ -92,14 +102,17 @@
     }
    }
   }
-  const ecrire=({plans,...f})=>stocker(PROJET+f.id,JSON.stringify(f),f.id);
+  const ecrire=({plans,vues,...f})=>stocker(PROJET+f.id,JSON.stringify(f),f.id);
   /* Les plans d'une maquette, sous forme de texte. null : aucun plan. */
   const lirePlans=id=>{try{return stockage().getItem(PLANS+id)}catch{return null}};
   function ecrirePlans(id,plans){if(plans)return stocker(PLANS+id,typeof plans==='string'?plans:JSON.stringify(plans),id);retirer(PLANS+id);return lirePlans(id)===null}
-  /* La maquette avec ses plans, telle qu'elle part dans un fichier. */
-  const complete=f=>{const plans=f.plans===undefined?json(PLANS+f.id):f.plans;return plans?{...f,plans}:f};
-  /* Enregistrer une maquette et ses plans, ou rien du tout. */
-  function ecrireTout(f){if(ecrire(f)&&(!f.plans||ecrirePlans(f.id,f.plans)))return true;supprimer(f.id);return false}
+  /* Les vues d'une maquette, de la plus récente à la plus ancienne. */
+  const lireVues=id=>lesVues(json(VUES+id));
+  function ecrireVues(id,l){if(l?.length)return stocker(VUES+id,JSON.stringify(l),id);retirer(VUES+id);return!lireVues(id).length}
+  /* La maquette avec ses plans et ses vues, telle qu'elle part dans un fichier. */
+  const complete=f=>{const plans=f.plans===undefined?json(PLANS+f.id):f.plans,vues=f.vues||lireVues(f.id);return{...f,...(plans?{plans}:{}),...(vues.length?{vues}:{})}};
+  /* Enregistrer une maquette, ses plans et ses vues, ou rien du tout. */
+  function ecrireTout(f){if(ecrire(f)&&(!f.plans||ecrirePlans(f.id,f.plans))&&(!f.vues||ecrireVues(f.id,f.vues)))return true;supprimer(f.id);return false}
   const ecrireTerrain=(id,t)=>stocker(TERRAIN+id,JSON.stringify(t),id);
   const neuve=champs=>({id:maintenant().getTime().toString(36)+Math.random().toString(36).slice(2,8).padEnd(6,'0'),nom:null,adresse:null,commune:null,centre:null,cree:heure(),modifie:heure(),...champs});
   const marquer=id=>stocker(DERNIERE,id);
@@ -116,15 +129,15 @@
    return id&&lire(id)||toutes()[0]||null;
   }
   function renommer(id,n){const f=lire(id);if(!f)return false;f.nom=texte(n,120);if(f.nom===nom({...f,nom:null}))f.nom=null;return ecrire(f)}
-  /* Une copie du dessin et de tous ses plans, à modifier de son côté. */
+  /* Une copie du dessin, de tous ses plans et de ses vues, à modifier de son côté. */
   function variante(f){
    const base=nom(f).replace(/, variante \d+$/,''),pris=toutes().map(nom).filter(n=>n.startsWith(base+', variante ')).map(n=>Number(n.slice(base.length+11))||0);
-   const c=neuve({nom:base+', variante '+Math.max(2,...pris.map(n=>n+1)),adresse:f.adresse,commune:f.commune,centre:f.centre,nid:f.nid,S:f.S,plans:complete(f).plans}),t=terrain(f.id);
+   const c=neuve({nom:base+', variante '+Math.max(2,...pris.map(n=>n+1)),adresse:f.adresse,commune:f.commune,centre:f.centre,nid:f.nid,S:f.S,...(({plans,vues})=>({plans,...(vues?{vues}:{})}))(complete(f))}),t=terrain(f.id);
    if(!ecrireTout(c))return null;
    if(t)ecrireTerrain(c.id,t);
    return c;
   }
-  function supprimer(id){retirer(PROJET+id);retirer(TERRAIN+id);retirer(PLANS+id)}
+  function supprimer(id){retirer(PROJET+id);retirer(TERRAIN+id);retirer(PLANS+id);retirer(VUES+id)}
 
   /* Ajouter les maquettes d'un fichier. Rien n'est remplacé : une maquette différente s'ajoute à côté. */
   function importer(contenu){
@@ -133,7 +146,9 @@
    if(d.version!==VERSION)throw Error('Ce fichier vient d’une autre version d’Atlas et ne peut pas être lu.');
    const r={ajoutees:[],deja:0,abimees:0,pleines:0,plans:[]},REPRISE=', reprise du fichier';
    const connues=toutes().map(f=>controler(complete(f))).filter(Boolean),plans=f=>JSON.stringify(f.plans?.variantes||null);
-   const meme=(a,b)=>(nom(a)===nom(b)||nom(a)===nom(b)+REPRISE)&&JSON.stringify(a.S)===JSON.stringify(b.S)&&plans(a)===plans(b);
+   // Des vues que l'on n'a pas encore : la maquette du fichier s'ajoute, rien n'est perdu.
+   const vuesConnues=(a,b)=>(b.vues||[]).every(v=>a.vues?.some(x=>x.id===v.id));
+   const meme=(a,b)=>(nom(a)===nom(b)||nom(a)===nom(b)+REPRISE)&&JSON.stringify(a.S)===JSON.stringify(b.S)&&plans(a)===plans(b)&&vuesConnues(a,b);
    for(const brut of d.maquettes){
     let abime=false;const f=controler(brut,()=>{abime=true});if(!f){r.abimees++;continue}
     if(connues.some(x=>meme(x,f))){r.deja++;continue}
@@ -156,10 +171,10 @@
    marquer(f.id);retirer(ANCIEN.projet);retirer(ANCIEN.terrain);
   }
   reprendreAncienne();
-  return{heure,neuve,lire,lirePlans,complete,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
+  return{heure,neuve,lire,lirePlans,lireVues,ecrireVues,complete,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
  }
 
- const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,ANCIEN};
+ const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,VUES,VUES_MAX,ANCIEN};
  if(node)module.exports=api;
  else root.MaquetteBibliotheque=api;
 })(typeof window==='undefined'?globalThis:window);
