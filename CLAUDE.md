@@ -24,3 +24,6 @@
 - Nouveau menu et perspective 3D : suivre docs/ROADBOOK-PERSPECTIVE-ET-MENUS.md. Simon a donné son accord
   d'avance le 23 décembre 2026 pour enchaîner toutes les étapes, mise en ligne comprise. S'arrêter seulement
   dans les cas listés au début de ce road book. docs/reference/perspective-reference.html ne se modifie pas.
+- Sous-sol, parking couvert et rendu réaliste : suivre docs/ROADBOOK-PARKING-SOUS-SOL-RENDU.md. Simon a donné
+  son accord d'avance le 23 décembre 2026 pour enchaîner toutes les étapes, mise en ligne comprise. S'arrêter
+  seulement dans les cas listés au début de ce road book. Ne jamais appeler Gemini soi-même : chaque image est payante.
