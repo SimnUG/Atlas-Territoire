@@ -52,7 +52,7 @@
  const bilanTerre=g=>[[g.remblai>.5,'Terre à ajouter',m3(g.remblai)],[g.talus>.5,'dont le talus',m3(g.talus)],[g.deblai>.5,'Terre à enlever',m3(g.deblai)],[g.haut>.05,'Remblai, hauteur au plus',fr(g.haut)+' m'],[g.large>.15,'Talus, largeur au plus',fr(g.large,1)+' m'],[g.creux>.05,'Creusé, profondeur au plus',fr(g.creux)+' m'],[g.murLong>.5,'Mur à prévoir',fr(g.murLong,1)+' m, haut de '+fr(g.murHaut)+' m']].filter(l=>l[0]).map(([,a,b])=>li(a,b)).join('');
  const choixBord=o=>`<div class="lig"><label for="p_bord">Bord du remblai</label><select class="champ" id="p_bord"><option value="0"${o.mur?'':' selected'}>Talus de terre</option><option value="1"${o.mur?' selected':''}>Mur</option></select></div>`;
  M.ficheParking=o=>{
-  const g=R.ouvrage(o);if(!R.actif()||!g)return'';
+  const g=R.ouvrage(o);if(!g)return'';
   if(o.kind==='voirie'){const r=R.raccord(o);return choixBord(o)+'<div class="res">'+li('Pente de la rampe',fr(r.pente,1)+' %')+li('Longueur de la rampe',fr(r.L,1)+' m')+bilanTerre(g)+'</div>'+(r.pente>RAIDE?'<p class="alerte">Rampe raide : l’allonger, ou baisser le parking.</p>':'')}
   const n=R.niveau(o),terre=bilanTerre(g);
   return M.blocAltitude('p_palt','Altitude du parking',R.altParking(o),[['r_haut',n.haut,'Côté haut'],['r_milieu',n.milieu,'Milieu'],['r_bas',n.bas,'Côté bas']])+choixBord(o)

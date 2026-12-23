@@ -44,3 +44,10 @@ test('« Terrain plat » : altitude et bord sont mis de côté, puis retrouvés'
  const {p,de,r}=ouvrir();p.reglerPente('alt',20.1);p.reglerPente('mur',true);const s=JSON.stringify(p.etat.S.objs);p.montrerRelief(false);
  assert.equal(r.surface(centre(de('parking').pts)),0);assert.equal(p.reglerPente('haut'),false);assert.equal(JSON.stringify(p.etat.S.objs),s);p.montrerRelief(true);pres(r.altParking(de('parking')),20.1,1e-9);assert.equal(r.ouvrage(de('parking')).talus,0);
 });
+test('Sans altitudes, ou en « Terrain plat », un parking et une voie se choisissent et se déplacent comme avant',()=>{
+ const {p,de,r}=ouvrir();p.montrerRelief(false);for(const k of ['parking','voirie'])assert.equal(r.ouvrage(de(k)),null);
+ // Un terrain dont les altitudes ne sont jamais arrivées, comme l'exemple fictif.
+ const s=P.creer({stockage:()=>null});s.ouvrirTerrain(structuredClone(X.terrain));s.etat.S.objs.push(...X.projet());s.valider();
+ assert.equal(s.relief.sol()??null,null);for(const o of s.etat.S.objs){assert.equal(s.relief.ouvrage(o),null,o.kind);assert.equal(s.relief.pied(o),o.z0||0);assert.equal(s.relief.surface(o.pts[0]),0);assert.equal(s.relief.auPied(o,o.pts[0]),0)}
+ assert.equal(s.reglerPente('haut'),false);
+});

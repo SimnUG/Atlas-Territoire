@@ -183,7 +183,7 @@
   const RANG={bat:0,parking:1,voirie:2},avant=(a,b)=>RANG[a.kind]-RANG[b.kind]||a.id-b.id;
   const ouvrages=()=>S().objs.filter(finie);
   function ouvrage(o){
-   if(o.kind!=='parking'&&o.kind!=='voirie')return null;
+   if(!actif()||o.kind!=='parking'&&o.kind!=='voirie')return null;
    return garder('o'+o.id+entourage(),()=>{
     const z=finie(o);if(!z)return null;
     const sens=q=>aire(q)>0?q:q.slice().reverse(),p=sens(o.pts),sols=objets('terrain').map(t=>t.pts);

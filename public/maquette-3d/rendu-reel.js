@@ -132,24 +132,24 @@
  function poserSol(){
   vider(G.sol);zones=ici.zones;sur={rue:ranger(zones.rue),trottoir:ranger(zones.trottoir),pelouse:ranger(zones.pelouse),herbe:ranger(ici.ville?zones.pelouse:[...zones.pelouse,...zones.autres]),chemins:ranger(zones.chemins),passage:ranger([...zones.dur,...zones.chemins]),voisines:ranger(zones.autres),terrain:ranger(zones.ter.map(t=>[t]))};
   const herbeM=mat('#a3a869','pre',{force:.22,pied:false}),champ=mat('#a9ab72','pre',{force:.28,pied:false}),bit=mat('#8f8a83','asphalte',{force:.12,pied:false}),neutre=mat(NEUTRE,'bitume',{force:.12,pied:false});
-  if(Z.actif())poserRelief(herbeM,site().id?neutre:champ);
+  if(Z.actif())poserRelief(site().id?neutre:champ);
   else if(zones.trous.length)nappe([[[[-800,-800],[800,-800],[800,800],[-800,800]],...zones.trous]],-.06,site().id?neutre:champ);
   else{const loin=maille(new T.PlaneGeometry(1600,1600),site().id?neutre:champ,{ombre:false});loin.geometry.rotateX(-Math.PI/2);const uv=loin.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1600,uv.getY(i)*1600);loin.position.y=-.06;G.sol.add(loin)}
   couvrir(zones.rue,-.02,bit);couvrir(zones.autres,.0,ici.ville?neutre:champ);couvrir(zones.pelouse,.0,herbeM);couvrir(zones.verts,.012,mat('#a0a765','pre',{force:.2,pied:false}));
   const pave=mat('#c3c0b9','dalle',{pied:false}),allee=mat('#cbc6bb','dalle',{pied:false});if(Z.actif()){couvrir(zones.trottoir,.12,pave);for(const q of zones.trottoir)for(const c of q)etendre(RS.mur(c,a=>RS.sol(a)-.04,a=>RS.sol(a)+.12),mat('#c3c0b9','dalle',{pied:false,side:T.DoubleSide}));if(zones.chemins.length)etendre(RS.dallage(zones.chemins,.03,ici.hauteur),allee)}else{bloc(zones.trottoir,-.02,.14,pave,G.sol,false);nappe(zones.chemins,.03,allee)}
   couvrir(zones.bordure,.02,mat('#a9a498','bitume',{pied:false}));
-  const enrobe=mat('#92908d','asphalte',{force:.12,pied:false});if(Z.actif())amenager(bit,enrobe,herbeM);else{nappe(zones.voirie,.02,bit);nappe(zones.parking,.03,enrobe)}
+  const enrobe=mat('#92908d','asphalte',{force:.12,pied:false});if(Z.actif())amenager(bit,enrobe);else{nappe(zones.voirie,.02,bit);nappe(zones.parking,.03,enrobe)}
   zones.rampes.forEach(descendre);zones.places=[];
   for(const o of E.S.objs)if(o.kind==='parking'){const c=window.MaquetteRampes.horsTrou(M.projet.places(o),zones.trous).cases;zones.places.push(...c);const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));q.push([[a,add(a,e,.05),add(d,e,.05),d]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036+(Z.actif()?Z.pied(o):0),mat('#e9e9e6','lisse',{pied:false}))}
  }
 
  /* Le vrai sol sous tout le reste, jusqu'à l'horizon, et le soubassement des bâtiments qui le dépassent. */
- function poserRelief(herbe,fond){
+ function poserRelief(fond){
   const [x0,y0,x1,y1]=RS.cadre();etendre(RS.draper(percer([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]],[...zones.trous,...zones.creux]),-.06,true),fond);etendre(RS.lointain(-.06),fond);
   const beton=mat('#b3afa6','beton',{pied:false,side:T.DoubleSide});for(const o of bats()){if(o.z0>0)continue;const b=Z.batiment(o),z=b.plancher-Z.REF();if(b.plancher-b.bas>.03)etendre(RS.mur(o.pts,a=>Math.min(RS.sol(a)-.1,z),()=>z),beton,true)}
  }
  /* Parkings et voies : à leur niveau, avec leur talus d'herbe et leurs murs. Une voie sans parking suit le sol. */
- function amenager(route,enrobe,herbe){
+ function amenager(route,enrobe){
   const beton=mat('#b3afa6','beton',{pied:false,side:T.DoubleSide}),pre=mat('#a3a869','pre',{force:.22,pied:false,side:T.DoubleSide});
   for(const o of E.S.objs){
    if(o.kind!=='voirie'&&o.kind!=='parking')continue;const g=Z.ouvrage(o),l=percer([o.pts],zones.trous),parc=o.kind==='parking',m=parc?enrobe:route;if(!g){couvrir(l,parc?.03:.02,m);continue}
