@@ -2,20 +2,20 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,li,niv}=T,L=window.PlanProjet,S=window.PlanParking;
- const {enM2}=window.MaquetteCalculs;
+ const K=window.MaquetteCalculs,{enM2}=K;
  const mesure=()=>P.mesurer(T.plan,T.iv,T.objet());
  const surfaces=m=>li('Surface du parking',enM2(m.couvert))+(m.places?li('Surface par place',enM2(m.couvert/m.places)):'');
 
  /* ---------- onglet « Composer » ---------- */
- /* La case en haut du rez-de-chaussée, au-dessus de la granulométrie. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
+ /* La case en haut du rez-de-chaussée ou du rez-de-jardin, au-dessus de la granulométrie. Un volume posé en hauteur n'a ni l'un ni l'autre. */
  T.caseParking=()=>{
-  if(T.iv||T.objet().z0>0)return'';const oui=T.enParking(),gardes=niv().autre;
+  if(T.iv&&T.iv!==K.RDJ||T.objet().z0>0)return'';const nom=T.nomNiveau(),oui=T.enParking(),gardes=niv().autre;
   const garde=oui?gardes?.logements.length?'Tes logements sont gardés : décoche pour les retrouver.':'':gardes&&L.occupe(gardes)?'Ton parking est gardé : coche pour le retrouver.':'';
-  return`<label class="balc${oui?' oui':''}"><input type="checkbox" id="k_rdc"${oui?' checked':''}><span><b>RDC en parking couvert</b><small>${oui?'RDC en parking couvert. '+garde:garde||'Pour ce bâtiment, dans cette variante.'}</small></span></label>`;
+  return`<label class="balc${oui?' oui':''}"><input type="checkbox" id="k_rdc"${oui?' checked':''}><span><b>${nom} en parking couvert</b><small>${oui?nom+' en parking couvert. '+garde:garde||'Pour ce bâtiment, dans cette variante.'}</small></span></label>`;
  };
  function basculer(oui){
-  T.quitterLogement();T.debut();T.sel=null;P.rdcParking(T.plan,oui,M.projet.acces(T.objet()));T.relire();T.fin();$('k_rdc')?.focus({preventScroll:true});
-  T.dire(oui?'RDC en parking couvert.'+(niv().autre?.logements.length?' Tes logements sont gardés : décoche pour les retrouver.':''):niv().logements.length?'Tes logements sont revenus. Le parking est gardé.':'RDC en logements. Le parking est gardé.');
+  T.quitterLogement();T.debut();T.sel=null;P.rdcParking(T.plan,oui,M.projet.acces(T.objet()),{niveau:T.iv,libre:T.libre()});const nom=T.nomNiveau();T.relire();T.fin();$('k_rdc')?.focus({preventScroll:true});
+  T.dire(oui?nom+' en parking couvert.'+(niv().autre?.logements.length?' Tes logements sont gardés : décoche pour les retrouver.':''):niv().logements.length?'Tes logements sont revenus. Le parking est gardé.':nom+' en logements. Le parking est gardé.');
  }
  const {dimensions}=M.projet;
  /* Les avis du niveau affiché, du plus gênant au moins gênant. */
@@ -45,13 +45,13 @@
  /* ---------- onglet « Niveau » ---------- */
  T.niveauParking=()=>{
   const m=mesure(),l=niv().logements.length;
-  return`<div class="res">${li('Places',m.places)}${surfaces(m)}`+(T.iv<0?li('Caves et locaux',enM2(m.plancher))+'</div><p class="note">Un sous-sol ne compte ni en surface de plancher, ni en surface habitable.</p>'
+  return`<div class="res">${li('Places',m.places)}${surfaces(m)}`+(T.sousTerre()?li('Caves et locaux',enM2(m.plancher))+'</div><p class="note">Un sous-sol ne compte ni en surface de plancher, ni en surface habitable.</p>'
    :li('Surface de plancher',enM2(m.plancher))+(l?li('SHAB dessinée',enM2(m.habitable)):'')+'</div><p class="note">Le stationnement ne compte pas dans la surface de plancher : seules les pièces fermées hors parking sont mesurées.</p>');
  };
  /* Un niveau de parking où rien n'est dessiné. pleins : niveaux du même usage déjà dessinés ; boutons : ce qui permet d'en partir. */
  T.parkingVide=(pleins,boutons)=>{
-  const rdc=T.iv<0&&T.plan.niv[0].meubles.some(m=>S.DEBOUT.includes(m.type));
-  return'<p class="note">'+(T.iv<0?'Ce sous-sol est vide. Son contour est celui du bâtiment.':'Ce parking est vide.')+(T.iv<0&&!rdc?' Il reprendra l’escalier et l’ascenseur du RDC quand le RDC en aura.':'')+'</p>'+(rdc?'<div class="act"><button id="k_noyau">Reprendre l’escalier et l’ascenseur du RDC</button></div>':'')+(pleins.length?boutons(pleins):'');
+  const rdc=T.sousTerre()&&T.plan.niv[0].meubles.some(m=>S.DEBOUT.includes(m.type));
+  return'<p class="note">'+(T.sousTerre()?'Ce sous-sol est vide. Son contour est celui du bâtiment.':'Ce parking est vide.')+(T.sousTerre()&&!rdc?' Il reprendra l’escalier et l’ascenseur du RDC quand le RDC en aura.':'')+'</p>'+(rdc?'<div class="act"><button id="k_noyau">Reprendre l’escalier et l’ascenseur du RDC</button></div>':'')+(pleins.length?boutons(pleins):'');
  };
  const BOUTONS={
   k_remplir:remplir,

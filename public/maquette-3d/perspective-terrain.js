@@ -26,25 +26,29 @@
  const auMur=(p,a,b)=>{const e=sub(b,a),k=Math.max(0,Math.min(1,dot(sub(p,a),e)/(dot(e,e)||1)));return lg(sub(p,add(a,e,k)))};
 
  /* ---------- ce qui touche les façades : portes, balcons, pied des murs ---------- */
- /* Dans le plan de la maquette, d'après la variante en cours. Le bâtiment sans plan n'a ni porte ni balcon connu. */
+ /* Dans le plan de la maquette, d'après la variante en cours. Le bâtiment sans plan n'a ni porte ni balcon connu.
+  * Avec le relief, un bâtiment est posé à sa hauteur, et son rez-de-jardin compte comme le reste. Une porte perchée ou enterrée n'a pas de chemin. */
+ const PERCHEE=1.2,ENTERREE=.3; // mètres : porte au-dessus ou au-dessous du sol devant elle, au plus, pour qu'un chemin y mène
  function facades(projet){
-  const {plans:P}=projet,portes=[],garages=[],pots=[],pieds=[],murs=[];
+  const {plans:P,relief:R}=projet,pente=!!R?.actif(),portes=[],garages=[],pots=[],pieds=[],murs=[];
   for(const o of projet.bats()){
-   const garde=P.active.plans.get(o.id),plan=garde?.niv.some(L.dessine)?P.vue(P.active,o).p:null;
+   const garde=P.active.plans.get(o.id),j=pente&&R.rdj(o),plan=garde&&(garde.niv.some(L.dessine)||j&&garde.rdj&&L.dessine(garde.rdj))?P.vue(P.active,o).p:null;
+   const pose=pente?R.pied(o)-o.z0:0,rdj=j&&plan?.rdj&&L.dessine(plan.rdj)?plan.rdj:null,niveaux=plan?[...(rdj?[[-1,rdj]]:[]),...plan.niv.entries()]:[],bas=niveaux.filter(([i,n])=>i<=0&&L.dessine(n)).map(e=>e[1]);
+   const auSol=(p,n,z)=>{if(!pente)return true;const h=z-R.surface(add(p,n,.5));return h<PERCHEE&&h>-ENTERREE};
    const {o:org,w}=L.repere(o),co=Math.cos(w),si=Math.sin(w),dir=p=>[p[0]*co-p[1]*si,p[0]*si+p[1]*co],la=p=>add(org,dir(p));
    const face=m=>{const u=C.sens(m);return{u,v:[u[1],-u[0]],l:lg(sub(m.b,m.a))}};
    for(const m of C.facades(plan?plan.contours[0]:L.local(o))){
-    const {u,v,l}=face(m),n=!plan?0:plan.niv.reduce((t,x)=>t+x.balcons.filter(b=>b.mur===m.id).length*3+x.ouvertures.filter(b=>b.mur===m.id).length,0);
+    const {u,v,l}=face(m),n=!plan?0:niveaux.reduce((t,[,x])=>t+x.balcons.filter(b=>b.mur===m.id).length*3+x.ouvertures.filter(b=>b.mur===m.id).length,0);
     murs.push({m:la(add(m.a,u,l/2)),u:dir(u),n:dir(v),l,ouvert:n});
-    if(!plan||!L.dessine(plan.niv[0]))continue;
-    const bas=plan.niv[0],gene=bas.ouvertures.filter(q=>q.mur===m.id&&q.type!=='fenetre'&&q.type!=='grille');
-    for(let d=.7;d<l-.5;d+=.62)if(gene.every(q=>Math.abs(q.d-d)>q.l/2+.75)&&bas.balcons.every(b=>b.mur!==m.id||Math.abs(b.d-d)>b.l/2+.5))pieds.push(la(add(add(m.a,u,d),v,.75)));
+    if(!bas.length)continue;
+    const gene=bas.flatMap(x=>x.ouvertures).filter(q=>q.mur===m.id&&q.type!=='fenetre'&&q.type!=='grille');
+    for(let d=.7;d<l-.5;d+=.62)if(gene.every(q=>Math.abs(q.d-d)>q.l/2+.75)&&bas.every(x=>x.balcons.every(b=>b.mur!==m.id||Math.abs(b.d-d)>b.l/2+.5)))pieds.push(la(add(add(m.a,u,d),v,.75)));
    }
-   plan?.niv.forEach((n,i)=>{
+   niveaux.forEach(([i,n])=>{
     if(!L.dessine(n)||o.toit==='pente'&&i===o.n)return;
-    const f=new Map(C.facades(plan.contours[i]).map(m=>[m.id,m])),z=o.z0+(i?o.h1+(i-1)*o.h:0);
-    if(!i)for(const q of n.ouvertures)if((q.type==='porte'||q.type==='parking')&&f.has(q.mur)){const m=f.get(q.mur),{u,v}=face(m);(q.type==='porte'?portes:garages).push({p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v),l:q.type==='porte'?1.7:q.l})}
-    for(const b of n.balcons)if(f.has(b.mur)){const m=f.get(b.mur),{u,v}=face(m),e=i%2?1:-1;pots.push({u:dir([u[0]*e,u[1]*e]),n:dir(v),p:la(add(add(m.a,u,b.d+e*(b.l/2-.42)),v,b.p-.28)),z:z+(i&&i<=o.n-1?.02:.05)})}
+    const f=new Map(C.facades(plan.contours[Math.max(0,i)]).map(m=>[m.id,m])),z=pose+o.z0+(i<0?-j.h:i?o.h1+(i-1)*o.h:0);
+    if(i<=0)for(const q of n.ouvertures)if((q.type==='porte'||q.type==='parking')&&f.has(q.mur)){const m=f.get(q.mur),{u,v}=face(m),e={p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v),l:q.type==='porte'?1.7:q.l};if(auSol(e.p,e.n,z))(q.type==='porte'?portes:garages).push(e)}
+    for(const b of n.balcons)if(f.has(b.mur)){const m=f.get(b.mur),{u,v}=face(m),e=i%2?1:-1;pots.push({u:dir([u[0]*e,u[1]*e]),n:dir(v),p:la(add(add(m.a,u,b.d+e*(b.l/2-.42)),v,b.p-.28)),z:z+(i>0&&i<=o.n-1?.02:.05)})}
    });
   }
   return{portes,garages,pots,pieds,murs};
@@ -64,8 +68,15 @@
  }
  const VILLE=.4; // part bâtie des parcelles à partir de laquelle on est en centre-ville
 
+ /* Hauteur du sol en un point, dans la scène : le parking, la voie ou le talus, sinon le vrai sol. 0 partout en terrain plat.
+  * vrai(q) : le vrai sol tel qu'il est dessiné. Loin de tout ouvrage, rien d'autre n'est cherché. */
+ function porter(projet,vrai){
+  const R=projet.relief;if(!R?.actif())return()=>0;vrai??=R.hauteur;const REF=R.REF(),b=projet.etat.S.objs.map(o=>R.ouvrage(o)).filter(Boolean).map(g=>{const x=g.p.map(a=>a[0]),y=g.p.map(a=>a[1]),m=g.large+.5;return[Math.min(...x)-m,Math.min(...y)-m,Math.max(...x)+m,Math.max(...y)+m]});
+  return q=>{if(b.some(([x0,y0,x1,y1])=>q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1)){const f=R.fini(q);if(f!==null)return f-REF}return vrai(q)};
+ }
+
  /* Tout ce que l'image doit savoir du sol, relu à chaque changement du projet. */
- function creer(projet){
+ function creer(projet,vrai){
   const s=projet.site(),ter=projet.terrains().map(t=>t.pts),bats=projet.bats(),{dessines}=projet.voisins(),f=facades(projet),objs=k=>projet.etat.S.objs.filter(o=>o.kind===k).map(o=>o.pts);
   const hauts=dessines.filter(v=>v.h).flatMap(v=>v.ps),projetes=bats.map(o=>[o.pts]);
   const occupe=ranger([...projetes,...hauts]),bati=ranger([...projetes,...dessines.flatMap(v=>v.ps)]);
@@ -91,6 +102,8 @@
    zones.autres=moins(elargir(elargir(chemins(zones.autres),-.03),.03),[]);
    for(const k of ['rue','trottoir','pelouse','autres','bordure','verts','dur','chemins','voirie','parking'])zones[k]=zones[k].flatMap(q=>percer(q,trous));
   }
+  // Dans la pente, un parking et la voie qui le touche ont leur propre niveau : le vrai sol s'arrête à leur bord.
+  const relief=projet.relief,creux=zones.creux=relief?.actif()?projet.etat.S.objs.filter(o=>relief.ouvrage(o)).map(o=>o.pts):[];if(creux.length)for(const k of ['rue','trottoir','pelouse','autres','bordure','verts'])zones[k]=zones[k].flatMap(q=>percer(q,creux));
   const surface=l=>l.reduce((t,q)=>t+q.reduce((a,c,i)=>a+(i?-1:1)*Math.abs(aire(c)),0),0);
   const plein=surface(dessines.flatMap(v=>v.ps)),ville=!!s.id&&plein>VILLE*surface(zones.autres);
   const tous=[...ter,...bats.map(o=>o.pts)].flat(),x=tous.map(a=>a[0]),y=tous.map(a=>a[1]),boite=tous.length?[Math.min(...x),Math.max(...x),Math.min(...y),Math.max(...y)]:[0,1,0,1];
@@ -131,7 +144,7 @@
    for(const [nom,x] of [['À l’angle',coin],['Depuis la rue',face],['L’entrée',entree],['Côté jardin',jardin]])if(x)l.push({nom,p:x.p,vers:x.vers});
    return l;
   }
-  return{...f,zones,ville,centre,etendue,boite,occupe,bati,loinDe,libre,proche,avancer,net,lieux,
+  return{...f,hauteur:porter(projet,vrai),zones,ville,centre,etendue,boite,occupe,bati,loinDe,libre,proche,avancer,net,lieux,
    /* Où est le terrain, pour la course du soleil : longitude et latitude. L'exemple est placé en Loire-Atlantique. */
    lieu:s.id?projet.etat.fiche?.centre||s.centre||null:null};
  }

@@ -1,0 +1,44 @@
+/* Le relief : barre sur la scène, onglet « Pente » et coupe. Chargé après menus.css, par la maquette seulement. */
+.r-barre{position:absolute;z-index:9;left:12px;top:12px;display:flex;align-items:center;gap:8px;max-width:calc(100% - 90px);flex-wrap:wrap;cursor:default}
+.r-barre .seg,.r-bt{background:var(--papier);box-shadow:0 1px 4px #0003;border:0}.r-barre .seg button{min-height:42px}
+.r-bt{min-height:42px;border-radius:9px;padding:0 15px;font-weight:600;font-size:14px}.r-bt:hover{background:var(--creux)}.r-bt[aria-pressed=true]{background:var(--plein);color:#fff}
+.r-barre p{margin:0;background:var(--papier);box-shadow:0 1px 4px #0003;border-radius:9px;padding:0 13px;line-height:42px;font-size:14px;white-space:nowrap}.r-barre p[hidden]{display:none}
+.r-pas .champ{width:78px;border:0;border-radius:0;text-align:center;padding:0;height:42px}.r-pas button{width:38px}
+.r-trois button{flex:1 1 0!important;padding:0 4px}
+#props h3{margin-top:8px}
+.r-facades{display:block;width:100%;height:auto;margin-top:2px}.r-facades text{font-size:11px;text-anchor:middle;fill:var(--doux)}
+.c-bat.sous{fill:light-dark(#dcdfe6,#3a4050)}
+.f-degage{fill:#2f9e63;background:#2f9e63}.f-partie{fill:#e0952b;background:#e0952b}.f-enterre{fill:#8a5a3a;background:#8a5a3a}
+.f-sol{fill:#5b4a3c;fill-opacity:.55}.f-coin{stroke:var(--papier);stroke-width:2}.f-cadre{fill:none;stroke:var(--encre);stroke-width:1}
+.r-legende{margin:-2px 0 0;display:flex;flex-wrap:wrap;gap:4px 13px;font-size:12.5px;color:var(--doux)}.r-legende span{display:flex;align-items:center;gap:5px}.r-legende i{width:11px;height:11px;border-radius:3px}
+.r-carte{border:1px solid var(--trait);border-radius:10px;padding:10px 12px;display:grid;gap:6px}.r-carte b{font-size:16px}.r-carte p{margin:0;font-size:14px;color:var(--doux)}
+.r-case{display:flex;gap:9px;align-items:flex-start;font-size:14px;line-height:1.35;cursor:pointer}.r-carte .rose{background:var(--plein);color:#fff;border-color:var(--plein)}.r-carte .rose:hover{background:#b8095f}
+.r-coupe{position:absolute;z-index:10;left:12px;right:12px;bottom:92px;height:min(41%,320px);display:flex;flex-direction:column;background:var(--papier);border:1px solid var(--trait);border-radius:12px;box-shadow:0 8px 26px #0003;cursor:default;overflow:hidden}.r-coupe[hidden]{display:none}
+.r-coupe header{grid-area:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:14px;height:auto;padding:8px 10px 4px 14px;border:0;font-size:14px;white-space:nowrap}.r-coupe header b{font-size:15px}
+.r-coupe .seg button{min-height:36px;padding:0 11px;font-size:13px}.r-coupe label{display:flex;align-items:center;gap:8px}.r-coupe input[type=range]{width:130px;accent-color:var(--plein)}
+.r-coupe #r_lu{flex:1;color:var(--doux);overflow:hidden;text-overflow:ellipsis}#r_fermer{border:1px solid var(--trait);border-radius:9px;background:none;min-height:36px;padding:0 12px;font-weight:600;font-size:13px}#r_fermer:hover{background:var(--creux)}
+#r_dessin{flex:1;min-height:0}#r_dessin svg{display:block}
+.r-barre button:disabled{opacity:.45;cursor:default}.r-bt:disabled:hover{background:var(--papier)}
+.avec-coupe .aide{display:none}
+.c-niv{stroke:var(--trait);stroke-width:1;stroke-dasharray:2 4}.c-alt{font-size:11px;fill:var(--doux);text-anchor:end}
+.c-terre{fill:light-dark(#d9ccb9,#4a4138)}.c-sol{fill:none;stroke:light-dark(#6d5236,#c9a27a);stroke-width:2.2}
+.c-vois{fill:light-dark(#cfcdc6,#5b5f68)}.c-air{fill:var(--papier)}
+.c-bat{fill:light-dark(#f3f1ec,#2b2e35);stroke:var(--encre);stroke-width:1}.c-bat.rdj{fill:light-dark(#fbd5e7,#5c2743)}.c-bat.on{stroke-width:1.7}
+.r-cles{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--doux)}.r-cles i{width:16px;height:12px;border:1px solid var(--trait);border-radius:3px;margin-left:8px}.k-enl{background:repeating-linear-gradient(45deg,#c0392b 0 2px,transparent 2px 5px)}.k-ajo{background:repeating-linear-gradient(-45deg,#2f7d9e 0 2px,transparent 2px 5px)}
+.c-nom{paint-order:stroke;stroke:var(--papier);stroke-width:3.5px;stroke-linejoin:round;font-size:12.5px;font-weight:600;text-anchor:middle;fill:var(--encre)}.c-petit{font-size:12px;text-anchor:middle;fill:var(--encre)}
+.c-park{stroke:var(--encre);stroke-width:3.5}.c-lim{stroke:var(--rose);stroke-width:1.3;stroke-dasharray:6 4}
+.c-cote{stroke:var(--encre);stroke-width:1.1;fill:none}.c-haut{font-size:12px;font-weight:600;fill:var(--encre);paint-order:stroke;stroke:var(--papier);stroke-width:3.5px;stroke-linejoin:round}
+.c-fil{stroke:var(--rose);stroke-width:1.2;fill:none}.h-enl{stroke:#c0392b;stroke-width:2.2}.h-ajo{stroke:#2f7d9e;stroke-width:2.2}
+#etiq button.alt{color:light-dark(#6d4a26,#e3b98a);font-size:12px;padding:2px 6px}#etiq button.rdj{background:var(--plein);color:#fff}
+.r-coupe header>*{flex:none}.r-coupe header>#r_lu{flex:1 1 0}
+@media(max-width:1450px){.r-coupe header{gap:10px}.r-coupe input[type=range]{width:92px}.r-cles i{margin-left:3px}}
+@media(max-width:1330px){.r-cles{display:none}.r-coupe #r_lu{display:block}}
+.c-fini{fill:none;stroke:light-dark(#6d5236,#c9a27a);stroke-width:1.6}.c-petit{paint-order:stroke;stroke:var(--papier);stroke-width:3px;stroke-linejoin:round}
+/* Le plan 2D : la terre devant les façades, et les ouvertures qu'elle cache. */
+.terre2{stroke:none;fill-opacity:.13;pointer-events:none}.terre2.t-enterre{fill:#8a5a3a}.terre2.t-partie{fill:#e0952b}
+.hachures{fill:none;stroke-width:1.2;pointer-events:none}.hachures.t-enterre{stroke:#8a5a3a}.hachures.t-partie{stroke:#e0952b}
+.enterree{cursor:pointer}.enterree path{stroke:#8a5a3a;stroke-width:5;fill:none}.enterree rect{fill:#8a5a3a}.enterree text{fill:#fff;font-size:11px;font-weight:600;text-anchor:middle}
+/* Écrans moins larges : la phrase passe sous les boutons, la coupe garde l'essentiel. */
+@media(max-width:1000px){.r-coupe header{gap:8px;flex-wrap:wrap}.r-coupe header b{display:none}}
+@media(max-width:860px){.r-barre{left:8px;top:8px;gap:6px;max-width:calc(100% - 72px)}.r-barre p{white-space:normal;line-height:1.35;padding:7px 11px;font-size:13.5px}.r-coupe{left:8px;right:8px;bottom:8px;height:min(56%,340px)}}
+@media(max-width:560px){.r-barre .seg button,.r-bt{padding:0 10px;font-size:13.5px}.r-coupe input[type=range]{width:96px}.r-coupe header>#r_lu{flex:1 0 100%;order:5}}

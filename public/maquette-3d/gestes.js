@@ -5,7 +5,7 @@
  const {scene,A,oeil,P,auSol,touche,parcelleSous,poigneeSous,zoomer,decaler,ouvrir,fermerSaisie}=M;
  const {add,sub,dot,lg,uni,mil,tour,centre,angle,pied,pousser,creerAngle,propre,valide,arr}=window.MaquetteGeometrie;
  const {hautMur}=window.MaquetteCalculs;
- const {places,etat:E,obj,choisi,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet;
+ const {places,etat:E,obj,choisi,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet,R=M.relief;
 
  const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  function accroche(q,refs,libre){ /* aligne un point sur ses voisins, puis au demi-mètre */
@@ -13,9 +13,9 @@
   for(const p of r){if(x===null&&Math.abs(a[0]-p[0])<.7)x=p[0];if(y===null&&Math.abs(a[1]-p[1])<.7)y=p[1]}
   const b=r[0]||[0,0];return tour([x??b[0]+arr(a[0]-b[0]),y??b[1]+arr(a[1]-b[1])],w)}
  function pointMesure(q){let m=null;const voir=(a,z)=>{const s=P(a,z),d=lg(sub(s,q));if(d<16&&(!m||d<m.d))m={d,p:[a[0],a[1],z]}};
-  for(const o of E.S.objs)if(o.kind!=='arbre')o.pts.forEach(a=>{voir(a,o.z0||0);if(o.kind==='bat')voir(a,o.z0+hautMur(o))});
-  for(const o of E.S.objs)if(o.kind==='parking')places(o).lignes.flat().forEach(a=>voir(a,0));if(m)return m.p;
-  const t=touche(q);if(t)return[t.point.x,-t.point.z,Math.max(0,t.point.y>.5?t.point.y:0)];const s=auSol(q);return s&&[...s,0]}
+  for(const o of E.S.objs)if(o.kind!=='arbre')o.pts.forEach(a=>{voir(a,o.kind==='bat'?R.pied(o):R.auPied(o,a));if(o.kind==='bat')voir(a,R.pied(o)+hautMur(o))});
+  for(const o of E.S.objs)if(o.kind==='parking')places(o).lignes.flat().forEach(a=>voir(a,R.auPied(o,a)));if(m)return m.p;
+  const t=touche(q);if(t)return[t.point.x,-t.point.z,R.actif()?t.point.y:Math.max(0,t.point.y>.5?t.point.y:0)];const s=auSol(q);return s&&[...s,R.hauteur(s)]}
  const doigts=new Map();let g=null,dernier=null;
  M.enGeste=()=>!!(g?.bouge&&g.o); // un objet suit la souris ou le doigt en ce moment
  scene.addEventListener('contextmenu',e=>e.preventDefault());
@@ -28,7 +28,7 @@
   g={q0:q,q,bouge:false,bouton:e.button};
   if(l){g.type='etiq';g.a=M.actions[+l.dataset.l];g.x=[parseFloat(l.style.left),parseFloat(l.style.top)];return}
   if(e.button===2||e.button===1||e.shiftKey&&!h){g.type='glisser';return}
-  if(h&&o){const z=o.z0+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.annule=()=>{M.nouvelAngle=null;Object.assign(o,JSON.parse(j));M.maj()};
+  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.annule=()=>{M.nouvelAngle=null;Object.assign(o,JSON.parse(j));M.maj()};
    if(E.outil==='couper'&&(g.type==='cote'||g.type==='milieu')){g.type='fond'}return}
   if(E.outil==='choisir'){const t=touche(q),c=t&&t.object.userData.id!==undefined&&obj(t.object.userData.id);
    if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===E.sel)){const z=t.point.y;Object.assign(g,{type:'deplacer',o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice())});const k=JSON.stringify(c);g.annule=()=>{Object.assign(c,JSON.parse(k));M.maj()};return}
@@ -42,7 +42,7 @@
   const d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<4)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
   if(g.type==='glisser'||g.type==='fond'&&oeil.mode==='plan'){decaler(d);return}
   if(g.type==='fond'||g.type==='etiq'){if(oeil.mode==='face'){oeil.mode='3d';oeil.ortho=false;M.boutonsVue();M.maj()}oeil.az-=d[0]*.0065;oeil.pol=Math.max(.05,Math.min(1.5,oeil.pol-d[1]*.0055));A.sale=true;return}
-  if(g.type==='monter'){const c=centre(g.pts),a=P(c,o.z0),b=P(c,o.z0+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));M.maj();return}
+  if(g.type==='monter'){const c=centre(g.pts),a=P(c,R.pied(o)),b=P(c,R.pied(o)+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));M.maj();return}
   const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);let p=null;
   if(g.type==='deplacer'){if(E.sel!==o.id)E.sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);o.pts=g.pts.map(a=>add(a,f));M.maj();return}
   if(g.type==='coin'){const n=g.pts.length,a=g.pts[(g.i-1+n)%n],b=g.pts[(g.i+1)%n];p=g.pts.slice();p[g.i]=accroche(add(g.pts[g.i],v),{w:angle(g.pts),p:[a,b]},libre)}
@@ -54,7 +54,7 @@
   if(g.type==='tourner'){const c=centre(g.pts),w0=Math.atan2(g.s[1]-c[1],g.s[0]-c[0]),w1=Math.atan2(s[1]-c[1],s[0]-c[0]);let w=w1-w0;const base=angle(g.pts);if(!libre){const cible=base+w,x=axe(),pas=Math.PI/12,pr=x+arr(cible-x,pas);w=(Math.abs(pr-cible)<.05?pr:arr(cible,Math.PI/180))-base}p=g.pts.map(a=>tour(a,w,c))}
   if(p&&valide(p)){o.pts=p;M.maj()}
  });
- function pointTrace(q,libre){const s=auSol(q);if(!s)return null;const n=E.trace.pts.length;if(n>2&&lg(sub(P(E.trace.pts[0],.2),q))<16)return E.trace.pts[0].slice();return accroche(s,{w:n>1?Math.atan2(E.trace.pts[1][1]-E.trace.pts[0][1],E.trace.pts[1][0]-E.trace.pts[0][0]):axe(),p:[E.trace.pts[n-1],E.trace.pts[0]]},libre)}
+ function pointTrace(q,libre){const s=auSol(q);if(!s)return null;const n=E.trace.pts.length;if(n>2&&lg(sub(P(E.trace.pts[0],R.hauteur(E.trace.pts[0])+.2),q))<16)return E.trace.pts[0].slice();return accroche(s,{w:n>1?Math.atan2(E.trace.pts[1][1]-E.trace.pts[0][1],E.trace.pts[1][0]-E.trace.pts[0][0]):axe(),p:[E.trace.pts[n-1],E.trace.pts[0]]},libre)}
  function lacher(e){
   doigts.delete(e.pointerId);if(!g)return;if(g.type==='pince'){if(!doigts.size)g=null;return}const f=g,q=pos(e);g=null;
   if(f.bouge){M.nouvelAngle=null;if(f.o)valider();return}
@@ -69,8 +69,8 @@
   if(E.outil==='choisir'){E.sel=f.c?f.c.id:null;M.maj()}
   else if(E.outil==='parcelles'){const i=parcelleSous(q);if(i!==undefined)basculerParcelle(i)}
   else if(E.outil==='arbre'){const s=auSol(q);if(s)planter(s)}
-  else if(E.outil==='mesurer'){const s=pointMesure(q);if(!s)return;if(E.mesure){E.S.mes.push({a:E.mesure.a,b:s});E.mesure=null;valider()}else{E.mesure={a:s,b:null};M.bandeau();A.sale=true}}
-  else if(E.outil==='couper'){const o=choisi();if(!o)return;const z=o.z0+hautMur(o),s=auSol(q,z);let m=null;o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],k=pied(s,a,b),d=lg(sub(P(k.p,z),q));if(k.t>.02&&k.t<.98&&d<30&&(!m||d<m.d))m={d,i,l:k.t*lg(sub(b,a))}});if(m)couper(o,m.i,m.l)}
+  else if(E.outil==='mesurer'){const s=pointMesure(q);if(!s)return;if(E.mesure){E.S.mes.push({a:E.mesure.a,b:s,...(R.actif()?{r:true}:{})});E.mesure=null;valider()}else{E.mesure={a:s,b:null};M.bandeau();A.sale=true}}
+  else if(E.outil==='couper'){const o=choisi();if(!o)return;const z=R.pied(o)+hautMur(o),s=auSol(q,z);let m=null;o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],k=pied(s,a,b),d=lg(sub(P(k.p,z),q));if(k.t>.02&&k.t<.98&&d<30&&(!m||d<m.d))m={d,i,l:k.t*lg(sub(b,a))}});if(m)couper(o,m.i,m.l)}
   else if(E.trace){const s=pointTrace(q,e.altKey);if(!s)return;if(E.trace.pts.length>2&&lg(sub(s,E.trace.pts[0]))<.05){M.finirTrace();return}if(E.trace.pts.length&&lg(sub(s,E.trace.pts.at(-1)))<.1)return;E.trace.pts.push(s);M.bandeau();A.sale=true}
  }
  scene.addEventListener('pointerup',lacher);scene.addEventListener('pointercancel',lacher);

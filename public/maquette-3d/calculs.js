@@ -24,10 +24,17 @@
  const sousToit=o=>o.toit==='attique'&&attique(o)?'Attique':o.toit==='pente'&&o.pts.length===4?'Combles':null;
  /* info : ce que le plan 2D dit des niveaux en parking (road book 7), ou null. info.rdc : surfaces mesurées d'un rez-de-chaussée en parking. */
  const estime=(o,info)=>aire(o.pts)*(o.n-(info?.rdc?1:0)+(sousToit(o)?PART_SOUS_TOIT:0))*PART_PLANCHER;
- const plancher=(o,info)=>estime(o,info)+(info?.rdc?info.rdc.plancher:0);
+ const plancher=(o,info)=>estime(o,info)+(info?.rdc?info.rdc.plancher:0)+duRdj(o,RATIO.depart,info).plancher;
  /* Le ratio propre au bâtiment, ou à défaut celui du projet. */
  const ratioDe=(o,ratio=RATIO.depart)=>o.ratio??ratio;
- const habitable=(o,ratio,info)=>estime(o,info)*ratioDe(o,ratio)+(info?.rdc?info.rdc.habitable:0);
+ const habitable=(o,ratio,info)=>estime(o,info)*ratioDe(o,ratio)+(info?.rdc?info.rdc.habitable:0)+duRdj(o,ratio,info).habitable;
+ /* Le rez-de-jardin ajouté sous un bâtiment dans la pente (road book 8). info.rdj : {compte, logements, parking}, ou rien.
+  * En parking, il suit les règles d'un rez-de-chaussée en parking. Sinon, il reste hors total tant qu'il n'est pas compté. */
+ function rdj(o,ratio,info){
+  const j=info?.rdj;if(!j)return null;if(j.parking)return{nom:'RDJ',plancher:j.parking.plancher,habitable:j.parking.habitable,parking:j.parking};
+  const s=aire(o.pts)*PART_PLANCHER;return{nom:'RDJ',plancher:s,habitable:s*ratioDe(o,ratio),...(j.compte?{}:{hors:true})};
+ }
+ const RIEN={plancher:0,habitable:0},duRdj=(o,ratio,info)=>{const j=rdj(o,ratio,info);return j&&!j.hors?j:RIEN};
  /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
  function etages(o,ratio,info){
   const s=aire(o.pts)*PART_PLANCHER,haut=sousToit(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
@@ -36,6 +43,7 @@
  }
  /* Les sous-sols, du plus haut au plus profond : un stationnement, sans surface de plancher ni surface habitable (article R111-22).
   * Un volume posé en hauteur n'en a pas. */
+ const RDJ=-.5; // numéro du rez-de-jardin ajouté sous un bâtiment dans la pente : entre le RDC, 0, et le premier sous-sol, -1
  const SOUS_SOL={max:3,h:2.8,mini:2.2,maxi:5},hautSous=o=>o.hs??SOUS_SOL.h;
  function sousSols(o,info){
   const n=o.kind!=='bat'||o.z0>0?0:Math.min(SOUS_SOL.max,o.sous||0);
@@ -93,15 +101,20 @@
 
  /* ---------- bloc « Le projet » ---------- */
  /* dim : dimensions des places du projet. info(o) : les niveaux en parking d'un bâtiment, dans la variante active, ou null.
-  * places est le total ; exterieures, rdc et sousSol le détaillent. couvert : stationnement couvert, en m². */
+  * places est le total ; exterieures, rdc, rdj et sousSol le détaillent : info.bas dit quand le niveau bas n'est plus le rez-de-chaussée.
+  * couvert : stationnement couvert, en m². rdjLibre : surface des rez-de-jardin dont l'usage reste à choisir. */
  function totaux(objs,ratio,{dim=PLACE,info=()=>null}={}){
   const som=(k,f)=>objs.filter(x=>x.kind===k).reduce((a,x)=>a+f(x),0),infos=new Map(objs.filter(x=>x.kind==='bat').map(b=>[b,info(b)]));
   const terrain=som('terrain',x=>aire(x.pts)),vert=som('vert',x=>aire(x.pts));
   const emprise=objs.filter(b=>b.kind==='bat'&&!b.z0).reduce((a,b)=>a+aire(b.pts),0);
   const part=x=>terrain?x/terrain*100:null,exterieures=som('parking',x=>places(x,dim).n);
-  let rdc=0,sousSol=0,couvert=0,pmr=0;for(const i of infos.values()){if(!i)continue;if(i.rdc)rdc+=i.rdc.places;for(const s of i.ss)sousSol+=s.places;for(const s of [...(i.rdc?[i.rdc]:[]),...i.ss]){couvert+=s.couvert;pmr+=s.pmr}}
+  const n={RDC:0,RDJ:0,'Sous-sol':0};let couvert=0,pmr=0,rdjLibre=0,avecCouvert=false;
+  for(const [b,i] of infos){
+   if(!i)continue;for(const [k,s] of [[i.bas||'RDC',i.rdc],['RDJ',i.rdj?.parking],...i.ss.map(s=>['Sous-sol',s])])if(s){avecCouvert=true;n[k]+=s.places;couvert+=s.couvert;pmr+=s.pmr}
+   const j=rdj(b,ratio,i);if(j?.hors&&!i.rdj.logements)rdjLibre+=j.plancher;
+  }
   return{terrain,emprise,partEmprise:part(emprise),plancher:som('bat',b=>plancher(b,infos.get(b))),habitable:som('bat',b=>habitable(b,ratio,infos.get(b))),vert,partVert:part(vert),
-   places:exterieures+rdc+sousSol,exterieures,rdc,sousSol,pmr,couvert,avecCouvert:[...infos.values()].some(Boolean)};
+   places:exterieures+n.RDC+n.RDJ+n['Sous-sol'],exterieures,rdc:n.RDC,rdj:n.RDJ,sousSol:n['Sous-sol'],pmr,couvert,avecCouvert,rdjLibre};
  }
 
  /* ---------- distances du bâtiment choisi aux limites du terrain et aux autres bâtiments ---------- */
@@ -175,7 +188,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,hautMur,attique,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,SOUS_SOL,hautSous,sousSols,ratioDe,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,hautMur,attique,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

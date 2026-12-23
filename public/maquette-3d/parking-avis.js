@@ -10,7 +10,7 @@
  /* p : plan du bâtiment o ; i : niveau, en parking ; plans : les plans du projet (P) ; allee : circulation demandée devant les places ;
   * projet : {places, pmr} de tout le projet ; dansTerrain : dit si une rampe reste sur le terrain ; nom : nom d'un niveau par son numéro.
   * Rend une liste d'avis {texte, l} ; l : les éléments concernés, {k, id}, à montrer. */
- function avis(p,i,o,{plans:P,allee,projet,dansTerrain=()=>true,nom=String}){
+ function avis(p,i,o,{plans:P,allee,projet,dansTerrain=()=>true,nom=i=>i===0?'RDC':i===K.RDJ?'RDJ':String(i)}){
   const x=L.lireNiv(p,i),r=[],etat=P.etats(p,i,o,allee),dire=(texte,k,l)=>r.push({texte,l:(l||[]).map(e=>({k,id:e.id}))}),rampes=P.rampes(p,i,o);
   const rouges=x.places.filter(e=>!etat.get(e.id).ok),seules=x.places.filter(e=>etat.get(e.id).sansAllee);
   if(rouges.length)dire(nb(rouges.length,'place n’est pas comptée. '+etat.get(rouges[0].id).raison,'places ne sont pas comptées : elles touchent un mur, un poteau, une rampe ou une autre place, ou elles dépassent.'),'place',rouges);
@@ -18,9 +18,9 @@
   /* ---------- entrer ---------- */
   const bonnes=rampes.propres.filter(dansTerrain),dehors=[...rampes.propres,...rampes.dessous].filter(e=>!dansTerrain(e));
   if(dehors.length)dire(nb(dehors.length,'rampe dépasse du terrain. Elle n’est pas dessinée en 3D.','rampes dépassent du terrain. Elles ne sont pas dessinées en 3D.'),'rampe',dehors);
-  if(i<0&&!bonnes.length)dire('Aucune rampe ne mène à ce sous-sol.');
+  if(L.estSous(i)&&!bonnes.length)dire('Aucune rampe ne mène à ce sous-sol.');
   const portes=x.ouvertures.filter(q=>q.type==='parking'&&q.mur[0]==='f');
-  if(!i&&!portes.length)dire('Ce RDC en parking n’a pas de porte de parking.');
+  if(!L.estSous(i)&&!portes.length&&!(i<0&&bonnes.length))dire('Ce '+nom(i)+' en parking n’a pas de porte de parking.');
   // Une zone fermée où l'on a rangé des places, sans porte de parking ni rampe, alors qu'une autre zone en a.
   const lu=P.lire(x,L.contourDe(p,i)),zones=lu.pieces.filter(z=>S.estParking(z.t));
   if(zones.length>1){
@@ -31,7 +31,7 @@
   const raides=[...rampes.propres,...rampes.dessous].filter(e=>e.pente>S.RAMPE.forte);
   if(raides.length)dire(nb(raides.length,'rampe a une pente de plus de ','rampes ont une pente de plus de ')+S.RAMPE.forte+' %.','rampe',raides);
   /* ---------- d'un niveau à l'autre ---------- */
-  const voisins=[i-1,i+1].map(j=>({j,n:L.lireNiv(p,j)})).filter(v=>v.n),decale=(l,autres)=>l.filter(e=>!autres.some(f=>lg(sub(f.p,e.p))<=MEME));
+  const voisins=[P.dessous(o,i),P.dessus(o,i)].map(j=>({j,n:L.lireNiv(p,j)})).filter(v=>v.n),decale=(l,autres)=>l.filter(e=>!autres.some(f=>lg(sub(f.p,e.p))<=MEME));
   for(const {j,n} of voisins){
    const t=n.poteaux?.length?decale(x.poteaux,n.poteaux):[];
    if(t.length)dire(nb(t.length,'poteau ne tombe pas','poteaux ne tombent pas')+' au même endroit qu’au niveau '+nom(j)+'.','poteau',t);

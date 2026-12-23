@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/maquette-3d/style.css">
 <link rel="stylesheet" href="/maquette-3d/menus.css">
+<link rel="stylesheet" href="/maquette-3d/relief.css">
 </head>
 <body>
 <div class="app">
@@ -37,6 +38,8 @@
 <label><input type="checkbox" id="c_tout">Toutes les cotes</label>
 <label><input type="checkbox" id="c_poi" checked>Poignées</label>
 <label><input type="checkbox" id="c_sous">Sous-sols</label>
+<label><input type="checkbox" id="c_alt" checked>Altitudes du terrain</label>
+<label><input type="checkbox" id="c_courbes" checked>Courbes de niveau</label>
 </div>
 <div class="cases si2d" role="group" aria-label="Affichage du plan">
 <label><input type="checkbox" id="c_cotes" checked>Cotes</label>
@@ -81,7 +84,7 @@
 </div>
 
 <aside class="fiche" aria-label="Propriétés">
-<div class="barrefiche"><div class="onglets" id="onglets" role="tablist" aria-label="Fiche du bâtiment"><button role="tab" data-tab="volume" aria-controls="props" aria-selected="true">Volume</button><button role="tab" data-tab="style" aria-controls="props" aria-selected="false">Style</button><button role="tab" data-tab="surfaces" aria-controls="props" aria-selected="false">Surfaces</button></div><button class="plier" title="Masquer la fiche" aria-label="Masquer la fiche" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+<div class="barrefiche"><div class="onglets" id="onglets" role="tablist" aria-label="Fiche du bâtiment"><button role="tab" data-tab="volume" aria-controls="props" aria-selected="true">Volume</button><button role="tab" data-tab="style" aria-controls="props" aria-selected="false">Style</button><button role="tab" data-tab="surfaces" aria-controls="props" aria-selected="false">Surfaces</button><button role="tab" data-tab="relief" id="ongletPente" aria-controls="props" aria-selected="false" hidden>Pente</button></div><button class="plier" title="Masquer la fiche" aria-label="Masquer la fiche" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
 <div id="props"></div>
 <p class="note" id="sources" hidden></p>
 <div id="refus" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours">Télécharger la maquette</button></div></div>
@@ -149,6 +152,7 @@
 <script src="/maquette-3d/union.js"></script>
 <script src="/maquette-3d/terrain-reel.js"></script>
 <script src="/maquette-3d/calculs.js"></script>
+<script src="/maquette-3d/relief.js"></script>
 <script src="/maquette-3d/donnees.js"></script>
 <script src="/maquette-3d/plan-calculs.js"></script>
 <script src="/maquette-3d/plan-pose.js"></script>
@@ -170,13 +174,18 @@
 <script src="/maquette-3d/peau.js"></script>
 <script src="/maquette-3d/sous-sols.js"></script>
 <script src="/maquette-3d/scene.js"></script>
+<script src="/maquette-3d/relief-scene.js"></script>
 <script src="/maquette-3d/cotes.js"></script>
 <script src="/maquette-3d/panneau.js"></script>
 <script src="/maquette-3d/style-menu.js"></script>
+<script src="/maquette-3d/relief-panneau.js"></script>
+<script src="/maquette-3d/relief-pente.js"></script>
+<script src="/maquette-3d/relief-coupe.js"></script>
 <script src="/maquette-3d/gestes.js"></script>
 <script src="/maquette-3d/parking-avis.js"></script>
 <script src="/maquette-3d/plan-etat.js"></script>
 <script src="/maquette-3d/plan-dessin.js"></script>
+<script src="/maquette-3d/plan-pente.js"></script>
 <script src="/maquette-3d/plan-parking-dessin.js"></script>
 <script src="/maquette-3d/plan-parking-fiches.js"></script>
 <script src="/maquette-3d/plan-panneau.js"></script>

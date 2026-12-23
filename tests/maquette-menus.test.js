@@ -30,14 +30,14 @@ test('Les groupes d’outils : le rangement validé par Simon',()=>{
 test('Le bandeau : nom, chiffres, affichage, et des boutons nommés pour tous',()=>{
  assert.deepEqual(attributs(morceau('<div class="boite" id="m_projet"'),'id').slice(1),['mes','variante']);
  for(const i of ['ratio','p_projet','total','titreTotal','total2d'])assert.ok(attributs(morceau('<div class="boite" id="m_bilan"'),'id').includes(i),i+' dans le bilan');
- assert.equal([...morceau('<div class="boite" id="m_afficher"').matchAll(/type="checkbox"/g)].length,10); // dont « Sous-sols », ajoutée avec les parkings
+ assert.equal([...morceau('<div class="boite" id="m_afficher"').matchAll(/type="checkbox"/g)].length,12); // dont « Sous-sols », ajoutée avec les parkings, « Altitudes du terrain » et « Courbes de niveau », avec le relief
  // Un bouton sans texte porte un nom lisible.
  for(const [b,t] of [...page.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(m=>[m[1],m[2].replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,'').trim()]))if(!t&&!/id="var"/.test(b)&&!/m_bilan/.test(b))assert.match(b,/aria-label="[^"]+"/,b);
  // Chaque menu commande une boîte qui existe, fermée au départ.
  for(const id of [...page.matchAll(/class="bt"[^>]*aria-controls="(\w+)"/g)].map(m=>m[1]))assert.match(page,new RegExp(`<div class="boite" id="${id}"[^>]* hidden>`),id);
 });
 test('Les onglets de la fiche ne laissent aucun champ de côté',()=>{
- assert.deepEqual(attributs(morceau('<div class="onglets" id="onglets"'),'data-tab'),['volume','style','surfaces']);
+ assert.deepEqual(attributs(morceau('<div class="onglets" id="onglets"'),'data-tab'),['volume','style','surfaces','relief']);assert.match(page,/id="ongletPente"[^>]* hidden>Pente</); // « Pente », caché en terrain plat
  assert.deepEqual(attributs(morceau('<div class="onglets" id="onglets2"'),'data-tab'),['composer','logements','niveau']);
  const p=lire('panneau.js'),style=lire('style-menu.js'),q=lire('plan-panneau.js'),g=lire('plan-programme.js');
  for(const i of ['nom','nm','np','p_h1','p_h','p_toit','p_ret','p_pente','p_z0','p_ang','p_ratio','ratioProjet','couper','dupli','suppr','niveaux','facades'])assert.match(p,new RegExp(`id="${i}"|champ\\('${i}'`),i);

@@ -38,10 +38,10 @@
   const choisies=d.parcelles.slice().sort((a,b)=>a.id<b.id?-1:1).map(parcelle).filter(p=>p.ps.length),voisines=d.voisines.map(parcelle).filter(p=>p.ps.length);
   return{id:cle(d.code_insee,d.parcelles.map(p=>p.id)),code:d.code_insee,commune:d.commune,centre,emprise:d.emprise,cadastre:d.cadastre,manquantes:(d.manquantes||[]).map(reference),limitees:!!d.voisines_limitees,absentes:(d.communes||[]).filter(c=>c.etat==='indisponible').map(c=>c.nom),choisies:choisies.length,parcelles:[...choisies,...voisines],voisins:[]};
  }
- /* Réponse de /api/maquette-3d/batiments → volumes voisins. h vaut null si la BD TOPO n'a pas de hauteur. */
+ /* Réponse de /api/maquette-3d/batiments → volumes voisins. h vaut null si la BD TOPO n'a pas de hauteur ; toit : l'altitude de la gouttière, si elle est connue. */
  function voisins(d,centre){
   const plan=repere(centre);
-  return d.batiments.map(b=>({h:b.hauteur,ps:enMetres(b.geometry,plan)})).filter(b=>b.ps.length);
+  return d.batiments.map(b=>({h:b.hauteur,...(Number.isFinite(b.toit)?{toit:b.toit}:{}),ps:enMetres(b.geometry,plan)})).filter(b=>b.ps.length);
  }
  const api={voisins,centreDe,repere,enDegres,enMetres,reference,cle,preparer};
  if(node)module.exports=api;

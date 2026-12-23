@@ -20,7 +20,7 @@
   },
   poteau:o=>'<h2>Poteau</h2>'+T.champ('q_pl','Largeur, m',fr(o.l))+T.champ('q_plong','Longueur, m',fr(o.L))+tourne([o])+actions(),
   rampe(o){
-   const h=K.hautSous(T.objet()),L=S.longueurRampe(h,o.pente),dehors=!T.dansTerrain({...o,L}),haut=!T.niv().rampes?.includes(o);
+   const h=T.rampes().find(x=>x.e.id===o.id)?.e.H??K.hautSous(T.objet()),L=S.longueurRampe(h,o.pente),dehors=!T.dansTerrain({...o,L}),haut=!T.niv().rampes?.includes(o);
    return`<h2>Rampe</h2>`+(dehors?'<p class="alerte">Cette rampe dépasse du terrain : elle ne compte pas et ne se voit pas en 3D.</p>':'')+T.champ('q_pl','Largeur, m',fr(o.l))+T.champ('q_pente','Pente, %',fr(o.pente,1).replace(',0',''))+tourne([o])
     +`<div class="res"><div><span>Longueur</span><strong>${fr(L)} m</strong></div><div><span>Hauteur à franchir</span><strong>${fr(h)} m</strong></div></div>`+(o.pente>S.RAMPE.forte?`<p class="alerte">Pente de plus de ${S.RAMPE.forte} %.</p>`:'')+actions()
     +`<p class="note">${haut?'Elle part du niveau du dessous et arrive ici. ':'La flèche monte vers le niveau du dessus. '}Glisser pour déplacer. Pour tourner, tirer le point rose.</p>`;

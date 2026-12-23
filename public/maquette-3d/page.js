@@ -11,15 +11,16 @@
   if(!E.fiche||E.refus||E.fiche.id===ouverte)return;
   ouverte=E.fiche.id;history.replaceState(null,'',location.pathname+'?maquette='+ouverte);
  }
- M.maj=()=>{
+ M.maj=()=>M.relief.figer(toutRefaire);
+ function toutRefaire(){
   suivre();if(E.refus&&$('refus').hidden)M.montrerFiche(true); // l'alerte ne doit pas rester cachée avec la fiche
   $('refus').hidden=!E.refus;
   if(!A.monde)return;
-  M.construire();M.panneau();M.sources();A.sale=true;
+  M.construire();M.majRelief();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
   M.bandeau();M.placer();M.dessiner();
- };
+ }
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */
@@ -67,8 +68,8 @@
  });
  $('finir').onclick=M.finirTrace;$('stop').onclick=()=>prendre('choisir');
  $('annuler').onclick=annuler;$('retablir').onclick=retablir;
- for(const c of ['c_bat','c_rec','c_ter','c_tout','c_poi'])$(c).onchange=()=>{A.sale=true};
- $('c_sous').onchange=()=>M.maj();
+ for(const c of ['c_bat','c_rec','c_ter','c_tout','c_poi','c_alt'])$(c).onchange=()=>{A.sale=true};
+ $('c_sous').onchange=$('c_courbes').onchange=()=>M.maj();
  M.boutonsVue=()=>{for(const [i,m] of [['v3d','3d'],['vplan','plan'],['vface','face']])$(i).setAttribute('aria-pressed',oeil.mode===m)};
  const voir=v=>{Object.assign(oeil,v);M.boutonsVue();M.cadrer();M.maj()};
  $('v3d').onclick=()=>voir({mode:'3d',ortho:false,...M.regard()});
@@ -147,8 +148,9 @@
   }catch(e){return'Les parcelles demandées n\'ont pas pu être chargées. '+raison(e)}
  }
  /* Bâtiments voisins, chargés après l'affichage du terrain. Une panne de l'IGN ne bloque pas la maquette. */
- async function chargerBatiments(){
-  const s=M.projet.site();if(!s.id||s.perdu||s.batiments||!s.emprise)return;
+ /* encore : les relire, pour une maquette enregistrée avant que l'altitude de leur toit soit gardée. */
+ M.chargerBatiments=async encore=>{
+  const s=M.projet.site();if(!s.id||s.perdu||s.batiments&&!encore||!s.emprise)return;
   M.etatBatiments='chargement…';M.sources();
   try{
    const r=await fetch('/api/maquette-3d/batiments?'+new URLSearchParams({emprise:s.emprise.join(',')}),{signal:AbortSignal.timeout(20000)});
@@ -156,7 +158,7 @@
    M.projet.poserVoisins(s.id,window.MaquetteTerrain.voisins(d,s.centre),d.limites);
   }catch(e){M.etatBatiments='non affichés. '+(e.name==='Error'&&e.message||'Service de l’IGN indisponible.')+' Recharger la page pour réessayer.'}
   M.maj();
- }
+ };
  async function demarrer(){
   const ids=demandees();
   // Aucun terrain demandé et aucune maquette à rouvrir : commencer par l'adresse.
@@ -170,9 +172,11 @@
   const cadrer=()=>{if(M.projet.site().id)Object.assign(oeil,M.regard());M.cadrer()};
   M.maj();cadrer();if(message)dire(message);
   M.preparerImages();
-  const vue=JSON.stringify(oeil);
-  await chargerBatiments();
-  if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}
+  // La vue se recadre à chaque arrivée, sauf si l'on a déjà bougé.
+  for(const charger of [M.chargerBatiments,M.chargerRelief]){
+   const vue=JSON.stringify(oeil);await charger();
+   if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}
+  }
  }
  /* La même maquette a pu être changée, renommée ou supprimée ailleurs entre-temps. */
  const relire=()=>{const reste=A.monde&&M.projet.synchroniser();if(A.monde)window.Plan2D.rafraichir();if(reste===false)dire('Cette maquette a été supprimée de « Mes maquettes ». La modifier l’enregistre de nouveau.')};

@@ -73,8 +73,8 @@ test('Dessiner les façades ne touche ni au bâtiment, ni au plan, ni aux surfac
 
 /* ---------- la scène, avec la vraie bibliothèque 3D mais sans écran ---------- */
 function scene(t){
- const bats=E.batiments(),P=E.plans(bats),M={A:{},projet:{plans:P},construire(){M.refaits++;for(const o of bats)M.habiller(o,false)},noterFacades(){},refaits:0};
- const avant=globalThis.window;globalThis.window={Maquette3D:M,THREE:T,MaquetteStyles:S,MaquetteFacades:F,PlanProjet:L};
+ const bats=E.batiments(),P=E.plans(bats),M={A:{},relief:{actif:()=>false},projet:{plans:P},construire(){M.refaits++;for(const o of bats)M.habiller(o,false)},noterFacades(){},refaits:0};
+ const avant=globalThis.window;globalThis.window={Maquette3D:M,THREE:T,MaquetteStyles:S,MaquetteFacades:F,PlanProjet:L,MaquetteGeometrie:require('../public/maquette-3d/geometrie')};
  delete require.cache[require.resolve(J+'peau')];require(J+'peau');t.after(()=>{if(avant===undefined)delete globalThis.window;else globalThis.window=avant});
  return{M,P,bats,formes:o=>M.habiller(o,false).map(m=>m.geometry)};
 }

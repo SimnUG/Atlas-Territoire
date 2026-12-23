@@ -9,4 +9,5 @@
   A:{larg:1,haut:1,etendue:0,fond:0,sale:true,monde:null,groupe:null},
   oeil:{c:[25,24],d:105,az:.55,pol:.92,ortho:false,mode:'3d',face:0}};
  M.projet=window.MaquetteProjet.creer({stockage:()=>localStorage,surChange:()=>M.maj()});
+ M.relief=M.projet.relief;
 })();

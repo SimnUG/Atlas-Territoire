@@ -76,9 +76,10 @@
  Object.assign(T.CLIC,{
   place:poserPlace,pmr:poserPlace,
   poteau(q){if(!T.pieceSous(q))return T.dire(PIED);const e={id:P.id('g'),...PROPOSER.poteau(T.pl(q))};T.faire(n=>n.poteaux.push(e));T.fantome=null;T.sel={k:'poteau',id:e.id};T.tout()},
-  /* Une rampe est rangée dans le niveau d'où elle part : posée sur le rez-de-chaussée, elle vient du premier sous-sol. */
+  /* Une rampe est rangée dans le niveau d'où elle part : posée sur le rez-de-chaussée, elle vient du niveau juste au-dessous.
+   * Posée sur un rez-de-jardin sans sous-sol, elle en part. */
   rampe(q){
-   const ou=T.iv<0?niv():T.plan.ss?.[0];if(!ou)return T.dire('Une rampe relie deux niveaux. Ajoute d’abord un sous-sol à ce bâtiment, dans la vue 3D.');
+   const ici=T.sousTerre()||T.iv<0&&!T.dessous(),ou=ici?niv():T.dessous();if(ou&&!window.PlanProjet.enParking(ou))return T.dire('Une rampe relie deux niveaux. Juste en dessous, le RDJ n’est pas un parking.');if(!ou)return T.dire('Une rampe relie deux niveaux. Ajoute d’abord un sous-sol à ce bâtiment, dans la vue 3D.');
    const {L:long,...e}={id:P.id('g'),...PROPOSER.rampe(T.pl(q))};T.faire(()=>ou.rampes.push(e));T.sel={k:'rampe',id:e.id};T.prendre('choisir');T.tout();
    T.dire(T.dansTerrain({...e,L:long})?'Rampe posée. Tirer le point rose pour la tourner.':'Cette rampe dépasse du terrain. La déplacer ou la tourner avec le point rose.');
   },
@@ -114,7 +115,7 @@
  });
  function dupliquer(o){
   const l=enListe(o),d=S.decalage(l.map(plein),niv(),contour(),T.lu,rampes(),dimensions().allee),x=T.sel.k==='lot'?T.sel.l:[T.sel],r=[];
-  T.faire(n=>l.forEach((e,i)=>{const k=x[i].k,ou=k==='rampe'&&!n.rampes?.includes(e)?L.lireNiv(T.plan,T.iv-1):n,c={...e,id:P.id('g'),p:add(e.p,d)};ou[LISTES[k]].push(c);r.push({k,id:c.id})}));choisir(r);
+  T.faire(n=>l.forEach((e,i)=>{const k=x[i].k,ou=k==='rampe'&&!n.rampes?.includes(e)?T.dessous():n,c={...e,id:P.id('g'),p:add(e.p,d)};ou[LISTES[k]].push(c);r.push({k,id:c.id})}));choisir(r);
  }
  Object.assign(T.BOUTONS,{
   q_ptourner:tourner,q_pdup:dupliquer,
