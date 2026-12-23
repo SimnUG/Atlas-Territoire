@@ -36,6 +36,7 @@
  }
  /* Les sous-sols, du plus haut au plus profond : un stationnement, sans surface de plancher ni surface habitable (article R111-22).
   * Un volume posé en hauteur n'en a pas. */
+ const RDJ=-.5; // numéro du rez-de-jardin ajouté sous un bâtiment dans la pente : entre le RDC, 0, et le premier sous-sol, -1
  const SOUS_SOL={max:3,h:2.8,mini:2.2,maxi:5},hautSous=o=>o.hs??SOUS_SOL.h;
  function sousSols(o,info){
   const n=o.kind!=='bat'||o.z0>0?0:Math.min(SOUS_SOL.max,o.sous||0);
@@ -175,7 +176,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,hautMur,attique,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,SOUS_SOL,hautSous,sousSols,ratioDe,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,hautMur,attique,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

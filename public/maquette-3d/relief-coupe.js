@@ -38,8 +38,8 @@
  /* ---------- le dessin ---------- */
  /* Les niveaux d'un bâtiment, du plus profond au plus haut : nom, hauteur, genre. */
  function niveaux(o,b){
-  const l=K.sousSols(o).map(e=>[e.nom,hautSous(o),'sous']).reverse();if(b.ajoute)l.push(['RDJ',b.hj,'rdj']);
-  for(let i=0;i<o.n;i++){const nom=o.z0?'Niveau '+(i+1):R.nomNiveau(o,i);l.push([nom,i?o.h:o.h1,nom==='RDJ'?'rdj':''])}
+  const l=K.sousSols(o).map((_,i)=>[R.nomNiveau(o,-1-i),hautSous(o),'sous']).reverse();if(b.ajoute)l.push(['RDJ',b.hj,'rdj']);
+  for(let i=0;i<o.n;i++){const nom=R.nomNiveau(o,i);l.push([nom,i?o.h:o.h1,nom==='RDJ'?'rdj':''])}
   return l;
  }
  /* Les deux versants d'un toit en pente : leur contour, et leur hauteur en un point au-dessus des murs. */

@@ -34,7 +34,7 @@ test('Portes, balcons et façades : ceux du plan 2D, pour chaque variante',()=>{
  }
  // Une seule fonction dessine les façades : la même, avec le même plan et le même style, en 3D et en perspective.
  const code=lire('rendu-reel.js');assert.match(code,/F\.construire\(o,planDe\(o\),P\.lire,s,trianguler\)/);assert.match(code,/const planDe=o=>\{const b=P\.active\.plans\.get\(o\.id\);return b\?\.niv\.some\(L\.dessine\)\?P\.vue\(P\.active,o\)\.p:null\}/);
- assert.match(lire('peau.js'),/F\.construire\(o,plan,P\.lire,s,trianguler\)/);assert.match(code,/s=S\.complet\(o\)/);
+ assert.match(lire('peau.js'),/F\.construire\(o,plan,P\.lire,s,trianguler,relief\)/);assert.match(code,/s=S\.complet\(o\)/);
 });
 
 test('On ne se place pas dans un bâtiment, et on ne le traverse pas',()=>{

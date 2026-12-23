@@ -133,9 +133,16 @@
      depuisHaut:sommet-haut,depuisBas:sommet-bas,vide:pose?Math.max(0,fond-bas):0,...(pose?terrasser(o.pts,()=>fond):{deblai:0,remblai:0})};
    });
   }
+  /* Ce que dit une hauteur dégagée : façade dégagée, en partie enterrée ou enterrée. */
+  const teinte=e=>e>=regle().h-.005?'degage':e>.15?'partie':'enterre';
   /* Noms des niveaux du bâtiment, du bas vers le haut, sans le RDJ ajouté dessous. null : les noms habituels. */
   const noms=o=>{if(o.z0||!actif())return null;const b=batiment(o);return b.lui||b.sousSol?[b.lui?'RDJ':'Sous-sol','RDC']:null};
-  const nomNiveau=(o,i)=>{const n=noms(o);return n?n[i]??'R+'+(i-1):i?'R+'+i:'RDC'};
+  /* Nom d'un niveau par son numéro : 0 et plus pour les étages, C.RDJ pour le RDJ ajouté, -1 et moins pour les sous-sols. */
+  function nomNiveau(o,i){
+   const n=noms(o);if(i===C.RDJ)return'RDJ';
+   if(i<0){const l=C.sousSols(o);return n?.[0]==='Sous-sol'&&l.length===1?'Sous-sol −1':l[-1-i].nom} // deux niveaux ne portent pas le même nom
+   return n&&i<o.n?n[i]??'R+'+(i-1):C.etages(o)[i].nom;
+  }
   /* Le RDJ ajouté sous le rez-de-chaussée, ou null. */
   const rdj=o=>{if(o.kind!=='bat'||o.z0||!actif())return null;const b=batiment(o);return b.ajoute?{h:b.hj,plancher:b.plancher,compte:!!o.rdjCompte}:null};
 
@@ -210,7 +217,7 @@
   /* Volumes de tout le projet : bâtiments, parkings et voies raccordées. */
   function total(){const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t}
 
-  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,noms,nomNiveau,rdj,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,total};
+  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,teinte,noms,nomNiveau,rdj,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,total};
  }
 
  const api={creer,preparer,cadres,sol,manque,serrer,ouvrir,incline,points,bord,vers,rond,REGLE,LIMITES,TALUS,RAIDE};

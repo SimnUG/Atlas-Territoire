@@ -54,8 +54,8 @@
   const aller=b=>{n.closest('.fiche,.p-fiche').scrollTop=0;change(b.dataset.tab)};
   n.addEventListener('click',e=>{const b=e.target.closest('button');if(b)aller(b)});
   n.addEventListener('keydown',e=>{
-   const d={ArrowLeft:-1,ArrowRight:1}[e.key],i=l.indexOf(e.target);if(!d||i<0)return;
-   const b=l[(i+d+l.length)%l.length];e.preventDefault();e.stopPropagation();b.focus();aller(b);
+   const v=l.filter(b=>!b.hidden),d={ArrowLeft:-1,ArrowRight:1}[e.key],i=v.indexOf(e.target);if(!d||i<0)return;
+   const b=v[(i+d+v.length)%v.length];e.preventDefault();e.stopPropagation();b.focus();aller(b);
   });
   return cle=>{n.hidden=cle===null;for(const b of l)b.setAttribute('aria-selected',b.dataset.tab===cle)};
  };

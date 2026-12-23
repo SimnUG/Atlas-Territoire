@@ -9,7 +9,7 @@
  const LISTES={mur:'murs',ouv:'ouvertures',meuble:'meubles',balcon:'balcons',piece:'pieces',log:'logements',place:'places',rampe:'rampes',poteau:'poteaux'};
 
  const objet=()=>bats().find(o=>o.id===T.bat),niv=()=>L.lireNiv(T.plan,T.iv),contour=()=>L.contourDe(T.plan,T.iv);
- const niveaux=()=>L.niveaux(objet()),nomNiveau=(i=T.iv)=>i<0?K.sousSols(objet())[-1-i].nom:niveaux()[i].nom;
+ const niveaux=()=>L.niveaux(objet()),nomNiveau=(i=T.iv)=>M.projet.relief.nomNiveau(objet(),i);
  /* Tous les niveaux affichables, du plus profond au plus haut. */
  const numeros=()=>[...(T.plan.ss||[]).map((_,i)=>-1-i).reverse(),...T.plan.niv.keys()];
  const enParking=()=>L.enParking(niv());

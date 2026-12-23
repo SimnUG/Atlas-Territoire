@@ -282,8 +282,21 @@
    valider();return bon;
   }
 
+  /* Les réglages de la pente, pour l'objet choisi. Rend false si la valeur est refusée ; l'ancienne reste.
+   * Sans altitude choisie, un bâtiment suit le point haut du sol sous lui, et un parking son milieu. */
+  function reglerPente(champ,v){
+   const o=choisi();if(!o||!relief.actif())return false;
+   const bat=o.kind==='bat',b=bat?relief.batiment(o):relief.niveau(o),[mini,maxi]=Z.LIMITES.alt;
+   const altitude=z=>{const x=Math.round(z*100)/100;if(!(x>=Math.max(mini,b.bas-12)&&x<=Math.min(maxi,b.haut+12)))return false;o.alt=x;return true},suivre=()=>{delete o.alt;return true};
+   const bon={
+    alt:()=>v!==null&&altitude(v),monter:()=>altitude((bat?b.rdc:relief.altParking(o))+v),
+    haut:()=>bat?suivre():altitude(b.haut),milieu:()=>bat?altitude(Z.rond(b.milieu)):suivre(),bas:()=>altitude(bat?Z.rond(b.bas):b.bas)
+   }[champ]();
+   valider();return bon;
+  }
+
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,sousSols,reglerPlaces,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,sousSols,reglerPlaces,reglerPente,acces};
  }
 
  const api={creer,lettre,lire};

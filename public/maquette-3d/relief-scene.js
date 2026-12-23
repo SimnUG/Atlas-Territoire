@@ -3,7 +3,7 @@
  'use strict';
  const M=window.Maquette3D,{$,A,V,oeil}=M,R=M.projet.relief,T=window.THREE,CL=window.ClipperLib;
  if(!T)return;
- const {add,sub,lg,aire,dans}=window.MaquetteGeometrie,{percer:couper,horsTrou}=window.MaquetteRampes;
+ const {add,sub,lg,uni,aire,dans}=window.MaquetteGeometrie,{percer:couper,horsTrou}=window.MaquetteRampes;
  const {etat:E,site,voisins,terrains,places}=M.projet;
  const poser=m=>{m.isFacade=true;A.groupe.add(m);return m}; // isFacade : la scène ne les jette pas, ce fichier s'en charge
 
@@ -173,5 +173,19 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   if(o.kind==='parking')M._.marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id,a=>sol(a)+dz);
   return true;
  }
- M.reliefScene={commencer,objet,finir,sol,suivre,devant,percee:a=>trous.some(p=>dans(a,p))};
+ /* Au pied d'un bâtiment : le vide sous son niveau le plus bas est fermé par un soubassement gris.
+  * Bâtiment choisi, onglet « Pente » ouvert : une bande de couleur dit ce qui est dégagé, en partie enterré ou enterré. */
+ const TEINTES={degage:0x2f9e63,partie:0xe0952b,enterre:0x8a5a3a};
+ function bas(o,choisi){
+  if(o.z0>0)return;const b=R.batiment(o),REF=R.REF(),id={id:o.id},p=o.pts,z0=b.plancher-REF;
+  if(b.plancher-b.bas>.03)passer(plein(mur(p,a=>Math.min(sol(a)-.05,z0),()=>z0),libre(0xa7a59f),id));
+  if(!choisi||!M.voirFacades?.())return;
+  const d=b.ajoute?b.dessous:b.premier,par={},direct=aire(p)>0?1:-1;
+  b.tour.forEach((c,i)=>{
+   const u=uni(sub(c.b,c.a)),w=[u[1]*direct,-u[0]*direct],e=d.cotes[i].e,n=e.length-1,pt=k=>add(add(c.a,u,k*c.L/n),w,.09);
+   for(let k=0;k<n;k++){const f=pt(k),g=pt(k+1),y=q=>Math.max(z0,sol(q))+.02,[a,h]=[y(f),y(g)];(par[R.teinte((e[k]+e[k+1])/2)]??=[]).push(V(f[0],f[1],a),V(g[0],g[1],h),V(g[0],g[1],h+.3),V(f[0],f[1],a),V(g[0],g[1],h+.3),V(f[0],f[1],a+.3))}
+  });
+  for(const [t,v] of Object.entries(par))passer(plein(new T.BufferGeometry().setFromPoints(v),garder('bande'+t,()=>new T.MeshBasicMaterial({color:TEINTES[t],side:T.DoubleSide})),id,false));
+ }
+ M.reliefScene={commencer,objet,bas,finir,sol,suivre,devant,percee:a=>trous.some(p=>dans(a,p))};
 })();

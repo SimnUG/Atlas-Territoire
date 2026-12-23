@@ -37,7 +37,7 @@ test('Le bandeau : nom, chiffres, affichage, et des boutons nommés pour tous',(
  for(const id of [...page.matchAll(/class="bt"[^>]*aria-controls="(\w+)"/g)].map(m=>m[1]))assert.match(page,new RegExp(`<div class="boite" id="${id}"[^>]* hidden>`),id);
 });
 test('Les onglets de la fiche ne laissent aucun champ de côté',()=>{
- assert.deepEqual(attributs(morceau('<div class="onglets" id="onglets"'),'data-tab'),['volume','style','surfaces']);
+ assert.deepEqual(attributs(morceau('<div class="onglets" id="onglets"'),'data-tab'),['volume','style','surfaces','relief']);assert.match(page,/id="ongletPente"[^>]* hidden>Pente</); // « Pente », caché en terrain plat
  assert.deepEqual(attributs(morceau('<div class="onglets" id="onglets2"'),'data-tab'),['composer','logements','niveau']);
  const p=lire('panneau.js'),style=lire('style-menu.js'),q=lire('plan-panneau.js'),g=lire('plan-programme.js');
  for(const i of ['nom','nm','np','p_h1','p_h','p_toit','p_ret','p_pente','p_z0','p_ang','p_ratio','ratioProjet','couper','dupli','suppr','niveaux','facades'])assert.match(p,new RegExp(`id="${i}"|champ\\('${i}'`),i);

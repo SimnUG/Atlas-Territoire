@@ -84,7 +84,7 @@
 </div>
 
 <aside class="fiche" aria-label="Propriétés">
-<div class="barrefiche"><div class="onglets" id="onglets" role="tablist" aria-label="Fiche du bâtiment"><button role="tab" data-tab="volume" aria-controls="props" aria-selected="true">Volume</button><button role="tab" data-tab="style" aria-controls="props" aria-selected="false">Style</button><button role="tab" data-tab="surfaces" aria-controls="props" aria-selected="false">Surfaces</button></div><button class="plier" title="Masquer la fiche" aria-label="Masquer la fiche" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+<div class="barrefiche"><div class="onglets" id="onglets" role="tablist" aria-label="Fiche du bâtiment"><button role="tab" data-tab="volume" aria-controls="props" aria-selected="true">Volume</button><button role="tab" data-tab="style" aria-controls="props" aria-selected="false">Style</button><button role="tab" data-tab="surfaces" aria-controls="props" aria-selected="false">Surfaces</button><button role="tab" data-tab="relief" id="ongletPente" aria-controls="props" aria-selected="false" hidden>Pente</button></div><button class="plier" title="Masquer la fiche" aria-label="Masquer la fiche" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
 <div id="props"></div>
 <p class="note" id="sources" hidden></p>
 <div id="refus" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours">Télécharger la maquette</button></div></div>
@@ -179,6 +179,7 @@
 <script src="/maquette-3d/panneau.js"></script>
 <script src="/maquette-3d/style-menu.js"></script>
 <script src="/maquette-3d/relief-panneau.js"></script>
+<script src="/maquette-3d/relief-pente.js"></script>
 <script src="/maquette-3d/relief-coupe.js"></script>
 <script src="/maquette-3d/gestes.js"></script>
 <script src="/maquette-3d/parking-avis.js"></script>

@@ -18,7 +18,7 @@ test('Le terrain et le bâtiment de référence : les chiffres du road book',()=
  const lire=()=>r.batiment(b),verifier=(alt,haut,bas,deblai,remblai)=>{const x=lire();pres(x.rdc,alt,.001);pres(x.depuisHaut,haut,.01);pres(x.depuisBas,bas,.01);pres(x.deblai,deblai,Math.max(.5,deblai/100));pres(x.remblai,remblai,Math.max(.5,remblai/100));pres(C.plancher(b),1637.1,.05)};
  verifier(21.65,8.64,12.41,998,39);assert.equal(lire().ajoute,true);pres(lire().dessous.long,21.5,.05);
  b.sansRdj=true;verifier(21.65,8.64,12.41,0,927);assert.equal(lire().ajoute,false);assert.equal(lire().possible,true);assert.equal(r.noms(b),null);delete b.sansRdj;
- b.alt=R.rond(lire().bas);verifier(17.85,4.84,8.61,1633,0);assert.equal(lire().lui,true);pres(lire().premier.long,13,.05);assert.deepEqual(r.noms(b),['RDJ','RDC']);assert.equal(r.nomNiveau(b,0),'RDJ');assert.equal(r.nomNiveau(b,2),'R+1');
+ b.alt=R.rond(lire().bas);verifier(17.85,4.84,8.61,1633,0);assert.equal(lire().lui,true);pres(lire().premier.long,13,.05);assert.deepEqual(r.noms(b),['RDJ','RDC']);assert.equal(r.nomNiveau(b,0),'RDJ');assert.equal(r.nomNiveau(b,1),'RDC');assert.equal(r.nomNiveau(b,2),'Attique');assert.equal(r.nomNiveau({...b,n:3},2),'R+1');
 });
 test('Le parking et la voie de référence : terre, talus, mur et rampe',()=>{
  const sol=R.sol(X.relief),p=P.creer({stockage:()=>null});p.ouvrirTerrain(structuredClone(X.terrain));const objs=[...p.terrains(),...X.projet()],r=sur(sol,objs),k=objs.find(o=>o.kind==='parking'),v=objs.find(o=>o.kind==='voirie');assert.equal(C.places(k).n,12);
