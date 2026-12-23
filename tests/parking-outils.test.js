@@ -99,3 +99,9 @@ test('Dimensions changées depuis le plan : « Annuler » les rend, dans l’ord
  P.aller(p,'hist','futur');assert.equal(d,'{"large":2.5}');assert.equal(p.niv[0].murs.length,1);P.aller(p,'hist','futur');assert.equal(p.niv[0].murs.length,0);P.aller(p,'hist','futur');assert.equal(d,'{}');assert.equal(P.aller(p,'hist','futur'),false);
  for(let i=0;i<3;i++)P.aller(p,'futur','hist');assert.equal(d,'{"large":2.5,"long":5.5}');assert.equal(p.niv[0].murs.length,1);
 });
+
+test('Un bâtiment sans parking : ses chiffres ne relisent pas son plan, même quand il change de forme',()=>{
+ const {A,P}=exemple();P.brancher();const p=P.active.plans.get(A.id),n0=p.niv[0];let lus=0;
+ Object.defineProperty(p,'contours',{get(){lus++;return this.c},set(c){this.c=c},configurable:true});p.c=[A.pts];
+ A.pts=A.pts.map(q=>[q[0]+1,q[1]]);assert.equal(P.info(P.active,A),null);assert.equal(lus,0);delete p.contours;assert.equal(p.niv[0],n0);
+});

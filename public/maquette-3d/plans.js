@@ -119,7 +119,9 @@
   function etats(p,i,o,allee){const x=lireNiv(p,i),c=contourDe(p,i),r=rampes(p,i,o);return S.controler(x,c,lire(x,c),[...r.propres,...r.dessous],allee)}
   /* Ce que les surfaces et les places du projet doivent savoir d'un bâtiment. null : aucun niveau en parking. */
   function info(v,o){
-   const n=K.sousSols(o).length;if(!n&&!v.plans.has(o.id))return null;const p=vue(v,o)?.p||neuf(o);if(!n&&!enParking(p.niv[0]))return null;
+   const n=K.sousSols(o).length,avant=v.plans.get(o.id)?.niv[0];
+   // Sans sous-sol ni parking au RDC, rien à lire : adapter le plan à chaque changement de forme serait long pour rien.
+   if(!n&&!(enParking(avant)||avant?.suspendu))return null;const p=vue(v,o)?.p||neuf(o);if(!n&&!enParking(p.niv[0]))return null;
    return{rdc:enParking(p.niv[0])?mesurer(p,0,o):null,ss:p.ss?p.ss.map((_,i)=>mesurer(p,-1-i,o)):[]};
   }
   /* Cocher ou décocher « RDC en parking couvert ». cibles : où passe la voiture, pour poser la porte de parking. */
