@@ -12,11 +12,12 @@
   ouverte=E.fiche.id;history.replaceState(null,'',location.pathname+'?maquette='+ouverte);
  }
  M.maj=()=>{
-  suivre();$('refus').hidden=!E.refus;
+  suivre();if(E.refus&&$('refus').hidden)M.montrerFiche(true); // l'alerte ne doit pas rester cachée avec la fiche
+  $('refus').hidden=!E.refus;
   if(!A.monde)return;
   M.construire();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
-  document.querySelectorAll('.outils:not(.outils2d) button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));
+  document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
   M.bandeau();M.placer();M.dessiner();
  };
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
@@ -36,6 +37,7 @@
   if(i==='suppr')supprimer();
   if(i==='couper')prendre(E.outil==='couper'?'choisir':'couper');
   if(i==='ratioProjet')M.projet.reprendreRatio();
+  if(i==='fins')M.basculerFins();
   if(i==='niveaux'){M.tousNiveaux=!M.tousNiveaux;M.panneau()}
  });
  /* Ratio du projet : le bouton laisse la place à un champ. Entrée valide, Échap annule. */
@@ -55,7 +57,7 @@
 
  /* ---------- outils et bandeau ---------- */
  document.querySelector('.outils').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||!A.monde)return;
+  const b=e.target.closest('button:not(.bt)');if(!b||!A.monde)return;
   if(b.dataset.forme)M.projet.poser(b.dataset.forme,oeil.c);
   else if(b.dataset.trace)prendre('tracer',b.dataset.trace);
   else prendre(b.dataset.outil);

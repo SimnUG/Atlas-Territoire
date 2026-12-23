@@ -56,7 +56,7 @@
  }
  function prendre(o){
   T.outil=o;T.trait=T.mesure=null;if(o!=='logement')quitterLogement();
-  document.querySelectorAll('.outils2d button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o===o));T.aide();
+  document.querySelectorAll('.outils2d [data-o]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o===o));M.outilEnCours();T.aide();
  }
  function supprimer(){
   if(!T.sel||!trouver()||T.sel.k==='piece'||T.sel.k==='mur'&&facade(T.sel.id))return;

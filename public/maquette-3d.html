@@ -6,18 +6,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/maquette-3d/style.css">
+<link rel="stylesheet" href="/maquette-3d/menus.css">
 </head>
 <body>
 <div class="app">
 
 <header>
-<h1>Maquette 3D cotée<small id="origine">Aucun terrain ouvert</small></h1>
-<div class="var si2d"><button id="var" aria-expanded="false" aria-controls="variantes"></button><div class="variantes" id="variantes" hidden></div></div>
+<div class="cote-g">
+<div class="pop projet"><h1><button class="bt" aria-expanded="false" aria-controls="m_projet">Maquette 3D cotée<small id="origine">Aucun terrain ouvert</small></button></h1>
+<div class="boite" id="m_projet" hidden><button id="mes">Mes maquettes</button><button id="variante" class="si3d">Nouvelle variante</button></div></div>
+<div class="seg si3d" role="group" aria-label="Historique"><button id="annuler" title="Annuler" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h11a5 5 0 010 10h-2"/></svg></button><button id="retablir" title="Rétablir" aria-label="Rétablir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H9a5 5 0 000 10h2"/></svg></button></div>
+<div class="seg si2d" role="group" aria-label="Historique du plan"><button id="annuler2" title="Annuler" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h11a5 5 0 010 10h-2"/></svg></button><button id="retablir2" title="Rétablir" aria-label="Rétablir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H9a5 5 0 000 10h2"/></svg></button></div>
+</div>
+<div class="pop bande"><button class="bt" title="Voir le bilan complet" aria-expanded="false" aria-controls="m_bilan"><span class="si3d" id="chiffres"></span><span class="si2d" id="chiffres2"></span></button>
+<div class="boite" id="m_bilan" hidden>
+<div class="total si3d"><div class="tete"><h2>Le projet</h2><button id="ratio" title="Surface habitable divisée par la surface de plancher">Ratio : 0,93</button><label id="ratioSaisie" hidden>Ratio<input class="champ" id="p_projet" inputmode="decimal" autocomplete="off" aria-label="Ratio du projet, de 0,50 à 1,00"></label></div>
+<p class="alerte" id="ratioAvis" role="alert" hidden></p>
+<div class="res" id="total"></div></div>
+<div class="total si2d"><div class="tete"><h2 id="titreTotal"></h2></div><div class="res" id="total2d"></div></div>
+</div></div>
+<div class="cote-d">
 <div class="seg si3d" role="group" aria-label="Vue"><button id="v3d" aria-pressed="true">3D</button><button id="vplan" aria-pressed="false">Dessus</button><button id="vface" aria-pressed="false">Façade</button></div>
-<div class="seg si3d" role="group" aria-label="Historique"><button id="annuler">Annuler</button><button id="retablir">Rétablir</button></div>
-<div class="seg si2d" role="group" aria-label="Historique du plan"><button id="annuler2">Annuler</button><button id="retablir2">Rétablir</button></div>
-<div class="seg" role="group" aria-label="Maquettes"><button id="mes">Mes maquettes</button><button id="variante" class="si3d">Nouvelle variante</button></div>
-<button class="plan2d" id="v2d" aria-pressed="false">Plan 2D</button>
+<div class="var si2d"><button id="var" aria-expanded="false" aria-controls="variantes"></button><div class="variantes" id="variantes" hidden></div></div>
+<div class="pop affichage"><button class="bt" title="Afficher" aria-label="Afficher" aria-expanded="false" aria-controls="m_afficher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Afficher</span></button>
+<div class="boite" id="m_afficher" hidden>
 <div class="cases si3d" role="group" aria-label="Cotes affichées">
 <label><input type="checkbox" id="c_bat" checked>Cotes du bâtiment</label>
 <label><input type="checkbox" id="c_rec" checked>Distances aux limites</label>
@@ -31,25 +43,32 @@
 <label><input type="checkbox" id="c_mob" checked>Mobilier</label>
 <label><input type="checkbox" id="c_log" checked>Couleurs des logements</label>
 </div>
+</div></div>
+<button class="plan2d" id="v2d" aria-pressed="false">Plan 2D</button>
+</div>
 </header>
 
 <div class="outils" role="toolbar" aria-label="Outils">
 <button data-outil="choisir" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M6 3l12 10-6 .8L8.500 20z"/></svg>Choisir</button>
-<button data-outil="parcelles"><svg viewBox="0 0 24 24"><path d="M3 5h9v7H3zM12 5h9v14h-9M3 12v7h9"/></svg>Parcelles</button>
 <button data-outil="mesurer"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Mesurer</button>
-<hr>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_bat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/></svg><span>Bâtiment</span></button><div class="boite" id="g_bat" role="group" aria-label="Bâtiment" hidden><b>Bâtiment</b>
 <button data-forme="barre"><svg viewBox="0 0 24 24"><path d="M3 9h18v6H3z"/></svg>Barre</button>
 <button data-forme="l"><svg viewBox="0 0 24 24"><path d="M5 4h6v9h9v6H5z"/></svg>En L</button>
 <button data-forme="u"><svg viewBox="0 0 24 24"><path d="M4 5h5v9h6V5h5v14H4z"/></svg>En U</button>
 <button data-forme="plot"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>Plot</button>
 <button data-forme="maison"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Maison</button>
 <button data-trace="bat"><svg viewBox="0 0 24 24"><path d="M4 18L7 6l9-2 4 9-7 7z"/><circle cx="4" cy="18" r="1.500"/><circle cx="16" cy="4" r="1.500"/></svg>Forme libre</button>
-<hr>
+</div></div>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_ext"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="5"/><path d="M8 9v12M14 21l2-9h3l2 9"/></svg><span>Extérieurs</span></button><div class="boite" id="g_ext" role="group" aria-label="Extérieurs" hidden><b>Extérieurs</b>
 <button data-trace="parking"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 17V8h3a2.500 2.500 0 010 5h-3"/></svg>Parking</button>
 <button data-trace="voirie"><svg viewBox="0 0 24 24"><path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/></svg>Voirie</button>
 <button data-trace="vert"><svg viewBox="0 0 24 24"><path d="M5 20C5 10 10 5 20 4c0 10-5 15-13 14M5 20l8-9"/></svg>Espace vert</button>
 <button data-outil="arbre"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M12 9v12"/></svg>Arbre</button>
+</div></div>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_ter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h9v7H3zM12 5h9v14h-9M3 12v7h9"/></svg><span>Terrain</span></button><div class="boite" id="g_ter" role="group" aria-label="Terrain" hidden><b>Terrain</b>
+<button data-outil="parcelles"><svg viewBox="0 0 24 24"><path d="M3 5h9v7H3zM12 5h9v14h-9M3 12v7h9"/></svg>Parcelles</button>
 <button data-trace="terrain"><svg viewBox="0 0 24 24"><path stroke-dasharray="3 3" d="M3 8l9-5 9 6-3 11H6z"/></svg>Mon terrain</button>
+</div></div>
 </div>
 
 <div class="scene" id="scene">
@@ -60,27 +79,29 @@
 </div>
 
 <aside class="fiche" aria-label="Propriétés">
-<div id="props" style="display:flex;flex-direction:column;gap:10px"></div>
+<div class="barrefiche"><div class="onglets" id="onglets" role="tablist" aria-label="Fiche du bâtiment"><button role="tab" data-tab="volume" aria-controls="props" aria-selected="true">Volume</button><button role="tab" data-tab="style" aria-controls="props" aria-selected="false">Style</button><button role="tab" data-tab="surfaces" aria-controls="props" aria-selected="false">Surfaces</button></div><button class="plier" title="Masquer la fiche" aria-label="Masquer la fiche" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+<div id="props"></div>
 <p class="note" id="sources" hidden></p>
 <div id="refus" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours">Télécharger la maquette</button></div></div>
-<div class="total"><div class="tete"><h2>Le projet</h2><button id="ratio" title="Surface habitable divisée par la surface de plancher">Ratio : 0,93</button><label id="ratioSaisie" hidden>Ratio<input class="champ" id="p_projet" inputmode="decimal" autocomplete="off" aria-label="Ratio du projet, de 0,50 à 1,00"></label></div>
-<p class="alerte" id="ratioAvis" role="alert" hidden></p>
-<div class="res" id="total"></div></div>
 </aside>
 <div class="outils outils2d" role="toolbar" aria-label="Outils du plan">
 <button data-o="choisir" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M6 3l12 10-6 .8L8.500 20z"/></svg>Choisir</button>
 <button data-o="mesurer"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Mesurer</button>
 <button data-o="logement"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 13h7M11 4v5M11 13v7M15 13h5"/></svg>Logement</button>
-<hr>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_mur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM8 8l-4 8M14 8l-4 8M20 8l-4 8"/></svg><span>Murs</span></button><div class="boite" id="g_mur" role="group" aria-label="Murs" hidden><b>Murs</b>
 <button data-o="cloison"><svg viewBox="0 0 24 24"><path d="M3 10.500h18v3H3z"/></svg>Cloison</button>
 <button data-o="mur"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM8 8l-4 8M14 8l-4 8M20 8l-4 8"/></svg>Mur</button>
+</div></div>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_ouv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4h9v16M4 4l5 3v16l-5-3M17 8h4v7h-4z"/></svg><span>Ouvertures</span></button><div class="boite" id="g_ouv" role="group" aria-label="Ouvertures" hidden><b>Ouvertures</b>
 <button data-o="porte"><svg viewBox="0 0 24 24"><path d="M3 19h4M17 19h4M7 19V7M7 7a10.500 10.500 0 0110 12"/></svg>Porte</button>
 <button data-o="fenetre"><svg viewBox="0 0 24 24"><path d="M3 9h18v6H3zM3 12h18"/></svg>Fenêtre</button>
 <button data-o="balcon"><svg viewBox="0 0 24 24"><path d="M3 7h18M5 7v11h14V7M9 11v7M15 11v7"/></svg>Balcon</button>
-<hr>
+</div></div>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-4h4v-4h4V8h4V4h4"/></svg><span>Circulation</span></button><div class="boite" id="g_circ" role="group" aria-label="Circulation" hidden><b>Circulation</b>
 <button data-o="escalier"><svg viewBox="0 0 24 24"><path d="M4 20v-4h4v-4h4V8h4V4h4"/></svg>Escalier</button>
 <button data-o="ascenseur"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 10l3-3 3 3M9 14l3 3 3-3"/></svg>Ascenseur</button>
-<hr>
+</div></div>
+<div class="pop groupe"><button class="bt" aria-expanded="false" aria-controls="g_mob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V8h18v4M3 12h18v6H3zM5 18v2M19 18v2"/></svg><span>Mobilier</span></button><div class="boite" id="g_mob" role="group" aria-label="Mobilier" hidden><b>Mobilier</b>
 <button data-o="lit"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM5 9h14M7.500 5.500h3.500M13 5.500h3.500"/></svg>Lit</button>
 <button data-o="canape"><svg viewBox="0 0 24 24"><path d="M3 7h18v11H3zM6 18v-7h12v7M12 11v7"/></svg>Canapé</button>
 <button data-o="table"><svg viewBox="0 0 24 24"><path d="M5 8h14v8H5zM8 5h3M13 5h3M8 19h3M13 19h3"/></svg>Table</button>
@@ -90,6 +111,7 @@
 <button data-o="wc"><svg viewBox="0 0 24 24"><path d="M7 4h10v4H7z"/><ellipse cx="12" cy="14" rx="4.500" ry="6"/></svg>WC</button>
 <button data-o="lavabo"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><ellipse cx="12" cy="12.500" rx="5" ry="3"/></svg>Lavabo</button>
 <button data-o="placard"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM12 6v12M10 12h.5M13.500 12h.5"/></svg>Placard</button>
+</div></div>
 </div>
 <div class="scene2d" id="scene2d">
 <svg id="plan" role="img" aria-label="Plan du niveau"></svg>
@@ -99,9 +121,9 @@
 <div class="aide"><p id="aide2" role="status"></p><button id="stop2" hidden>Quitter l'outil</button></div>
 </div>
 <aside class="fiche fiche2d" aria-label="Plan du niveau">
+<div class="barrefiche"><div class="onglets" id="onglets2" role="tablist" aria-label="Fiche du niveau"><button role="tab" data-tab="composer" aria-controls="props2d" aria-selected="true">Composer</button><button role="tab" data-tab="logements" aria-controls="props2d" aria-selected="false">Logements</button><button role="tab" data-tab="niveau" aria-controls="props2d" aria-selected="false">Niveau</button></div><button class="plier" title="Masquer la fiche" aria-label="Masquer la fiche" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
 <div id="refus2" hidden><p class="alerte">Ce navigateur n’a pas pu enregistrer cette maquette. La télécharger avant de quitter la page.</p><div class="act"><button id="secours2">Télécharger la maquette</button></div></div>
 <div id="props2d"></div>
-<div class="total"><div class="tete"><h2 id="titreTotal"></h2></div><div class="res" id="total2d"></div></div>
 </aside>
 </div>
 
@@ -129,6 +151,7 @@
 <script src="/maquette-3d/bibliotheque.js"></script>
 <script src="/maquette-3d/projet.js"></script>
 <script src="/maquette-3d/base.js"></script>
+<script src="/maquette-3d/menus.js"></script>
 <script src="/maquette-3d/styles.js"></script>
 <script src="/maquette-3d/facades.js"></script>
 <script src="/maquette-3d/peau.js"></script>

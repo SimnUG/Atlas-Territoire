@@ -44,40 +44,51 @@
    return`<h2>${TYPES[o.type][0]}</h2><div class="lig"><label for="q_type">Type</label><select class="champ" id="q_type">${options(Object.entries(TYPES).map(([k,t])=>[k,t[1]]),o.type)}</select></div><div class="res">${li('Longueur',fr(long(o))+' m')}</div><p class="note">Glisser le mur pour le déplacer : les surfaces se recalculent. Cliquer sur une distance rose pour saisir une valeur exacte.</p><div class="act"><button id="q_suppr">Supprimer le mur</button></div>`;
   }
  };
- /* ---------- onglets ---------- */
+ /* ---------- listes qui s'ouvrent ---------- */
  const ouverts=new Set();
- const onglet=(cle,titre,droite,corps)=>{const o=ouverts.has(cle);return`<section class="onglet"><button class="tetiere" data-onglet="${cle}" aria-expanded="${o}"><b>${titre}</b><span>${droite}</span></button>${o?`<div class="corps">${corps()}</div>`:''}</section>`};
+ const volet=(cle,titre,droite,corps)=>{const o=ouverts.has(cle);return`<section class="onglet"><button class="tetiere" data-onglet="${cle}" aria-expanded="${o}"><b>${titre}</b><span>${droite}</span></button>${o?`<div class="corps">${corps()}</div>`:''}</section>`};
  function basculer(cle){ouverts.has(cle)?ouverts.delete(cle):ouverts.add(cle);panneau();document.querySelector('[data-onglet="'+cle+'"]')?.focus({preventScroll:true})}
- /* Un onglet par typologie présente au niveau ; ses logements s'ouvrent au clic. */
+ /* Une ligne par typologie présente au niveau ; ses logements s'ouvrent au clic. */
  function typologies(){
   const l=niv().logements;if(!l.length)return'<h3>Logements</h3><p class="note">Aucun logement. Remplir la granulométrie, ou prendre l’outil « Logement » et cliquer sur ses pièces.</p>';
   const par=new Map();for(const x of l){const b=logement(x);if(!par.has(b.type))par.set(b.type,[]);par.get(b.type).push({x,s:b.s})}
   return'<h3>Logements</h3>'+[...par.keys()].sort().map(t=>{
    const g=par.get(t),s=g.reduce((a,e)=>a+e.s,0);
-   return onglet(t,t==='à compléter'?'À compléter':t,g.length+(g.length>1?' logements':' logement')+' · '+enM2(s).replace(' ','\u00a0'),()=>'<ul class="logs">'+g.map(({x,s})=>`<li><button data-va="log" data-i="${x.id}">${pastille(x.id)}<b>${esc(x.nom)}</b><span></span><strong>${enM2(s)}</strong></button></li>`).join('')+'</ul><p class="note moy">Moyenne : '+enM2(s/g.length)+'</p>');
+   return volet(t,t==='à compléter'?'À compléter':t,g.length+(g.length>1?' logements':' logement')+' · '+enM2(s).replace(' ','\u00a0'),()=>'<ul class="logs">'+g.map(({x,s})=>`<li><button data-va="log" data-i="${x.id}">${pastille(x.id)}<b>${esc(x.nom)}</b><span></span><strong>${enM2(s)}</strong></button></li>`).join('')+'</ul><p class="note moy">Moyenne : '+enM2(s/g.length)+'</p>');
   }).join('');
  }
- /* Le niveau affiché, quand rien n'est choisi. */
- function niveau(){
-  const n=niv(),e=niveaux()[T.iv];
-  let h=`<h2>${esc(objet().nom)}, ${e.nom}</h2>`;
-  if(T.message&&(T.message.iv??T.iv)===T.iv)h+=`<p class="alerte">${T.message.texte}</p>`;
-  if(e.nom==='Combles')h+='<p class="alerte">Combles : la surface sous 1,80 m de hauteur n’est pas encore retirée de la SHAB.</p>';
-  h+=T.granulometrie();
-  const autres=T.plan.niv.map((x,i)=>i).filter(i=>i!==T.iv),boutons=(l,cle,t)=>`<div class="act">${l.map(i=>`<button data-${cle}="${i}">${t(nomNiveau(i))}</button>`).join('')}</div>`;
-  if(!L.dessine(n)){
-   const src=autres.filter(i=>L.dessine(T.plan.niv[i]));
-   return h+'<p class="note">Ce niveau est vide. Remplir la granulométrie, tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t==='Attique'?'de l’attique':t==='Combles'?'des combles':'du '+t)):'');
+ /* Le niveau affiché, quand rien n'est choisi : une fiche en trois onglets. */
+ let page='composer';
+ const montrerOnglet=M.onglets('onglets2',k=>{page=k;panneau()});
+ const boutons=(l,cle,t)=>`<div class="act">${l.map(i=>`<button data-${cle}="${i}">${t(nomNiveau(i))}</button>`).join('')}</div>`,autres=()=>T.plan.niv.map((x,i)=>i).filter(i=>i!==T.iv);
+ const somme=l=>l.reduce((a,p)=>a+p.s,0);
+ const ONGLETS={
+  composer:()=>T.granulometrie(),
+  logements(){
+   const sans=T.lu.pieces.filter(p=>!p.t.log);
+   return typologies()+(sans.length?`<p class="alerte">${sans.length>1?sans.length+' pièces ne sont attribuées':'Une pièce n’est attribuée'} à aucun logement (${enM2(somme(sans))}).</p>`:'');
+  },
+  niveau(){
+   const shab=somme(niv().logements.map(l=>logement(l))),e=niveaux()[T.iv],d=shab-e.habitable,l=autres();
+   return`<div class="res">${li('SHAB dessinée',enM2(shab))}${li('Estimée dans la 3D',enM2(e.habitable))}${li('Écart',(d>=0?'+':'−')+' '+enM2(Math.abs(d)))}${li('Communs',enM2(somme(T.lu.pieces.filter(p=>p.t.log==='commun'))))}</div>`
+    +(l.length?'<h3>Copier ce niveau vers</h3>'+boutons(l,'vers',t=>t):'');
   }
-  const somme=l=>l.reduce((a,p)=>a+p.s,0),sans=T.lu.pieces.filter(p=>!p.t.log),shab=somme(n.logements.map(l=>logement(l))),d=shab-e.habitable;
-  h+=typologies();
-  if(sans.length)h+=`<p class="alerte">${sans.length>1?sans.length+' pièces ne sont attribuées':'Une pièce n’est attribuée'} à aucun logement (${enM2(somme(sans))}).</p>`;
-  h+=`<div class="res">${li('SHAB dessinée',enM2(shab))}${li('Estimée dans la 3D',enM2(e.habitable))}${li('Écart',(d>=0?'+':'−')+' '+enM2(Math.abs(d)))}${li('Communs',enM2(somme(T.lu.pieces.filter(p=>p.t.log==='commun'))))}</div>`;
-  return h+(autres.length?'<h3>Copier ce niveau vers</h3>'+boutons(autres,'vers',t=>t):'');
+ };
+ /* Un niveau sans aucun dessin : comment commencer, le même mot dans les trois onglets. */
+ function vide(){
+  const src=autres().filter(i=>L.dessine(T.plan.niv[i]));
+  return'<p class="note">Ce niveau est vide. Remplir la granulométrie, tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t==='Attique'?'de l’attique':t==='Combles'?'des combles':'du '+t)):'');
+ }
+ function niveau(){
+  const e=niveaux()[T.iv],plein=L.dessine(niv());
+  return`<h2>${esc(objet().nom)}, ${e.nom}</h2>`+(T.message&&(T.message.iv??T.iv)===T.iv?`<p class="alerte">${T.message.texte}</p>`:'')
+   +(e.nom==='Combles'?'<p class="alerte">Combles : la surface sous 1,80 m de hauteur n’est pas encore retirée de la SHAB.</p>':'')
+   +(plein||page==='composer'?ONGLETS[page]():'')+(plein?'':vide());
  }
  function panneau(){
   if(!T.ouvert)return;
   const o=T.sel&&T.trouver(),p=T.plan,actif=document.activeElement?.id;
+  montrerOnglet(o?null:page);
   $('props2d').innerHTML=o?retour()+FICHES[T.sel.k](o):niveau();
   if(actif&&/^q_/.test(actif)&&actif!=='q_nom')$(actif)?.focus({preventScroll:true});
   total();$('refus2').hidden=!M.projet.etat.refus;
@@ -88,6 +99,7 @@
  function total(){
   const t=P.total(P.active),l=M.projet.bats();
   $('titreTotal').textContent=P.active.nom;T.bouton(t);
+  M.chiffres('chiffres2',[['SHAB',enM2(t.s)],['Logements',t.n],...(t.n?[['Moyenne',enM2(t.s/t.n)]]:[]),['Niveaux',t.faits+' sur '+t.niveaux]]);
   $('total2d').innerHTML=(l.length>1?`<div class="lig"><label for="q_bat">Bâtiment affiché</label><select class="champ" id="q_bat">${options(l.map(o=>[String(o.id),o.nom]),String(T.bat))}</select></div>`:'')+li('Niveaux aménagés',t.faits+' sur '+t.niveaux)+li('Logements',t.n)+(t.n?li('Répartition',t.types):'')+li('SHAB',enM2(t.s))+(t.n?li('Moyenne par logement',enM2(t.s/t.n)):'')+(t.b?li('Annexes',enM2(t.b)):'');
  }
 
@@ -96,5 +108,5 @@
   porte:'Cliquer sur un mur pour y poser une porte.',fenetre:'Cliquer sur une façade pour y poser une fenêtre.',balcon:'Cliquer sur une façade pour y accrocher un balcon.',logement:'Cliquer sur une pièce pour commencer un logement, puis sur les autres pour les ajouter ou les retirer.'};
  function aide(){T.dire(AIDES[T.outil]||'Cliquer dans une pièce pour poser l’élément « '+T.NOMS[T.outil].toLowerCase()+' ».');$('stop2').hidden=T.outil==='choisir'}
 
- Object.assign(T,{panneau,aide,li,options,onglet,basculer,replier:()=>ouverts.clear()});
+ Object.assign(T,{panneau,aide,li,options,basculer,replier:()=>ouverts.clear()});
 })();

@@ -7,7 +7,6 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #5b7cff;outline-offset:1px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.app{height:100%;display:grid;grid-template:auto minmax(0,1fr)/154px minmax(0,1fr) 316px;grid-template-areas:"haut haut haut" "outils scene fiche"}
 
 /* Bandeau */
 header{grid-area:haut;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--trait)}
@@ -18,17 +17,7 @@ header small{display:block;font-size:13px;color:var(--doux);font-weight:400;lett
 .seg button+button{border-left:1px solid var(--trait)}
 .seg button[aria-pressed=true]{background:var(--encre);color:var(--papier)}
 .seg button:disabled{opacity:.35;cursor:default}
-.cases{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
-.cases label{display:flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
 input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:var(--plein)}
-
-/* Outils */
-.outils{grid-area:outils;border-right:1px solid var(--trait);overflow:auto;padding:8px 6px;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:3px}
-.outils button{flex:none;border:0;background:none;border-radius:9px;padding:6px 2px;min-height:52px;font-size:13px;font-weight:500;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-.outils button:hover{background:var(--creux)}
-.outils button[aria-pressed=true]{background:var(--plein);color:#fff}
-.outils svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.outils hr{grid-column:1/-1;flex:none;width:100%;border:0;border-top:1px solid var(--trait);margin:5px 0}
 
 /* Scène */
 .scene{grid-area:scene;position:relative;overflow:hidden;background:var(--fond);touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
@@ -71,8 +60,6 @@ select.champ{width:150px;text-align:left}
 .act button{flex:1 1 120px;min-height:44px;border:1px solid var(--trait);border-radius:9px;background:none;font-weight:600;font-size:14px}
 .act button:hover{background:var(--creux)}.act button[aria-pressed=true]{background:var(--plein);color:#fff}
 .alerte{color:var(--rose);font-weight:600;margin:0}
-.total{position:sticky;bottom:0;margin-top:auto;box-shadow:0 0 0 16px var(--papier);background:var(--creux);border-radius:12px;padding:14px}
-.total .res{border:0;padding:8px 0 0}
 .tete{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .tete button{min-height:44px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);padding:0 13px;font-weight:600;font-size:14px}.tete button:hover{background:none}
 .tete label{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}.tete .champ{width:88px;height:44px}
@@ -85,24 +72,19 @@ select.champ{width:150px;text-align:left}
 .note{margin:0;font-size:14px;color:var(--doux)}
 @media(max-width:860px){
 body{overflow:auto}
-.app{height:auto;min-height:100%;grid-template:auto auto 62vh auto/minmax(0,1fr);grid-template-areas:"haut" "outils" "scene" "fiche"}
-.outils{display:flex;border-right:0;border-bottom:1px solid var(--trait)}.outils button{min-width:72px}.outils hr{width:0;height:auto;border-top:0;border-left:1px solid var(--trait);margin:0 4px}
 .fiche{border-left:0;border-top:1px solid var(--trait);overflow:visible}
-.aide p{font-size:13px}.total{position:static}
+.aide p{font-size:13px}
 }
 
-/* Téléphone : la place des boutons « Mes maquettes » est reprise sur les marges des autres. */
-@media(max-width:480px){header:has(#mes){gap:8px;padding:8px 12px}header:has(#mes) .seg button{padding:0 9px}}
 
 /* ---------- mode Plan 2D ---------- */
 .plan2d{min-height:46px;min-width:96px;border:0;border-radius:9px;background:var(--plein);color:#fff;font-weight:700;font-size:14px;padding:0 18px}
 .plan2d:hover{background:#b8095f}
 .scene2d,.outils2d,.fiche2d,.si2d{display:none!important}
-.en2d .scene2d{display:block!important}.en2d .outils2d{display:grid!important}.en2d .fiche2d{display:flex!important}.en2d .si2d{display:flex!important}
+.en2d .scene2d{display:block!important}.en2d .outils2d{display:flex!important}.en2d .fiche2d{display:flex!important}.en2d .si2d{display:flex!important}
 .en2d #scene,.en2d .outils:not(.outils2d),.en2d .fiche:not(.fiche2d),.en2d .si3d{display:none!important}
 .scene2d{grid-area:scene;position:relative;overflow:hidden;background:var(--creux);touch-action:none;user-select:none;-webkit-user-select:none}
 .scene2d>svg{position:absolute;inset:0;width:100%;height:100%;display:block;font-family:inherit}
-.outils button[aria-pressed=true]:hover{background:var(--plein)}
 #props .niveaux tbody tr{cursor:pointer}#props .niveaux tbody th{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rose)}#props .niveaux tbody tr:hover{background:var(--creux)}
 .etages{position:absolute;left:12px;top:12px;display:grid;background:var(--papier);border-radius:9px;overflow:hidden;box-shadow:0 1px 4px #0003}
 .etages button{border:0;background:none;min-width:76px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;text-align:left}.etages button+button{border-top:1px solid var(--trait)}
@@ -135,7 +117,7 @@ body{overflow:auto}
 .logs{margin:0;padding:0;list-style:none}.logs button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:0;border-top:1px solid var(--trait);background:none;text-align:left}.logs button:hover{background:var(--creux)}.logs span:not(.pastille){flex:1;color:var(--doux)}.logs strong{white-space:nowrap}
 .leger th,.leger td{font-weight:400!important}.act .rose{background:var(--plein);color:#fff;border-color:var(--plein)}.act .rose:hover{background:#b8095f}
 .fiche2d .niveaux th .lien{min-height:28px}
-@media(max-width:860px){.scene2d>svg.nord{display:none}.en2d .outils2d{display:flex!important}.cote2 text{font-size:10px}}
+@media(max-width:860px){.scene2d>svg.nord{display:none}.cote2 text{font-size:10px}}
 @media(max-width:480px){.etages button{min-width:64px;min-height:40px;padding:0 10px}}
 .meuble.loin{stroke-opacity:.42}.cote2.fine path{stroke:var(--doux);stroke-opacity:.55;stroke-dasharray:2 3}.cote2.fine text{font-size:10.5px;paint-order:stroke;stroke:var(--papier);stroke-width:3px;stroke-opacity:.7}
 .var{position:relative}#var{display:grid;align-content:center;justify-items:start;width:200px;min-height:46px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);padding:0 34px 0 14px;text-align:left;line-height:1.2}
@@ -155,9 +137,6 @@ body{overflow:auto}
 .balc{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--trait);border-radius:9px;padding:10px 11px;cursor:pointer}.balc input{margin-top:1px;flex:none}.balc span{display:grid;gap:2px}.balc small{font-size:13px;color:var(--doux);line-height:1.35}
 .act button:disabled{opacity:.4;cursor:default}.act .rose:disabled:hover{background:var(--plein)}
 .piece.dehors{fill-opacity:.1}.obtenu td{white-space:nowrap}
-
-/* Une ligne au nom long, comme « SHAB dessinée, A, balcons dehors », garde son chiffre entier dans le cadre. */
-.fiche .total .res div{gap:10px}.fiche .total .res strong{white-space:nowrap;flex:none;margin:0}.fiche .total .res span{flex:1;min-width:0}
 
 /* ---------- style des façades ---------- */
 .style{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--trait)}

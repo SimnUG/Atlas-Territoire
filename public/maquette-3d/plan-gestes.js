@@ -200,7 +200,7 @@
  $('total2d').addEventListener('change',e=>{if(e.target.id==='q_bat')T.changerBatiment(+e.target.value)});
 
  /* ---------- outils et bandeau ---------- */
- document.querySelector('.outils2d').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.o!=='choisir')T.sel=null;T.prendre(b.dataset.o);T.tout()});
+ document.querySelector('.outils2d').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;if(b.dataset.o!=='choisir')T.sel=null;T.prendre(b.dataset.o);T.tout()});
  $('etages').addEventListener('click',e=>{const b=e.target.closest('button');if(b)T.changerNiveau(+b.dataset.iv)});
  for(const c of ['c_cotes','c_surf','c_mob','c_log'])if($(c))$(c).onchange=T.dessiner;
  $('annuler2').onclick=T.annuler;$('retablir2').onclick=T.retablir;

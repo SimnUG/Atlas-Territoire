@@ -1,9 +1,9 @@
-/* L'onglet « Granulométrie » : composer un niveau à partir d'un nombre de logements et de surfaces moyennes.
+/* L'onglet « Composer » : la granulométrie, pour composer un niveau à partir d'un nombre de logements et de surfaces moyennes.
  * Les réglages appartiennent à un niveau, d'un bâtiment, d'une variante : niveau.gran (ce qui a été appliqué)
  * et niveau.essai (ce qui est saisi, pas encore appliqué). */
 (function(){
  'use strict';
- const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,li,onglet,niv}=T,G=window.PlanGranulometrie,L=window.PlanProjet;
+ const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,li,niv}=T,G=window.PlanGranulometrie,L=window.PlanProjet;
  const {enM2}=window.MaquetteCalculs,{TYPES}=G,MOYENNES={T1:28,T2:42,T3:62,T4:84,T5:100},MAXI=40;
  const pluriel=n=>n+(n>1?' logements':' logement');
  let bilan=null; // résultat ou refus du dernier « Appliquer » : {niv, cle, html, conseil}
@@ -31,12 +31,12 @@
  function formulaire(){
   const r=reglages(),n=niv(),pas=(c,v,nom)=>`<div class="pas"><button data-g="${c}" data-d="-1" aria-label="${nom} : un de moins">−</button><output>${v}</output><button data-g="${c}" data-d="1" aria-label="${nom} : un de plus">+</button></div>`;
   const vu=bilan&&bilan.niv===n&&bilan.cle===cle(n);
-  return onglet('gran','Granulométrie',r.total?pluriel(r.total):'À définir',()=>`<div class="lig"><span>Nombre de logements</span>${pas('total',r.total,'Nombre de logements')}</div>
+  return`<div class="lig"><span>Nombre de logements</span>${pas('total',r.total,'Nombre de logements')}</div>
    <div class="gran"><span></span><small>Nombre</small><small>Surface moyenne</small>${TYPES.map(t=>{const c=r.l[t];return`<b>${t}</b>${pas(t,c.n,t)}<label class="moyenne${c.n?'':' eteint'}"><input class="champ" id="g_${t}" inputmode="decimal" autocomplete="off" value="${String(c.m).replace('.',',')}" aria-label="Surface moyenne des ${t}, en mètres carrés"${c.n?'':' disabled'}>m²</label>`}).join('')}</div>
    <label class="balc"><input type="checkbox" id="g_balcon"${r.balcon?' checked':''}><span><b>Balcon</b><small>${texteBalcon(r.balcon)}</small></span></label>
    <div id="g_resume">${resume(r)}</div><div id="g_bilan" role="status">${vu?bilan.html:''}</div>
    <div class="act"><button class="rose" id="g_ok"${pret(r)?'':' disabled'}>Appliquer</button></div>
-   <p class="note">Appliquer redessine les logements de ce niveau. L’escalier, l’ascenseur et les locaux communs restent en place. « Annuler » rend l’ancien plan.</p>`);
+   <p class="note">Appliquer redessine les logements de ce niveau. L’escalier, l’ascenseur et les locaux communs restent en place. « Annuler » rend l’ancien plan.</p>`;
  }
 
  /* ---------- appliquer ---------- */

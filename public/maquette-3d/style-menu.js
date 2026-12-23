@@ -26,7 +26,7 @@
  const image=id=>`<span class="vue v-${id}"></span>`;
  function toitConseille(o,s){
   if(s.toitConseil!=='en pente'||o.toit==='pente')return'';
-  return'<p class="note">Ce style prend tout son sens avec un toit en pente. '+(o.pts.length===4?'À choisir dans la ligne « Toit », plus bas : cela change le volume.':'Sur cette forme, l’outil ne sait pas encore le dessiner.')+'</p>';
+  return'<p class="note">Ce style prend tout son sens avec un toit en pente. '+(o.pts.length===4?'À choisir dans l’onglet « Volume », ligne « Toit » : cela change le volume.':'Sur cette forme, l’outil ne sait pas encore le dessiner.')+'</p>';
  }
  /* Les réglages : un choix et, souvent, une couleur par ligne. La couverture n'apparaît qu'avec un toit en pente. */
  function reglages(o,s){

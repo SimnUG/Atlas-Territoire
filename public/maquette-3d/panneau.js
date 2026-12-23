@@ -34,38 +34,46 @@
    +(ouvertures?' '+nb(ouvertures,'ouverture des combles n’est pas dessinée : elle ne tient pas sous le toit.','ouvertures des combles ne sont pas dessinées : elles ne tiennent pas sous le toit.'):'');
  }
  const noterFacades=()=>{const o=choisi();if(o?.kind==='bat'&&$('facades'))ecrire('facades',facades(o))};
+ /* Fiche d'un bâtiment, en trois onglets. Le nom, les alertes, « Dupliquer » et « Supprimer » restent visibles partout. */
+ let onglet='volume',fins=false; // fins : « Côtés, orientation et base » ouvert
+ const montrerOnglet=M.onglets('onglets',k=>{onglet=k;panneau()});
+ const nommer=o=>`<input class="champ" id="nom" aria-label="Nom" value="${esc(o.nom||NOMS[o.kind])}">`;
+ const actions=o=>'<div class="act fin">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
+ const cotes=o=>'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>'
+  +`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
+ /* Ce qui empêche le toit choisi d'être dessiné. */
+ const defautToit=o=>o.toit==='attique'&&!attique(o)?'<p class="alerte">Retrait trop grand pour cette forme.</p>':o.toit==='pente'&&o.pts.length!==4?'<p class="alerte">Le toit en pente demande quatre côtés.</p>':'';
+ const ONGLETS={
+  volume:o=>`<div class="lig"><span>Niveaux${o.toit==='attique'?', hors attique':''}</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`
+   +champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h))
+   +`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente"${o.pts.length!==4?' disabled':''}>En pente</option></select></div>`
+   +(o.toit==='attique'?champ('p_ret','Retrait attique, m',fr(o.ret)):'')+(o.toit==='pente'?champ('p_pente','Pente du toit, degrés',fr(o.pente,0)):'')+defautToit(o)
+   +`<button class="plusfin" id="fins" aria-expanded="${fins}">Côtés, orientation et base</button>`+(fins?champ('p_z0','Hauteur de la base, m',fr(o.z0))+champ('p_ang','Orientation, degrés',fr(orientation(o),1))+cotes(o):''),
+  style:o=>defautToit(o)+M.blocStyle(o,`<p class="note" id="facades">${facades(o)}</p>`),
+  surfaces:o=>defautToit(o)+champ('p_ratio','Ratio habitable',enRatio(ratioDe(o,ratio())))+(o.ratio===undefined?'':'<div class="act"><button id="ratioProjet">Reprendre le ratio du projet</button></div>')
+   +'<div class="res">'+li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o)))+li('Surface habitable',enM2(habitable(o,ratio())))+li('Hauteur totale',fr(hautTout(o))+' m')+'</div>'+detail(o)
+ };
  function panneau(){
   const o=choisi();let h='';
   if(!o)h='<h2>Rien de choisi</h2><p class="note">Cliquer sur un bâtiment pour le modifier, ou en ajouter un avec les outils.</p>';
   else{
-   h=`<input class="champ" id="nom" aria-label="Nom" value="${esc(o.nom||NOMS[o.kind])}">`;
+   h=nommer(o);
    if(o.enclave)h+=`<p class="alerte">Une parcelle non choisie est enclavée : ${fr(o.enclave,0)} m² sont comptés en trop.</p>`;
-   if(o.kind==='bat'&&deborde(o,terrains()))h+='<p class="alerte">Ce bâtiment dépasse du terrain.</p>';
-   if(o.kind==='bat'){
-    h+=M.blocStyle(o,`<p class="note" id="facades">${facades(o)}</p>`);
-    h+=`<div class="lig"><span>Niveaux${o.toit==='attique'?', hors attique':''}</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`;
-    h+=champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h));
-    h+=`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente"${o.pts.length!==4?' disabled':''}>En pente</option></select></div>`;
-    if(o.toit==='attique')h+=champ('p_ret','Retrait attique, m',fr(o.ret))+(attique(o)?'':'<p class="alerte">Retrait trop grand pour cette forme.</p>');
-    if(o.toit==='pente')h+=champ('p_pente','Pente du toit, degrés',fr(o.pente,0));
-    if(o.toit==='pente'&&o.pts.length!==4)h+='<p class="alerte">Le toit en pente demande quatre côtés.</p>';
-    h+=champ('p_z0','Hauteur de la base, m',fr(o.z0));
-    h+=champ('p_ratio','Ratio habitable',enRatio(ratioDe(o,ratio())))+(o.ratio===undefined?'':'<div class="act"><button id="ratioProjet">Reprendre le ratio du projet</button></div>');
-   }
-   if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
-   else{
-    if(o.kind!=='terrain')h+=champ('p_ang','Orientation, degrés',fr(orientation(o),1));
-    h+='<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>';
-    h+=`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
-    h+='<div class="res">'+(o.kind==='bat'?li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o)))+li('Surface habitable',enM2(habitable(o,ratio())))+li('Hauteur totale',fr(hautTout(o))+' m'):li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):''))+'</div>'+(o.kind==='bat'?detail(o):'');
-   }
-   h+='<div class="act">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
+   if(o.kind==='bat')h+=(deborde(o,terrains())?'<p class="alerte">Ce bâtiment dépasse du terrain.</p>':'')+ONGLETS[onglet](o);
+   else if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
+   else h+=(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
+    +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+'</div>';
+   h+=actions(o);
   }
-  const actif=document.activeElement?.id;$('props').innerHTML=h;if(o?.kind==='bat')$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
+  montrerOnglet(o?.kind==='bat'?onglet:null);
+  const actif=document.activeElement?.id;$('props').innerHTML=h;if($('p_toit'))$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
   const t=totaux(E.S.objs,ratio()),pc=x=>x===null?'':' · '+fr(x,0)+' %';
   $('total').innerHTML=li('Terrain',fr(t.terrain,0)+' m²')+li('Emprise bâtie',fr(t.emprise,0)+' m²'+pc(t.partEmprise))+li('Surface de plancher',enM2(t.plancher))+li('Surface habitable',enM2(t.habitable))+(M.lignesPlan?.()||'')+li('Espaces verts',fr(t.vert,0)+' m²'+pc(t.partVert))+li('Stationnement',t.places+' places');
   ecrire('ratio','Ratio : '+enRatio(ratio()));
+  M.chiffres('chiffres',[['Terrain',fr(t.terrain,0)+' m²'],['Emprise',t.partEmprise===null?fr(t.emprise,0)+' m²':fr(t.partEmprise,0)+' %'],['Plancher',enM2(t.plancher)],['Habitable',enM2(t.habitable)],['Places',t.places]]);
  }
+ /* Ouvrir ou replier « Côtés, orientation et base ». */
+ M.basculerFins=()=>{fins=!fins;panneau()};
  const officielle=()=>{
   const c=terrains().map(contenance);if(!c.length||c.some(x=>!x||x.inconnues.length))return'';
   const a=fr(c.reduce((s,x)=>s+x.total,0),0);return a===fr(totaux(E.S.objs).terrain,0)?'':' Contenance cadastrale : '+a+' m².';
@@ -96,6 +104,7 @@
  function sources(){
   const s=site(),l=[],{nom,adresse,commune}=E.fiche||{};
   ecrire('origine',nom||(!s.id?'Prototype, parcelles fictives':adresse?lieu(adresse,commune):(commune||s.id.slice(0,5))+', parcelles réelles'));
+  $('origine').parentNode.title=$('origine').textContent; // un nom coupé se lit en entier au survol
   if(s.perdu)l.push('Parcelles et bâtiments voisins non affichés : le cadastre n’a pas pu être relu. Recharger la page pour réessayer.');
   else if(s.id){
    l.push((s.cadastre.date?'Parcelles : cadastre publié le '+jour(s.cadastre.date)+'.':'Parcelles : cadastre, date de publication non fournie.')+(s.cadastre.ancien?' Mise à jour impossible aujourd’hui.':'')+' Contours indicatifs, sans valeur de bornage.');

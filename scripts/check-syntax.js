@@ -137,6 +137,7 @@ const files=[
   "public/maquette-3d/plan-granulometrie.js",
   "public/maquette-3d/plan-programme.js",
   "public/maquette-3d/plans.js",
+  "public/maquette-3d/menus.js",
   "public/maquette-3d/plan-etat.js",
   "public/maquette-3d/plan-dessin.js",
   "public/maquette-3d/plan-panneau.js",
