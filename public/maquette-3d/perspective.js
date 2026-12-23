@@ -150,7 +150,7 @@
  cv.addEventListener('wheel',e=>{e.preventDefault();avance(-Math.sign(e.deltaY)*Math.min(1.2,Math.abs(e.deltaY)*.01),0)},{passive:false});
 
  /* ---------- la boucle : vite pendant le mouvement, de plus en plus fin à l'arrêt ---------- */
- const PASSES=220;let avant=0,net=1,lot=1,temps=[],suite=false;
+ const PASSES=220;let avant=0,net=1,lot=1,temps=[],suite=false,leger=0;
  function boucle(t){
   if(!etat.ouvert||etat.phase!=='vue'){boucle.vive=false;suite=false;return}requestAnimationFrame(boucle);if(window.Perspective.occupee?.()||document.hidden){avant=t;suite=false;return}
   const ecoule=t-avant,dt=Math.min(.1,ecoule/1000);avant=t;
@@ -158,9 +158,11 @@
   const d=Math.min(devicePixelRatio||1,1.5),immobile=performance.now()-dernier>170&&!touches.size&&!doigts.size,k=immobile?d:d*net,l=Math.round(cadre[0]*k),h=Math.round(cadre[1]*k);
   if(!immobile){
    if(!change){suite=false;return}
-   change=false;R.tailler(l,h);R.brins(v.p);R.preparer({...v,vite:true});R.passage(v,0,true);R.montrer();rang=0;
-   // La finesse suit la vitesse de l'ordinateur : viser au moins 25 images par seconde.
-   if(suite)temps.push(ecoule);suite=true;if(temps.length>6){const x=temps.sort((p,q)=>p-q)[3];temps=[];if(x>40)net=Math.max(.35,net*.8);else if(x<20)net=Math.min(1,net*1.15)}
+   change=false;R.tailler(l,h);R.brins(v.p);R.preparer({...v,vite:true});
+   const caches=[R.G.herbe,R.G.loin].slice(0,leger).filter(g=>g.visible);for(const g of caches)g.visible=false;R.passage(v,0,true);for(const g of caches)g.visible=true;R.montrer();rang=0;
+   /* La finesse suit la vitesse de l'ordinateur : viser au moins 25 images par seconde. Si l'image la plus légère
+      reste lente, l'herbe puis les arbres au loin attendent l'arrêt. Jamais les façades. */
+   if(suite)temps.push(ecoule);suite=true;if(temps.length>6){const x=temps.sort((p,q)=>p-q)[3];temps=[];if(x>50&&net<=.35&&leger<2)leger++;if(x>40)net=Math.max(.35,net*.8);else if(x<20)net=Math.min(1,net*1.15)}
   }else{
    suite=false;
    if(rang<PASSES){

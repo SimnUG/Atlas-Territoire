@@ -141,3 +141,6 @@ test('Aucun autre site, aucune valeur de l’exemple, auteurs cités',()=>{
 test('L’image respecte la demande de Simon : aucun feuillage accroché à l’œil',()=>{
  const code=lire('rendu-reel.js');assert.doesNotMatch(code,/cam\.add\(|premierPlan|G\.cadre/);
 });
+test('Ordinateur lent : l’herbe puis les arbres au loin attendent l’arrêt, jamais les façades',()=>{
+ assert.match(lire('perspective.js'),/const caches=\[R\.G\.herbe,R\.G\.loin\]\.slice\(0,leger\)/);assert.match(lire('perspective-vues.js'),/45000|45e3/);
+});
