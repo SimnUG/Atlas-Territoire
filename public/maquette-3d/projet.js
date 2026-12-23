@@ -47,7 +47,12 @@
    * Elles sont relues à chaque fois, un autre onglet a pu en ajouter. */
   const vues={
    lire:()=>E.fiche?biblio.lireVues(E.fiche.id):[],
-   ajouter(v){if(!E.fiche)garder();const l=vues.lire();return l.length<B.VUES_MAX&&biblio.ecrireVues(E.fiche.id,[v,...l])},
+   ajouter(v){if(!E.fiche)garder();const l=vues.lire();return l.filter(x=>!x.ia).length<B.VUES_MAX&&biblio.ecrireVues(E.fiche.id,[v,...l])},
+   /* Une image réaliste se range juste après son original, dans la maquette où elle a été demandée : on a pu en ouvrir une autre entre-temps. */
+   ajouterRealiste(v,maquette=E.fiche?.id){
+    if(!maquette||!biblio.lire(maquette))return false;
+    const l=biblio.lireVues(maquette),i=l.findIndex(x=>x.id===v.ia);return biblio.ecrireVues(maquette,[...l.slice(0,i+1),v,...l.slice(i+1)]);
+   },
    retirer(id){const l=vues.lire();return l.some(v=>v.id===id)&&biblio.ecrireVues(E.fiche.id,l.filter(v=>v.id!==id))}
   };
   function garder(modifiee=true){

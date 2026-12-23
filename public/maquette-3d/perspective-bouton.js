@@ -18,7 +18,7 @@
  });
  let encours=null;
  /* Le moteur d'image se sert des décors dès sa lecture : il vient après eux. */
- const preparer=()=>encours??=(async()=>{await Promise.all(['perspective.css','perspective-terrain.js','biens.js'].map(lire));for(const f of ['rendu-reel.js','perspective.js','perspective-vues.js'])await lire(f);if(!window.Perspective)throw Error('perspective')})().finally(()=>{encours=null});
+ const preparer=()=>encours??=(async()=>{await Promise.all(['perspective.css','perspective-terrain.js','biens.js'].map(lire));for(const f of ['images-vues.js','rendu-reel.js','perspective.js','perspective-vues.js','perspective-realiste.js'])await lire(f);if(!window.Perspective)throw Error('perspective')})().finally(()=>{encours=null});
 
  let voulu=false;
  bouton.onclick=async()=>{

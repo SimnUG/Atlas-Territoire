@@ -45,16 +45,19 @@
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
    ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{})};
  }
- /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
+ /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé.
+  * Une image réaliste est une vue comme les autres : « ia » donne le numéro de son original. */
  const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];
- const VUES_MAX=12,IMAGE_MAX=90000; // une petite image de 320 px pèse de 10 000 à 40 000 caractères
+ const VUES_MAX=12,IMAGE_MAX=90000,NUMERO=/^[a-z0-9]{6,24}$/; // une petite image de 320 px pèse de 10 000 à 40 000 caractères
  function vue(v){
-  if(!v||typeof v.id!=='string'||!/^[a-z0-9]{6,24}$/.test(v.id)||!point(v.p,2)||!nombre(v.z,.8,12)||!nombre(v.cap,-1e3,1e3)||!nombre(v.tang,-.75,.75)||!nombre(v.h,7,21.5)||typeof v.droit!=='boolean')return null;
+  if(!v||typeof v.id!=='string'||!NUMERO.test(v.id)||!point(v.p,2)||!nombre(v.z,.8,12)||!nombre(v.cap,-1e3,1e3)||!nombre(v.tang,-.75,.75)||!nombre(v.h,7,21.5)||typeof v.droit!=='boolean')return null;
   if(!Object.entries(REGLAGES).every(([k,l])=>l.includes(v[k]))||!v.decor||!DECOR.every(k=>typeof v.decor[k]==='boolean'))return null;
+  if(v.ia!==undefined&&(typeof v.ia!=='string'||!NUMERO.test(v.ia)))return null;
   if(typeof v.image!=='string'||v.image.length>IMAGE_MAX||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v.image))return null;
-  return{id:v.id,nom:texte(v.nom,60)||'Vue',date:date(v.date),p:v.p.slice(),z:v.z,cap:v.cap,tang:v.tang,focale:v.focale,droit:v.droit,h:v.h,nu:v.nu,format:v.format,taille:v.taille,decor:Object.fromEntries(DECOR.map(k=>[k,v.decor[k]])),image:v.image};
+  return{id:v.id,nom:texte(v.nom,60)||'Vue',date:date(v.date),p:v.p.slice(),z:v.z,cap:v.cap,tang:v.tang,focale:v.focale,droit:v.droit,h:v.h,nu:v.nu,format:v.format,taille:v.taille,decor:Object.fromEntries(DECOR.map(k=>[k,v.decor[k]])),image:v.image,...(v.ia?{ia:v.ia}:{})};
  }
- const lesVues=l=>(Array.isArray(l)?l.slice(0,100):[]).map(vue).filter((v,i,a)=>v&&a.findIndex(x=>x?.id===v.id)===i).slice(0,VUES_MAX);
+ /* Douze vues au plus. Les images réalistes ne comptent pas dans cette limite : chacune a été payée. */
+ function lesVues(l){let n=0;return(Array.isArray(l)?l.slice(0,1000):[]).map(vue).filter((v,i,a)=>v&&a.findIndex(x=>x?.id===v.id)===i&&(v.ia||++n<=VUES_MAX))}
  /* Relire une maquette venue d'un fichier : seuls les champs connus et corrects passent. null si elle est abîmée.
   * Un plan 2D abîmé est laissé de côté et signalé : le bâtiment 3D et les autres plans restent. */
  function controler(f,signaler=()=>{}){
@@ -112,6 +115,8 @@
   /* Les vues d'une maquette, de la plus récente à la plus ancienne. */
   const lireVues=id=>lesVues(json(VUES+id));
   function ecrireVues(id,l){if(l?.length)return stocker(VUES+id,JSON.stringify(l),id);retirer(VUES+id);return!lireVues(id).length}
+  /* Vrai si une maquette de ce navigateur garde encore cette vue : une copie a les mêmes vues que son original. */
+  const vueGardee=id=>cles(VUES).some(k=>lireVues(k.slice(VUES.length)).some(v=>v.id===id));
   /* La maquette avec ses plans et ses vues, telle qu'elle part dans un fichier. */
   const complete=f=>{const plans=f.plans===undefined?json(PLANS+f.id):f.plans,vues=f.vues||lireVues(f.id);return{...f,...(plans?{plans}:{}),...(vues.length?{vues}:{})}};
   /* Enregistrer une maquette, ses plans et ses vues, ou rien du tout. */
@@ -179,7 +184,7 @@
    marquer(f.id);retirer(ANCIEN.projet);retirer(ANCIEN.terrain);
   }
   reprendreAncienne();
-  return{heure,neuve,lire,lirePlans,lireVues,ecrireVues,complete,bilan,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
+  return{heure,neuve,lire,lirePlans,lireVues,ecrireVues,vueGardee,complete,bilan,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
  }
 
  const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,VUES,VUES_MAX,ANCIEN};

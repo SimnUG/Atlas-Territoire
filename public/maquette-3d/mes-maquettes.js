@@ -66,8 +66,9 @@
   variante(f){const c=biblio.variante(f);if(c)location.assign('/maquette-3d.html?maquette='+c.id);else dire('La copie n’a pas pu être enregistrée : ce navigateur n’a plus de place.')},
   telecharger(f){B.telecharger([biblio.complete(f)])},
   supprimer(f){
-   $('questionTexte').textContent='« '+B.nom(f)+' » sera effacée de ce navigateur, avec son dessin'+(biblio.lirePlans(f.id)?' et ses plans 2D':'')+'. Pour pouvoir la retrouver plus tard, la télécharger d’abord.';
-   $('supprimer').onclick=()=>{biblio.supprimer(f.id);$('question').close();dire('');afficher();$('recharger').focus({preventScroll:true})};
+   const vues=biblio.lireVues(f.id),liste=l=>l.length>1?l.slice(0,-1).join(', ')+' et '+l.at(-1):l[0];
+   $('questionTexte').textContent='« '+B.nom(f)+' » sera effacée de ce navigateur, avec '+liste(['son dessin',biblio.lirePlans(f.id)&&'ses plans 2D',vues.some(v=>v.ia)&&'ses images réalistes'].filter(Boolean))+'. Pour pouvoir la retrouver plus tard, la télécharger d’abord.';
+   $('supprimer').onclick=()=>{biblio.supprimer(f.id);window.MaquetteImages?.retirer(vues.map(v=>v.id).filter(id=>!biblio.vueGardee(id)));$('question').close();dire('');afficher();$('recharger').focus({preventScroll:true})};
    $('question').showModal();
   }
  };

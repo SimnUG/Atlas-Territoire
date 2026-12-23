@@ -1,0 +1,22 @@
+Transforme cette image 3D en photographie d’architecture réaliste, digne d’une plaquette
+commerciale de promoteur immobilier. Rends-la plus belle et plus vraie, sans rien changer.
+
+NE CHANGE PAS, c’est un vrai projet :
+- le cadrage, l’angle de vue, la perspective et le format ;
+- la forme, la hauteur, le nombre d’étages et le toit des bâtiments ;
+- le nombre, la taille et la place exacte des fenêtres, portes et balcons ;
+- le dessin des garde-corps ;
+- les couleurs et les matériaux de chaque partie de la façade ;
+- la place des bâtiments voisins, des arbres, des haies, des personnes, des voitures et de la rue ;
+- le moment de la journée, la direction de la lumière et le temps qu’il fait.
+N’ajoute et n’enlève aucun élément d’architecture. Aucun texte, aucun logo.
+
+REND SEULEMENT PLUS RÉALISTES :
+- les matières de façade : vrai enduit, vraie pierre, vrai métal, joints fins ;
+- les vitrages : reflets naturels, intérieurs à peine visibles ;
+- la végétation et la pelouse ;
+- les personnes, avec des tenues simples et des attitudes naturelles ;
+- les voitures, sans marque visible ;
+- le sol, le ciel et la douceur des ombres.
+
+Résultat : une photo nette à hauteur d’œil, aux couleurs naturelles, sans effet dessin ni effet 3D.
