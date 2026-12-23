@@ -4,8 +4,8 @@
  const M=window.Maquette3D;
  const {$,scene,A,oeil}=M,T=window.THREE;
  const {add,sub,lg,uni,tour}=window.MaquetteGeometrie;
- const {places,hautTout,regard:degager}=window.MaquetteCalculs;
- const {etat:E,site,voisins,terrains,bats,axe}=M.projet;
+ const {hautTout,regard:degager}=window.MaquetteCalculs;
+ const {etat:E,site,voisins,terrains,bats,axe,places}=M.projet;
 
  let rendu,cam,camO,soleil,cv;
  const V=(x,y,z=0)=>new T.Vector3(x,z,-y);
@@ -25,7 +25,7 @@
  }
  const vue=()=>oeil.ortho?camO:cam;
  function placer(){
-  const {c,d,az,pol}=oeil,t=V(c[0],c[1],oeil.mode==='face'?6:0),dir=new T.Vector3(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az));
+  const {c,d,az,pol}=oeil,t=V(c[0],c[1],oeil.mode==='face'?6-A.fond/2:0),dir=new T.Vector3(Math.sin(pol)*Math.sin(az),Math.cos(pol),Math.sin(pol)*Math.cos(az));
   const k=vue();k.position.copy(t).addScaledVector(dir,oeil.ortho?400:d);k.up.set(0,1,0);if(pol<.01)k.up.set(-Math.sin(az),0,-Math.cos(az));k.lookAt(t);
   if(oeil.ortho){const h=d*.344,w=h*A.larg/A.haut;Object.assign(camO,{left:-w,right:w,top:h,bottom:-h})}else{cam.aspect=A.larg/A.haut;cam.far=Math.max(1500,d*2.5)}
   // Un vrai terrain peut dépasser la taille de l'exemple : les ombres couvrent toujours tout le terrain.
@@ -34,7 +34,9 @@
  }
  const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
  const forme=(p,trous=[])=>{const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a[0],a[1]):s.moveTo(a[0],a[1]));s.holes=trous.map(t=>new T.Path(t.map(a=>new T.Vector2(a[0],a[1]))));return s};
- function plat(p,z,c,id,trous){const g=new T.ShapeGeometry(forme(p,trous));g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.y=z;m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
+ /* Le sol devient transparent quand les sous-sols sont montrés. */
+ const verre=()=>A.fond?{transparent:true,opacity:.3,depthWrite:false}:{};
+ function plat(p,z,c,id,trous){const g=new T.ShapeGeometry(forme(p,trous));g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c,...verre()}));m.position.y=z;m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
  function bloc(p,z,h,c,id,trous){const g=new T.ExtrudeGeometry(forme(p,trous),{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.y=z;m.castShadow=m.receiveShadow=true;m.userData=id;A.groupe.add(m);return m}
  function traits(seg,c){const g=new T.BufferGeometry().setFromPoints(seg);const l=new T.LineSegments(g,new T.LineBasicMaterial({color:c}));A.groupe.add(l);return l}
  const boucle2=(p,z)=>p.flatMap((a,i)=>[V(a[0],a[1],z),V(...p[(i+1)%p.length],z)]);
@@ -52,7 +54,7 @@
  const jeter=m=>{m.geometry?.dispose();m.material?.dispose()};
  function decorer(C,nuit){
   const s=site(),choix=E.outil==='parcelles',face=oeil.mode==='face';
-  const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face,E.S.parc,terrains().map(t=>t.pts)]);
+  const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face,A.fond>0,E.S.parc,terrains().map(t=>t.pts)]);
   if(cle===decor.cle){for(const m of decor.objets)A.groupe.add(m);return}
   decor.objets.forEach(jeter);
   s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const [c,...trous] of p.ps){plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},trous);traits(boucle2(c,.08),C.lim)}});
@@ -66,7 +68,7 @@
  /* essai : tous les bâtiments dans ce style, sans rien de choisi, le temps d'une image. */
  function construire(essai){
   const vus=new Set(),garde=new Set(decor.objets);A.groupe.children.forEach(m=>{if(!garde.has(m)&&!m.isFacade)jeter(m)}); // les façades se gèrent elles-mêmes
-  A.groupe.clear();
+  A.groupe.clear();A.fond=essai?0:M.profondeur();
   const nuit=sombre(),C=nuit?{fond:0x23252a,sol:0x2e3138,ter:0x4b4f57,lim:0x767b85,vois:0x5b5f68,vert:0x55794a,voi:0x3b3e45,park:0x494d55}:{fond:0xd9d8d3,sol:0xe6e5e0,ter:0xfaf9f6,lim:0x9a9a94,vois:0xcfcdc6,vert:0xa6c98c,voi:0xb4b3ae,park:0xc6c5c0};
   A.monde.background=new T.Color(C.fond);
   decorer(C,nuit);
@@ -79,7 +81,9 @@
     traits(boucle2(o.pts,rang[o.kind]+.05),s?0xd50a71:o.kind==='terrain'?0xd50a71:C.lim);
     if(o.kind==='parking')marquage(places(o),nuit?0xc9ccd2:0xffffff,id);
     continue}
-   vus.add(o.id);for(const m of M.habiller(o,s,essai))A.groupe.add(m);
+   // Vu de dessus, le bâtiment cacherait ses sous-sols : il n'en reste que le contour.
+   vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xd50a71:nuit?0xe6e9ef:0x16181d);else for(const m of M.habiller(o,s,essai))A.groupe.add(m);
+   if(A.fond)for(const m of M.enterrer(o,s,nuit,M.enGeste?.()))A.groupe.add(m);
   }
   M.garderFacades(vus);
  }
@@ -115,7 +119,7 @@
  const zoomer=k=>{oeil.d=Math.max(12,Math.min(Math.max(420,A.etendue*4),oeil.d*k));A.sale=true};
  function decaler(d){const k=oeil.d*.688/A.haut,c=Math.cos(oeil.az),s=Math.sin(oeil.az),x=-d[0]*k,y=d[1]*k/Math.max(.35,Math.cos(oeil.pol));if(oeil.mode==='face')oeil.c=[oeil.c[0]+x*c,oeil.c[1]+x*s];else oeil.c=[oeil.c[0]+x*c-y*s,oeil.c[1]+x*s+y*c];A.sale=true}
  const RECUL=34; // un petit terrain réel s'affiche avec ses voisins immédiats, comme s'il faisait 34 m
- function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));A.etendue=r;const as=A.larg/A.haut;if(oeil.mode==='3d')oeil.d=Math.max(r,site().id?RECUL:0)*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22:e(1),e(0)/as)}}A.sale=true}
+ function cadrer(){const p=[...terrains(),...bats()].flatMap(o=>o.pts);if(p.length){const x=p.map(a=>a[0]),y=p.map(a=>a[1]);oeil.c=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2];const r=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));A.etendue=r;const as=A.larg/A.haut;if(oeil.mode==='3d')oeil.d=Math.max(r,site().id?RECUL:0)*1.75*Math.max(1,1.05/as);else{const q=p.map(a=>tour(a,-oeil.az)),e=i=>Math.max(...q.map(a=>a[i]))-Math.min(...q.map(a=>a[i]));oeil.d=1.32/.688*Math.max(oeil.mode==='face'?22+A.fond:e(1),e(0)/as)}}A.sale=true}
 
  /* Vue 3D de départ. En ville, elle évite de placer l'œil dans un immeuble voisin. */
  const regard=()=>site().id?degager(terrains().map(t=>t.pts),voisins().dessines,axe()+.65):{az:axe()+.65,pol:.92};

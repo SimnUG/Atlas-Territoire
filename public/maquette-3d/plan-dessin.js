@@ -15,7 +15,7 @@
  const cadre=ps=>{const x=ps.map(p=>p[0]),y=ps.map(p=>p[1]);return[Math.min(...x),Math.max(...x),Math.min(...y),Math.max(...y)]};
  /* Tout voir : le plan se met à côté de la pile des niveaux, ou au-dessous, là où il est le plus grand. */
  function cadrer(){
-  const [x0,x1,y0,y1]=cadre(contour()),r=scene.getBoundingClientRect(),petit=r.width<700,mg=petit?46:78,bas=petit?80:44,pile=$('etages');
+  const [x0,x1,y0,y1]=cadre([contour(),...T.rampes().map(x=>window.PlanParking.coins(x.e))].flat()),r=scene.getBoundingClientRect(),petit=r.width<700,mg=petit?46:78,bas=petit?80:44,pile=$('etages');
   const places=[[pile.offsetLeft+pile.offsetWidth,0],[0,pile.offsetTop+pile.offsetHeight]].map(([x,y])=>{
    const l=r.width-x-(x?mg*.9:mg)-(petit?mg*.8:mg),h=r.height-y-(y?mg*.8:mg)-mg-bas;return{k:Math.min(l/(x1-x0),h/(y1-y0)),x:x+(x?mg*.9:mg)+l/2,y:y+(y?mg*.8:mg)+h/2};
   }),m=places[0].k>=places[1].k?places[0]:places[1];
@@ -128,10 +128,11 @@
    const cl=col&&couleur(p.t.log),on=choisi('piece',p.t.id)||actif&&p.t.log===actif;
    h+=`<path class="piece${p.t.log==='commun'?' commun':p.t.log?/^(balcon|loggia|terrasse)/i.test(p.t.nom)?' dehors':'':' libre'}${on?' on':''}" data-k="piece" data-i="${p.t.id}" fill-rule="evenodd" d="${ch(p.net)}"${cl?` style="fill:${cl}"`:''}><title>${esc(p.t.nom)}, ${enM2(p.s)}</title></path>`;
   }
+  h+=T.dessinTerrain()+T.dessinParking();
   if(mob)for(const m of n.meubles){const [w,l]=MEUBLES[m.type],q=ec(m.p),on=choisi('meuble',m.id);h+=`<g class="meuble${on?' on':vue.k<32?' loin':''}" data-k="meuble" data-i="${m.id}" transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${-m.rot}) scale(${vue.k})"><rect class="prise" x="${-w/2}" y="${-l/2}" width="${w}" height="${l}"/>${dessinMeuble[m.type](w,l)}</g>`}
   h+=`<path class="pleins" fill-rule="evenodd" d="${ch(lu.pleins)}"/>`;
   for(const m of lu.murs){const on=choisi('mur',m.id);h+=`<path class="mur${on?' on':''}" data-k="mur" data-i="${m.id}" stroke-width="${n1(Math.max(on?0:12,EPAIS[m.type]*vue.k+(on?2:0)))}" d="M${pt(m.a)}L${pt(m.b)}"/>`}
-  h+=n.ouvertures.map(dOuverture).join('');
+  h+=n.ouvertures.map(dOuverture).join('')+T.dessinDessus();
   if($('c_cotes').checked)h+=dCotes()+(vue.k>46?dCotesPieces():'');
   /* noms, surfaces et étiquettes des logements */
   const larg=t=>t.length*6.1,grandes=new Map();

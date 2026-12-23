@@ -1,7 +1,7 @@
 /* Les gestes, les boutons et le clavier du mode Plan 2D. Chargé après tous les autres fichiers du plan. */
 (function(){
  'use strict';
- const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,scene,vue,niv}=T,C=window.PlanCalculs;
+ const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,scene,vue,niv}=T,C=window.PlanCalculs,L=window.PlanProjet;
  const {add,sub,dot,cro,lg,mil,pied,dans,aire}=window.MaquetteGeometrie,{EPAIS,sens,long,surMur}=C;
  const NOMS={lit:'Lit',canape:'Canapé',table:'Table',cuisine:'Cuisine',baignoire:'Baignoire',douche:'Douche',wc:'WC',lavabo:'Lavabo',placard:'Placard',escalier:'Escalier',escalierm:'Escalier',ascenseur:'Ascenseur'};
  const OUVERTURES={porte:['Porte',.83],fenetre:['Fenêtre',1.4],coulissante:['Porte coulissante',.9],ouvert:['Garde-corps',3]},BALCON={l:3.4,p:1.5};
@@ -85,10 +85,10 @@
  function lelong(o,v){const m=T.murDe(o);if(m){o.d=rond(g.o.d+dot(v,sens(m)));borner(o,m)}}
  /* Pousser un mur de d mètres. Rend false, sans rien changer, si une pièce disparaissait ou se coupait en deux. */
  function pousser(id,d){
-  const n=T.plan.niv[T.iv],mem=JSON.stringify(n),nb=T.lu.pieces.length;
+  const n=niv(),mem=JSON.stringify(n),nb=T.lu.pieces.length;
   C.pousserMur(n,id,d);T.relire();
   if(!T.lu.perdues.length&&T.lu.pieces.length===nb){T.recaler();return true}
-  T.plan.niv[T.iv]=JSON.parse(mem);T.relire();return false;
+  L.mettreNiv(T.plan,T.iv,JSON.parse(mem));T.relire();return false;
  }
  function lacher(e){
   doigts.delete(e.pointerId);if(!g)return;const f=g,q=pos(e);
@@ -208,7 +208,7 @@
  $('z2plus').onclick=()=>T.zoomer(1.25);$('z2moins').onclick=()=>T.zoomer(.8);$('cadrer2').onclick=T.cadrer;
  $('v2d').onclick=()=>T.ouvert?T.fermer():T.ouvrir();
  /* Depuis la 3D : cliquer sur un niveau du tableau ouvre son plan. */
- $('props').addEventListener('click',e=>{const l=e.target.closest('.niveaux tbody tr');if(l)T.ouvrir([...l.parentNode.children].indexOf(l))});
+ $('props').addEventListener('click',e=>{const l=e.target.closest('.niveaux tbody tr');if(l)T.ouvrir(+l.dataset.iv)});
 
  /* ---------- clavier : en 2D, aucun raccourci n'atteint la 3D cachée ---------- */
  function touche(e,k,c){

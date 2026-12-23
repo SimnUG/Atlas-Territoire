@@ -7,7 +7,7 @@
 
  /* ---------- changer l'apparence ---------- */
  /* Tout ce qu'un style n'a pas le droit de changer. */
- const mesures=()=>JSON.stringify([K.totaux(E.S.objs,ratio()),E.S.objs.map(({style,...o})=>[o,o.kind==='bat'?K.hautTout(o):0]),P.total(P.active),P.donnees()]);
+ const mesures=()=>JSON.stringify([M.projet.bilan(),E.S.objs.map(({style,...o})=>[o,o.kind==='bat'?K.hautTout(o):0]),P.total(P.active),P.donnees()]);
  /* Changer l'apparence, puis comparer pour de vrai ce qu'il y avait avant et ce qu'il y a après. */
  function habiller(f){
   const avant=mesures();f();valider();

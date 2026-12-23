@@ -107,7 +107,7 @@ test('Un bâtiment supprimé est oublié et sa mémoire rendue',t=>{
 });
 test('La page charge les fichiers dans l’ordre, les vérifie au démarrage et les protège par le mot de passe',()=>{
  const page=fs.readFileSync('public/maquette-3d.html','utf8'),l=[...page.matchAll(/<script src="\/maquette-3d\/([^"]+)"/g)].map(m=>m[1]),i=l.indexOf('scene.js'),verifies=fs.readFileSync('scripts/check-syntax.js','utf8'),auth=require('../site-auth');
- assert.deepEqual(l.slice(i-3,i),['styles.js','facades.js','peau.js']);
+ assert.deepEqual(l.slice(i-4,i),['styles.js','facades.js','peau.js','sous-sols.js']);
  const p=process.env.ATLAS_PUBLIC_ACCESS,m=process.env.ATLAS_PRIVE_MOT_DE_PASSE;process.env.ATLAS_PUBLIC_ACCESS='true';process.env.ATLAS_PRIVE_MOT_DE_PASSE='secret-de-test-assez-long';
  try{for(const f of ['styles.js','facades.js','peau.js']){
   let code=200;auth.allow({url:'/maquette-3d/'+f,method:'GET',headers:{}},{writeHead:c=>{code=c},setHeader(){},end(){}});assert.equal(code,401,f);

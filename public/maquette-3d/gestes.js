@@ -4,8 +4,8 @@
  const M=window.Maquette3D;
  const {scene,A,oeil,P,auSol,touche,parcelleSous,poigneeSous,zoomer,decaler,ouvrir,fermerSaisie}=M;
  const {add,sub,dot,lg,uni,mil,tour,centre,angle,pied,pousser,creerAngle,propre,valide,arr}=window.MaquetteGeometrie;
- const {hautMur,places}=window.MaquetteCalculs;
- const {etat:E,obj,choisi,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet;
+ const {hautMur}=window.MaquetteCalculs;
+ const {places,etat:E,obj,choisi,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet;
 
  const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  function accroche(q,refs,libre){ /* aligne un point sur ses voisins, puis au demi-mètre */

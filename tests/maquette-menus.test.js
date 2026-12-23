@@ -30,7 +30,7 @@ test('Les groupes d’outils : le rangement validé par Simon',()=>{
 test('Le bandeau : nom, chiffres, affichage, et des boutons nommés pour tous',()=>{
  assert.deepEqual(attributs(morceau('<div class="boite" id="m_projet"'),'id').slice(1),['mes','variante']);
  for(const i of ['ratio','p_projet','total','titreTotal','total2d'])assert.ok(attributs(morceau('<div class="boite" id="m_bilan"'),'id').includes(i),i+' dans le bilan');
- assert.equal([...morceau('<div class="boite" id="m_afficher"').matchAll(/type="checkbox"/g)].length,9);
+ assert.equal([...morceau('<div class="boite" id="m_afficher"').matchAll(/type="checkbox"/g)].length,10); // dont « Sous-sols », ajoutée avec les parkings
  // Un bouton sans texte porte un nom lisible.
  for(const [b,t] of [...page.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(m=>[m[1],m[2].replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,'').trim()]))if(!t&&!/id="var"/.test(b)&&!/m_bilan/.test(b))assert.match(b,/aria-label="[^"]+"/,b);
  // Chaque menu commande une boîte qui existe, fermée au départ.

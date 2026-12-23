@@ -129,7 +129,7 @@
   bloc(zones.trottoir,-.02,.14,mat('#c3c0b9','dalle',{pied:false}),G.sol,false);nappe(zones.chemins,.03,mat('#cbc6bb','dalle',{pied:false}));nappe(zones.bordure,.02,mat('#a9a498','bitume',{pied:false}));
   nappe(objs('voirie').map(p=>[p]),.02,bit);nappe(objs('parking').map(p=>[p]),.03,mat('#92908d','asphalte',{force:.12,pied:false}));
   zones.places=[];
-  for(const o of E.S.objs)if(o.kind==='parking'){const c=K.places(o).cases;zones.places.push(...c);const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));q.push([[a,add(a,e,.05),add(d,e,.05),d]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036,mat('#e9e9e6','lisse',{pied:false}))}
+  for(const o of E.S.objs)if(o.kind==='parking'){const c=M.projet.places(o).cases;zones.places.push(...c);const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));q.push([[a,add(a,e,.05),add(d,e,.05),d]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036,mat('#e9e9e6','lisse',{pied:false}))}
  }
 
  /* ---------- végétation ---------- */

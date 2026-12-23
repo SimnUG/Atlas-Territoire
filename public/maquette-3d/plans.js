@@ -115,6 +115,8 @@
    const x=lireNiv(p,i),c=contourDe(p,i),r=rampes(p,i,o),k=JSON.stringify([x.murs,x.pieces,x.meubles,x.places,x.poteaux,r,c]),m=mesures.get(x);if(m?.k===k)return m.r;
    const v=S.mesurer(x,c,lire(x,c),[...r.propres,...r.dessous]);mesures.set(x,{k,r:v});return v;
   }
+  /* Chaque place d'un niveau : comptée ou non, et pourquoi. */
+  function etats(p,i,o,allee){const x=lireNiv(p,i),c=contourDe(p,i),r=rampes(p,i,o);return S.controler(x,c,lire(x,c),[...r.propres,...r.dessous],allee)}
   /* Ce que les surfaces et les places du projet doivent savoir d'un bâtiment. null : aucun niveau en parking. */
   function info(v,o){
    const n=K.sousSols(o).length;if(!n&&!v.plans.has(o.id))return null;const p=vue(v,o)?.p||neuf(o);if(!n&&!enParking(p.niv[0]))return null;
@@ -176,7 +178,7 @@
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{rampes,mesurer,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
+  return{rampes,mesurer,etats,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */

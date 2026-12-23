@@ -23,16 +23,19 @@
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */
- const CHAMPS={nom:'nom',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio'};
+ const CHAMPS={nom:'nom',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio',p_hs:'hs'},PLACES={p_large:'large',p_long:'long',p_allee:'allee'};
  const REFUS='Le ratio va de 0,50 à 1,00. L’ancien est conservé.';
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
-  if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
+  if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
+  if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
  $('props').addEventListener('click',e=>{
   const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;
   if(i==='np')M.projet.niveaux(o,1);
   if(i==='nm')M.projet.niveaux(o,-1);
+  if(i==='sp'){M.projet.sousSols(o,1);if(!$('c_sous').checked)$('aide').textContent='Sous-sol ajouté. Pour le voir en 3D, cocher « Sous-sols » dans « Afficher ».'}
+  if(i==='sm')M.projet.sousSols(o,-1);
   if(i==='dupli')dupliquer();
   if(i==='suppr')supprimer();
   if(i==='couper')prendre(E.outil==='couper'?'choisir':'couper');
@@ -65,6 +68,7 @@
  $('finir').onclick=M.finirTrace;$('stop').onclick=()=>prendre('choisir');
  $('annuler').onclick=annuler;$('retablir').onclick=retablir;
  for(const c of ['c_bat','c_rec','c_ter','c_tout','c_poi'])$(c).onchange=()=>{A.sale=true};
+ $('c_sous').onchange=()=>M.maj();
  M.boutonsVue=()=>{for(const [i,m] of [['v3d','3d'],['vplan','plan'],['vface','face']])$(i).setAttribute('aria-pressed',oeil.mode===m)};
  const voir=v=>{Object.assign(oeil,v);M.boutonsVue();M.cadrer();M.maj()};
  $('v3d').onclick=()=>voir({mode:'3d',ortho:false,...M.regard()});
