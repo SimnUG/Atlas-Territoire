@@ -21,3 +21,6 @@
   montre le résultat attendu et ne se modifie pas. Rien n'est mis en ligne avant l'accord de Simon (étape 7).
 - Façades et styles en 3D : suivre docs/ROADBOOK-FACADES-STYLES.md, une étape à la fois. Rien n'est mis
   en ligne avant l'accord de Simon (étape 6). docs/reference/facades-styles-reference.html ne se modifie pas.
+- Nouveau menu et perspective 3D : suivre docs/ROADBOOK-PERSPECTIVE-ET-MENUS.md. Simon a donné son accord
+  d'avance le 23 décembre 2026 pour enchaîner toutes les étapes, mise en ligne comprise. S'arrêter seulement
+  dans les cas listés au début de ce road book. docs/reference/perspective-reference.html ne se modifie pas.
