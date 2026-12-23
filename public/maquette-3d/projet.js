@@ -29,6 +29,12 @@
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
   /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
   const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
+  /* Dimensions des places du projet : parkings extérieurs, rez-de-chaussée et sous-sols. Seul ce qui a été changé est écrit dans le dessin. */
+  const dimensions=()=>({...C.PLACE,...E.S.places}),lesPlaces=()=>E.S.places?{places:E.S.places}:{};
+  const places=o=>C.places(o,dimensions());
+  /* Tous les chiffres du projet, dans la variante active. */
+  const bilan=()=>C.totaux(E.S.objs,ratio(),{dim:dimensions(),info});
+  const info=o=>plans.info(plans.active,o);
   const nomBat=()=>{let i=0;while(E.S.objs.some(o=>o.nom==='Bâtiment '+lettre(i)))i++;return'Bâtiment '+lettre(i)};
 
   /* ---------- historique et sauvegarde ---------- */
@@ -104,7 +110,7 @@
    const f=biblio.variante(complete());if(!f)return false;
    E.fiche=entete(f);plansGardes=biblio.lirePlans(f.id);biblio.marquer(f.id);surChange();return true;
   }
-  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio()};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio(),...lesPlaces()};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   /* Depuis un vrai terrain, l'exemple s'ouvre à part et la maquette en cours reste enregistrée : rend true. */
   function exemple(){
    if(E.S.site){
@@ -130,7 +136,7 @@
    if(!surPlace)E.fiche=null;
    if(!E.fiche){E.fiche=biblio.neuve();biblio.marquer(E.fiche.id)}
    Object.assign(E.fiche,{adresse,commune:t.commune||null,centre:t.centre});
-   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,...(surPlace?leRatio():{})};
+   autour=t;E.S={parc:[],mes:[],objs:[],site:t.id,...(surPlace?{...leRatio(),...lesPlaces()}:{})};
    for(let i=0;i<t.choisies;i++)E.S.parc.push(i);
    E.S.objs=terrainsDe(E.S.parc);
    E.sel=null;E.outil='choisir';E.trace=E.mesure=null;relirePlans();
@@ -212,6 +218,22 @@
    valider();
   }
   function niveaux(o,d){o.n=Math.max(1,Math.min(20,o.n+d));valider()}
+  /* Un sous-sol de plus ou de moins, de 0 à 3, pour toutes les variantes. */
+  function sousSols(o,d){const n=Math.max(0,Math.min(C.SOUS_SOL.max,(o.sous||0)+d));if(n)o.sous=n;else delete o.sous;valider()}
+  /* Changer une dimension des places, pour tout le projet. Rend false si la valeur est refusée. */
+  function reglerPlaces(champ,texte){
+   const v=lire(texte),l=C.LIMITES[champ];if(v===null||v<l[0]||v>l[1])return false;
+   const p={...E.S.places,[champ]:v};for(const k of Object.keys(p))if(p[k]===C.PLACE[k])delete p[k];
+   if(Object.keys(p).length)E.S.places=p;else delete E.S.places;valider();return true;
+  }
+  /* Par où arrive une voiture près d'un bâtiment, dans le repère de son plan : l'accès dessiné, sinon les côtés du terrain qui donnent sur la rue. */
+  function acces(o){
+   const r=L.repere(o),ici=s=>s.map(a=>tour(sub(a,r.o),-r.w)),cotes=p=>p.map((a,i)=>[a,p[(i+1)%p.length]]),voies=E.S.objs.filter(x=>x.kind==='voirie').flatMap(x=>cotes(x.pts));
+   if(voies.length)return voies.map(ici);
+   // Un côté donne sur la rue si aucune parcelle connue ne le borde.
+   const l=site().parcelles,prises=q=>l.some(p=>p.ps.some(([c,...t])=>dans(q,c)&&!t.some(h=>dans(q,h))));
+   return terrains().flatMap(t=>cotes(t.pts).filter(([a,b])=>{const u=uni(sub(b,a));return G.lg(sub(b,a))>1&&[.5,.25,.75].every(k=>!prises(add(add(a,sub(b,a),k),[u[1],-u[0]],1.5)))})).map(ici);
+  }
   function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)){o.pts=p;valider()}}
   function couperAuMilieu(o,i){const p=G.creerAngle(o.pts,i);if(p){o.pts=p;valider()}}
   /* Couper un côté à la distance l de son premier point, au demi-mètre. */
@@ -239,6 +261,7 @@
     else if(champ==='ret')entre('ret',.2,12);
     else if(champ==='pente')entre('pente',5,60);
     else if(champ==='z0')entre('z0',0,60);
+    else if(champ==='hs')entre('hs',C.SOUS_SOL.mini,C.SOUS_SOL.maxi);
     else if(champ==='ratio'){if(!ratioPossible(v))bon=false;else if(v!==C.ratioDe(o,ratio()))o.ratio=v}
     else if(champ==='ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}
    }
@@ -246,7 +269,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,sousSols,reglerPlaces,acces};
  }
 
  const api={creer,lettre,lire};

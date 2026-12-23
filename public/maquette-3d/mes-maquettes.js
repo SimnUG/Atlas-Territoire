@@ -1,7 +1,7 @@
 /* La liste « Mes maquettes » de l'écran Adresse : ouvrir, renommer, copier, télécharger, supprimer, recharger. */
 (function(){
  'use strict';
- const $=id=>document.getElementById(id),B=window.MaquetteBibliotheque,{totaux,enM2}=window.MaquetteCalculs;
+ const $=id=>document.getElementById(id),B=window.MaquetteBibliotheque,{enM2}=window.MaquetteCalculs;
  const biblio=B.creer({stockage:()=>localStorage});
  const nb=v=>Math.round(v).toLocaleString('fr-FR'),s=n=>n>1?'s':'';
  const el=(nom,texte,classe)=>{const e=document.createElement(nom);if(texte)e.textContent=texte;if(classe)e.className=classe;return e};
@@ -25,7 +25,7 @@
   return svg;
  }
  function chiffres(f){
-  const t=totaux(f.S.objs),n=f.S.objs.filter(o=>o.kind==='bat').length;
+  const t=biblio.bilan(f),n=f.S.objs.filter(o=>o.kind==='bat').length;
   return[t.terrain?'Terrain '+nb(t.terrain)+' m²':'Sans terrain',n?n+' bâtiment'+s(n)+', surface de plancher '+enM2(t.plancher):'aucun bâtiment',t.places?t.places+' place'+s(t.places):''].filter(Boolean).join(' · ');
  }
  function quand(f){

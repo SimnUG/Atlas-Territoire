@@ -120,7 +120,7 @@
  function deplacer(niv,w,d){
   const n=JSON.parse(JSON.stringify(niv)),f=p=>add(tour(p,w),d);
   for(const m of n.murs){m.a=f(m.a);m.b=f(m.b)}
-  for(const x of n.meubles){x.p=f(x.p);x.rot=((x.rot+w*180/Math.PI)%360+360)%360}
+  for(const x of [...n.meubles,...(n.places||[]),...(n.rampes||[]),...(n.poteaux||[])]){x.p=f(x.p);x.rot=((x.rot+w*180/Math.PI)%360+360)%360}
   for(const p of n.pieces)p.p=f(p.p);
   return n;
  }

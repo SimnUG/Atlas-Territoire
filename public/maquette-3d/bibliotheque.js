@@ -6,7 +6,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO}=node?require('./calculs'):root.MaquetteCalculs,L=node?require('./plans'):root.PlanProjet;
+ const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,totaux}=node?require('./calculs'):root.MaquetteCalculs,L=node?require('./plans'):root.PlanProjet;
  const styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',VUES='atlas-maquette-3d-v-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
@@ -31,6 +31,8 @@
  const nombre=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,point=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(x=>nombre(x,-1e5,1e5));
  const texte=(v,n)=>typeof v==='string'&&v.trim()?v.trim().slice(0,n):null,date=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)?v:null;
  const leRatio=v=>nombre(v,RATIO.min,RATIO.max)?{ratio:v}:{}; // sans ratio lisible, la maquette prend celui de départ
+ /* Dimensions des places du projet, si elles ont été changées. Une valeur illisible reprend celle de départ. */
+ const lesPlaces=v=>{const p=Object.fromEntries(Object.entries(LIMITES).filter(([k,[a,b]])=>nombre(v?.[k],a,b)&&v[k]!==PLACE[k]).map(([k])=>[k,v[k]]));return Object.keys(p).length?{places:p}:{}};
  const estRef=v=>typeof v==='string'&&/^\d[\dAB]\d{6}[\dA-Z]{2}\d{4}$/.test(v);
  function objet(o){
   if(!o||!Number.isInteger(o.id)||!Object.hasOwn(D.NOMS,o.kind)||!Array.isArray(o.pts))return null;
@@ -40,7 +42,8 @@
   if(o.de!==undefined&&!(Array.isArray(o.de)&&o.de.every(estRef)))return null;
   const style=o.kind==='bat'?styles().controler(o.style):undefined; // un style abîmé redevient une maquette blanche
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
-   ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{})};
+   ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
+   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{})};
  }
  /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
  const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];
@@ -66,7 +69,7 @@
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
+   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice()})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */
@@ -113,6 +116,11 @@
   const complete=f=>{const plans=f.plans===undefined?json(PLANS+f.id):f.plans,vues=f.vues||lireVues(f.id);return{...f,...(plans?{plans}:{}),...(vues.length?{vues}:{})}};
   /* Enregistrer une maquette, ses plans et ses vues, ou rien du tout. */
   function ecrireTout(f){if(ecrire(f)&&(!f.plans||ecrirePlans(f.id,f.plans))&&(!f.vues||ecrireVues(f.id,f.vues)))return true;supprimer(f.id);return false}
+  /* Les chiffres d'une maquette, dans sa variante active, avec ses parkings et ses sous-sols. */
+  function bilan(f){
+   const bats=f.S.objs.filter(o=>o.kind==='bat'),d=f.plans===undefined?json(PLANS+f.id):f.plans,p=L.creer({batiments:()=>bats});p.charger(d&&L.controler(d,bats.map(o=>o.id)));
+   return totaux(f.S.objs,f.S.ratio,{dim:{...PLACE,...f.S.places},info:o=>p.info(p.active,o)});
+  }
   const ecrireTerrain=(id,t)=>stocker(TERRAIN+id,JSON.stringify(t),id);
   const neuve=champs=>({id:maintenant().getTime().toString(36)+Math.random().toString(36).slice(2,8).padEnd(6,'0'),nom:null,adresse:null,commune:null,centre:null,cree:heure(),modifie:heure(),...champs});
   const marquer=id=>stocker(DERNIERE,id);
@@ -171,7 +179,7 @@
    marquer(f.id);retirer(ANCIEN.projet);retirer(ANCIEN.terrain);
   }
   reprendreAncienne();
-  return{heure,neuve,lire,lirePlans,lireVues,ecrireVues,complete,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
+  return{heure,neuve,lire,lirePlans,lireVues,ecrireVues,complete,bilan,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
  }
 
  const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,VUES,VUES_MAX,ANCIEN};

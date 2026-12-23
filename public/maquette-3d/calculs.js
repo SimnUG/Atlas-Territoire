@@ -22,15 +22,24 @@
  const PART_SOUS_TOIT=.7,PART_PLANCHER=.9,RATIO={depart:.93,min:.5,max:1};
  /* Ce qu'il y a au-dessus du dernier niveau. null pour un toit plat, ou si la forme ne permet pas de le dessiner. */
  const sousToit=o=>o.toit==='attique'&&attique(o)?'Attique':o.toit==='pente'&&o.pts.length===4?'Combles':null;
- const plancher=o=>aire(o.pts)*(o.n+(sousToit(o)?PART_SOUS_TOIT:0))*PART_PLANCHER;
+ /* info : ce que le plan 2D dit des niveaux en parking (road book 7), ou null. info.rdc : surfaces mesurées d'un rez-de-chaussée en parking. */
+ const estime=(o,info)=>aire(o.pts)*(o.n-(info?.rdc?1:0)+(sousToit(o)?PART_SOUS_TOIT:0))*PART_PLANCHER;
+ const plancher=(o,info)=>estime(o,info)+(info?.rdc?info.rdc.plancher:0);
  /* Le ratio propre au bâtiment, ou à défaut celui du projet. */
  const ratioDe=(o,ratio=RATIO.depart)=>o.ratio??ratio;
- const habitable=(o,ratio)=>plancher(o)*ratioDe(o,ratio);
+ const habitable=(o,ratio,info)=>estime(o,info)*ratioDe(o,ratio)+(info?.rdc?info.rdc.habitable:0);
  /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
- function etages(o,ratio){
+ function etages(o,ratio,info){
   const s=aire(o.pts)*PART_PLANCHER,haut=sousToit(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
   if(haut)l.push({nom:haut,plancher:s*PART_SOUS_TOIT});
-  return l.map(e=>({...e,habitable:e.plancher*ratioDe(o,ratio)}));
+  return l.map((e,i)=>!i&&info?.rdc?{nom:e.nom,plancher:info.rdc.plancher,habitable:info.rdc.habitable,parking:info.rdc}:{...e,habitable:e.plancher*ratioDe(o,ratio)});
+ }
+ /* Les sous-sols, du plus haut au plus profond : un stationnement, sans surface de plancher ni surface habitable (article R111-22).
+  * Un volume posé en hauteur n'en a pas. */
+ const SOUS_SOL={max:3,h:2.8,mini:2.2,maxi:5},hautSous=o=>o.hs??SOUS_SOL.h;
+ function sousSols(o,info){
+  const n=o.kind!=='bat'||o.z0>0?0:Math.min(SOUS_SOL.max,o.sous||0);
+  return Array.from({length:n},(_,i)=>({nom:n>1?'Sous-sol −'+(i+1):'Sous-sol',plancher:0,habitable:0,...(info?{parking:info.ss[i]}:{})}));
  }
  /* À l'écran : « 376,7 m² », « 405 m² », et « 0,93 » pour un ratio. */
  const enM2=v=>(Math.round(Math.round(v*1e7)/1e6)/10).toLocaleString('fr-FR',{maximumFractionDigits:1})+' m²';
@@ -38,12 +47,13 @@
  const longueur=(o,i)=>lg(sub(o.pts[(i+1)%o.pts.length],o.pts[i]));
  const orientation=o=>((angle(o.pts)*180/Math.PI+90)%180+180)%180-90;
  /* ---------- places de parking (road book 3), pour toutes les formes ---------- */
- const PLACE={large:2.75,long:5,allee:5},JEU=.001; // en mètres ; un millimètre de jeu pour les arrondis
+ /* Dimensions de départ, en mètres, et leurs limites (road book 7). Elles ne sont écrites qu'ici ; un projet peut avoir les siennes. */
+ const PLACE={large:2.75,long:5,allee:5},LIMITES={large:[2.2,4],long:[4.5,6],allee:[4,8]},JEU=.001; // un millimètre de jeu pour les arrondis
  /* Une cote affichée « 5,00 m » peut mesurer 4,995 m : les places s'y dessinent quand même. */
  const ARRONDI=.006;
- /* Une rangée le long du plus grand côté, une seconde en face s'il reste 5 m de circulation devant elle.
+ /* Une rangée le long du plus grand côté, une seconde en face s'il reste la circulation demandée devant elle.
   * Rend le nombre de places, le contour de chacune et les lignes à tracer : le dessin et le nombre ne peuvent pas différer. */
- function places(o){
+ function places(o,dim=PLACE){
   // Un angle posé au milieu d'une ligne droite ne coupe pas un côté en deux.
   const p=o.pts.filter((a,i,l)=>{const u=uni(sub(a,l[(i-1+l.length)%l.length])),v=uni(sub(l[(i+1)%l.length],a));return Math.abs(cro(u,v))>JEU||dot(u,v)<0}),cases=[],lignes=[];
   if(p.length<3)return{n:0,cases,lignes};
@@ -60,34 +70,38 @@
    });
    for(const [m,M] of [...murs.sort((a,c)=>a[0]-c[0]),[d,d]]){
     const fin=Math.min(m,d);
-    if(fin-g>=PLACE.large-ARRONDI&&dans([(g+fin)/2,(bas+haut)/2],q))r.push(Array.from({length:Math.floor((fin-g+ARRONDI)/PLACE.large)},(_,j)=>g+j*PLACE.large));
+    if(fin-g>=dim.large-ARRONDI&&dans([(g+fin)/2,(bas+haut)/2],q))r.push(Array.from({length:Math.floor((fin-g+ARRONDI)/dim.large)},(_,j)=>g+j*dim.large));
     g=Math.max(g,M);
    }
    return r;
   }
   /* Ranger des places, du bord y0 vers l'intérieur y1. */
   const tracer=(groupes,y0,y1)=>{for(const xs of groupes){
-   for(const x of xs)cases.push([enPlan(x,y0),enPlan(x+PLACE.large,y0),enPlan(x+PLACE.large,y1),enPlan(x,y1)]);
-   for(const x of [...xs,xs.at(-1)+PLACE.large])lignes.push([enPlan(x,y0),enPlan(x,y1)]);
+   for(const x of xs)cases.push([enPlan(x,y0),enPlan(x+dim.large,y0),enPlan(x+dim.large,y1),enPlan(x,y1)]);
+   for(const x of [...xs,xs.at(-1)+dim.large])lignes.push([enPlan(x,y0),enPlan(x,y1)]);
   }};
-  tracer(debuts(0,PLACE.long,0,L),0,PLACE.long);
+  tracer(debuts(0,dim.long,0,L),0,dim.long);
   // En face : la rangée qui compte le plus de places, et à égalité la plus proche du bord opposé.
-  const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),deux=2*PLACE.long+PLACE.allee;let mieux={n:0};
-  for(const h of [deux,...ys,...ys.map(y=>y+PLACE.long+PLACE.allee)])if(h>=deux-ARRONDI&&h<=Math.max(...ys)+ARRONDI){
-   const g=debuts(h-PLACE.long-PLACE.allee,h,Math.min(...xs),Math.max(...xs)),n=g.reduce((a,x)=>a+x.length,0);
+  const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),deux=2*dim.long+dim.allee;let mieux={n:0};
+  for(const h of [deux,...ys,...ys.map(y=>y+dim.long+dim.allee)])if(h>=deux-ARRONDI&&h<=Math.max(...ys)+ARRONDI){
+   const g=debuts(h-dim.long-dim.allee,h,Math.min(...xs),Math.max(...xs)),n=g.reduce((a,x)=>a+x.length,0);
    if(n>mieux.n||n&&n===mieux.n&&h>mieux.h)mieux={n,h,g};
   }
-  if(mieux.n)tracer(mieux.g,mieux.h,mieux.h-PLACE.long);
+  if(mieux.n)tracer(mieux.g,mieux.h,mieux.h-dim.long);
   return{n:cases.length,cases,lignes};
  }
 
  /* ---------- bloc « Le projet » ---------- */
- function totaux(objs,ratio){
-  const som=(k,f)=>objs.filter(x=>x.kind===k).reduce((a,x)=>a+f(x),0);
+ /* dim : dimensions des places du projet. info(o) : les niveaux en parking d'un bâtiment, dans la variante active, ou null.
+  * places est le total ; exterieures, rdc et sousSol le détaillent. couvert : stationnement couvert, en m². */
+ function totaux(objs,ratio,{dim=PLACE,info=()=>null}={}){
+  const som=(k,f)=>objs.filter(x=>x.kind===k).reduce((a,x)=>a+f(x),0),infos=new Map(objs.filter(x=>x.kind==='bat').map(b=>[b,info(b)]));
   const terrain=som('terrain',x=>aire(x.pts)),vert=som('vert',x=>aire(x.pts));
   const emprise=objs.filter(b=>b.kind==='bat'&&!b.z0).reduce((a,b)=>a+aire(b.pts),0);
-  const part=x=>terrain?x/terrain*100:null;
-  return{terrain,emprise,partEmprise:part(emprise),plancher:som('bat',plancher),habitable:som('bat',b=>habitable(b,ratio)),vert,partVert:part(vert),places:som('parking',x=>places(x).n)};
+  const part=x=>terrain?x/terrain*100:null,exterieures=som('parking',x=>places(x,dim).n);
+  let rdc=0,sousSol=0,couvert=0,pmr=0;for(const i of infos.values()){if(!i)continue;if(i.rdc)rdc+=i.rdc.places;for(const s of i.ss)sousSol+=s.places;for(const s of [...(i.rdc?[i.rdc]:[]),...i.ss]){couvert+=s.couvert;pmr+=s.pmr}}
+  return{terrain,emprise,partEmprise:part(emprise),plancher:som('bat',b=>plancher(b,infos.get(b))),habitable:som('bat',b=>habitable(b,ratio,infos.get(b))),vert,partVert:part(vert),
+   places:exterieures+rdc+sousSol,exterieures,rdc,sousSol,pmr,couvert,avecCouvert:[...infos.values()].some(Boolean)};
  }
 
  /* ---------- distances du bâtiment choisi aux limites du terrain et aux autres bâtiments ---------- */
@@ -161,7 +175,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,hautMur,attique,hautTout,faite,RATIO,ratioDe,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,hautMur,attique,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,SOUS_SOL,hautSous,sousSols,ratioDe,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);
