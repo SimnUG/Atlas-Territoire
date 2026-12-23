@@ -31,3 +31,6 @@
   seulement dans les cas listés au début de ce road book. Ne jamais appeler Gemini soi-même : chaque image est payante.
   L'étape 5 (« Rendre réaliste ») est en attente à la demande de Simon : son début est sur la branche
   rendu-realiste-en-attente. Ne pas la reprendre ni la fusionner sans une demande de Simon.
+- Relief du terrain, RDJ et parkings dans la pente : suivre docs/ROADBOOK-RELIEF.md. Simon a donné son accord
+  d’avance le 23 décembre 2026 pour enchaîner toutes les étapes, mise en ligne comprise. S’arrêter seulement
+  dans les cas listés au début de ce road book. docs/reference/relief-reference.html ne se modifie pas.
