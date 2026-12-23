@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,T=window.Plan2D,{esc,fr}=M,{P}=T,L=window.PlanProjet,S=window.PlanParking;
- const {add,sub,tour,lg,mil,dans}=window.MaquetteGeometrie;
+ const {add,sub,tour}=window.MaquetteGeometrie;
  const n1=x=>Math.round(x*10)/10,pt=p=>{const q=T.ec(p);return n1(q[0])+' '+n1(q[1])},ch=ps=>ps.map(p=>'M'+p.map(pt).join('L')+'Z').join('');
  const deg=e=>e.rot+(e.epi||0);
  /* Du terrain au plan du niveau. */
@@ -13,7 +13,7 @@
  const rampes=()=>{const r=P.rampes(T.plan,T.iv,T.objet());return[...r.propres.map(e=>({e,bas:true})),...r.dessous.map(e=>({e,bas:false}))]};
  const terrain=()=>M.projet.terrains().map(t=>t.pts.map(ici));
  /* Une rampe peut sortir du bâtiment, jamais du terrain. Sans terrain dessiné, rien ne l'arrête. */
- function dansTerrain(e){const t=terrain();return!t.length||S.coins(e).every(q=>t.some(c=>dans(q,c)||c.some((a,i)=>{const b=c[(i+1)%c.length],d=sub(b,a),k=Math.max(0,Math.min(1,((q[0]-a[0])*d[0]+(q[1]-a[1])*d[1])/(d[0]*d[0]+d[1]*d[1]||1)));return lg(sub(q,add(a,d,k)))<.02})))}
+ const dansTerrain=e=>window.MaquetteRampes.surTerrain(S.coins(e),terrain());
  /* Chaque place : comptée ou non, et pourquoi. Gardé tant que rien ne bouge. */
  let vu={k:null,r:null};
  function etats(){
@@ -22,7 +22,7 @@
  }
 
  /* ---------- dessin ---------- */
- const pris=(k,id)=>T.sel&&(T.sel.k==='lot'?T.sel.l.some(x=>x.k===k&&x.id===id):T.sel.k===k&&T.sel.id===id)?' on':'';
+ const estPris=(k,id)=>!!T.sel&&(T.sel.k==='lot'?T.sel.l.some(x=>x.k===k&&x.id===id):T.sel.k===k&&T.sel.id===id),pris=(k,id)=>estPris(k,id)?' on':'';
  const etiquette=(e,t,l)=>{const q=T.ec(e.p);let w=-deg(e);w=((w%180)+180)%180;if(w>90)w-=180;return`<text transform="translate(${n1(q[0])} ${n1(q[1])}) rotate(${n1(w)})" y="4">${esc(t)}</text>`};
  function dPlace(e,etat,classe=''){
   const c=S.coins(e),mal=etat&&!etat.ok,nom=e.pmr?'Place PMR':'Place';
@@ -46,8 +46,9 @@
   const n=T.niv();let h=L.enParking(n)?n.poteaux.map(e=>dPoteau(e)).join(''):'';const f=T.fantome;
   if(f)h+=(f.places||[]).map(e=>dPlace(e,e.etat,' essai')).join('')+(f.poteau?dPoteau(f.poteau,' essai'):'')+(f.rampe?dRampe({e:f.rampe,bas:true},' essai'):'')+(f.ligne?`<path class="regle" d="M${pt(f.ligne[0])}L${pt(f.ligne[1])}"/>`:'');
   for(const g of T.guides||[])h+=`<path class="guide" d="M${pt(g[0])}L${pt(g[1])}"/>`;
-  const p=T.pivot?.();if(p){const a=T.ec(p.c),b=T.ec(p.q);h+=`<path class="regle" d="M${a.map(n1).join(' ')}L${b.map(n1).join(' ')}"/><g data-k="pivot"><circle class="zone" cx="${n1(b[0])}" cy="${n1(b[1])}" r="17"/><circle class="pt2" cx="${n1(b[0])}" cy="${n1(b[1])}" r="7"/><title>Tourner</title></g>`}
+  if(T.cadre){const [a,b]=T.cadre;h+=`<path class="cadre" d="M${a.map(n1).join(' ')}H${n1(b[0])}V${n1(b[1])}H${n1(a[0])}Z"/>`}
+  const p=T.pivot();if(p){const a=T.ec(p.c),b=T.ec(p.q);h+=`<path class="regle" d="M${a.map(n1).join(' ')}L${b.map(n1).join(' ')}"/><g data-k="pivot"><circle class="zone" cx="${n1(b[0])}" cy="${n1(b[1])}" r="17"/><circle class="pt2" cx="${n1(b[0])}" cy="${n1(b[1])}" r="7"/><title>Tourner</title></g>`}
   return h;
  };
- Object.assign(T,{rampes,etats,dansTerrain,deg});
+ Object.assign(T,{rampes,etats,dansTerrain,deg,pris:estPris});
 })();

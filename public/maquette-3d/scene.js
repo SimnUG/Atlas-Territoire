@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {$,scene,A,oeil}=M,T=window.THREE;
  const {add,sub,lg,uni,tour}=window.MaquetteGeometrie;
- const {hautTout,regard:degager}=window.MaquetteCalculs;
+ const {hautTout,regard:degager}=window.MaquetteCalculs,{percer,dehors,horsTrou}=window.MaquetteRampes;
  const {etat:E,site,voisins,terrains,bats,axe,places}=M.projet;
 
  let rendu,cam,camO,soleil,cv;
@@ -52,12 +52,12 @@
   * sinon des centaines de vraies parcelles seraient redessinées à chaque mouvement. */
  let decor={cle:null,objets:[]};
  const jeter=m=>{m.geometry?.dispose();m.material?.dispose()};
- function decorer(C,nuit){
+ function decorer(C,nuit,trous){
   const s=site(),choix=E.outil==='parcelles',face=oeil.mode==='face';
-  const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face,A.fond>0,E.S.parc,terrains().map(t=>t.pts)]);
+  const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face,A.fond>0,trous,E.S.parc,terrains().map(t=>t.pts)]);
   if(cle===decor.cle){for(const m of decor.objets)A.groupe.add(m);return}
   decor.objets.forEach(jeter);
-  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const [c,...trous] of p.ps){plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},trous);traits(boucle2(c,.08),C.lim)}});
+  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const q of p.ps){for(const [c,...t] of percer(q,trous))plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},t);traits(boucle2(q[0],.08),C.lim)}});
   // Sans hauteur connue, le bâtiment reste à plat au sol : seul son contour est sûr.
   if(!face)for(const v of voisins().dessines)for(const [c,...trous] of v.ps){
    if(v.h)bloc(c,0,v.h,C.vois,{voisin:true},trous);else plat(c,.05,C.vois,{},trous);
@@ -71,20 +71,21 @@
   A.groupe.clear();A.fond=essai?0:M.profondeur();
   const nuit=sombre(),C=nuit?{fond:0x23252a,sol:0x2e3138,ter:0x4b4f57,lim:0x767b85,vois:0x5b5f68,vert:0x55794a,voi:0x3b3e45,park:0x494d55}:{fond:0xd9d8d3,sol:0xe6e5e0,ter:0xfaf9f6,lim:0x9a9a94,vois:0xcfcdc6,vert:0xa6c98c,voi:0xb4b3ae,park:0xc6c5c0};
   A.monde.background=new T.Color(C.fond);
-  decorer(C,nuit);
+  const rampes=dehors(M.projet),trous=rampes.flatMap(r=>r.sol);decorer(C,nuit,trous);
   const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};
   for(const o of E.S.objs){const s=!essai&&o.id===E.sel,id={id:o.id};
    if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x7a6248}));t.position.copy(V(p[0],p[1],o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xe0539a:nuit?0x4c7a45:0x7fae67}));f.position.copy(V(p[0],p[1],o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;A.groupe.add(m)}continue}
    if(o.kind!=='bat'){
     if(o.kind==='terrain'&&E.outil==='parcelles')continue;
-    plat(o.pts,rang[o.kind],{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
+    for(const [c,...t] of percer([o.pts],trous))plat(c,rang[o.kind],{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id,t);
     traits(boucle2(o.pts,rang[o.kind]+.05),s?0xd50a71:o.kind==='terrain'?0xd50a71:C.lim);
-    if(o.kind==='parking')marquage(places(o),nuit?0xc9ccd2:0xffffff,id);
+    if(o.kind==='parking')marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id);
     continue}
    // Vu de dessus, le bâtiment cacherait ses sous-sols : il n'en reste que le contour.
    vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xd50a71:nuit?0xe6e9ef:0x16181d);else for(const m of M.habiller(o,s,essai))A.groupe.add(m);
    if(A.fond)for(const m of M.enterrer(o,s,nuit,M.enGeste?.()))A.groupe.add(m);
   }
+  for(const r of rampes)for(const m of M.creuser(r,nuit))A.groupe.add(m);
   M.garderFacades(vus);
  }
  /* Une image l × h du projet dans un style, sous l'angle en cours, un peu plus près ou plus loin pour que tous les bâtiments y tiennent.

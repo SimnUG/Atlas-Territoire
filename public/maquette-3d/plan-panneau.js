@@ -33,11 +33,12 @@
   },
   piece(o){
    const p=T.lu.pieces.find(x=>x.t===o),l=niv().logements.find(x=>x.id===o.log);
-   return`<h2>${esc(o.nom)}</h2><div class="lig"><label for="q_usage">Pièce</label><select class="champ" id="q_usage">${options([...new Set([o.nom,...usages()])].map(u=>[u,u]),o.nom)}</select></div><div class="lig"><label for="q_nom">Nom affiché</label><input class="champ large" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.iv<0?'':appartient(o.log))
+   return`<h2>${esc(o.nom)}</h2><div class="lig"><label for="q_usage">Pièce</label><select class="champ" id="q_usage">${options([...new Set([o.nom,...usages()])].map(u=>[u,u]),o.nom)}</select></div><div class="lig"><label for="q_nom">Nom affiché</label><input class="champ large" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.iv<0||!T.habitable(o)?'':appartient(o.log))
     +(p?`<div class="res">${li('Surface',enM2(p.s))}${li('Plus grande longueur',fr(Math.max(p.l,p.h))+' m')}${li('Plus grande largeur',fr(Math.min(p.l,p.h))+' m')}</div>`:'')+(l?`<div class="act"><button data-va="log" data-i="${l.id}">Voir le logement ${esc(l.nom)}</button></div>`:'');
   },
   ouv:o=>`<h2>${T.OUVERTURES[o.type][0]}</h2>`+champ('q_l','Largeur, m',fr(o.l))+(o.type==='porte'?'<div class="act"><button id="q_cote">Changer de côté</button><button id="q_charn">Inverser les gonds</button></div>':'')+'<div class="act"><button id="q_suppr">Supprimer</button></div>',
   balcon:o=>'<h2>'+exterieur()+'</h2>'+champ('q_l','Longueur, m',fr(o.l))+champ('q_p','Profondeur, m',fr(o.p))+appartient(o.log)+`<div class="res">${li('Surface',enM2(o.l*o.p))}</div><p class="note">Hors SHAB : cette surface va dans les annexes.</p><div class="act"><button id="q_suppr">Supprimer</button></div>`,
+  ...T.fichesParking,
   meuble:o=>`<h2>${T.NOMS[o.type]}</h2><p class="note">Glisser pour déplacer.</p><div class="act"><button id="q_tourner">Tourner</button><button id="q_dup">Dupliquer</button><button id="q_suppr">Supprimer</button></div>`,
   mur(o){
    if(T.facade(o.id)){
@@ -113,8 +114,9 @@
 
  const AIDES={choisir:'Cliquer sur une pièce, un mur ou un meuble. Glisser un mur pour le déplacer : les surfaces se recalculent.',mesurer:'Cliquer sur deux points pour mesurer.',
   cloison:'Cliquer au départ puis à l’arrivée de la cloison. Elle s’accroche aux murs. Échap pour arrêter.',mur:'Cliquer au départ puis à l’arrivée du mur. Il s’accroche aux autres murs. Échap pour arrêter.',
+  ...T.aidesParking,
   porte:'Cliquer sur un mur pour y poser une porte.',fenetre:'Cliquer sur une façade pour y poser une fenêtre.',balcon:'Cliquer sur une façade pour y accrocher un balcon.',logement:'Cliquer sur une pièce pour commencer un logement, puis sur les autres pour les ajouter ou les retirer.'};
  function aide(){T.dire(AIDES[T.outil]||'Cliquer dans une pièce pour poser l’élément « '+T.NOMS[T.outil].toLowerCase()+' ».');$('stop2').hidden=T.outil==='choisir'}
 
- Object.assign(T,{panneau,aide,li,options,basculer,replier:()=>ouverts.clear()});
+ Object.assign(T,{panneau,aide,li,options,champ,basculer,replier:()=>ouverts.clear()});
 })();

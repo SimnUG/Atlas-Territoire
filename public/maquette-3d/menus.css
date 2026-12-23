@@ -83,5 +83,6 @@
 .place:hover .fond{fill-opacity:.16}.place.on .lignes{stroke:var(--rose);stroke-width:2.6}.place.on .fond{fill:var(--rose);fill-opacity:.15}
 .rampe .fond{fill:var(--doux);fill-opacity:.2;stroke:var(--encre);stroke-width:1.6}.rampe .fleche{fill:none;stroke:var(--encre);stroke-width:1.5}.rampe.haut .fond{stroke-dasharray:7 4;fill-opacity:.1}.rampe.mal .fond{fill:#d3322b;stroke:#d3322b}.rampe.on .fond{stroke:var(--rose);stroke-width:2.6}.rampe.on .fleche{stroke:var(--rose)}
 .poteau{fill:var(--encre);stroke:transparent;paint-order:stroke}.poteau:hover,.poteau.on{fill:var(--rose)}
-.essai{pointer-events:none;opacity:.6}.guide{stroke:var(--rose);stroke-width:1.2;fill:none;pointer-events:none}.zone{fill:transparent}[data-k=pivot]{cursor:grab}
+.cadre{fill:var(--rose);fill-opacity:.08;stroke:var(--rose);stroke-dasharray:5 4;pointer-events:none}.essai{pointer-events:none;opacity:.6}.guide{stroke:var(--rose);stroke-width:1.2;fill:none;pointer-events:none}.zone{fill:transparent}[data-k=pivot]{cursor:grab}
+.avis{list-style:none;margin:0;padding:0;display:grid;gap:8px}.avis li{display:flex;gap:10px;align-items:start;justify-content:space-between;padding:9px 11px;border-radius:9px;background:var(--creux);font-size:13.5px;line-height:1.4}.avis .lien{flex:none}
 .balc.oui{border-color:var(--rose);box-shadow:inset 0 0 0 1px var(--rose)}

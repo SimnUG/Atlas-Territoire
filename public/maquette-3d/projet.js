@@ -25,7 +25,7 @@
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
   const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
   /* Les plans 2D de la maquette en cours, et leur dernier enregistrement. */
-  const plans=L.creer({batiments:bats,surChange:()=>garderPlans()});let plansGardes=null;
+  const plans=L.creer({batiments:bats,surChange:()=>garderPlans(),reglage:{lire:()=>JSON.stringify(E.S.places||{}),ecrire:t=>dimensionner(JSON.parse(t))}});let plansGardes=null;
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
   /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
   const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
@@ -223,9 +223,10 @@
   /* Changer une dimension des places, pour tout le projet. Rend false si la valeur est refusée. */
   function reglerPlaces(champ,texte){
    const v=lire(texte),l=C.LIMITES[champ];if(v===null||v<l[0]||v>l[1])return false;
-   const p={...E.S.places,[champ]:v};for(const k of Object.keys(p))if(p[k]===C.PLACE[k])delete p[k];
-   if(Object.keys(p).length)E.S.places=p;else delete E.S.places;valider();return true;
+   dimensionner({...E.S.places,[champ]:v});return true;
   }
+  /* Garder seulement ce qui diffère des dimensions de départ. */
+  function dimensionner(d){const p={...d};for(const k of Object.keys(p))if(p[k]===C.PLACE[k])delete p[k];if(Object.keys(p).length)E.S.places=p;else delete E.S.places;valider()}
   /* Par où arrive une voiture près d'un bâtiment, dans le repère de son plan : l'accès dessiné, sinon les côtés du terrain qui donnent sur la rue. */
   function acces(o){
    const r=L.repere(o),ici=s=>s.map(a=>tour(sub(a,r.o),-r.w)),cotes=p=>p.map((a,i)=>[a,p[(i+1)%p.length]]),voies=E.S.objs.filter(x=>x.kind==='voirie').flatMap(x=>cotes(x.pts));

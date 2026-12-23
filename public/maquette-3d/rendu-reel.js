@@ -123,13 +123,23 @@
  const NEUTRE='#aaa596'; // là où Atlas ne connaît rien, et dans les cours du centre-ville
  function poserSol(){
   vider(G.sol);zones=ici.zones;sur={rue:ranger(zones.rue),trottoir:ranger(zones.trottoir),pelouse:ranger(zones.pelouse),herbe:ranger(ici.ville?zones.pelouse:[...zones.pelouse,...zones.autres]),chemins:ranger(zones.chemins),passage:ranger([...zones.dur,...zones.chemins]),voisines:ranger(zones.autres),terrain:ranger(zones.ter.map(t=>[t]))};
-  const objs=k=>E.S.objs.filter(o=>o.kind===k).map(o=>o.pts),herbeM=mat('#a3a869','pre',{force:.22,pied:false}),champ=mat('#a9ab72','pre',{force:.28,pied:false}),bit=mat('#8f8a83','asphalte',{force:.12,pied:false}),neutre=mat(NEUTRE,'bitume',{force:.12,pied:false});
-  const loin=maille(new T.PlaneGeometry(1600,1600),site().id?neutre:champ,{ombre:false});loin.geometry.rotateX(-Math.PI/2);const uv=loin.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1600,uv.getY(i)*1600);loin.position.y=-.06;G.sol.add(loin);
+  const herbeM=mat('#a3a869','pre',{force:.22,pied:false}),champ=mat('#a9ab72','pre',{force:.28,pied:false}),bit=mat('#8f8a83','asphalte',{force:.12,pied:false}),neutre=mat(NEUTRE,'bitume',{force:.12,pied:false});
+  if(zones.trous.length)nappe([[[[-800,-800],[800,-800],[800,800],[-800,800]],...zones.trous]],-.06,site().id?neutre:champ);
+  else{const loin=maille(new T.PlaneGeometry(1600,1600),site().id?neutre:champ,{ombre:false});loin.geometry.rotateX(-Math.PI/2);const uv=loin.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1600,uv.getY(i)*1600);loin.position.y=-.06;G.sol.add(loin)}
   nappe(zones.rue,-.02,bit);nappe(zones.autres,.0,ici.ville?neutre:champ);nappe(zones.pelouse,.0,herbeM);nappe(zones.verts,.012,mat('#a0a765','pre',{force:.2,pied:false}));
   bloc(zones.trottoir,-.02,.14,mat('#c3c0b9','dalle',{pied:false}),G.sol,false);nappe(zones.chemins,.03,mat('#cbc6bb','dalle',{pied:false}));nappe(zones.bordure,.02,mat('#a9a498','bitume',{pied:false}));
-  nappe(objs('voirie').map(p=>[p]),.02,bit);nappe(objs('parking').map(p=>[p]),.03,mat('#92908d','asphalte',{force:.12,pied:false}));
-  zones.places=[];
-  for(const o of E.S.objs)if(o.kind==='parking'){const c=M.projet.places(o).cases;zones.places.push(...c);const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));q.push([[a,add(a,e,.05),add(d,e,.05),d]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036,mat('#e9e9e6','lisse',{pied:false}))}
+  nappe(zones.voirie,.02,bit);nappe(zones.parking,.03,mat('#92908d','asphalte',{force:.12,pied:false}));
+  zones.rampes.forEach(descendre);zones.places=[];
+  for(const o of E.S.objs)if(o.kind==='parking'){const c=window.MaquetteRampes.horsTrou(M.projet.places(o),zones.trous).cases;zones.places.push(...c);const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));q.push([[a,add(a,e,.05),add(d,e,.05),d]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036,mat('#e9e9e6','lisse',{pied:false}))}
+ }
+
+ /* La descente d'une rampe : la pente, ses murs, l'entrée sombre sous la façade et le muret autour. */
+ function descendre(x){
+  const v=(q,z)=>[q[0],z,-q[1]],pose=(l,m)=>{if(!l.length)return;const q=new T.BufferGeometry(),p=l.flatMap(s=>s[0]);q.setAttribute('position',new T.Float32BufferAttribute(p,3));q.setAttribute('uv',new T.Float32BufferAttribute(l.flatMap(s=>s[1]),2));q.computeVertexNormals();G.sol.add(maille(q,m))};
+  const pente=[],murs=[],noir=[];
+  for(const c of x.sol){const p=aire(c)>0?c:c.slice().reverse();for(const f of trianguler(p))for(const i of f)pente.push([v(p[i],x.z(p[i])),p[i]])}
+  for(const {a,b,za,zb,ouvert} of x.murs){const l=lg(sub(b,a)),A=[v(a,0),[0,0]],B=[v(b,0),[l,0]];(ouvert?noir:murs).push(A,B,[v(b,zb),[l,zb]],A,[v(b,zb),[l,zb]],[v(a,za),[0,za]])}
+  const deux={side:T.DoubleSide,pied:false};pose(pente,mat('#8c8a86','bitume',deux));pose(murs,mat('#bdb9b0','beton',deux));pose(noir,mat('#1b1d21','lisse',{...deux,roughness:1}));bloc(x.bord,0,.35,mat('#c9c5bc','beton',{pied:false}),G.sol);
  }
 
  /* ---------- végétation ---------- */

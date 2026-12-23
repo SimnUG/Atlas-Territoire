@@ -114,7 +114,7 @@ test('Rangée : autant de places que la longueur le permet, dans tous les sens, 
   for(const [i,e] of l.entries()){const d=G.sub(e.p,[3,4]),u=[Math.cos(w),Math.sin(w)];pres(G.dot(d,u),2.75*(i+.5),'écart',1e-6);pres(G.cro(u,d),2.5*cote,'côté',1e-6)}
  }
  for(const epi of [30,45,60,-45]){const l=S.rangee([0,0],[30,0],1,K.PLACE,epi).map(S.coins);assert.ok(l.length>3);l.forEach((a,i)=>{assert.ok(a.every(q=>q[0]>-.01&&q[0]<30.01&&q[1]>-.01));for(const b of l.slice(0,i))assert.equal(S.touche(a,b),false)})}
- const droite=S.rangee([0,0],[14,0],1),penchee=S.pencher(droite,45);assert.deepEqual(penchee[0].p,droite[0].p);for(let i=1;i<penchee.length;i++)assert.equal(S.touche(S.coins(penchee[i]),S.coins(penchee[i-1])),false);
+ const droite=S.rangee([0,0],[14,0],1),penchee=S.pencher(droite,45),bord=l=>[0,1].map(k=>Math.min(...l.flatMap(S.coins).map(q=>q[k])));bord(penchee).forEach((v,k)=>pres(v,bord(droite)[k],'le dos et le premier coin restent',1e-6));for(let i=1;i<penchee.length;i++)assert.equal(S.touche(S.coins(penchee[i]),S.coins(penchee[i-1])),false);
  S.pencher(penchee,0).forEach((e,i)=>{assert.equal(e.epi,undefined);assert.ok(G.lg(G.sub(e.p,droite[i].p))<1e-9)});
 });
 test('Rampe : 18,70 m pour 2,80 m à 15 %',()=>{

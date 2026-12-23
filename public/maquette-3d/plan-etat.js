@@ -45,7 +45,12 @@
  const annuler=()=>revenir('hist','futur'),retablir=()=>revenir('futur','hist');
 
  /* ---------- choisir ---------- */
- const trouver=()=>!T.sel?null:T.sel.k==='mur'&&facade(T.sel.id)?T.lu.murs.find(m=>m.id===T.sel.id):niv()[LISTES[T.sel.k]].find(x=>x.id===T.sel.id);
+ /* L'élément choisi ; pour une sélection à plusieurs (« lot »), la liste de ceux qui sont encore là. */
+ const trouver=()=>!T.sel?null:T.sel.k==='lot'?lot():T.sel.k==='rampe'?rampe(T.sel.id):T.sel.k==='mur'&&facade(T.sel.id)?T.lu.murs.find(m=>m.id===T.sel.id):niv()[LISTES[T.sel.k]].find(x=>x.id===T.sel.id);
+ /* Une rampe se choisit aussi depuis le niveau où elle arrive : elle est rangée dans celui d'où elle part. */
+ const rampe=id=>[niv(),L.lireNiv(T.plan,T.iv-1)].flatMap(n=>n?.rampes||[]).find(e=>e.id===id);
+ const element=x=>x.k==='rampe'?rampe(x.id):(niv()[LISTES[x.k]]||[]).find(e=>e.id===x.id);
+ function lot(){T.sel.l=T.sel.l.filter(element);return T.sel.l.length?T.sel.l.map(element):null}
  const murDe=o=>T.lu.murs.find(m=>m.id===o.mur);
  function choisir(k,id){
   document.querySelector('.fiche2d').scrollTop=0;T.sel=k?{k,id}:null;
@@ -58,7 +63,7 @@
   if(T.sel?.id===a)T.sel=null;if(niv().logements.some(l=>l.id===a))faire(()=>{});
  }
  function prendre(o){
-  T.outil=o;T.trait=T.mesure=null;if(o!=='logement')quitterLogement();
+  T.outil=o;T.trait=T.mesure=T.fantome=null;if(o!=='logement')quitterLogement();
   document.querySelectorAll('.outils2d [data-o]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o===o));M.outilEnCours();T.aide();
  }
  /* Les outils proposés dépendent du niveau : pas de logement ni de fenêtre sous terre, pas de place de parking à un étage. */
@@ -68,9 +73,9 @@
  }
  function supprimer(){
   if(!T.sel||!trouver()||T.sel.k==='piece'||T.sel.k==='mur'&&facade(T.sel.id))return;
-  const {k,id}=T.sel;T.sel=null;if(T.actif===id)T.actif=null;
+  const {k,id,l=[{k,id}]}=T.sel;T.sel=null;if(T.actif===id)T.actif=null;
   faire(n=>{
-   n[LISTES[k]]=n[LISTES[k]].filter(x=>x.id!==id);
+   for(const e of l)for(const x of e.k==='rampe'?[n,L.lireNiv(T.plan,T.iv-1)]:[n])if(x?.[LISTES[e.k]])x[LISTES[e.k]]=x[LISTES[e.k]].filter(z=>z.id!==e.id);
    if(k==='log')for(const x of [...n.pieces,...n.balcons])if(x.log===id)x.log=null;
    if(k==='mur')n.ouvertures=n.ouvertures.filter(o=>o.mur!==id);
   });
@@ -118,4 +123,5 @@
  function changerNiveau(i){T.iv=i;T.sel=null;T.lu=null;T.actif=null;relire();prendre('choisir');T.tout()}
 
  Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,numeros,enParking,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,quitterLogement,prendre,trier,supprimer,copier,ouvrir,fermer,rafraichir,afficher,changerBatiment,changerNiveau,tout(){T.trier();T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
+ T.LISTES=LISTES;
 })();

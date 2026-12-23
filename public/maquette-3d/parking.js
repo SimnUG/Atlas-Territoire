@@ -5,7 +5,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,K=node?require('./calculs'):root.MaquetteCalculs,C=node?require('./plan-calculs'):root.PlanCalculs;
- const {add,sub,dot,cro,lg,uni,mil,tour,aire,dans,pied}=G,{PLACE,ARRONDI}=K,{EPAIS,sens,long}=C;
+ const {add,sub,dot,cro,lg,uni,tour,aire,dans,pied}=G,{PLACE,ARRONDI}=K,{EPAIS,sens,long}=C;
  const PMR={large:3.3,long:5},RAMPE={l:3.5,pente:15,forte:18},POTEAU=.3,PORTE=3.5,GRILLE=2.5,PART_PMR=.05;
  /* Les pièces qui sont du stationnement, d'après leur nom. Les autres pièces fermées comptent dans la surface de plancher au rez-de-chaussée. */
  const PARKING=/^(parking|stationnement|garage|box)/i,estParking=t=>!t||PARKING.test(t.nom);
@@ -156,10 +156,131 @@
   for(let i=0;i<n;i++)l.push({p:add(add(a,u,large/2+pas*i),v,prof/2),rot:(w*180/Math.PI+360)%360,l:dim.large,L:dim.long,...(epi?{epi}:{})});
   return l;
  }
- /* Mettre une rangée en épi, ou la redresser : la première place reste, les autres reprennent leur écart. */
+ /* ---------- modeler ---------- */
+ /* Directions d'une rangée : le long, et vers l'avant des places. */
+ const axes=e=>{const w=e.rot*Math.PI/180,u=[Math.cos(w),Math.sin(w)];return{u,v:[-u[1],u[0]]}};
+ /* Demi-largeur et demi-profondeur prises par une place le long de sa rangée. */
+ const prise=e=>{const w=(e.epi||0)*Math.PI/180,c=Math.cos(w),s=Math.abs(Math.sin(w));return[(e.l*c+e.L*s)/2,(e.L*c+e.l*s)/2]};
+ /* D'une place à sa voisine, le long de la rangée, quand elles se touchent et que leurs dos sont alignés. En épi, deux largeurs différentes se décalent. */
+ const pas=(a,b)=>{const w=(a.epi||0)*Math.PI/180;return((a.l+b.l)/2-(prise(b)[1]-prise(a)[1])*Math.sin(w))/Math.cos(w)};
+ /* Ranger des places l'une contre l'autre, en épi ou droites. Le dos de la rangée et son premier coin ne bougent pas. */
  function pencher(places,epi){
-  if(!places.length)return[];const w=places[0].rot*Math.PI/180,u=[Math.cos(w),Math.sin(w)],l=places.slice().sort((a,b)=>dot(a.p,u)-dot(b.p,u)),k=Math.cos(epi*Math.PI/180);let q=l[0].p;
-  return l.map((e,i)=>{if(i)q=add(q,u,(l[i-1].l+e.l)/2/k);const {epi:_,...r}=e;return{...r,p:q.slice(),...(epi?{epi}:{})}});
+  if(!places.length)return[];const {u,v}=axes(places[0]),l=places.slice().sort((a,b)=>dot(a.p,u)-dot(b.p,u));let avant=null;
+  const debut=dot(l[0].p,u)-prise(l[0])[0],dos=Math.min(...l.map(e=>dot(e.p,v)-prise(e)[1]));let x=0;
+  return l.map((e,i)=>{const {epi:_,...r}=e,n={...r,...(epi?{epi}:{})},[a,b]=prise(n);x=i?x+pas(avant,n):debut+a;avant=n;return{...n,p:add(add([0,0],u,x),v,dos+b)}});
+ }
+ const memeSens=(a,b)=>Math.abs(((a-b)%360+540)%360-180)<.5;
+ /* Les places réunies par rangées : même direction, même épi, même dos, et voisines l'une de l'autre. */
+ function rangees(places){
+  const r=[];
+  for(const e of places){
+   const {u,v}=axes(e),dos=dot(e.p,v)-prise(e)[1];
+   const d=r.filter(g=>g.some(f=>memeSens(f.rot,e.rot)&&(f.epi||0)===(e.epi||0)&&Math.abs(dot(f.p,v)-prise(f)[1]-dos)<.1&&(d=>Math.abs(d-pas(e,f))<.12||Math.abs(-d-pas(f,e))<.12)(dot(sub(f.p,e.p),u))));
+   const g=[e,...d.flat()];for(const x of d)r.splice(r.indexOf(x),1);r.push(g);
+  }
+  return r;
+ }
+ /* Donner à des places les dimensions du projet, rangée par rangée. Une place PMR garde sa largeur ; sa longueur ne descend pas sous 5 m. */
+ const aLaTaille=(e,dim)=>e.pmr?{...e,l:PMR.large,L:Math.max(PMR.long,dim.long)}:{...e,l:dim.large,L:dim.long};
+ /* Changer la taille de places, rangée par rangée : f rend la place changée. Le dos et le premier coin ne bougent pas, les voisines restent côte à côte. */
+ const retailler=(places,f)=>rangees(places).flatMap(g=>{const {u,v}=axes(g[0]);return pencher(g.map(e=>{const n=f(e),a=prise(n),b=prise(e);return{...n,p:add(add(e.p,u,a[0]-b[0]),v,a[1]-b[1])}}),g[0].epi||0)});
+ const redimensionner=(places,dim)=>retailler(places,e=>aLaTaille(e,dim));
+ /* Changer une place d'une rangée : elle seule si elle tient, sinon la rangée se décale. Rend les places qui changent, dans la solution où le plus de places comptent. */
+ function changerPlace(e,f,x,contour,lu,rampes=[]){
+  const g=rangees(x.places).find(l=>l.includes(e)),{u}=axes(e),seule=retailler([e],f),d=2*(prise(seule[0])[0]-prise(e)[0]),rang=retailler(g,q=>q===e?f(q):q),glisser=(l,k)=>l.map(q=>({...q,p:add(q.p,u,k)}));
+  const essais=[seule,glisser(seule,-d),glisser(seule,-d/2),rang,glisser(rang,-d)];let m=null;
+  for(const l of essais){const n=new Map(l.map(q=>[q.id,q])),r=controler({...x,places:x.places.map(q=>n.get(q.id)||q)},contour,lu,rampes,0),ok=[...r.values()].filter(q=>q.ok).length;if(!m||ok>m.ok)m={ok,l}}
+  return m.l;
+ }
+ /* Où poser la copie d'éléments : à côté, de l'autre côté, devant ou derrière, là où tout tient ; sinon juste à côté. Rend le déplacement. */
+ function decalage(l,x,contour,lu,rampes=[],allee=PLACE.allee){
+  const {u,v}=axes(l[0]),et=d=>{const k=l.flatMap(coins).map(q=>dot(q,d));return Math.max(...k)-Math.min(...k)},pas=l[0].l<1?1:0,a=l.length===1&&l[0].epi?l[0].l/Math.cos(l[0].epi*Math.PI/180):et(u)+pas,b=et(v)+pas,des=x.places.length;
+  const o=obstacles({...x,places:[]},lu,rampes),autres=x.places.map(coins);
+  for(const d of [[a,0],[-a,0],[0,b],[0,-b],[0,b+allee],[0,-b-allee]]){
+   const q=add(add([0,0],u,d[0]),v,d[1]);if(l.every(e=>{const c=coins({...e,p:add(e.p,q)});return c.every(z=>dans(z,contour))&&!o.some(z=>touche(z.p,c))&&!(des&&autres.some(z=>touche(z,c)))}))return q;
+  }
+  return add([0,0],u,a);
+ }
+ /* Tourner des éléments ensemble autour de leur milieu, de w degrés. */
+ function tournerLot(l,w,c=l.reduce((s,e)=>add(s,e.p,1/l.length),[0,0])){return l.map(e=>({...e,p:add(c,tour(sub(e.p,c),w*Math.PI/180)),rot:((e.rot+w)%360+360)%360}))}
+
+ /* ---------- l'aimant ---------- */
+ /* Ce contre quoi un élément s'aligne : murs, poteaux, places et rampes, sauf ceux que l'on déplace. */
+ function formes(x,lu,rampes=[],sauf=new Set()){
+  const g=(l,plus)=>(l||[]).filter(e=>!sauf.has(e.id)).map(e=>({p:coins(e),e,...plus}));
+  return[...lu.murs.map(m=>({p:C.bande(m,lu.murs),mur:m})),...g(x.poteaux,{file:true}),...g(x.places,{voisin:true}),...g(rampes,{voisin:true})];
+ }
+ /* Amener un élément contre ce qui est tout près, à moins de t mètres : contre une face, ou dans l'alignement d'un voisin. Rend sa place et les lignes à montrer. */
+ function aimanter(e,autres,t){
+  const {u,v}=axes(e);
+  // En épi, une voisine de même direction se touche en biais.
+  if(e.epi)for(const {e:f} of autres)if(f?.epi===e.epi&&memeSens(f.rot,e.rot))for(const s of [1,-1]){
+   const q=add(add(f.p,u,s>0?pas(f,e):-pas(e,f)),v,prise(e)[1]-prise(f)[1]);if(lg(sub(q,e.p))<t)return{p:q,guides:[]};
+  }
+  const c=coins(e),et=(p,d)=>{const k=p.map(q=>dot(q,d));return[Math.min(...k),Math.max(...k)]},E={u:et(c,u),v:et(c,v)},m={};
+  for(const f of autres){
+   const p=aire(f.p)>0?f.p:f.p.slice().reverse();
+   p.forEach((a,i)=>{
+    const b=p[(i+1)%p.length],l=lg(sub(b,a));if(l<.05)return;const d=[(b[0]-a[0])/l,(b[1]-a[1])/l],n=[d[1],-d[0]];
+    for(const [k,axe,long] of [['v',v,u],['u',u,v]]){
+     if(Math.abs(cro(d,long))>.02)continue;
+     const y=dot(a,axe),dehors=dot(n,axe),s=[dot(a,long),dot(b,long)].sort((q,r)=>q-r),L=k==='v'?E.u:E.v,ecart=Math.max(s[0]-L[1],L[0]-s[1]),pas=[];
+     if(ecart<-.05)pas.push([y-E[k][dehors>0?0:1],0]); // contre la face
+     else if(f.voisin&&ecart<.6||f.file&&e.l===f.e.l)pas.push([y-E[k][dehors>0?1:0],.02]); // dans l'alignement
+     for(const [q,malus] of pas)if(Math.abs(q)<=t&&(!m[k]||Math.abs(q)+malus<m[k].note))m[k]={note:Math.abs(q)+malus,q,y,axe,long,s:[Math.min(s[0],L[0]),Math.max(s[1],L[1])]};
+    }
+   });
+  }
+  let q=e.p;const guides=[];for(const g of Object.values(m)){q=add(q,g.axe,g.q);guides.push([add(add([0,0],g.axe,g.y),g.long,g.s[0]),add(add([0,0],g.axe,g.y),g.long,g.s[1])])}
+  return{p:q,guides};
+ }
+
+ /* ---------- poser avec les outils ---------- */
+ const angle=u=>(Math.atan2(u[1],u[0])*180/Math.PI+360)%360;
+ /* Le mur le plus proche d'un point, du côté de ce point, à moins de portee mètres de sa face : direction, normale vers le point et face. */
+ function murProche(q,lu,portee){
+  let r=null;
+  for(const m of lu.murs){
+   const u=sens(m),w=sub(q,m.a),t=dot(w,u),s=cro(u,w)>=0?1:-1,n=[-u[1]*s,u[0]*s],e=EPAIS[m.type]/2,d=Math.abs(cro(u,w))-e;
+   if(t<-.1||t>long(m)+.1||d>portee||d<-e)continue;if(!r||d<r.d)r={d,m,u,n,t,face:add(m.a,n,e)};
+  }
+  return r;
+ }
+ /* Une place au point q : à côté d'une voisine, le dos à un mur, ou là où l'on clique. taille : {l, L, pmr}. */
+ function poserPlace(q,taille,x,lu,rampes=[]){
+  const autres=formes(x,lu,rampes);let e=null,m=null;
+  for(const f of x.places){
+   const {u,v}=axes(f),w=sub(q,f.p),a=dot(w,u),b=dot(w,v),d=lg(w);if(Math.abs(b)>f.L*.7||Math.abs(a)>f.l/2+taille.l*1.1||m&&m.d<=d)continue;
+   const s=a<0?-1:1,n={...taille,rot:f.rot,...(f.epi?{epi:f.epi}:{})};n.p=add(add(f.p,u,s>0?pas(f,n):-pas(n,f)),v,prise(n)[1]-prise(f)[1]);
+   if(!x.places.some(g=>touche(coins(g),coins(n))))m={d,n};
+  }
+  if(m)return m.n;
+  const mur=murProche(q,lu,taille.L*.8);
+  if(mur){e={...taille,p:add(add(mur.face,mur.u,mur.t),mur.n,taille.L/2),rot:(angle(mur.n)+270)%360};return{...e,p:aimanter(e,autres,taille.l*.55).p}}
+  e={...taille,p:q.slice(),rot:0};return{...e,p:aimanter(e,autres,.5).p};
+ }
+ /* Une rangée de a vers b : le long d'un mur s'il y en a un, sinon du côté où le plus de places comptent. Rend les places qui tiennent, sans numéro, et la ligne suivie. */
+ function tracerRangee(a,b,x,contour,lu,rampes=[],dim=PLACE){
+  if(lg(sub(b,a))<.5)return{places:[],ligne:null};let d=uni(sub(b,a)),cotes=[1,-1],ligne=[a,b];
+  const mur=murProche(a,lu,1.2),k=mur?dot(d,mur.u):0;
+  if(Math.abs(k)>.94){const u=mur.u,t=q=>add(mur.face,u,dot(sub(q,mur.face),u));ligne=[t(a),t(b)];cotes=[cro(uni(sub(ligne[1],ligne[0])),mur.n)>0?1:-1]}
+  else{ // rester dans une direction du bâtiment
+   const l=directions(contour).flatMap(w=>[0,1,2,3].map(i=>[Math.cos(w+i*Math.PI/2),Math.sin(w+i*Math.PI/2)])),u=l.reduce((s,v)=>dot(v,d)>dot(s,d)?v:s);if(dot(u,d)>.97)ligne=[a,add(a,u,dot(sub(b,a),u))];
+  }
+  const autres=formes(x,lu,rampes),essai=c=>{
+   let l=rangee(ligne[0],ligne[1],c,dim);if(!l.length)return{l:[],n:0};
+   const v=sub(aimanter(l[0],autres,.7).p,l[0].p);l=l.map(e=>({...e,p:add(e.p,v)}));
+   const r=controler({...x,places:[...x.places,...l.map((e,i)=>({...e,id:'?'+i}))]},contour,lu,rampes,dim.allee),ok=l.filter((_,i)=>r.get('?'+i).ok);return{l:ok,n:ok.length-l.filter((_,i)=>r.get('?'+i).ok&&r.get('?'+i).sansAllee).length*.01};
+  };
+  const m=cotes.map(essai).reduce((s,e)=>e.n>s.n+1e-9?e:s);return{places:m.l,ligne};
+ }
+ /* Une rampe au point q, dans la direction du bâtiment où elle gêne le moins : dedans si elle y tient. */
+ function poserRampe(q,taille,x,contour,lu,rampes=[]){
+  const w=directions(contour)[0]||0,o=obstacles(x,lu,rampes);let m=null;
+  for(let i=0;i<4;i++){
+   const e={...taille,p:q.slice(),rot:((w*180/Math.PI+90*i)%360+360)%360},c=boite(coins(e)),note=c.p.filter(a=>dans(a,contour)).length*2-o.filter(b=>heurte(c,b)).length;if(!m||note>m.note)m={note,e};
+  }
+  return{...m.e,p:aimanter(m.e,formes(x,lu,rampes),.5).p};
  }
 
  /* ---------- remplir de places ---------- */
@@ -317,7 +438,7 @@
   return r.filter((_,i)=>c.get('e'+(fixes.length+i)).ok);
  }
 
- const api={PMR,RAMPE,POTEAU,PORTE,GRILLE,PART_PMR,DEBOUT,estParking,estCommun,parking,coins,longueurRampe,touche,devant,controler,mesurer,pieceEn,extraire,nommer,enSousSol,enParking,grillager,placerPorte,pansLibres,rangee,pencher,remplir};
+ const api={PMR,RAMPE,POTEAU,PORTE,GRILLE,PART_PMR,DEBOUT,estParking,estCommun,parking,coins,longueurRampe,touche,devant,controler,mesurer,pieceEn,extraire,nommer,enSousSol,enParking,grillager,placerPorte,pansLibres,rangee,pencher,rangees,redimensionner,retailler,changerPlace,decalage,aLaTaille,tournerLot,formes,aimanter,poserPlace,tracerRangee,poserRampe,directions,remplir};
  if(node)module.exports=api;
  else root.PlanParking=api;
 })(typeof window==='undefined'?globalThis:window);

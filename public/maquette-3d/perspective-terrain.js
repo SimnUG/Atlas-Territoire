@@ -4,7 +4,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const CL=node?require('clipper-lib'):root.ClipperLib,{add,sub,dot,lg,uni,dans,aire}=node?require('./geometrie'):root.MaquetteGeometrie,{repere}=node?require('./terrain-reel'):root.MaquetteTerrain;
- const C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('./plans'):root.PlanProjet;
+ const C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('./plans'):root.PlanProjet,{dehors,percer}=node?require('./rampes'):root.MaquetteRampes;
 
  /* ---------- contours : réunir, élargir, retirer ---------- */
  const Z=1000,vers=p=>p.map(a=>({X:Math.round(a[0]*Z),Y:Math.round(a[1]*Z)})),de=p=>p.map(a=>[a.X/Z,a.Y/Z]);
@@ -84,7 +84,13 @@
   const place=s.id?commun(R,elargir(elargir(R,-2.9),3)):R,passage=elargir(objs('voirie').map(c=>sens(c)),1.9);
   const zones={rue:chaussee,trottoir:moins(commun(elargir(parcelles,1.7),place),[...parcelles,...passage]),
    pelouse:moins(T,[...D,...CH,...pied]),autres:moins(parcelles,T),bordure:moins(pied,[...B,...CH,...D]),verts:moins(objs('vert').map(c=>sens(c)),[...CH,...pied,...D]),
-   dur:dur.map(p=>[p]),chemins:chemin.map(p=>[p]),bat:projetes,ter};
+   dur:dur.map(p=>[p]),chemins:chemin.map(p=>[p]),bat:projetes,ter,voirie:objs('voirie').map(p=>[p]),parking:objs('parking').map(p=>[p]),rampes:dehors(projet)};
+  // une rampe qui sort du bâtiment ouvre un trou dans tout ce qui couvre le sol
+  const trous=zones.trous=zones.rampes.flatMap(r=>r.sol);if(trous.length){
+   // Les fentes de quelques millimètres le long du terrain sont refermées : elles faisaient déborder le dessin des parcelles voisines au-dessus du trou.
+   zones.autres=moins(elargir(elargir(chemins(zones.autres),-.03),.03),[]);
+   for(const k of ['rue','trottoir','pelouse','autres','bordure','verts','dur','chemins','voirie','parking'])zones[k]=zones[k].flatMap(q=>percer(q,trous));
+  }
   const surface=l=>l.reduce((t,q)=>t+q.reduce((a,c,i)=>a+(i?-1:1)*Math.abs(aire(c)),0),0);
   const plein=surface(dessines.flatMap(v=>v.ps)),ville=!!s.id&&plein>VILLE*surface(zones.autres);
   const tous=[...ter,...bats.map(o=>o.pts)].flat(),x=tous.map(a=>a[0]),y=tous.map(a=>a[1]),boite=tous.length?[Math.min(...x),Math.max(...x),Math.min(...y),Math.max(...y)]:[0,1,0,1];

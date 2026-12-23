@@ -66,7 +66,7 @@
  }
 
  /* batiments : fonction qui rend les bâtiments du terrain ; surChange : à appeler pour enregistrer. */
- function creer({batiments,surChange=()=>true}){
+ function creer({batiments,surChange=()=>true,reglage=null}){
   let V=[],active=null,nid=1;const vues=new WeakMap(),lectures=new WeakMap();
   const id=x=>x+'n'+(nid++);
   const nomLibre=()=>{let i=0;const n=()=>'Variante '+String.fromCharCode(65+i%26)+(i>25?Math.floor(i/26):'');while(V.some(v=>v.nom===n()))i++;return n()};
@@ -134,7 +134,13 @@
    if(avant===null||avant===photo(p))return false;
    p.hist.push(avant);if(p.hist.length>RETOURS)p.hist.shift();p.futur=[];p.change=false;return true;
   }
-  function aller(p,de,vers){if(!p[de].length)return false;p[vers].push(photo(p));remettre(p,p[de].pop());return true}
+  /* Un réglage du projet changé depuis ce plan, comme les dimensions des places : « Annuler » le rend aussi. reglage : {lire, ecrire}. */
+  function changerReglage(p,f){const avant=reglage.lire();f();if(avant===reglage.lire())return false;p.hist.push({reglage:avant});if(p.hist.length>RETOURS)p.hist.shift();p.futur=[];return true}
+  function aller(p,de,vers){
+   if(!p[de].length)return false;const t=p[de].pop();
+   if(typeof t==='object'){p[vers].push({reglage:reglage.lire()});reglage.ecrire(t.reglage)}else{p[vers].push(photo(p));remettre(p,t)}
+   return true;
+  }
   /* Remettre une photo. Les réglages saisis et pas encore appliqués ne font pas partie de l'historique : ils restent. */
   function remettre(p,t){
    const avant=p.niv,d=JSON.parse(t);p.niv=d.niv||d;if(d.ss)p.ss=d.ss;
@@ -178,7 +184,7 @@
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{rampes,mesurer,etats,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
+  return{rampes,mesurer,etats,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */

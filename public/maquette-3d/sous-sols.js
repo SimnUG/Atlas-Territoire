@@ -35,4 +35,13 @@
   for(const [k,l] of [[choisi?0xd50a71:t.trait,traits],...Object.entries(lignes).map(([k,l])=>[+k,l])])if(l.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(l,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:k}));m.userData=id;r.push(m)}
   return r;
  };
+ /* La descente d'une rampe qui sort du bâtiment : la pente, ses murs, l'entrée sous la façade et le muret. */
+ M.creuser=(x,nuit)=>{
+  const v=(q,z)=>[q[0],z,-q[1]],pente=[],murs=[],noir=[],bord=[],id={id:x.id},plein=c=>aire(c)>0?c:c.slice().reverse(),trier=(p,trous=[])=>T.ShapeUtils.triangulateShape(p.map(a=>new T.Vector2(a[0],a[1])),trous.map(t=>t.map(a=>new T.Vector2(a[0],a[1]))));
+  for(const c of x.sol){const p=plein(c);for(const f of trier(p))for(const i of f)pente.push(...v(p[i],x.z(p[i])))}
+  for(const {a,b,za,zb,ouvert} of x.murs)(ouvert?noir:murs).push(...v(a,.04),...v(b,.04),...v(b,zb),...v(a,.04),...v(b,zb),...v(a,za));
+  for(const [c,...t] of x.bord){const p=plein(c),l=[p,...t].flat();for(const f of trier(p,t))for(const i of f)bord.push(...v(l[i],.3));for(const g of [p,...t])g.forEach((a,i)=>{const b=g[(i+1)%g.length];bord.push(...v(a,0),...v(b,0),...v(b,.3),...v(a,0),...v(b,.3),...v(a,.3))})}
+  const m=(l,color)=>{const f=forme(l,new T.MeshLambertMaterial({color,side:T.DoubleSide}),id);f.receiveShadow=true;return f};
+  return[[pente,nuit?0x5a5e68:0xa3a29c],[murs,nuit?0x7b7f89:0xc9c7c0],[noir,0x17181b],[bord,nuit?0x8a8e98:0xdedcd5]].filter(([l])=>l.length).map(([l,c])=>m(l,c));
+ };
 })();

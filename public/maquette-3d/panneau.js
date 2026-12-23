@@ -25,7 +25,7 @@
  const bilan=()=>totaux(E.S.objs,ratio(),{dim:dimensions(),info});
  /* Le réglage « Dimensions des places » : le même en 3D et en 2D. */
  M.refusPlaces=k=>({large:'La largeur d’une place va de 2,20 à 4 m.',long:'La longueur d’une place va de 4,50 à 6 m.',allee:'La circulation devant les places va de 4 à 8 m.'})[k]+' L’ancienne valeur est conservée.';
- M.blocPlaces=()=>{const d=dimensions();return'<h3>Dimensions des places</h3>'+champ('p_large','Largeur, m',fr(d.large))+champ('p_long','Longueur, m',fr(d.long))+champ('p_allee','Circulation devant, m',fr(d.allee))+'<p class="note">Pour tout le projet : parkings extérieurs, RDC et sous-sols. Le PLU peut imposer d’autres dimensions.</p>'};
+ M.blocPlaces=(p='p_')=>{const d=dimensions();return'<h3>Dimensions des places</h3>'+champ(p+'large','Largeur, m',fr(d.large))+champ(p+'long','Longueur, m',fr(d.long))+champ(p+'allee','Circulation devant, m',fr(d.allee))+'<p class="note">Pour tout le projet : parkings extérieurs, RDC et sous-sols. Le PLU peut imposer d’autres dimensions.</p>'};
  const nbPlaces=n=>n+(n>1?' places':' place');
  /* Surfaces de chaque niveau d'un bâtiment. Une longue liste se replie : les totaux restent au-dessus. */
  const LIGNES=6;
