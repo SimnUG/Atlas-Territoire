@@ -39,7 +39,16 @@
  const items=demande=>demande.filter(d=>d.n>0).flatMap(d=>Array.from({length:d.n},()=>({i:d.type,k:+d.type[1]-1,m:d.m}))).sort((a,b)=>b.m-a.m||b.k-a.k);
  /* Chaque pièce gardée est toujours là, à la même place et de la même taille. */
  const intactes=(lu,g)=>g.every(x=>lu.pieces.some(p=>p.t.nom===x.nom&&dans(x.c,p.face)&&Math.abs(aire(p.face)-aire(x.face))<.4+aire(x.face)*.02));
- const valable=(r,g,seul)=>r&&r.niveau&&intactes(r.lu,g)&&!F.controle(r.niveau,r.lu,r.tous,seul)&&(seul||F.acces(r.niveau,r.lu))?r:null;
+ /* Un mur commun avec une autre partie du bâtiment n'a pas de fenêtre : elles sont ôtées, si chaque pièce qui en avait une en garde une autre. murs : les façades du niveau. */
+ function boucher(r,murs){
+  const n=r.niveau,au=q=>{const m=murs.find(w=>w.id===q.mur);if(!m)return false;const u=C.sens(m),L=C.long(m);for(let d=Math.max(0,q.d-q.l/2+.03);d<=Math.min(L,q.d+q.l/2-.03)+1e-9;d+=.1)if(K.cachee(add(m.a,u,d),.02))return true;return false};
+  const ici=q=>{const m=murs.find(w=>w.id===q.mur),u=C.sens(m),p=add(add(m.a,u,q.d),[-u[1],u[0]],.4);return r.lu.pieces.find(x=>dans(p,x.face))};
+  if(n.balcons.some(au))return false;const l=n.ouvertures.filter(au);if(!l.length)return true;if(l.some(q=>q.type!=='fenetre'))return false;
+  const reste=n.ouvertures.filter(q=>!l.includes(q)),claires=new Set(reste.filter(q=>q.type==='fenetre'&&murs.some(m=>m.id===q.mur)).map(ici));
+  if(l.some(q=>{const p=ici(q);return p&&!claires.has(p)&&!reste.some(x=>x.type==='fenetre'&&p.face.some((a,i)=>{const m=r.lu.murs.find(w=>w.id===x.mur);return m&&C.surMur(add(m.a,C.sens(m),x.d),{a,b:p.face[(i+1)%p.face.length]},.05)}))}))return false;
+  n.ouvertures=reste;return true;
+ }
+ const valable=(r,g,seul)=>r&&r.niveau&&(!r.murs||boucher(r,r.murs))&&intactes(r.lu,g)&&!F.controle(r.niveau,r.lu,r.tous,seul)&&(seul||F.acces(r.niveau,r.lu))?r:null;
  const reperer=o=>F.reperer({contour:o.contour,gardes:o.g,etages:o.etages});
  /* Les recherches s'arrêtent au bout d'un temps donné. Sur un appareil lent, ce temps s'allonge : un refus ne doit jamais
   * venir de la vitesse de l'appareil. Mesure faite une fois, sur une petite maison. */
@@ -50,22 +59,25 @@
   f();return lenteur=Math.max(1,Math.min(4,Math.min(f(),f())/REPERE));
  }
  let dernier=null; // le dernier niveau trouvé en cherchant un conseil : « Appliquer » le reprend tel quel
- const cleDe=(o,l)=>JSON.stringify([o.contour,o.etage,!!o.balconDedans,l.map(x=>[x.i,x.m]),(o.g||[]).map(g=>[g.nom,g.face])]);
+ const cleDe=(o,l)=>JSON.stringify([o.contour,o.murs||0,o.etage,!!o.balconDedans,l.map(x=>[x.i,x.m]),(o.g||[]).map(g=>[g.nom,g.face])]);
  function chercher(o,demande,limite){
   const {contour,etage,g}=o,dedans=!!o.balconDedans,l=items(demande),x=o.temps,fin=Math.min(Date.now()+limite*x,o.fin),seul=l.length===1,petit=aire(contour)<PETIT,cle=cleDe(o,l);
   if(dernier?.cle===cle)return dernier.r;
-  const maison=()=>seul&&g.every(x=>x.coeur)?valable(M.composer({contour,etage,gardes:g,item:l[0],dedans,limite:Math.min(700,limite)*x}),g,true):null;
+  const murs=o.murs?.length&&C.facades(contour),avec=r=>r&&murs?{...r,murs}:r;
+  const maison=()=>seul&&g.every(x=>x.coeur)?valable(avec(M.composer({contour,etage,gardes:g,item:l[0],dedans,limite:Math.min(700,limite)*x})),g,true):null;
   let r=petit?maison():null;
   // Barre, L, U : le calcul droit d'abord. Bâtiment ramassé ou forme libre : le calcul général d'abord.
-  const droit=()=>{const d=D.composer({contour,etage,gardes:g,etages:o.etages,demande,dedans,limite:Math.min(900*x,(fin-Date.now())*(o.compact?.5:.65))});o.libre=!!d.refus;r=valable(d,g,false)};
+  const droit=()=>{const d=D.composer({contour,etage,gardes:g,etages:o.etages,demande,dedans,limite:Math.min(900*x,(fin-Date.now())*(o.compact?.5:.65))});o.libre=!!d.refus;r=valable(avec(d),g,false)};
   if(!r&&!o.compact)droit();
-  if(!r&&Date.now()<fin)r=valable(F.composer({contour,etage,gardes:g,items:l,dedans,limite:Math.max(Date.now()+250*x<o.fin?250*x:60*x,(fin-Date.now())*(o.compact?.7:1)),ou:o.L??=reperer(o)}),g,false);
+  if(!r&&Date.now()<fin)r=valable(avec(F.composer({contour,etage,gardes:g,items:l,dedans,limite:Math.max(Date.now()+250*x<o.fin?250*x:60*x,(fin-Date.now())*(o.compact?.7:1)),ou:o.L??=reperer(o)})),g,false);
   if(!r&&o.compact)droit();
   if(!r&&!petit)r=maison();
   if(r)dernier={cle,r};return r;
  }
  /* demande : [{type:'T2', n:4, m:42}, …]. Rend {niveau, resultat}, ou {refus, conseil} et le plan ne change pas. */
- function composer(o){
+ /* murs : les murs communs avec une autre partie du bâtiment, en segments [a, b]. */
+ function composer(o){try{K.murer(o.murs||[]);return calculer(o)}finally{K.murer([])}}
+ function calculer(o){
   const demande=o.demande.filter(d=>d.n>0);if(!demande.length)return{refus:'Indiquer au moins un logement.'};
   o={...o,demande};o.g=gardes(o);o={...o,compact:K.compact(C.facades(o.contour).map(f=>f.a)),temps:o.temps||mesurer()};o.fin=Date.now()+TOTAL*o.temps;
   const un=demande.length===1&&demande[0].n===1;let r=chercher(o,demande,un?800:o.sans?1100:1400);

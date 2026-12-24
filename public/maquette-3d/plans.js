@@ -6,7 +6,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,K=node?require('./calculs'):root.MaquetteCalculs,C=node?require('./plan-calculs'):root.PlanCalculs,S=node?require('./parking'):root.PlanParking;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,K=node?require('./calculs'):root.MaquetteCalculs,C=node?require('./plan-calculs'):root.PlanCalculs,S=node?require('./parking'):root.PlanParking,V=node?require('./separer'):root.MaquetteSeparer;
  const {add,sub,lg,tour,morceaux,unContour,surface}=G;
  const RETOURS=80,FORMAT=1,TYPES=['T1','T2','T3','T4','T5'];
  const LISTES=['murs','ouvertures','pieces','meubles','balcons','logements'],PARKING=['places','rampes','poteaux']; // les trois dernières : seulement dans un niveau en parking
@@ -75,6 +75,44 @@
   });
   if(!ns)delete q.ss;
   return{p:q,change};
+ }
+
+ /* ---------- un bâtiment séparé (road book 9) ---------- */
+ /* Les morceaux des façades du niveau i qui touchent une autre partie du bâtiment : ni fenêtre, ni porte, ni balcon n'y tiennent.
+  * Rend [{mur, t0, t1, a, b}], en mètres le long de l'axe de chaque façade. c : le contour du niveau ; hj : hauteur du rez-de-jardin. */
+ function murees(o,i,c,hj=0){
+  if(estSous(i)||!V.voisines(o).length)return[];const l=K.mitoyens(o,local(o)),z=i===K.RDJ?-hj:i?o.h1+(i-1)*o.h:0,bords=morceaux(c).flatMap(p=>p.map((a,k)=>[a,p[(k+1)%p.length]]));
+  return C.facades(c).flatMap(m=>{const [a,b]=bords[+m.id.slice(1)],u=C.sens(m),L=C.long(m),x=G.dot(sub(a,m.a),u);
+   return K.bouches(K.caches(l,a,b),a,b,z).map(([t0,t1])=>[Math.max(0,t0+x),Math.min(L,t1+x)]).filter(([t0,t1])=>t1-t0>.05).map(([t0,t1])=>({mur:m.id,t0,t1,a:add(m.a,u,t0),b:add(m.a,u,t1)}))});
+ }
+ /* Vrai si cette ouverture ou ce balcon est, même en partie, contre une autre partie du bâtiment. */
+ const muree=(l,q)=>l.some(x=>x.mur===q.mur&&q.d+q.l/2>x.t0+.02&&q.d-q.l/2<x.t1-.02);
+ const ESCALIERS=['escalier','escalierm'],dansMorceau=G.dedans;
+ /* Le plan p coupé pour la partie q du bâtiment. Le trait devient un mur séparatif ; ce qui est de l'autre côté reste dans l'autre partie. */
+ function decouper(p,q){
+  const r=repere(q),w=p.r.w-r.w,d=tour(sub(p.r.o,r.o),-r.w),amener=c=>unContour(morceaux(c).map(m=>m.map(a=>add(tour(a,w),d)))),ici=local(q);
+  const couper=(x,avant,apres)=>{
+   const {autre,...reste}=x,a=amener(avant),y=C.deplacer(reste,w,d),plein=LISTES.some(k=>x[k].length)||PARKING.some(k=>x[k]?.length),n=plein?C.adapter(y,a,apres,true):y;
+   for(const k of ['places','poteaux'])if(n[k])n[k]=n[k].filter(e=>dansMorceau(e.p,apres));
+   // Une rampe sort du bâtiment : elle va à la partie d'où elle part.
+   if(n.rampes)n.rampes=n.rampes.filter(e=>dansMorceau(e.p,apres)||!dansMorceau(e.p,a)&&proche(e.p,apres)<=proche(e.p,a)+.05);
+   if(n.logements.length){
+    const lu=C.lire(n,apres),tout=C.lire(y,a);
+    n.logements=n.logements.filter(l=>n.pieces.some(e=>e.log===l.id)||n.balcons.some(e=>e.log===l.id)).map(({coupe,...l})=>{const s=C.logement(l,n,lu),s0=C.logement(l,y,tout),entier=s.ps.length+s.hors.length+s.bal.length===s0.ps.length+s0.hors.length+s0.bal.length;return s0.s-s.s>(entier?1:.05)?{...l,coupe:{avant:s0.s,reste:s.s}}:coupe?{...l,coupe}:l});
+   }
+   return{...n,...(autre?{autre:couper(autre,avant,apres)}:{})};
+  };
+  const contours=niveaux(q).map((_,i)=>contour(q,i)),niv=contours.map((c,i)=>p.niv[i]?couper(p.niv[i],p.contours[i],c):vide()),reserve={};
+  for(const [k,e] of Object.entries(p.reserve||{})){const c=coupeA(amener(e.c),ici);if(c)reserve[k]={x:couper(e.x,e.c,c),c}}
+  return{r,n:p.n,haut:aHaut(q),niv,contours,reserve,...(p.ss?{ss:p.ss.map(x=>couper(x,p.contours[0],ici))}:{}),...(p.rdj?{rdj:couper(p.rdj,p.contours[0],ici)}:{})};
+ }
+ const proche=(q,c)=>Math.min(...morceaux(c).flatMap(m=>m.map((a,i)=>{const b=m[(i+1)%m.length],f=G.pied(q,a,b);return lg(sub(q,add(a,sub(b,a),Math.max(0,Math.min(1,f.t)))))})));
+ const coupeA=(c,ici)=>{const l=V.commun(morceaux(c),[ici]);return l.length?unContour(l):null};
+ /* Ce qui était sur le trait et n'a trouvé place d'aucun côté. p : le plan entier ; parts : ses deux morceaux. */
+ function perdus(p,parts){
+  const t={escaliers:0,ouvertures:0,balcons:0,meubles:0,places:0};
+  const voir=(x,l)=>{const manque=k=>(x[k]||[]).filter(e=>!l.some(n=>n[k]?.some(z=>z.id===e.id)));for(const m of manque('meubles'))t[ESCALIERS.includes(m.type)?'escaliers':'meubles']++;for(const k of ['ouvertures','balcons','places'])t[k]+=manque(k).length};
+  p.niv.forEach((x,i)=>voir(x,parts.map(q=>q.niv[i]).filter(Boolean)));(p.ss||[]).forEach((x,i)=>voir(x,parts.map(q=>q.ss[i])));if(p.rdj)voir(p.rdj,parts.map(q=>q.rdj));return t;
  }
 
  /* batiments : fonction qui rend les bâtiments du terrain ; surChange : à appeler pour enregistrer.
@@ -164,6 +202,19 @@
    mettreNiv(p,niveau,basculer(n,oui?()=>S.enParking(n,p.contours[0],cibles,libre):vide));return true;
   }
 
+  /* Couper les plans du bâtiment o pour ses parties, dans chaque variante. Le plan d'origine reste gardé : « Annuler » le rend tel quel.
+   * Rend ce qui était sur le trait dans la variante active, et autres : vrai si d'autres variantes ont aussi perdu quelque chose. */
+  function separer(o,parts){
+   const r={escaliers:0,ouvertures:0,balcons:0,meubles:0,places:0,autres:false};
+   for(const v of V){
+    const p=vue(v,o)?.p;if(!p)continue;const l=parts.map(q=>decouper(p,q)),t=perdus(p,l);parts.forEach((q,i)=>v.plans.set(q.id,Object.assign(l[i],{hist:[],futur:[]})));
+    if(v===active)Object.assign(r,t);else if(Object.values(t).some(Boolean))r.autres=true;
+   }
+   return r;
+  }
+  /* Ce que contiennent les plans d'un bâtiment, toutes variantes comprises. */
+  const empreinte=id=>JSON.stringify(V.map(v=>{const p=v.plans.get(id);return p&&[v.id,p.contours,p.niv,p.ss,p.rdj]}));
+
   /* ---------- historique d'un bâtiment dans une variante ---------- */
   const photo=p=>{const sans=({essai,...n})=>n,niv=p.niv.map(sans);return JSON.stringify(p.ss||p.rdj?{niv,...(p.ss?{ss:p.ss}:{}),...(p.rdj?{rdj:sans(p.rdj)}:{})}:niv)};
   /* o : le bâtiment du plan. Le premier logement dessiné au rez-de-jardin le fait compter dans les surfaces ; « Annuler » rend les deux. */
@@ -225,7 +276,7 @@
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{haut:+p.haut,hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
+  return{numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,separer,empreinte,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */
@@ -240,7 +291,7 @@
   pieces:x=>un(x,p=>ident(p.id)&&point(p.p)&&texte(p.nom,60)&&appart(p.log),({id,p,nom,log,auto})=>({id,p:p.slice(),nom,log,...(auto===true?{auto}:{})})),
   meubles:x=>un(x,m=>ident(m.id)&&Object.hasOwn(C.MEUBLES,m.type)&&point(m.p)&&nb(m.rot,-360,720),({id,type,p,rot})=>({id,type,p:p.slice(),rot})),
   balcons:x=>un(x,b=>ident(b.id)&&ident(b.mur)&&nb(b.d,-1,5000)&&nb(b.l,.1,50)&&nb(b.p,.1,20)&&appart(b.log),({id,mur,d,l,p,log})=>({id,mur,d,l,p,log})),
-  logements:x=>un(x,l=>ident(l.id)&&texte(l.nom,60),({id,nom})=>({id,nom})),
+  logements:x=>un(x,l=>ident(l.id)&&texte(l.nom,60),({id,nom,coupe})=>({id,nom,...(nb(coupe?.avant,0,1e5)&&nb(coupe.reste,0,1e5)?{coupe:{avant:coupe.avant,reste:coupe.reste}}:{})})),
   places:x=>un(x,e=>ident(e.id)&&point(e.p)&&nb(e.rot,-360,720)&&nb(e.l,1,10)&&nb(e.L,2,15)&&(e.epi===undefined||nb(e.epi,-80,80)),({id,p,rot,l,L,epi,pmr})=>({id,p:p.slice(),rot,l,L,...(epi?{epi}:{}),...(pmr===true?{pmr}:{})})),
   rampes:x=>un(x,e=>ident(e.id)&&point(e.p)&&nb(e.rot,-360,720)&&nb(e.l,1,20)&&nb(e.pente,1,100),({id,p,rot,l,pente})=>({id,p:p.slice(),rot,l,pente})),
   poteaux:x=>un(x,e=>ident(e.id)&&point(e.p)&&nb(e.rot,-360,720)&&nb(e.l,.05,5)&&nb(e.L,.05,5),({id,p,rot,l,L})=>({id,p:p.slice(),rot,l,L}))
@@ -290,7 +341,7 @@
   return{format:FORMAT,active:V.some(v=>v.id===d.active)?d.active:V[0].id,nid:Number.isInteger(d.nid)&&d.nid>0?d.nid:1e6,variantes:V};
  }
 
- const api={creer,controler,suivre,neuf,vide,copie,pareil,repere,local,niveaux,contour,dessine,enParking,occupe,estSous,renumeroter,lireNiv,mettreNiv,contourDe,TYPES,LISTES};
+ const api={creer,murees,muree,controler,suivre,neuf,vide,copie,pareil,repere,local,niveaux,contour,dessine,enParking,occupe,estSous,renumeroter,lireNiv,mettreNiv,contourDe,TYPES,LISTES};
  if(node)module.exports=api;
  else root.PlanProjet=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -9,7 +9,7 @@ const vm=require('node:vm');
 const B=require('../public/maquette-3d/bibliotheque'),P=require('../public/maquette-3d/projet'),R=require('../public/maquette-3d/terrain-reel');
 
 const RACINE=path.join(__dirname,'..'),ETAT='atlas-maquette-3d-choix-v1',PASSAGE='atlas-maquette-3d-ouvrir-v1';
-const CODE=['node_modules/clipper-lib/clipper.js',...['geometrie','union','toits','terrain-reel','calculs','relief','donnees','plan-calculs','plans','bibliotheque','projet','choix-terrain'].map(n=>'public/maquette-3d/'+n+'.js')]
+const CODE=['node_modules/clipper-lib/clipper.js',...['geometrie','union','toits','separer','terrain-reel','calculs','relief','donnees','plan-calculs','plans','bibliotheque','projet','choix-terrain'].map(n=>'public/maquette-3d/'+n+'.js')]
  .map(f=>new vm.Script(fs.readFileSync(path.join(RACINE,f),'utf8'),{filename:f}));
 
 /* Deux terrains à 70 km l'un de l'autre, deux parcelles sur chacun. */

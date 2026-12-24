@@ -124,13 +124,14 @@
   for(const p of n.pieces)p.p=f(p.p);
   return n;
  }
- /* Adapter un plan à un autre contour, dans le même repère : ce qui touchait la façade la suit, ce qui dépasse est coupé. */
- function adapter(niv,avant,apres){
+ /* Adapter un plan à un autre contour, dans le même repère : ce qui touchait la façade la suit, ce qui dépasse est coupé.
+  * exact : la façade n'a pas bougé, elle a été coupée ; rien n'est donc amené sur une autre façade. */
+ function adapter(niv,avant,apres,exact=false){
   const n=JSON.parse(JSON.stringify(niv)),fa=facades(avant),fb=facades(apres),memes=fa.length===fb.length;
   /* La façade d'après qui remplace la façade i, au droit du point q. */
   const suivante=(i,q)=>{
    const u=sens(fa[i]),l=fb.filter(f=>dot(sens(f),u)>.98);
-   return l.find(f=>surMur(q,f,.05))||(memes?fb[i]:l.map(f=>{const p=pied(q,f.a,f.b);return{f,d:lg(sub(p.p,q)),t:p.t}}).filter(x=>x.t>-.01&&x.t<1.01&&x.d<6).sort((a,b)=>a.d-b.d)[0]?.f);
+   return l.find(f=>surMur(q,f,.05))||(exact?undefined:memes?fb[i]:l.map(f=>{const p=pied(q,f.a,f.b);return{f,d:lg(sub(p.p,q)),t:p.t}}).filter(x=>x.t>-.01&&x.t<1.01&&x.d<6).sort((a,b)=>a.d-b.d)[0]?.f);
   };
   for(const m of n.murs){const depart=[m.a,m.b],dir=sens(m);for(const k of ['a','b']){
    const q=depart[k==='a'?0:1],i=fa.findIndex(f=>surMur(q,f)&&Math.abs(cro(sens(f),dir))>.2),f=i<0?null:suivante(i,q);if(!f)continue;

@@ -3,7 +3,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {add,sub,dot,cro,lg,uni,aire,dans}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('clipper-lib'):root.ClipperLib;
+ const {add,sub,dot,cro,lg,uni,aire,dans,mil,pied}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('clipper-lib'):root.ClipperLib;
  const {ctUnion,ctIntersection,ctDifference}=L.ClipType;
  const PALIER=1.65,FACADE=.15; // largeur du palier entre axes des murs ; demi-épaisseur de la façade
  const DMIN=4.1,DMAX=8.8;      // profondeur d'un logement, du palier à la façade
@@ -11,18 +11,24 @@
 
  /* ---------- place libre devant une ligne ---------- */
  const repere=(O,U,V)=>({O,U,V,de:p=>{const d=sub(p,O);return[dot(d,U),dot(d,V)]},vers:(u,v)=>add(add(O,U,u),V,v)});
+ /* Les murs communs avec une autre partie du bâtiment, en segments [a, b] : ni fenêtre ni porte n'y va. Posés le temps d'un calcul. */
+ let aveugles=[];const murer=l=>{aveugles=l};
+ const ecart=(p,f)=>lg(sub(f.p,p));
+ const cachee=(p,jeu=.1)=>aveugles.some(([a,b])=>{const f=pied(p,a,b);return ecart(p,f)<jeu&&f.t>-.01&&f.t<1.01});
+ /* Un côté du bâtiment, coupé là où commence et finit un mur commun. */
+ const trancher=(a,b)=>{const L=lg(sub(b,a)),t=[0,1];for(const s of aveugles)for(const q of s){const f=pied(q,a,b);if(ecart(q,f)<.05&&f.t*L>.05&&f.t*L<L-.05)t.push(f.t)}t.sort((x,y)=>x-y);return t.slice(1).map((y,i)=>[add(a,sub(b,a),t[i]),add(a,sub(b,a),y)])};
  /* Pour chaque abscisse u de la ligne : le premier intervalle libre [b,d] devant elle. groupes[0] est le bâtiment, les
   * autres sont des obstacles, d'un ou de plusieurs contours. fac : l'intervalle finit sur une façade. sol : il part de la ligne elle-même. */
  function profil(R,groupes,ua,ub){
   const S=[],us=[ua,ub];
-  groupes.forEach((x,g)=>{for(const p of Array.isArray(x[0]?.[0])?x:[x])for(let i=0;i<p.length;i++){const a=R.de(p[i]),b=R.de(p[(i+1)%p.length]);S.push([a[0],a[1],b[0],b[1],g]);if(a[0]>ua&&a[0]<ub)us.push(a[0]);if(a[1]*b[1]<0){const z=a[0]-a[1]*(b[0]-a[0])/(b[1]-a[1]);if(z>ua&&z<ub)us.push(z)}}});
+  groupes.forEach((x,g)=>{for(const p of Array.isArray(x[0]?.[0])?x:[x])for(let i=0;i<p.length;i++)for(const [pa,pb] of g||!aveugles.length?[[p[i],p[(i+1)%p.length]]]:trancher(p[i],p[(i+1)%p.length])){const a=R.de(pa),b=R.de(pb);S.push([a[0],a[1],b[0],b[1],g,!g&&aveugles.length>0&&cachee(mil(pa,pb))]);if(a[0]>ua&&a[0]<ub)us.push(a[0]);if(a[1]*b[1]<0){const z=a[0]-a[1]*(b[0]-a[0])/(b[1]-a[1]);if(z>ua&&z<ub)us.push(z)}}});
   us.sort((a,b)=>a-b);
-  const n=groupes.length,etat=new Uint8Array(n),zv=[],zg=[];
+  const n=groupes.length,etat=new Uint8Array(n),zv=[],zg=[],zm=[];
   const lire=u=>{
    let nb=0;
    for(let i=0;i<S.length;i++){ // où la verticale u croise chaque contour, de bas en haut
     const s=S[i];if((s[0]>u)===(s[2]>u))continue;const v=s[1]+(s[3]-s[1])*(u-s[0])/(s[2]-s[0]);
-    let j=nb++;while(j>0&&zv[j-1]>v){zv[j]=zv[j-1];zg[j]=zg[j-1];j--}zv[j]=v;zg[j]=s[4];
+    let j=nb++;while(j>0&&zv[j-1]>v){zv[j]=zv[j-1];zg[j]=zg[j-1];zm[j]=zm[j-1];j--}zv[j]=v;zg[j]=s[4];zm[j]=s[5];
    }
    etat.fill(0);let pris=0,b=null,i=0;
    const passer=g=>{etat[g]^=1;if(g)pris+=etat[g]?1:-1};
@@ -30,7 +36,7 @@
    if(etat[0]&&!pris)b=0;
    for(;i<nb;i++){
     const l=etat[0]&&!pris;passer(zg[i]);const m=etat[0]&&!pris;
-    if(l&&!m){let fac=zg[i]===0;for(let j=0;j<nb&&!fac;j++)fac=zg[j]===0&&Math.abs(zv[j]-zv[i])<.003;return{b,d:zv[i],fac}}
+    if(l&&!m){let fac=zg[i]===0&&!zm[i];for(let j=0;j<nb&&!fac;j++)fac=zg[j]===0&&!zm[j]&&Math.abs(zv[j]-zv[i])<.003;return{b,d:zv[i],fac}}
     if(!l&&m)b=zv[i];
    }
    return null;
@@ -275,7 +281,7 @@
   return r;
  }
 
- const api={PALIER,FACADE,DMIN,DMAX,NOYAU,COUCHE,repere,profil,bande,reculee,rect,coin,reseaux,noyauDe,raccorder,placesNoyau,reunir,bandes,bouts,touchent,directions,compact};
+ const api={PALIER,FACADE,DMIN,DMAX,NOYAU,COUCHE,repere,profil,bande,reculee,rect,coin,reseaux,noyauDe,raccorder,placesNoyau,reunir,bandes,bouts,touchent,directions,compact,murer,cachee};
  if(node)module.exports=api;
  else root.PlanCirculation=api;
 })(typeof window==='undefined'?globalThis:window);

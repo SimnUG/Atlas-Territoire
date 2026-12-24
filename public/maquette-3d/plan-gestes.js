@@ -85,7 +85,7 @@
   ouv:lelong,balcon:lelong,
   meuble(o,v){o.p=[rond(g.o.p[0]+v[0]),rond(g.o.p[1]+v[1])]}
  };
- function lelong(o,v){const m=T.murDe(o);if(m){o.d=rond(g.o.d+dot(v,sens(m)));borner(o,m)}}
+ function lelong(o,v){const m=T.murDe(o);if(m){const d=o.d,avant=T.muree(o);o.d=rond(g.o.d+dot(v,sens(m)));borner(o,m);if(!avant&&T.muree(o)){o.d=d;T.dire(T.refusMure({...o,d:g.o.d+dot(v,sens(m))})||'')}}}
  /* Pousser un mur de d mètres. Rend false, sans rien changer, si une pièce disparaissait ou se coupait en deux. */
  function pousser(id,d){
   const n=niv(),mem=JSON.stringify(n),nb=T.lu.pieces.length;
@@ -143,7 +143,7 @@
  /* Poser une ouverture ou un balcon sur un mur, puis le choisir. */
  function poser(liste,k,m,o){
   if(o.l+.3>long(m.w))return T.dire('Ce mur est trop court.');
-  o.id=P.id('o');borner(o,m.w);T.faire(n=>n[liste].push(o));T.sel={k,id:o.id};T.prendre('choisir');T.tout();
+  o.id=P.id('o');borner(o,m.w);const refus=T.refusMure(o);if(refus)return T.dire(refus);T.faire(n=>n[liste].push(o));T.sel={k,id:o.id};T.prendre('choisir');T.tout();
  }
 
  /* ---------- logements ---------- */

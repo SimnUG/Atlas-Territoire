@@ -38,17 +38,18 @@
    const {o:org,w}=L.repere(o),co=Math.cos(w),si=Math.sin(w),dir=p=>[p[0]*co-p[1]*si,p[0]*si+p[1]*co],la=p=>add(org,dir(p));
    const face=m=>{const u=C.sens(m);return{u,v:[u[1],-u[0]],l:lg(sub(m.b,m.a))}};
    for(const m of C.facades(plan?plan.contours[0]:L.local(o))){
-    const {u,v,l}=face(m),n=!plan?0:niveaux.reduce((t,[,x])=>t+x.balcons.filter(b=>b.mur===m.id).length*3+x.ouvertures.filter(b=>b.mur===m.id).length,0);
+    const {u,v,l}=face(m),communs=L.murees(o,0,plan?plan.contours[0]:L.local(o)).filter(x=>x.mur===m.id);if(communs.some(x=>x.t1-x.t0>l-.5))continue; // contre une autre partie du bâtiment : ni pied de mur, ni arbre
+    const n=!plan?0:niveaux.reduce((t,[,x])=>t+x.balcons.filter(b=>b.mur===m.id).length*3+x.ouvertures.filter(b=>b.mur===m.id).length,0);
     murs.push({m:la(add(m.a,u,l/2)),u:dir(u),n:dir(v),l,ouvert:n});
     if(!bas.length)continue;
     const gene=bas.flatMap(x=>x.ouvertures).filter(q=>q.mur===m.id&&q.type!=='fenetre'&&q.type!=='grille');
-    for(let d=.7;d<l-.5;d+=.62)if(gene.every(q=>Math.abs(q.d-d)>q.l/2+.75)&&bas.every(x=>x.balcons.every(b=>b.mur!==m.id||Math.abs(b.d-d)>b.l/2+.5)))pieds.push(la(add(add(m.a,u,d),v,.75)));
+    for(let d=.7;d<l-.5;d+=.62)if(!communs.some(x=>d>x.t0&&d<x.t1)&&gene.every(q=>Math.abs(q.d-d)>q.l/2+.75)&&bas.every(x=>x.balcons.every(b=>b.mur!==m.id||Math.abs(b.d-d)>b.l/2+.5)))pieds.push(la(add(add(m.a,u,d),v,.75)));
    }
    niveaux.forEach(([i,n])=>{
     if(!L.dessine(n)||o.toit==='pente'&&i>=o.n)return;
-    const f=new Map(C.facades(plan.contours[Math.max(0,i)]).map(m=>[m.id,m])),z=pose+o.z0+(i<0?-j.h:i?o.h1+(i-1)*o.h:0);
-    if(i<=0)for(const q of n.ouvertures)if((q.type==='porte'||q.type==='parking')&&f.has(q.mur)){const m=f.get(q.mur),{u,v}=face(m),e={p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v),l:q.type==='porte'?1.7:q.l};if(auSol(e.p,e.n,z))(q.type==='porte'?portes:garages).push(e)}
-    for(const b of n.balcons)if(f.has(b.mur)){const m=f.get(b.mur),{u,v}=face(m),e=i%2?1:-1;pots.push({u:dir([u[0]*e,u[1]*e]),n:dir(v),p:la(add(add(m.a,u,b.d+e*(b.l/2-.42)),v,b.p-.28)),z:z+(i>0&&i<=o.n-1?.02:.05)})}
+    const mures=L.murees(o,i,plan.contours[Math.max(0,i)],j?.h||0),f=new Map(C.facades(plan.contours[Math.max(0,i)]).map(m=>[m.id,m])),z=pose+o.z0+(i<0?-j.h:i?o.h1+(i-1)*o.h:0);
+    if(i<=0)for(const q of n.ouvertures)if((q.type==='porte'||q.type==='parking')&&f.has(q.mur)&&!L.muree(mures,q)){const m=f.get(q.mur),{u,v}=face(m),e={p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v),l:q.type==='porte'?1.7:q.l};if(auSol(e.p,e.n,z))(q.type==='porte'?portes:garages).push(e)}
+    for(const b of n.balcons)if(f.has(b.mur)&&!L.muree(mures,b)){const m=f.get(b.mur),{u,v}=face(m),e=i%2?1:-1;pots.push({u:dir([u[0]*e,u[1]*e]),n:dir(v),p:la(add(add(m.a,u,b.d+e*(b.l/2-.42)),v,b.p-.28)),z:z+(i>0&&i<=o.n-1?.02:.05)})}
    });
   }
   return{portes,garages,pots,pieds,murs};

@@ -39,7 +39,7 @@
  scene.addEventListener('pointermove',e=>{
   if(!A.monde)return;const q=pos(e);if(doigts.has(e.pointerId))doigts.set(e.pointerId,q);
   if(e.pointerType!=='touch')souris=q;
-  if(!g){if(E.trace?.pts.length||E.mesure)A.sale=true;return}
+  if(!g){if(E.trace?.pts.length||E.mesure||E.outil==='separer')A.sale=true;return}
   if(g.type==='pince'){if(doigts.size<2)return;const [a,b]=[...doigts.values()],d=lg(sub(a,b)),m=mil(a,b);zoomer(g.d/(d||1));decaler(sub(m,g.m));g.d=d;g.m=m;return}
   const d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<4)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
   if(g.type==='glisser'||g.type==='fond'&&oeil.mode==='plan'){decaler(d);return}
@@ -84,6 +84,7 @@
   else if(E.outil==='arbre'){const s=auSol(q);if(s)planter(s)}
   else if(E.outil==='mesurer'){const s=pointMesure(q);if(!s)return;if(E.mesure){E.S.mes.push({a:E.mesure.a,b:s,...(R.actif()?{r:true}:{})});E.mesure=null;valider()}else{E.mesure={a:s,b:null};M.bandeau();A.sale=true}}
   else if(E.outil==='couper'){const o=choisi();if(!o)return;const z=R.pied(o)+hautMur(o),s=auSol(q,z);let m=null;o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],k=pied(s,a,b),d=lg(sub(P(k.p,z),q));if(k.t>.02&&k.t<.98&&d<30&&(!m||d<m.d))m={d,i,l:k.t*lg(sub(b,a))}});if(m)couper(o,m.i,m.l)}
+  else if(E.outil==='separer')M.cliquerSeparer(q);
   else if(E.trace){const s=pointTrace(q);if(!s)return;if(E.trace.pts.length>2&&lg(sub(s,E.trace.pts[0]))<.05){M.finirTrace();return}if(E.trace.pts.length&&lg(sub(s,E.trace.pts.at(-1)))<.1)return;E.trace.pts.push(s);M.bandeau();A.sale=true}
  }
  scene.addEventListener('pointerup',lacher);scene.addEventListener('pointercancel',lacher);

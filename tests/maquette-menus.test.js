@@ -16,13 +16,13 @@ const IDS='annuler annuler2 aide aide2 cadrer cadrer2 comparer cp_fermer cp_list
 test('Chaque bouton et chaque case d’avant existe encore, une seule fois',()=>{
  const ids=attributs(page,'id');for(const i of IDS)assert.equal(ids.filter(x=>x===i).length,1,i);
  assert.equal(new Set(ids).size,ids.length,'aucun identifiant en double');
- for(const [a,l] of [['data-outil','arbre choisir mesurer parcelles'],['data-forme','barre l maison plot u'],['data-trace','bat parking terrain vert voirie'],
+ for(const [a,l] of [['data-outil','arbre choisir mesurer parcelles separer'],['data-forme','barre l maison plot u'],['data-trace','bat parking terrain vert voirie'],
   ['data-o','ascenseur baignoire balcon canape choisir cloison cuisine douche escalier fenetre grille lavabo lit logement mesurer mur parking placard place pmr porte poteau rampe rangee table wc']])assert.equal(attributs(page,a).sort().join(' '),l);
 });
 test('Le bouton « Perspective » est juste avant « Plan 2D »',()=>assert.match(page,/<button class="bt persp-bt" id="vpersp"[^>]*>.*<span>Perspective<\/span><\/button>\n<button class="plan2d" id="v2d"/));
 test('Les groupes d’outils : le rangement validé par Simon',()=>{
  const noms=id=>[...morceau(`<div class="boite" id="${id}"`).matchAll(/<button [^>]*>.*?<\/svg>(.*?)<\/button>/g)].map(m=>m[1]).join(', ');
- for(const [id,l] of Object.entries({g_bat:'Barre, En L, En U, Plot, Maison, Forme libre',g_ext:'Parking, Voirie, Espace vert, Arbre',g_ter:'Parcelles, Mon terrain',g_mur:'Cloison, Mur',g_ouv:'Porte, Fenêtre, Balcon',g_circ:'Escalier, Ascenseur',g_park:'Place, Rangée, Place PMR, Rampe, Poteau, Porte de parking, Ouverture grillagée',g_mob:'Lit, Canapé, Table, Cuisine, Baignoire, Douche, WC, Lavabo, Placard'}))assert.equal(noms(id),l,id);
+ for(const [id,l] of Object.entries({g_bat:'Barre, En L, En U, Plot, Maison, Forme libre, Séparer',g_ext:'Parking, Voirie, Espace vert, Arbre',g_ter:'Parcelles, Mon terrain',g_mur:'Cloison, Mur',g_ouv:'Porte, Fenêtre, Balcon',g_circ:'Escalier, Ascenseur',g_park:'Place, Rangée, Place PMR, Rampe, Poteau, Porte de parking, Ouverture grillagée',g_mob:'Lit, Canapé, Table, Cuisine, Baignoire, Douche, WC, Lavabo, Placard'}))assert.equal(noms(id),l,id);
  // Seuls dans la barre : Choisir, Mesurer et, en 2D, Logement.
  const seuls=t=>[...t.replace(/<div class="boite"[\s\S]*?<\/div>/g,'').matchAll(/<button data-\w+="(\w+)"/g)].map(m=>m[1]).join(' ');
  assert.equal(seuls(morceau('<div class="outils" role="toolbar"')),'choisir mesurer');assert.equal(seuls(morceau('<div class="outils outils2d"')),'choisir mesurer logement');

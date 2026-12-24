@@ -46,7 +46,7 @@
   const autres=T.numeros().filter(k=>!T.sousTerre(k)&&k!==i).map(k=>({niveau:L.lireNiv(plan,k),contour:L.contourDe(plan,k),k})).filter(x=>L.dessine(x.niveau)).sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i));
   const rdj=i<0,etage=rdj?0:i; // au rez-de-jardin, les logements se composent comme au rez-de-chaussée, puis prennent leurs numéros J01, J02…
   // Un attique en plusieurs morceaux : le plus grand, qui est le premier, reçoit les logements et l'escalier.
-  const x=G.composer({contour:morceaux(T.contour())[0],etage,niveau:n,autres,etages:plan.contours.filter((_,k)=>k!==i).map(c=>morceaux(c)[0]),balconDedans:r.balcon,demande});
+  const x=G.composer({contour:morceaux(T.contour())[0],murs:T.murees().filter(x=>+x.mur.slice(1)<morceaux(T.contour())[0].length).map(x=>[x.a,x.b]),etage,niveau:n,autres,etages:plan.contours.filter((_,k)=>k!==i).map(c=>morceaux(c)[0]),balconDedans:r.balcon,demande});
   if(!x.niveau)return annoncer(`<p class="alerte">${x.refus}</p>`+(x.conseil?`<p class="note">Ce qui tiendrait, avec les mêmes nombres : ${x.conseil.map(d=>d.n+' '+d.type+' de '+enM2(d.m)).join(', ')}.</p><div class="act"><button id="g_conseil">Reprendre ces surfaces</button></div>`:''),x.conseil);
   T.debut();if(rdj)L.renumeroter(x.niveau,0,i);x.niveau.gran={demande,balcon:r.balcon};if(n.autre)x.niveau.autre=n.autre; // le parking mis de côté au rez-de-chaussée reste
   L.mettreNiv(plan,i,x.niveau);T.sel=T.actif=null;T.relire();T.fin();

@@ -61,8 +61,10 @@
    const x=new T.Mesh(forme([['position',m.p,3],['normal',m.n,3],['uv',m.u,2]]),HABITS[k](s));x.castShadow=!SANS_OMBRE.has(k);x.receiveShadow=true;objets.push(x);
   }
   const traits=new T.LineSegments(forme([['position',r.traits.flat(),3]]),ligne(s));objets.push(traits);
+  // Les lignes qu'une partie collée trace au même endroit : une seule des deux les montre.
+  const communs=Object.entries(r.communs).map(([id,l])=>{const x=new T.LineSegments(forme([['position',l.flat(),3]]),ligne(s));x.avec=+id;objets.push(x);return x});
   for(const m of objets){m.isFacade=true;m.userData={id:o.id}}
-  return{objets,traits,compte:r.compte};
+  return{objets,traits,communs,compte:r.compte};
  }
  /* Les formes sont dans le repère du plan : les amener à la place du bâtiment. */
  const placer=(o,objets)=>{const r=L.repere(o);for(const m of objets){m.position.set(r.o[0],0,-r.o[1]);m.rotation.y=r.w}};
@@ -81,7 +83,7 @@
  M.habiller=(o,choisi,essai)=>{
   if(essai)return essayer(o,essai);
   const s=S.complet(o),brut=P.active.plans.get(o.id),relief=auPied(o),bas=relief?.rdj&&brut?.rdj,dessine=!!brut?.niv.some(L.dessine)||!!bas&&L.dessine(bas);
-  const forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,K.cleToit(o),relief?.rdj]);let g=faits.get(o.id);
+  const voisins=K.cleMitoyens(o),forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,K.cleToit(o),relief?.rdj]);let g=faits.get(o.id);
   if(g&&dessine&&g.forme!==forme){
    jeter(g);const n=g={forme,...dresser(o,null,s,relief)};
    // Une main qui ralentit n'a pas fini son geste : les façades ne reviennent qu'une fois la poignée lâchée.
@@ -89,12 +91,13 @@
    n.attente=setTimeout(revenir,PAUSE);faits.set(o.id,n);
   }else if(!g?.attente){
    // La clé vient du plan tel qu'il est gardé : le recaler sur une nouvelle forme est long, et ne se fait que pour redessiner.
-   const cle=JSON.stringify([forme,o.h1,o.h,o.z0,o.pente,s,dessine&&[brut.contours,Object.keys(brut.reserve),[...brut.niv,...(bas?[bas]:[])].map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces])],relief?.trace]);
+   const cle=JSON.stringify([forme,voisins,o.h1,o.h,o.z0,o.pente,s,dessine&&[brut.contours,Object.keys(brut.reserve),[...brut.niv,...(bas?[bas]:[])].map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces])],relief?.trace]);
    // Déplacé dans la pente, un bâtiment dessiné garde ses façades jusqu'à la fin du geste : seul le terrain change à son pied.
    if(g?.cle!==cle&&!(g&&dessine&&relief&&M.enGeste?.())){jeter(g);const plan=dessine?P.vue(P.active,o).p:null;g={cle,forme,plan,...dresser(o,plan,s,relief)};faits.set(o.id,g);M.comptes[o.id]=g.compte}
   }
   placer(o,g.objets);
-  g.traits.material=ligne(s,choisi);return g.objets;
+  g.traits.material=ligne(s,choisi);for(const x of g.communs){x.material=g.traits.material;x.visible=!!choisi||M.projet.etat.sel!==x.avec&&o.id<x.avec}
+  return g.objets;
  };
  const essais=[];
  function essayer(o,id){
