@@ -74,10 +74,11 @@
    if(hautTout(o)<=hautMur(o)+.05)continue;
    const hauts=K.hauts(o),nommer=(i,u,y,h)=>{const nom=R.nomNiveau(o,o.n+i);if((u[1]-u[0])*k>nom.length*7.5+6&&h*k>13)mot('c-nom',X((u[0]+u[1])/2),Y(y+h/2)+4.5,nom)};
    if(o.toit==='attique'){hauts.forEach((c,i)=>{for(const p of G.morceaux(c))for(const u of morceaux(t,p)){s+=`<rect class="c-bat${on}" x="${n(X(u[0]))}" y="${n(Y(z+(i+1)*o.h))}" width="${n((u[1]-u[0])*k)}" height="${n(o.h*k)}"/>`;nommer(i,u,z+i*o.h,o.h)}});continue}
-   if(o.pts.length!==4){const l=profil(o,t).filter(q=>q[0]>=m[0]-.01&&q[0]<=m[1]+.01);if(l.length)s+=`<path class="c-bat${on}" d="M${n(x)} ${n(Y(z))}${l.map(q=>`L${n(X(q[0]))} ${n(Y(z+q[1]))}`).join('')}L${n(x+w)} ${n(Y(z))}Z"/>`}
+   const coupe=K.pans(o); // le toit d'une partie séparée : les versants d'origine, coupés à la partie
+   if(!coupe&&o.pts.length!==4){const l=profil(o,t).filter(q=>q[0]>=m[0]-.01&&q[0]<=m[1]+.01);if(l.length)s+=`<path class="c-bat${on}" d="M${n(x)} ${n(Y(z))}${l.map(q=>`L${n(X(q[0]))} ${n(Y(z+q[1]))}`).join('')}L${n(x+w)} ${n(Y(z))}Z"/>`}
    // Deux niveaux de combles ou plus : leur plancher, là où le toit laisse la place.
    if(hauts.length>1&&!K.toitBas(o))hauts.forEach((c,i)=>{for(const p of G.morceaux(c))for(const u of morceaux(t,p)){if(u[0]<m[0]-.01||u[1]>m[1]+.01)continue;if(i)mots+=`<path class="c-niv" d="M${n(X(u[0]))} ${n(Y(z+i*o.h))}H${n(X(u[1]))}"/>`;nommer(i,u,z+i*o.h,Math.min(o.h,K.hautToit(o)-i*o.h))}});
-   if(o.pts.length===4)for(const v of versants(o))for(const u of morceaux(t,v.pts))s+=`<path class="c-bat${on}" d="M${n(X(u[0]))} ${n(Y(z))}${u.map(v2=>`L${n(X(v2))} ${n(Y(z+v.h(t.en(v2))))}`).join('')}L${n(X(u[1]))} ${n(Y(z))}Z"/>`;
+   if(coupe||o.pts.length===4)for(const v of coupe?coupe.map(v=>({pts:v.pts,h:v.z})):versants(o))for(const u of morceaux(t,v.pts))s+=`<path class="c-bat${on}" d="M${n(X(u[0]))} ${n(Y(z))}${u.map(v2=>`L${n(X(v2))} ${n(Y(z+v.h(t.en(v2))))}`).join('')}L${n(X(u[1]))} ${n(Y(z))}Z"/>`;
   }
   // Parkings, voies d'accès et talus : la terre ajoutée ou enlevée jusqu'au sol fini.
   let q=[];const poser=()=>{if(q.length>1){const plus=q.reduce((a,c)=>a+c[2]-c[1],0)>0,fin=q.map(c=>n(X(c[0]))+' '+n(Y(c[2])));s+=`<path fill="url(#${plus?'h_ajo':'h_enl'})" d="M${q.map(c=>n(X(c[0]))+' '+n(Y(c[1]))).join('L')}L${fin.slice().reverse().join('L')}Z"/><path class="c-fini" d="M${fin.join('L')}"/>`}q=[]};

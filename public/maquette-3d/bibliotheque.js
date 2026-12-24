@@ -6,7 +6,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,HAUTS_MAX,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet;
+ const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,HAUTS_MAX,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,V=node?require('./separer'):root.MaquetteSeparer,L=node?require('./plans'):root.PlanProjet;
  const styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',VUES='atlas-maquette-3d-v-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
@@ -40,6 +40,16 @@
  const laPente=o=>Object.fromEntries((PENTE[o.kind]||[]).filter(k=>Z.LIMITES[k]?nombre(o[k],...Z.LIMITES[k]):o[k]===true).map(k=>[k,o[k]]));
  /* Le nombre d'attiques ou de combles, s'il n'est pas celui de départ, et le même contour pour tous les attiques. */
  const lesHauts=o=>o.kind!=='bat'?{}:{...(o.toit!=='plat'&&Number.isInteger(o.hauts)&&nombre(o.hauts,0,HAUTS_MAX)&&o.hauts!==1&&!(o.toit==='attique'&&!o.hauts)?{hauts:o.hauts}:{}),...(o.memeAttique===true?{memeAttique:true}:{})};
+ /* Ce qu'une partie d'un bâtiment séparé garde de lui : sa famille, sa place, le toit d'origine, la part d'attique de l'autre, et le RDJ d'avant la coupe (road book 9). Un champ illisible est laissé de côté. */
+ const contour=l=>Array.isArray(l)&&l.length>2&&l.length<=2000&&l.every(p=>point(p,2)),unPeu=(v,n)=>typeof v==='string'&&v.length>0&&v.length<=n;
+ function laPartie(o){
+  if(o.kind!=='bat'||!Number.isInteger(o.souche)&&!o.moule)return{};const r={};
+  if(Number.isInteger(o.souche)&&o.souche>=0){r.souche=o.souche;if(typeof o.branche==='string'&&/^[12]{1,40}$/.test(o.branche))r.branche=o.branche;
+   if(unPeu(o.enPlus?.cle,200)&&Array.isArray(o.enPlus.m2)&&o.enPlus.m2.length<=HAUTS_MAX&&o.enPlus.m2.every(x=>nombre(x,0,1e6)))r.enPlus={cle:o.enPlus.cle,m2:o.enPlus.m2.slice()};
+   if(unPeu(o.coupe?.cle,1e5))r.coupe={cle:o.coupe.cle,...Object.fromEntries(['ajoute','lui','sousSol'].map(k=>[k,o.coupe[k]===true]))}}
+  if(contour(o.moule?.de)&&contour(o.moule.tout)&&o.moule.de.length===o.pts.length)r.moule={de:o.moule.de.map(p=>p.slice()),tout:o.moule.tout.map(p=>p.slice())};
+  return r;
+ }
  const estRef=v=>typeof v==='string'&&/^\d[\dAB]\d{6}[\dA-Z]{2}\d{4}$/.test(v);
  function objet(o){
   if(!o||!Number.isInteger(o.id)||!Object.hasOwn(D.NOMS,o.kind)||!Array.isArray(o.pts))return null;
@@ -50,7 +60,7 @@
   const style=o.kind==='bat'?styles().controler(o.style):undefined; // un style abîmé redevient une maquette blanche
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
-   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laPente(o)};
+   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laPente(o),...laPartie(o)};
  }
  /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
  const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];
@@ -126,8 +136,8 @@
   /* Les chiffres d'une maquette, dans sa variante active, avec ses parkings et ses sous-sols. */
   function bilan(f){
    // Un rez-de-jardin n'existe que dans la pente : il faut les altitudes gardées avec la maquette pour savoir s'il compte.
-   const t=f.S.relief&&f.S.site&&terrain(f.id),sol=t&&t.id===f.S.site&&t.relief?Z.sol(t.relief):null,pente=sol&&Z.creer({dessin:()=>f.S,autour:()=>sol}).pente;
-   const bats=f.S.objs.filter(o=>o.kind==='bat'),d=f.plans===undefined?json(PLANS+f.id):f.plans,p=L.creer({batiments:()=>bats,...(pente?{pente}:{})});p.charger(d&&L.controler(d,bats.map(o=>o.id)));
+   const t=f.S.relief&&f.S.site&&terrain(f.id),sol=t&&t.id===f.S.site&&t.relief?Z.sol(t.relief):null,pose=sol&&Z.creer({dessin:()=>f.S,autour:()=>sol}),pente=pose?.pente;
+   const bats=f.S.objs.filter(o=>o.kind==='bat');V.relier(bats,()=>bats,o=>pose?.base(o)??0);const d=f.plans===undefined?json(PLANS+f.id):f.plans,p=L.creer({batiments:()=>bats,...(pente?{pente}:{})});p.charger(d&&L.controler(d,bats.map(o=>o.id)));
    return totaux(f.S.objs,f.S.ratio,{dim:{...PLACE,...f.S.places},info:o=>p.info(p.active,o)});
   }
   const ecrireTerrain=(id,t)=>stocker(TERRAIN+id,JSON.stringify(t),id);

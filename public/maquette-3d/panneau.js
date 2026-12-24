@@ -53,7 +53,7 @@
  /* L'onglet montré, ou null si aucun bâtiment n'est choisi. « Pente » n'existe pas en terrain plat. */
  const ouvert=()=>choisi()?.kind!=='bat'?null:onglet==='relief'&&!R.actif()?'volume':onglet;M.ongletOuvert=ouvert;
  const nommer=o=>`<input class="champ" id="nom" aria-label="Nom" value="${esc(o.nom||NOMS[o.kind])}">`;
- const actions=o=>'<div class="act fin">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+'<button id="suppr">Supprimer</button></div>';
+ const actions=o=>'<div class="act fin">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+(o.kind==='bat'&&M.separable?`<button id="separer" aria-pressed="${E.outil==='separer'}">Séparer</button>`:'')+'<button id="suppr">Supprimer</button></div>';
  const cotes=o=>'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>'
   +`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
  /* Ce qui empêche le toit choisi d'être dessiné. */
@@ -112,6 +112,7 @@
  const AIDES={choisir:()=>choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer, un « + » pour créer un angle. Cliquer sur une cote pour saisir une valeur exacte.':'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
   parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.')+officielle(),
   mesurer:()=>E.mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
+  separer:()=>M.aideSeparer(),
   couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
  function bandeau(){$('aide').textContent=AIDES[E.outil]();$('finir').hidden=!(E.trace&&E.trace.pts.length>2);$('stop').hidden=E.outil==='choisir'}
 

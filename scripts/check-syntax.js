@@ -118,6 +118,8 @@ const files=[
   "maquette-3d-relief.js",
   "public/maquette-3d/union.js",
   "public/maquette-3d/toits.js",
+  "public/maquette-3d/separer.js",
+  "public/maquette-3d/separation.js",
   "public/maquette-3d/terrain-reel.js",
   "public/maquette-3d/donnees.js",
   "public/maquette-3d/projet.js",

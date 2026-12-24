@@ -3,7 +3,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {sub,add,lg,uni,aire,centre,dans,mil,dot,cro,angle}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs;
+ const {sub,add,lg,uni,aire,centre,dans,mil,dot,cro,angle}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,V=node?require('./separer'):root.MaquetteSeparer;
  const borne=(x,a,b)=>Math.max(a,Math.min(b,x)),rond=z=>Math.round(z*20)/20,dessus=z=>Math.ceil(z*20-1e-6)/20,dessous=z=>Math.floor(z*20+1e-6)/20; // aux 5 cm
 
  /* ---------- les altitudes relevées ---------- */
@@ -114,26 +114,31 @@
   /* Le sol le long de chaque façade, tous les 50 cm au plus. */
   const pourtour=p=>p.map((a,i)=>{const b=p[(i+1)%p.length],L=lg(sub(b,a)),n=Math.max(2,Math.ceil(L/PAS));return{L,a,b,z:Array.from({length:n+1},(_,k)=>alt(add(a,sub(b,a),k/n)))}});
   /* Ce qui dépasse du sol pour un niveau posé à l'altitude bas, haut de h. */
+  /* Le mur commun avec une autre partie du même bâtiment, c.commun, n'est ni dégagé ni enterré : il ne compte pas. */
   function degage(tour,bas,h,seuil){
    let long=0,min=h,max=0;const cotes=tour.map(c=>{
-    const e=c.z.map(z=>borne(bas+h-z,0,h)),n=e.length-1;let l=0;
-    for(let k=0;k<n;k++)if((e[k]+e[k+1])/2>=seuil-.005)l+=c.L/n;
-    min=Math.min(min,...e);max=Math.max(max,...e);long+=l;return{e,long:l};
+    const e=c.z.map(z=>borne(bas+h-z,0,h)),n=e.length-1,colle=k=>!!c.commun?.some(([a,b])=>c.L*k/n>a-.02&&c.L*k/n<b+.02),vus=c.commun?e.filter((_,k)=>!colle(k)):e;let l=0;
+    for(let k=0;k<n;k++)if((e[k]+e[k+1])/2>=seuil-.005&&!colle(k+.5))l+=c.L/n;
+    min=Math.min(min,...vus);max=Math.max(max,...vus);long+=l;return{e,long:l};
    });
    return{long,min,max,cotes};
   }
   /* Où se pose un bâtiment, ce qui en dépasse, son niveau bas et sa terre. fond : le plancher du niveau le plus bas, sous-sols compris. */
   function batiment(o){
-   const r=regle(),sous=C.sousSols(o).length*C.hautSous(o);return garder('b'+JSON.stringify([o.pts,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
-    const tour=pourtour(o.pts),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),auto=dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
+   const r=regle(),sous=C.sousSols(o).length*C.hautSous(o),colles=V.voisines(o).filter(v=>!v.o.z0).map(v=>v.o.pts),gele=o.coupe&&o.coupe.cle===cleCoupe(o)?o.coupe:null;return garder('b'+JSON.stringify([...(colles.length||gele?[colles,gele]:[]),o.pts,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
+    const tour=pourtour(o.pts).map(c=>{const l=colles.flatMap(p=>V.contre(c.a,c.b,p));return l.length?{...c,commun:l}:c}),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),auto=dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
     const ok=(d,h)=>d.long>=r.long-.01&&d.min<h/2; // assez dégagé d'un côté, enterré au moins à moitié d'un autre
     const sousLui=degage(tour,rdc-hj,hj,r.h),premier=degage(tour,rdc,o.h1,r.h),pose=!o.z0;
-    const possible=pose&&ok(sousLui,hj),ajoute=possible&&!o.sansRdj,enterre=pose&&premier.min<o.h1/2,lui=enterre&&ok(premier,o.h1);
+    const possible=pose&&(gele?gele.ajoute:ok(sousLui,hj)),ajoute=possible&&!o.sansRdj,enterre=pose&&(gele?gele.lui||gele.sousSol:premier.min<o.h1/2),lui=enterre&&(gele?gele.lui:ok(premier,o.h1));
     const plancher=ajoute?rdc-hj:rdc,fond=plancher-sous,sommet=rdc+o.z0+C.hautTout(o),l=semis(o.pts);
     return{tour,haut,bas,auto,milieu:l.reduce((a,q)=>a+q[2],0)/(l.length||1),rdc,hj,dessous:sousLui,premier,possible,ajoute,lui,sousSol:enterre&&!lui,plancher,fond,sommet,
      depuisHaut:sommet-haut,depuisBas:sommet-bas,vide:pose?Math.max(0,fond-bas):0,...(pose?terrasser(o.pts,()=>fond):{deblai:0,remblai:0})};
    });
   }
+  /* À la coupe, rien ne bouge : chaque partie garde le RDJ et les noms de niveaux du bâtiment d'origine, o.coupe, tant que sa place, son altitude et ses hauteurs ne changent pas. */
+  const cleCoupe=o=>JSON.stringify([o.pts.map(p=>p.map(x=>Math.round(x*100))),o.alt??null,o.z0,o.h1,o.hj??o.h,regle()]);
+  /* L'altitude du rez-de-chaussée d'un bâtiment, sans rien calculer d'autre. 0 en terrain plat. */
+  const base=o=>!actif()?0:o.alt??garder('a'+JSON.stringify(o.pts),()=>dessus(Math.max(...pourtour(o.pts).flatMap(c=>c.z))));
   /* Ce que dit une hauteur dégagée : façade dégagée, en partie enterrée ou enterrée. */
   const teinte=e=>e>=regle().h-.005?'degage':e>.15?'partie':'enterre';
   /* Noms des niveaux du bâtiment, du bas vers le haut, sans le RDJ ajouté dessous. null : les noms habituels. */
@@ -234,7 +239,7 @@
   /* Volumes de tout le projet : bâtiments, parkings et voies raccordées. */
   const total=()=>figer(()=>{const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t});
 
-  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,surface,figer,total};
+  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,base,cleCoupe,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,surface,figer,total};
  }
 
  const api={creer,preparer,cadres,sol,manque,serrer,ouvrir,incline,points,bord,vers,rond,REGLE,LIMITES,TALUS,RAIDE};

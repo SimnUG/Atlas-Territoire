@@ -36,9 +36,20 @@
  };
  /* La même chose en une phrase, dans le panneau. */
  T.motEnterrees=()=>{const n=T.niv().ouvertures.filter(T.enterree).length;return n?`<p class="alerte">${n>1?n+' ouvertures sont enterrées : la terre monte devant elles. Elles sont gardées':'Une ouverture est enterrée : la terre monte devant elle. Elle est gardée'}, en brun sur le plan.</p>`:''};
- /* Dans un parking du niveau bas, ni porte ni grille ne se pose derrière la terre. */
+ /* ---------- le mur commun avec une autre partie d'un bâtiment séparé (road book 9) ---------- */
+ T.murees=()=>{const o=T.objet();return window.PlanProjet.murees(o,T.iv,T.contour(),R.actif()?R.rdj(o)?.h||0:0)};
+ const COLLE='Ce mur touche l’autre partie du bâtiment : ni fenêtre, ni porte, ni balcon.';
+ T.muree=q=>q.mur[0]==='f'&&window.PlanProjet.muree(T.murees(),q);
+ T.refusMure=q=>T.muree(q)?COLLE:'';
+ T.motMurees=()=>{
+  const n=T.niv(),k=[...n.ouvertures,...n.balcons].filter(T.muree).length;
+  return k?`<p class="alerte">${k>1?k+' éléments (fenêtres, portes ou balcons) sont contre l’autre partie du bâtiment : ils sont gardés':'Une fenêtre, une porte ou un balcon est contre l’autre partie du bâtiment : cet élément est gardé'}, mais ne se voi${k>1?'ent':'t'} pas en 3D.</p>`:'';
+ };
+ /* Une partie sans escalier dans aucun de ses étages, alors que ce niveau est dessiné. */
+ T.motEscalier=()=>T.objet().souche===undefined||T.sousTerre()||!window.PlanProjet.dessine(T.niv())||T.niv().meubles.some(m=>/^escalier/.test(m.type))?'':'<p class="note">Pas encore d’escalier ici.</p>';
+ /* Ni porte ni grille de parking derrière la terre, ni contre l'autre partie du bâtiment. */
  T.libre=()=>{
-  const o=T.objet(),d=R.devant(o,T.iv);return d?(mur,x,bas)=>!R.enterree(o,T.iv,+mur.slice(1),x,.4,bas):undefined;
+  const o=T.objet(),d=R.devant(o,T.iv),l=T.murees();return d||l.length?(mur,x,bas)=>!(d&&R.enterree(o,T.iv,+mur.slice(1),x,.4,bas))&&!l.some(m=>m.mur===mur&&x>m.t0-.05&&x<m.t1+.05):undefined;
  };
  /* Les altitudes sont arrivées, ou la pente a changé, pendant que le plan 2D était ouvert. */
  T.niveler=()=>{if(!T.ouvert)return;T.P.brancher();if(!T.numeros().includes(T.iv))T.changerNiveau(0);else T.tout()};

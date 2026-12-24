@@ -19,7 +19,7 @@
   M.construire();M.majRelief();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
-  $('droits').hidden=!E.trace;$('droits').setAttribute('aria-pressed',E.droits);
+  $('droits').hidden=!E.trace&&E.outil!=='separer';$('droits').setAttribute('aria-pressed',E.droits);
   M.bandeau();M.placer();M.dessiner();
  }
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
@@ -42,6 +42,7 @@
   if(i==='sm')M.projet.sousSols(o,-1);
   if(i==='dupli')dupliquer();
   if(i==='suppr')supprimer();
+  if(i==='separer')prendre(E.outil==='separer'?'choisir':'separer');
   if(i==='couper')prendre(E.outil==='couper'?'choisir':'couper');
   if(i==='ratioProjet')M.projet.reprendreRatio();
   if(i==='fins')M.basculerFins();

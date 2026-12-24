@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer;
  const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
@@ -16,7 +16,7 @@
   const biblio=B.creer({stockage,maintenant});
   /* fiche : nom, adresse et dates de la maquette, null tant qu'elle n'est pas enregistrée.
    * refus : vrai si le navigateur n'a pas pu l'enregistrer. planAbime : vrai si un plan 2D enregistré n'a pas pu être relu. */
-  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,droits:false,mesure:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
+  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,droits:false,mesure:null,trait:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
   /* Parcelles et bâtiments autour du terrain. Le dessin n'en garde que le nom, dans S.site. */
   let autour=null;
   const site=()=>!E.S.site?FICTIF:autour?.id===E.S.site?autour:{id:E.S.site,perdu:true,parcelles:[],voisins:[]};
@@ -76,18 +76,27 @@
   }
   /* Si la place manque, les altitudes seules sont laissées de côté : Atlas les relira à l'ouverture. */
   const garderAutour=()=>{if(!E.fiche||biblio.ecrireTerrain(E.fiche.id,autour)||!autour.relief)return;const {relief:r,...reste}=autour;biblio.ecrireTerrain(E.fiche.id,reste)};
+  /* Chaque partie d'un bâtiment séparé retrouve celles qui la touchent. */
+  const lier=()=>V.relier(E.S.objs,bats,relief.base);
   function valider(){
+   lier();
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
    surChange();
   }
   function aller(de,vers){
    if(!de.length)return;
-   vers.push(E.avant);E.avant=de.pop();E.S=JSON.parse(E.avant);
+   vers.push(E.avant);E.avant=de.pop();E.S=JSON.parse(E.avant);lier();
    if(!choisi())E.sel=null;
-   E.trace=E.mesure=null;garder();surChange();
+   E.trace=E.mesure=E.trait=null;garder();surChange();
   }
-  const annuler=()=>aller(E.hist,E.futur),retablir=()=>aller(E.futur,E.hist);
+  const annuler=()=>aller(E.hist,E.futur);
+  /* « Rétablir » une séparation la refait sur les plans d'aujourd'hui, s'ils ont changé depuis. */
+  function retablir(){
+   const avant=bats();aller(E.futur,E.hist);
+   for(const c of coupes){const o=avant.find(o=>o.id===c.de),parts=c.ids.map(obj);if(!o||obj(c.de)||parts.includes(undefined)||plans.empreinte(c.de)===c.photo)continue;plans.separer(o,parts);c.photo=plans.empreinte(c.de);plans.brancher();garderPlans();surChange()}
+  }
+  const coupes=[]; // les séparations faites depuis l'ouverture de la page
   /* Numéros des parcelles choisies, d'après leurs références : le cadastre relu peut les avoir rangées autrement. */
   function renumeroter(){
    const l=site().parcelles,de=E.S.objs.flatMap(o=>o.de||[]);
@@ -99,7 +108,7 @@
    const f=id?biblio.lire(id):biblio.derniere();if(!f)return false;
    E.fiche=entete(f);E.S=f.S;E.nid=f.nid;E.refus=false;autour=f.S.site?biblio.terrain(f.id):null;renumeroter();
    E.sel=f.S.objs.find(o=>o.kind==='bat')?.id??null;E.outil='choisir';E.trace=E.mesure=null;
-   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);biblio.marquer(f.id);relirePlans();
+   E.hist=[];E.futur=[];E.avant=JSON.stringify(E.S);biblio.marquer(f.id);lier();relirePlans();
    return true;
   }
   /* Relire la maquette si un autre onglet l'a changée. Rend false si elle a été supprimée. */
@@ -108,7 +117,7 @@
    const f=biblio.lire(E.fiche.id);if(!f){plansGardes=null;return false} // supprimée ailleurs : ses plans seront réécrits avec elle
    const j=JSON.stringify(f.S);
    E.fiche=entete(f);E.nid=Math.max(E.nid,f.nid);
-   if(j!==E.avant){E.hist.push(E.avant);E.futur=[];E.avant=j;E.S=f.S;if(!choisi())E.sel=null;E.mesure=null}
+   if(j!==E.avant){E.hist.push(E.avant);E.futur=[];E.avant=j;E.S=f.S;if(!choisi())E.sel=null;E.mesure=null;lier()}
    if(biblio.lirePlans(f.id)!==plansGardes)relirePlans();
    surChange();return true;
   }
@@ -162,7 +171,7 @@
 
   /* ---------- actions ---------- */
   /* droits : « Angles droits », éteint à chaque nouveau tracé. */
-  function prendre(o,k){E.outil=o;E.droits=false;E.mesure=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
+  function prendre(o,k){E.outil=o;E.droits=false;E.mesure=E.trait=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
   function supprimer(){
    const o=choisi();if(!o)return;
    if(o.kind==='terrain'&&o.src==='parc')E.S.parc=[];
@@ -171,9 +180,24 @@
   function dupliquer(){
    const o=choisi();if(!o||o.kind==='terrain')return;
    const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3;
-   const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};
+   const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};for(const k of ['souche','branche','enPlus','coupe'])delete c[k]; // une copie ne fait plus partie du bâtiment séparé
    c.pts=c.pts.map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
   }
+  /* Séparer le bâtiment o par un trait droit de a à b, deux points de ses façades. Le plus grand morceau garde son nom ; l'autre reçoit le premier nom libre.
+   * Rien d'autre ne bouge : altitude, niveaux, toit, style, sous-sols et surfaces. Rend {refus}, ou {ids, perdus} : le plus grand d'abord, et ce qui était sur le trait des plans. */
+  function separer(o,a,b){
+   const c=V.couper(o.pts,a,b);if(c.refus)return c;
+   const avant=C.parts(o),S=aire(o.pts),pente=relief.complet()&&!o.z0?relief.batiment(o):null,toit=o.toit==='pente'&&(C.moule(o)||o.pts),{enPlus,coupe,moule,...base}=JSON.parse(JSON.stringify(o));
+   const parts=c.morceaux.map((pts,i)=>({...copieDe(base),id:E.nid++,pts,souche:o.souche??o.id,branche:(o.branche||'')+(i+1),...(pente?{alt:pente.rdc}:{}),...(toit?{moule:{de:copieDe(pts),tout:copieDe(toit)}}:{})}));
+   const l=parts.slice().sort((p,q)=>aire(q.pts)-aire(p.pts));l[1].nom=nomBat();
+   const objs=E.S.objs.flatMap(x=>x===o?parts:[x]);V.relier(objs,()=>objs.filter(x=>x.kind==='bat'),relief.base);
+   // Un attique ou des combles qui ne tiennent que d'un côté : ce côté compte la surface entière, le total ne bouge pas.
+   avant.forEach((x,k)=>{const manque=x*S-parts.reduce((s,p)=>s+(C.parts(p)[k]||0)*aire(p.pts),0),q=l.find(p=>C.parts(p).length>k);if(manque>1e-6&&q){const m2=q.enPlus?.m2||[];while(m2.length<k)m2.push(0);m2[k]=(m2[k]||0)+manque;q.enPlus={cle:C.cleEnPlus(q),m2}}});
+   if(pente)for(const p of parts){const x=relief.batiment(p);if(x.possible!==pente.possible||x.lui!==pente.lui||x.sousSol!==pente.sousSol)p.coupe={cle:relief.cleCoupe(p),ajoute:pente.possible,lui:pente.lui,sousSol:pente.sousSol}}
+   const photo=plans.empreinte(o.id),perdus=plans.separer(o,parts),ids=l.map(p=>p.id);
+   E.S.objs=objs;E.sel=ids[0];E.outil='choisir';E.trace=E.mesure=E.trait=null;coupes.push({de:o.id,ids,photo});valider();garderPlans();return{ids,perdus};
+  }
+  const copieDe=x=>JSON.parse(JSON.stringify(x));
   /* Poser une forme prête : au centre du terrain, ou au point donné s'il n'y a pas de terrain. */
   function poser(k,ailleurs=[25,24]){
    const p=D.FORMES[k],c=centre(p),t=terrains()[0],w=t?angle(t.pts):0,ou=t?centre(t.pts):ailleurs;
@@ -324,7 +348,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

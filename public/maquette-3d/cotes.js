@@ -18,7 +18,7 @@
  /* Hauteur d'un point du contour d'un objet : un bâtiment a la sienne, le reste suit le sol. */
  const Z=(o,a,z)=>o.kind==='bat'||!R.actif()?z:R.auPied(o,a)+.12;
  /* Pendant ces gestes, un clic vise la scène : les étiquettes le laissent passer. */
- M.traverse=()=>['tracer','arbre','parcelles','couper'].includes(E.outil)||!!E.mesure;
+ M.traverse=()=>['tracer','arbre','parcelles','couper','separer'].includes(E.outil)||!!E.mesure;
  function dessiner(){
   const souris=M.viserTrait?.(),traverse=M.traverse(),mesurer=E.outil==='mesurer';
   let s='',e='';const actions=M.actions=[];const occ=[];
@@ -74,6 +74,7 @@
   if(E.mesure){const a=P(E.mesure.a,E.mesure.a[2]);s+=`<circle cx="${a[0]}" cy="${a[1]}" r="5" fill="var(--plein)"/>`;if(E.mesure.b){const b=P(E.mesure.b,E.mesure.b[2]);s+=`<path class="cote r" d="M${a.slice(0,2)}L${b.slice(0,2)}"/>`;const L=Math.hypot(E.mesure.a[0]-E.mesure.b[0],E.mesure.a[1]-E.mesure.b[1],E.mesure.a[2]-E.mesure.b[2]);if(L>.05)lab(...mil(a,b),fr(L)+' m','r',null,true)}}
   if(E.trace){const h=a=>P(a,R.hauteur(a)+.2),q=E.trace.pts.map(h),c=E.trace.cur&&h(E.trace.cur);if(q.length){if(c&&E.droits&&q.length>1)s+=guide(E.trace.pts.at(-1),E.trace.cur,h);s+=`<path d="M${[...q,...(c?[c]:[])].map(a=>a.slice(0,2)).join('L')}" fill="${q.length>1?'#d50a7122':'none'}" stroke="var(--plein)" stroke-width="2.500"/>`;q.forEach((a,i)=>s+=`<circle class="pt" cx="${a[0]}" cy="${a[1]}" r="${i?5:8}"/>`);
     const t=[...E.trace.pts,...(E.trace.cur?[E.trace.cur]:[])];t.slice(1).forEach((b,i)=>{const m=h(mil(t[i],b)),L=lg(sub(b,t[i]));if(L>.3)lab(m[0],m[1]-16,fr(L)+' m','r',null,i===E.trace.pts.length-1)})}}
+  s+=M.dessinSeparer?.(souris,lab)||'';
   // Le nom « RDJ » sur la façade dégagée la plus visible du bâtiment choisi.
   if(o?.kind==='bat'&&!o.z0&&R.actif()&&!M.perspective){
    const b=R.batiment(o),bas=b.ajoute?b.dessous:b.lui?b.premier:null,sens=aire(o.pts)<0?-1:1;let m=null;
