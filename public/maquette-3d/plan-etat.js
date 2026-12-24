@@ -8,7 +8,8 @@
  const T=window.Plan2D={ouvert:false,bat:null,plan:null,iv:0,lu:null,sel:null,outil:'choisir',actif:null,trait:null,mesure:null,message:null,P,vue:{k:20,x:0,y:0}};
  const LISTES={mur:'murs',ouv:'ouvertures',meuble:'meubles',balcon:'balcons',piece:'pieces',log:'logements',place:'places',rampe:'rampes',poteau:'poteaux'};
 
- const objet=()=>bats().find(o=>o.id===T.bat),niv=()=>L.lireNiv(T.plan,T.iv),contour=()=>L.contourDe(T.plan,T.iv);
+ const {cle:cleDe,unite}=window.MaquetteSeparer,lesBats=M.projet.unites; // des parties réunies n'ont qu'un plan
+ const objet=()=>lesBats().find(o=>cleDe(o)===T.bat),niv=()=>L.lireNiv(T.plan,T.iv),contour=()=>L.contourDe(T.plan,T.iv);
  const niveaux=()=>L.niveaux(objet()),nomNiveau=(i=T.iv)=>M.projet.relief.nomNiveau(objet(),i);
  /* Tous les niveaux affichables, du plus profond au plus haut. */
  const numeros=()=>P.numeros(T.plan,objet()),sousTerre=(i=T.iv)=>L.estSous(i),dessous=()=>L.lireNiv(T.plan,P.dessous(objet(),T.iv));
@@ -107,13 +108,13 @@
  function ouvrir(i){
   if(!E.fiche)return; // aucun terrain ouvert : ne jamais montrer le bâtiment fictif de départ
   const l=bats();if(!l.length){$('aide').textContent=SANS;return}
-  T.bat=(l.find(o=>o.id===E.sel)||l.find(o=>o.id===T.bat)||l[0]).id;if(i!==undefined)T.iv=i;
+  T.bat=cleDe(unite(l.find(o=>o.id===E.sel)||l.find(o=>cleDe(unite(o))===T.bat)||l[0]));if(i!==undefined)T.iv=i;
   T.replier();afficher();montrer(true);prendre('choisir');T.tout();T.cadrer();
  }
  function fermer(){
   if(!T.ouvert)return;
   T.fermerSaisie(true);T.fermerMenu();prendre('choisir');for(const v of P.variantes)for(const p of v.plans.values())delete p.change;
-  montrer(false);P.enregistrer();T.oublier();if(objet())E.sel=T.bat;M.boutonsVue();M.maj();
+  montrer(false);P.enregistrer();T.oublier();const o=objet();if(o&&!(o.parts||[o]).some(p=>p.id===E.sel))E.sel=(o.parts||[o])[0].id;M.boutonsVue();M.maj();
  }
  /* La maquette a été changée dans un autre onglet : montrer les plans relus. */
  function rafraichir(){

@@ -125,10 +125,10 @@
   }
   /* Où se pose un bâtiment, ce qui en dépasse, son niveau bas et sa terre. fond : le plancher du niveau le plus bas, sous-sols compris. */
   function batiment(o){
-   const r=regle(),sous=C.sousSols(o).length*C.hautSous(o),colles=V.voisines(o).filter(v=>!v.o.z0).map(v=>v.o.pts),gele=o.coupe&&o.coupe.cle===cleCoupe(o)?o.coupe:null;return garder('b'+JSON.stringify([...(colles.length||gele?[colles,gele]:[]),o.pts,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
-    const tour=pourtour(o.pts).map(c=>{const l=colles.flatMap(p=>V.contre(c.a,c.b,p));return l.length?{...c,commun:l}:c}),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),auto=dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
+   const g=V.groupe(o),r=regle(),sous=C.sousSols(o).length*C.hautSous(o),colles=V.voisines(o).filter(v=>!v.o.z0).map(v=>v.o.pts),gele=!g&&o.coupe&&o.coupe.cle===cleCoupe(o)?o.coupe:null;return garder('b'+JSON.stringify([...(colles.length||gele?[colles,gele]:[]),...(g?[g.pts]:[]),o.pts,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
+    const tour=pourtour(o.pts).map(c=>{const l=colles.flatMap(p=>V.contre(c.a,c.b,p));return l.length?{...c,commun:l}:c}),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),tout=g&&batiment(g),auto=tout?tout.auto:dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
     const ok=(d,h)=>d.long>=r.long-.01&&d.min<h/2; // assez dégagé d'un côté, enterré au moins à moitié d'un autre
-    const sousLui=degage(tour,rdc-hj,hj,r.h),premier=degage(tour,rdc,o.h1,r.h),pose=!o.z0;
+    const duTout=(d,k)=>tout?{...d,long:tout[k].long,min:tout[k].min,max:tout[k].max}:d,sousLui=duTout(degage(tour,rdc-hj,hj,r.h),'dessous'),premier=duTout(degage(tour,rdc,o.h1,r.h),'premier'),pose=!o.z0; // « Le même bâtiment » : le RDJ se décide sur l'ensemble des façades
     const possible=pose&&(gele?gele.ajoute:ok(sousLui,hj)),ajoute=possible&&!o.sansRdj,enterre=pose&&(gele?gele.lui||gele.sousSol:premier.min<o.h1/2),lui=enterre&&(gele?gele.lui:ok(premier,o.h1));
     const plancher=ajoute?rdc-hj:rdc,fond=plancher-sous,sommet=rdc+o.z0+C.hautTout(o),l=semis(o.pts);
     return{tour,haut,bas,auto,milieu:l.reduce((a,q)=>a+q[2],0)/(l.length||1),rdc,hj,dessous:sousLui,premier,possible,ajoute,lui,sousSol:enterre&&!lui,plancher,fond,sommet,
@@ -138,7 +138,7 @@
   /* À la coupe, rien ne bouge : chaque partie garde le RDJ et les noms de niveaux du bâtiment d'origine, o.coupe, tant que sa place, son altitude et ses hauteurs ne changent pas. */
   const cleCoupe=o=>JSON.stringify([o.pts.map(p=>p.map(x=>Math.round(x*100))),o.alt??null,o.z0,o.h1,o.hj??o.h,regle()]);
   /* L'altitude du rez-de-chaussée d'un bâtiment, sans rien calculer d'autre. 0 en terrain plat. */
-  const base=o=>!actif()?0:o.alt??garder('a'+JSON.stringify(o.pts),()=>dessus(Math.max(...pourtour(o.pts).flatMap(c=>c.z))));
+  const base=o=>{if(!actif())return 0;if(o.alt!==undefined)return o.alt;const {pts}=V.unite(o);return garder('a'+JSON.stringify(pts),()=>dessus(Math.max(...pourtour(pts).flatMap(c=>c.z))))};
   /* Ce que dit une hauteur dégagée : façade dégagée, en partie enterrée ou enterrée. */
   const teinte=e=>e>=regle().h-.005?'degage':e>.15?'partie':'enterre';
   /* Noms des niveaux du bâtiment, du bas vers le haut, sans le RDJ ajouté dessous. null : les noms habituels. */

@@ -22,7 +22,7 @@
  function dehors(projet){
   const bats=projet.bats(),ter=projet.terrains().map(t=>t.pts),r=[],{plans:P,relief:R}=projet,pente=!!R?.actif(),dessus=q=>pente?R.surface(q):0,fil=pente?suivre:p=>p;
   for(const o of bats){
-   const garde=P.active.plans.get(o.id),niveaux=[...(garde?.rdj?.rampes?.length&&R?.rdj(o)?[K.RDJ]:[]),...(K.sousSols(o).length&&garde?.ss?.[0]?.rampes.length?[-1]:[])];if(!niveaux.length)continue;
+   const garde=P.garde(o),niveaux=[...(garde?.rdj?.rampes?.length&&R?.rdj(o)?[K.RDJ]:[]),...(K.sousSols(o).length&&garde?.ss?.[0]?.rampes.length?[-1]:[])];if(!niveaux.length)continue;
    const p=P.vue(P.active,o).p,sol0=pente?R.pied(o):0,ici=q=>add(tour(q,p.r.w),p.r.o);
    for(const i of niveaux)for(const e of P.rampes(p,i,o).propres){
     const h=e.H,bas=sol0+P.fond(o,i);

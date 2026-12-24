@@ -44,10 +44,13 @@
  const resume={cle:null,texte:'',n:0,attente:0};
  M.lignesPlan=()=>{
   if(T.ouvert||!P.commence())return'';
-  const cle=JSON.stringify([P.active.id,M.projet.bats().map(o=>[o.id,L.local(o),o.n,window.MaquetteCalculs.cleToit(o),!!M.projet.relief.rdj(o)])]);
+  const cle=JSON.stringify([P.active.id,M.projet.bats().map(o=>[o.id,o.corps,o.vp,L.local(o),o.n,window.MaquetteCalculs.cleToit(o),!!M.projet.relief.rdj(o)])]);
   if(cle!==resume.cle){
    clearTimeout(resume.attente);resume.texte='calcul…';
-   resume.attente=setTimeout(()=>{if(T.ouvert)return;const t=P.total(P.active);resume.texte=enM2(t.s);resume.n=t.n;resume.cle=cle;M.panneau()},resume.cle===null?0:250);
+   resume.attente=setTimeout(function finir(){if(T.ouvert)return;
+    // Une valeur en train d'être tapée dans la fiche ne doit pas s'effacer : attendre.
+    const c=document.activeElement;if(c?.closest('#props')&&c.matches('input.champ')&&c.value!==c.defaultValue){resume.attente=setTimeout(finir,400);return}
+    const t=P.total(P.active);resume.texte=enM2(t.s);resume.n=t.n;resume.cle=cle;M.panneau()},resume.cle===null?0:250);
   }
   return li('SHAB dessinée, '+esc(P.active.nom),resume.texte);
  };

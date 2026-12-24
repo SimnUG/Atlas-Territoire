@@ -52,8 +52,10 @@
  const montrerOnglet=M.onglets('onglets',k=>{onglet=k;if(R.actif())M.maj();else panneau()}); // dans la pente, la scène montre aussi l'onglet ouvert
  /* L'onglet montré, ou null si aucun bâtiment n'est choisi. « Pente » n'existe pas en terrain plat. */
  const ouvert=()=>choisi()?.kind!=='bat'?null:onglet==='relief'&&!R.actif()?'volume':onglet;M.ongletOuvert=ouvert;
- const nommer=o=>`<input class="champ" id="nom" aria-label="Nom" value="${esc(o.nom||NOMS[o.kind])}">`;
- const actions=o=>'<div class="act fin">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+(o.kind==='bat'&&M.separable?`<button id="separer" aria-pressed="${E.outil==='separer'}">Séparer</button>`:'')+'<button id="suppr">Supprimer</button></div>';
+ const nommer=o=>`<input class="champ" id="nom" aria-label="Nom" value="${esc((o.kind==='bat'?M.projet.nomDe(o).nom:o.nom)||NOMS[o.kind])}">`+(o.kind==='bat'&&M.projet.nomDe(o).rang?`<p class="note partie">Partie ${M.projet.nomDe(o).rang} sur ${M.projet.nomDe(o).sur}</p>`:'');
+ /* Une ligne par partie collée : le même bâtiment, ou deux cages d'escalier. */
+ const lesParties=o=>{const n=M.projet.nomDe(o),l=window.MaquetteSeparer.membres(o);return M.projet.voisines(o).map(({o:q})=>{const oui=l.includes(q),qui=oui?'partie '+M.projet.nomDe(q).rang:q.nom;return`<div class="lig"><label for="p_avec${q.id}">Avec ${esc(qui)}</label><select class="champ large" id="p_avec${q.id}" data-avec="${q.id}"><option value="oui"${oui?' selected':''}>Le même bâtiment</option><option value="non"${oui?'':' selected'}>Deux cages d’escalier</option></select></div>`}).join('')+(n.rang?'<p class="note">Altitude, hauteurs, RDJ et sous-sols sont communs à toutes les parties.</p>':'')};
+ const actions=o=>'<div class="act fin">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+(o.kind==='bat'?`<button id="separer" aria-pressed="${E.outil==='separer'}">Séparer</button>`:'')+'<button id="suppr">Supprimer</button></div>';
  const cotes=o=>'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>'
   +`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
  /* Ce qui empêche le toit choisi d'être dessiné. */
@@ -66,7 +68,7 @@
    +champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h))
    +`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente">En pente</option></select></div>`
    +(o.toit==='attique'?champ('p_ret','Retrait attique, m',fr(o.ret))+(K.nbHauts(o)>1?`<label class="r-case"><input type="checkbox" id="p_chaque"${o.memeAttique?'':' checked'}>Retrait à chaque attique</label>`:''):'')+(o.toit==='pente'?champ('p_pente','Pente du toit, degrés',fr(o.pente,0)):'')+defautToit(o)
-   +`<button class="plusfin" id="fins" aria-expanded="${fins}">Côtés, orientation et base</button>`+(fins?champ('p_z0','Hauteur de la base, m',fr(o.z0))+champ('p_ang','Orientation, degrés',fr(orientation(o),1))+cotes(o):''),
+   +lesParties(o)+`<button class="plusfin" id="fins" aria-expanded="${fins}">Côtés, orientation et base</button>`+(fins?champ('p_z0','Hauteur de la base, m',fr(o.z0))+champ('p_ang','Orientation, degrés',fr(orientation(o),1))+cotes(o):''),
   relief:o=>M.fichePente(o),
   style:o=>defautToit(o)+M.blocStyle(o,`<p class="note" id="facades">${facades(o)}</p>`),
   surfaces:o=>defautToit(o)+champ('p_ratio','Ratio habitable',enRatio(ratioDe(o,ratio())))+(o.ratio===undefined?'':'<div class="act"><button id="ratioProjet">Reprendre le ratio du projet</button></div>')

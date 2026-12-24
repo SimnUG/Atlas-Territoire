@@ -112,10 +112,10 @@
  }
  /* Le bas du panneau : la variante entière, tous bâtiments et tous niveaux réunis. */
  function total(){
-  const t=P.total(P.active),l=M.projet.bats(),sp=enM2(M.projet.bilan().plancher);
+  const t=P.total(P.active),l=M.projet.unites(),cle=window.MaquetteSeparer.cle,sp=enM2(M.projet.bilan().plancher);
   $('titreTotal').textContent=P.active.nom;T.bouton(t);
   M.chiffres('chiffres2',[['Plancher',sp],['SHAB',enM2(t.s)],['Logements',t.n],...(t.n?[['Moyenne',enM2(t.s/t.n)]]:[]),['Niveaux',t.faits+' sur '+t.niveaux]]);
-  $('total2d').innerHTML=(l.length>1?`<div class="lig"><label for="q_bat">Bâtiment affiché</label><select class="champ" id="q_bat">${options(l.map(o=>[String(o.id),o.nom]),String(T.bat))}</select></div>`:'')+li('Surface de plancher',sp)+li('Niveaux aménagés',t.faits+' sur '+t.niveaux)+li('Logements',t.n)+(t.n?li('Répartition',t.types):'')+li('SHAB',enM2(t.s))+(t.n?li('Moyenne par logement',enM2(t.s/t.n)):'')+(t.b?li('Annexes',enM2(t.b)):'');
+  $('total2d').innerHTML=(l.length>1?`<div class="lig"><label for="q_bat">Bâtiment affiché</label><select class="champ" id="q_bat">${options(l.map(o=>[String(cle(o)),o.nom]),String(T.bat))}</select></div>`:'')+li('Surface de plancher',sp)+li('Niveaux aménagés',t.faits+' sur '+t.niveaux)+li('Logements',t.n)+(t.n?li('Répartition',t.types):'')+li('SHAB',enM2(t.s))+(t.n?li('Moyenne par logement',enM2(t.s/t.n)):'')+(t.b?li('Annexes',enM2(t.b)):'');
  }
 
  const AIDES={choisir:'Cliquer sur une pièce, un mur ou un meuble. Glisser un mur pour le déplacer : les surfaces se recalculent.',mesurer:'Cliquer sur deux points pour mesurer.',

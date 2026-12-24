@@ -26,7 +26,7 @@
    const z=-(i+1)*h,ici=a=>add(tour(a,p.r.w),p.r.o),lu=P.lire(x,p.contours[0]),haut=h-.25;
    for(const m of lu.murs)if(m.id[0]!=='f'){const b=plein(C.bande(m,lu.murs).map(ici));cotes(murs,b,z,z+haut);plaque(murs,b,z+haut)}
    for(const e of x.poteaux){const b=S.coins(e).map(ici);cotes(murs,b,z,z+haut);plaque(murs,b,z+haut)}
-   const etat=P.etats(p,-1-i,o);
+   const g=window.MaquetteSeparer.groupe(o),etat=g?P.etats(P.vue(P.active,g).p,-1-i,g):P.etats(p,-1-i,o);
    for(const e of x.places){const [a,b,d,f]=S.coins(e).map(ici),l=lignes[!etat.get(e.id).ok?ROUGE:e.pmr?PMR:t.ligne];for(const [s,u] of [[f,a],[a,b],[b,d]])l.push(...v(s,z+.05),...v(u,z+.05))}
    for(const e of P.rampes(p,-1-i,o).propres){const [a,b,d,f]=S.coins(e).map(ici),y=z+e.H-.03;quad(rampes,v(a,z+.04),v(b,z+.04),v(d,y),v(f,y));for(const [s,u] of [[a,f],[b,d]])traits.push(...v(s,z+.06),...v(u,y+.02));traits.push(...v(a,z+.06),...v(b,z+.06),...v(d,y+.02),...v(f,y+.02))}
   });

@@ -25,7 +25,7 @@
   const obj=id=>E.S.objs.find(o=>o.id===id),choisi=()=>obj(E.sel);
   const bats=()=>E.S.objs.filter(o=>o.kind==='bat'),terrains=()=>E.S.objs.filter(o=>o.kind==='terrain');
   /* Les plans 2D de la maquette en cours, et leur dernier enregistrement. */
-  const plans=L.creer({batiments:bats,pente:o=>relief.pente(o),compter:(o,v)=>{if(v)o.rdjCompte=true;else delete o.rdjCompte;valider()},surChange:()=>garderPlans(),reglage:{lire:()=>JSON.stringify(E.S.places||{}),ecrire:t=>dimensionner(JSON.parse(t))}});let plansGardes=null;
+  const plans=L.creer({batiments:bats,pente:o=>relief.pente(o),compter:(o,v)=>{for(const p of o.parts?.map(p=>obj(p.id))||[o])if(v)p.rdjCompte=true;else delete p.rdjCompte;valider()},surChange:()=>garderPlans(),reglage:{lire:()=>JSON.stringify(E.S.places||{}),ecrire:t=>dimensionner(JSON.parse(t))}});let plansGardes=null;
   const axe=()=>{const t=terrains()[0];return t?angle(t.pts):0};
   /* Ratio du projet : surface habitable / surface de plancher. Il n'est écrit dans le dessin que s'il a été changé. */
   const ratio=()=>E.S.ratio??C.RATIO.depart,leRatio=()=>E.S.ratio===undefined?{}:{ratio:E.S.ratio};
@@ -37,7 +37,7 @@
   /* bas : le nom du niveau bas quand la pente en a fait un RDJ ou un sous-sol. */
   const info=o=>{const i=plans.info(plans.active,o),bas=i?.rdc&&relief.noms(o)?.[0];return bas?{...i,bas}:i};
   /* Vrai si le rez-de-jardin de ce bâtiment comptait dans les surfaces, et qu'il est mis de côté parce que le terrain est montré plat. */
-  const rdjDeCote=o=>!relief.actif()&&!o.z0&&!o.sansRdj&&!!(o.rdjCompte||L.enParking(plans.active.plans.get(o.id)?.rdj))&&(!relief.complet()||relief.batiment(o).ajoute);
+  const rdjDeCote=o=>!relief.actif()&&!o.z0&&!o.sansRdj&&!!(o.rdjCompte||L.enParking(plans.garde(o)?.rdj))&&(!relief.complet()||relief.batiment(o).ajoute);
   /* Le sol relevé par l'IGN, gardé avec les parcelles, et les calculs du relief. null : pas d'altitudes ici. */
   let releve={};
   const solDe=()=>{const r=E.S.site&&autour?.id===E.S.site?autour.relief||null:null;if(releve.de!==r)releve={de:r,sol:r&&Z.sol(r)};return releve.sol||null};
@@ -78,8 +78,27 @@
   const garderAutour=()=>{if(!E.fiche||biblio.ecrireTerrain(E.fiche.id,autour)||!autour.relief)return;const {relief:r,...reste}=autour;biblio.ecrireTerrain(E.fiche.id,reste)};
   /* Chaque partie d'un bâtiment séparé retrouve celles qui la touchent. */
   const lier=()=>V.relier(E.S.objs,bats,relief.base);
+  /* Les parties d'un même bâtiment : ce qu'elles ont en commun, leur nom et leurs plans suivent chaque changement (road book 9).
+   * voulu : l'action vient de réunir ou de séparer des parties, et a déjà dit ce que deviennent les plans. */
+  let voulu=false;
+  function accorder(){
+   if(!E.avant.includes('"corps":')&&!bats().some(o=>o.corps!==undefined))return;
+   const vieux=JSON.parse(E.avant).objs.filter(o=>o.kind==='bat'),anciens=new Map(vieux.map(o=>[o.id,o]));V.relier(vieux,()=>vieux,relief.base);
+   for(const u of voulu?[]:V.unites(vieux).filter(u=>u.parts)){
+    const restent=u.parts.map(p=>obj(p.id)).filter(Boolean),l=V.unites(restent);if(!restent.length||l.length===1&&V.cle(l[0])===u.id)continue;
+    // Une partie supprimée ou décollée : chaque reste garde sa part du plan, sous une nouvelle version. L'ancienne attend « Annuler ».
+    if(!obj(V.premiere(u.parts).id))V.premiere(restent).nom=u.nom;
+    for(const p of restent)p.vp=E.nid++;plans.partager(u,V.unites(restent));
+   }
+   for(const u of V.unites(bats())){
+    if(!u.parts){delete u.corps;continue}const t=V.premiere(u.parts);
+    for(const k of V.COMMUNS){const c=u.parts.find(p=>anciens.get(p.id)&&anciens.get(p.id)[k]!==p[k])||t,v=voulu?t[k]:c[k];for(const p of u.parts)if(v===undefined)delete p[k];else p[k]=v}
+    for(const p of u.parts)p.corps=t.id;
+   }
+   if(voulu)plans.relayer();
+  }
   function valider(){
-   lier();
+   lier();accorder();
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
    surChange();
@@ -93,8 +112,11 @@
   const annuler=()=>aller(E.hist,E.futur);
   /* « Rétablir » une séparation la refait sur les plans d'aujourd'hui, s'ils ont changé depuis. */
   function retablir(){
-   const avant=bats();aller(E.futur,E.hist);
-   for(const c of coupes){const o=avant.find(o=>o.id===c.de),parts=c.ids.map(obj);if(!o||obj(c.de)||parts.includes(undefined)||plans.empreinte(c.de)===c.photo)continue;plans.separer(o,parts);c.photo=plans.empreinte(c.de);plans.brancher();garderPlans();surChange()}
+   const avant=coupes.map(c=>{const o=obj(c.de);return o&&{o,u:V.unite(o)}});aller(E.futur,E.hist);
+   coupes.forEach((c,i)=>{
+    const a=avant[i],parts=c.ids.map(obj);if(!a||obj(c.de)||parts.includes(undefined))return;const k=V.cle(a.u),photo=plans.empreinte(k);if(photo===c.photo)return;
+    plans.separer(a.o,parts,a.u,V.unites([...parts,...(a.u.parts||[]).map(p=>obj(p.id)).filter(Boolean)]));c.photo=photo;plans.brancher();garderPlans();surChange();
+   });
   }
   const coupes=[]; // les séparations faites depuis l'ouverture de la page
   /* Numéros des parcelles choisies, d'après leurs références : le cadastre relu peut les avoir rangées autrement. */
@@ -180,23 +202,54 @@
   function dupliquer(){
    const o=choisi();if(!o||o.kind==='terrain')return;
    const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3;
-   const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};for(const k of ['souche','branche','enPlus','coupe'])delete c[k]; // une copie ne fait plus partie du bâtiment séparé
+   const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};for(const k of ['souche','branche','enPlus','coupe','corps','vp'])delete c[k]; // une copie ne fait plus partie du bâtiment séparé
    c.pts=c.pts.map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
   }
   /* Séparer le bâtiment o par un trait droit de a à b, deux points de ses façades. Le plus grand morceau garde son nom ; l'autre reçoit le premier nom libre.
    * Rien d'autre ne bouge : altitude, niveaux, toit, style, sous-sols et surfaces. Rend {refus}, ou {ids, perdus} : le plus grand d'abord, et ce qui était sur le trait des plans. */
   function separer(o,a,b){
    const c=V.couper(o.pts,a,b);if(c.refus)return c;
-   const avant=C.parts(o),S=aire(o.pts),pente=relief.complet()&&!o.z0?relief.batiment(o):null,toit=o.toit==='pente'&&(C.moule(o)||o.pts),{enPlus,coupe,moule,...base}=JSON.parse(JSON.stringify(o));
+   const avant=C.parts(o),S=aire(o.pts),pente=relief.complet()&&!o.z0?relief.batiment(o):null,toit=o.toit==='pente'&&(C.moule(o)||o.pts),{enPlus,coupe,moule,corps,vp,...base}=JSON.parse(JSON.stringify(o)),u=V.unite(o),autres=V.membres(o).filter(p=>p!==o);
    const parts=c.morceaux.map((pts,i)=>({...copieDe(base),id:E.nid++,pts,souche:o.souche??o.id,branche:(o.branche||'')+(i+1),...(pente?{alt:pente.rdc}:{}),...(toit?{moule:{de:copieDe(pts),tout:copieDe(toit)}}:{})}));
    const l=parts.slice().sort((p,q)=>aire(q.pts)-aire(p.pts));l[1].nom=nomBat();
    const objs=E.S.objs.flatMap(x=>x===o?parts:[x]);V.relier(objs,()=>objs.filter(x=>x.kind==='bat'),relief.base);
+   // Coupée dans un bâtiment réuni, la plus grande partie qui le touche encore y reste ; l'autre devient indépendante.
+   const reste=l.find(p=>autres.some(q=>V.touche(p.pts,q.pts)));if(reste){const c=o.id===corps?reste.id:corps;for(const p of [reste,...autres])p.corps=c}
    // Un attique ou des combles qui ne tiennent que d'un côté : ce côté compte la surface entière, le total ne bouge pas.
    avant.forEach((x,k)=>{const manque=x*S-parts.reduce((s,p)=>s+(C.parts(p)[k]||0)*aire(p.pts),0),q=l.find(p=>C.parts(p).length>k);if(manque>1e-6&&q){const m2=q.enPlus?.m2||[];while(m2.length<k)m2.push(0);m2[k]=(m2[k]||0)+manque;q.enPlus={cle:C.cleEnPlus(q),m2}}});
    if(pente)for(const p of parts){const x=relief.batiment(p);if(x.possible!==pente.possible||x.lui!==pente.lui||x.sousSol!==pente.sousSol)p.coupe={cle:relief.cleCoupe(p),ajoute:pente.possible,lui:pente.lui,sousSol:pente.sousSol}}
-   const photo=plans.empreinte(o.id),perdus=plans.separer(o,parts),ids=l.map(p=>p.id);
-   E.S.objs=objs;E.sel=ids[0];E.outil='choisir';E.trace=E.mesure=E.trait=null;coupes.push({de:o.id,ids,photo});valider();garderPlans();return{ids,perdus};
+   const suite=V.unites([...parts,...autres]);for(const x of suite)for(const p of x.parts||[x])if(autres.includes(p)&&!(x.parts||[]).some(p=>parts.includes(p)))p.vp=E.nid++;
+   const photo=plans.empreinte(V.cle(u)),perdus=plans.separer(o,parts,u,V.unites([...parts,...autres])),ids=l.map(p=>p.id);
+   E.S.objs=objs;E.sel=ids[0];E.outil='choisir';E.trace=E.mesure=E.trait=null;coupes.push({de:o.id,ids,photo});vouloir();return{ids,perdus};
   }
+  const vouloir=()=>{voulu=true;try{valider()}finally{voulu=false}garderPlans()};
+  /* « Le même bâtiment » ou « Deux cages d'escalier », pour deux parties qui se touchent (road book 9). Rend le nom de la partie dont les hauteurs ont été reprises, ou null si elles étaient les mêmes. */
+  function memeBatiment(o,q,oui){
+   const l=V.membres(o);if(l.includes(q)===oui||oui&&!V.touche(o.pts,q.pts))return null;let accord=null;
+   if(oui){
+    const m=[...l,...V.membres(q)],t=o.corps!==undefined||q.corps===undefined&&o.nom.localeCompare(q.nom,'fr')<=0?V.premiere(l):V.premiere(V.membres(q));
+    if(relief.complet()&&!t.z0&&new Set(m.map(p=>relief.batiment(p).rdc)).size>1)t.alt=relief.batiment(t).rdc;
+    if(m.some(p=>V.COMMUNS.some(k=>p[k]!==t[k])))accord=t.nom;for(const p of m)p.corps=t.id;
+   }else{
+    // Ce qui ne tient au bâtiment que par la partie q part avec elle.
+    const avec=V.proches(q,l.filter(p=>p===q||p!==o&&!V.touche(p.pts,o.pts))),sans=l.filter(p=>!avec.includes(p));
+    for(const g of [avec,sans]){const t=V.premiere(g).id;for(const p of g)if(g.length>1)p.corps=t;else delete p.corps}
+   }
+   vouloir();return accord;
+  }
+  /* Les autres parties du même bâtiment, avec leur contour : elles suivent celle que l'on déplace, tourne ou étire. */
+  const suite=o=>o.kind!=='bat'?[]:V.membres(o).filter(p=>p!==o).map(p=>({o:p,pts:p.pts}));
+  /* Donner un nouveau contour à o : le mur commun reste collé. avant et l : les contours d'où part le geste. Rend false si une autre partie n'y survit pas ; rien n'est alors changé. */
+  function etirer(o,p,avant=o.pts,l=suite(o)){
+   const r=l.map(s=>V.suivreMur(avant,p,s.pts));if(r.includes(null))return false;o.pts=p;l.forEach((s,i)=>{s.o.pts=r[i]});return true;
+  }
+  /* Déplacer ou tourner : tout le bâtiment ensemble. f : ce que devient un point. */
+  function bouger(o,f,avant=o.pts,l=suite(o)){o.pts=avant.map(f);for(const s of l)s.o.pts=s.pts.map(f)}
+  /* Le point autour duquel un bâtiment tourne. */
+  const pivot=o=>centre(V.unite(o).pts);
+  /* Ce que l'écran dit d'un bâtiment : son nom, et sa place s'il est une partie. {nom, rang, sur} */
+  function nomDe(o){const l=V.membres(o);if(l.length<2)return{nom:o.nom};const r=V.rangees(l);return{nom:r[0].nom,rang:r.indexOf(o)+1,sur:r.length}}
+  const enToutesLettres=o=>{const n=nomDe(o);return n.nom+(n.rang?', partie '+n.rang:'')};
   const copieDe=x=>JSON.parse(JSON.stringify(x));
   /* Poser une forme prête : au centre du terrain, ou au point donné s'il n'y a pas de terrain. */
   function poser(k,ailleurs=[25,24]){
@@ -289,7 +342,7 @@
    const l=site().parcelles,prises=q=>l.some(p=>p.ps.some(([c,...t])=>dans(q,c)&&!t.some(h=>dans(q,h))));
    return terrains().flatMap(t=>cotes(t.pts).filter(([a,b])=>{const u=uni(sub(b,a));return G.lg(sub(b,a))>1&&[.5,.25,.75].every(k=>!prises(add(add(a,sub(b,a),k),[u[1],-u[0]],1.5)))})).map(ici);
   }
-  function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)){o.pts=p;valider()}}
+  function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)&&etirer(o,p))valider()}
   function couperAuMilieu(o,i){const p=G.creerAngle(o.pts,i);if(p){o.pts=p;valider()}}
   /* Couper un côté à la distance l de son premier point, au demi-mètre. */
   function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];o.pts.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));E.outil='choisir';valider()}
@@ -305,12 +358,12 @@
   /* Champs du panneau. Rend false si la valeur est refusée ; l'ancienne reste. */
   function regler(champ,texte){
    const o=choisi();if(!o)return true;
-   if(champ==='nom'){o.nom=texte.slice(0,60)||D.NOMS[o.kind];valider();return true}
+   if(champ==='nom'){(o.kind==='bat'?V.premiere(V.membres(o)):o).nom=texte.slice(0,60)||D.NOMS[o.kind];valider();return true}
    if(champ==='toit'){couvrir(o,texte);valider();return true}
    const v=lire(texte);let bon=v!==null;
    const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
    if(bon){
-    if(typeof champ==='number')bon=C.fixerLongueur(o,champ,v);
+    if(typeof champ==='number'){const avant=o.pts,l=suite(o);bon=C.fixerLongueur(o,champ,v);if(bon&&!etirer(o,o.pts,avant,l)){o.pts=avant;bon=false}}
     else if(champ==='h1')entre('h1',2,12);
     else if(champ==='h')entre('h',2,o.kind==='arbre'?30:8);
     else if(champ==='ret')entre('ret',.2,12);
@@ -318,7 +371,7 @@
     else if(champ==='z0')entre('z0',0,60);
     else if(champ==='hs')entre('hs',C.SOUS_SOL.mini,C.SOUS_SOL.maxi);
     else if(champ==='ratio'){if(!ratioPossible(v))bon=false;else if(v!==C.ratioDe(o,ratio()))o.ratio=v}
-    else if(champ==='ang'){const c=centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);o.pts=o.pts.map(a=>tour(a,w,c))}
+    else if(champ==='ang'){const c=o.kind==='bat'?pivot(o):centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);bouger(o,a=>tour(a,w,c))}
    }
    valider();return bon;
   }
@@ -348,7 +401,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

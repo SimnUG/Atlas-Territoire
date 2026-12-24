@@ -111,7 +111,7 @@
    toit:()=>mat(s.toitC,s.toit==='lisse'?'zinc':s.toit,{pied:false}),terrasse:()=>mat('#b5b2aa','bitume',{pied:false}),couvertine:()=>mat(s.traits?'#d8d8d6':s.corniche==='oui'||s.bandeaux!=='non'?s.decoC:s.haut!=='non'?s.hautC:s.cadreC,'lisse',metal),
    creux:()=>mat('#1b1d21','lisse',{roughness:1,pied:false}),indicatif:()=>mat(mix2(s.murC,s.vitreC,.38),'lisse')};
  }
- const planDe=o=>{const b=P.active.plans.get(o.id);return b?.niv.some(L.dessine)||b?.rdj&&Z.rdj(o)&&L.dessine(b.rdj)?P.vue(P.active,o).p:null};
+ const planDe=o=>{const b=P.garde(o);return b?.niv.some(L.dessine)||b?.rdj&&Z.rdj(o)&&L.dessine(b.rdj)?P.vue(P.active,o).p:null};
  /* Ce que l'on sait du terrain : rue, murs, portes, balcons. Relu par charger(). */
  let ici=null;
  function batir(){

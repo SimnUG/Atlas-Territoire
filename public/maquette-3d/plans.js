@@ -7,6 +7,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,K=node?require('./calculs'):root.MaquetteCalculs,C=node?require('./plan-calculs'):root.PlanCalculs,S=node?require('./parking'):root.PlanParking,V=node?require('./separer'):root.MaquetteSeparer;
+ const {cle:cleDe,groupe,unites,former,unite:uniteDe}=V;
  const {add,sub,lg,tour,morceaux,unContour,surface}=G;
  const RETOURS=80,FORMAT=1,TYPES=['T1','T2','T3','T4','T5'];
  const LISTES=['murs','ouvertures','pieces','meubles','balcons','logements'],PARKING=['places','rampes','poteaux']; // les trois dernières : seulement dans un niveau en parking
@@ -19,7 +20,7 @@
  const local=(o,r=repere(o))=>o.pts.map(p=>tour(sub(p,r.o),-r.w));
  const niveaux=o=>K.etages(o);
  const aHaut=o=>niveaux(o).length-o.n; // nombre d'attiques ou de niveaux de combles, au-dessus des étages courants
- const contour=(o,i)=>{const p=local(o);return i>=o.n?K.hauts(o,p)[i-o.n]||p:p};
+ const contour=(o,i)=>{const p=local(o);if(o.parts){const c=K.reunis(o)[i].c;if(c===o.pts)return p;const r=repere(o);return unContour(morceaux(c).map(m=>m.map(a=>tour(sub(a,r.o),-r.w))))}return i>=o.n?K.hauts(o,p)[i-o.n]||p:p};
  /* Où est rangé un niveau mis de côté : un étage par son numéro, un attique ou des combles par leur rang. */
  const cleHaut=k=>k?'haut'+(k+1):'haut';
  const enParking=n=>n?.usage==='parking',dessine=n=>n.murs.length>0||enParking(n);
@@ -104,7 +105,7 @@
   };
   const contours=niveaux(q).map((_,i)=>contour(q,i)),niv=contours.map((c,i)=>p.niv[i]?couper(p.niv[i],p.contours[i],c):vide()),reserve={};
   for(const [k,e] of Object.entries(p.reserve||{})){const c=coupeA(amener(e.c),ici);if(c)reserve[k]={x:couper(e.x,e.c,c),c}}
-  return{r,n:p.n,haut:aHaut(q),niv,contours,reserve,...(p.ss?{ss:p.ss.map(x=>couper(x,p.contours[0],ici))}:{}),...(p.rdj?{rdj:couper(p.rdj,p.contours[0],ici)}:{})};
+  return{r,n:q.n,haut:aHaut(q),niv,contours,reserve,...(p.ss?{ss:p.ss.map(x=>couper(x,p.contours[0],ici))}:{}),...(p.rdj?{rdj:couper(p.rdj,p.contours[0],ici)}:{})};
  }
  const proche=(q,c)=>Math.min(...morceaux(c).flatMap(m=>m.map((a,i)=>{const b=m[(i+1)%m.length],f=G.pied(q,a,b);return lg(sub(q,add(a,sub(b,a),Math.max(0,Math.min(1,f.t)))))})));
  const coupeA=(c,ici)=>{const l=V.commun(morceaux(c),[ici]);return l.length?unContour(l):null};
@@ -114,6 +115,40 @@
   const voir=(x,l)=>{const manque=k=>(x[k]||[]).filter(e=>!l.some(n=>n[k]?.some(z=>z.id===e.id)));for(const m of manque('meubles'))t[ESCALIERS.includes(m.type)?'escaliers':'meubles']++;for(const k of ['ouvertures','balcons','places'])t[k]+=manque(k).length};
   p.niv.forEach((x,i)=>voir(x,parts.map(q=>q.niv[i]).filter(Boolean)));(p.ss||[]).forEach((x,i)=>voir(x,parts.map(q=>q.ss[i])));if(p.rdj)voir(p.rdj,parts.map(q=>q.rdj));return t;
  }
+
+ /* Les plans de plusieurs parties, l : [{p, o}], réunis en un seul pour le bâtiment u : un mur prend la place de l'ancienne limite. */
+ function fusionner(l,u){
+  const r=repere(u),cs=niveaux(u).map((_,i)=>contour(u,i)),base=local(u),n={r,n:u.n,haut:aHaut(u),contours:cs,reserve:{}};
+  const poses=l.map(({p,o})=>{const w=p.r.w-r.w,d=tour(sub(p.r.o,r.o),-r.w);return{p,o,w,d,amener:c=>unContour(morceaux(c).map(m=>m.map(a=>add(tour(a,w),d))))}});
+  const assembler=(xs,c)=>{
+   const park=xs.every(e=>enParking(e.x)),res=park?S.parking():vide(),neuves=C.facades(c),bords=morceaux(c);
+   // Les anciennes limites, d'une façade à l'autre.
+   const limites=[];xs.forEach((a,i)=>xs.slice(i+1).forEach(b=>{for(const m of morceaux(a.c))m.forEach((q,k)=>{const e=m[(k+1)%m.length],v=G.uni(sub(e,q));for(const t of morceaux(b.c))for(const [t0,t1] of V.contre(q,e,t)){const ici=t=>add(q,v,t),court=t=>bords.some(z=>z.some((x,j)=>{const y=z[(j+1)%z.length],f=G.pied(ici(t),x,y);return f.t>-.001&&f.t<1.001&&lg(sub(f.p,ici(t)))<.01}))?.15:0,x=t0+court(t0),y=t1-court(t1);if(y-x>.1)limites.push({id:'limite'+limites.length,type:'mur',a:ici(x),b:ici(y),q,v,t0,t1})}})}));
+   xs.forEach(({x,c:mien},j)=>{
+    const {autre,gran,essai,usage,...reste}=x,y=copie(reste),fa=C.facades(mien),de=i=>i&&i!=='commun'?'p'+j+i:i;
+    // Un mur qui s'arrêtait à la façade commune va jusqu'à la limite.
+    for(const m of y.murs){const t=C.sens(m),bouts=[m.a,m.b];['a','b'].forEach((k,z)=>{const q=bouts[z],f=fa.find(f=>C.surMur(q,f)&&Math.abs(G.cro(C.sens(f),t))>.2);if(!f)return;const s=C.sens(f),ext=[s[1],-s[0]],e=.15/G.dot(t,ext);if(!limites.some(g=>{const w=G.dot(sub(add(q,t,e),g.q),g.v);return Math.abs(G.cro(g.v,sub(add(q,t,e),g.q)))<.03&&w>g.t0-.01&&w<g.t1+.01}))return;m[k]=add(q,t,e);if(k==='a')for(const o of y.ouvertures)if(o.mur===m.id)o.d-=e})}
+    const placer=o=>{
+     if(o.mur[0]!=='f')return{...o,mur:de(o.mur)};const f=fa[+o.mur.slice(1)];if(!f)return null;const q=add(f.a,C.sens(f),o.d),g=neuves.find(g=>C.surMur(q,g,.05)&&G.dot(C.sens(g),C.sens(f))>.98)||limites.find(g=>C.surMur(q,g,.3));
+     return g?{...o,mur:g.id,d:G.dot(sub(q,g.a),C.sens(g))}:null;
+    };
+    res.murs.push(...y.murs.map(m=>({...m,id:de(m.id)})));
+    res.ouvertures.push(...y.ouvertures.map(placer).filter(Boolean).map(o=>({...o,id:de(o.id)})));res.balcons.push(...y.balcons.map(placer).filter(o=>o&&o.mur[0]==='f').map(o=>({...o,id:de(o.id),log:de(o.log)})));
+    res.pieces.push(...y.pieces.map(p=>({...p,id:de(p.id),log:de(p.log)})));res.meubles.push(...y.meubles.map(m=>({...m,id:de(m.id)})));
+    for(const {coupe,...e} of y.logements)res.logements.push({...e,id:de(e.id),nom:res.logements.some(z=>z.nom===e.nom)?libre(res,e.nom):e.nom});
+    if(park)for(const k of PARKING)res[k].push(...(y[k]||[]).map(e=>({...e,id:de(e.id)})));
+   });
+   res.murs.push(...limites.map(({id,type,a,b})=>({id,type,a,b})));return res;
+  };
+  const libre=(res,nom)=>{const m=/^(\D*)(\d+)(\d\d)$/.exec(nom);if(!m)return nom+' bis';let k=1;while(res.logements.some(z=>z.nom===m[1]+m[2]+String(k).padStart(2,'0')))k++;return m[1]+m[2]+String(k).padStart(2,'0')};
+  const amenes=lire=>poses.flatMap(t=>{const e=lire(t.p);return e?[{x:C.deplacer(e.x,t.w,t.d),c:t.amener(e.c)}]:[]});
+  n.niv=cs.map((c,i)=>assembler(amenes(p=>p.niv[i]&&{x:p.niv[i],c:p.contours[i]}),c));
+  const ns=K.sousSols(u).length;if(ns)n.ss=Array.from({length:ns},(_,i)=>assembler(amenes(p=>p.ss?.[i]&&{x:p.ss[i],c:p.contours[0]}),base)).map(x=>enParking(x)?x:S.parking());
+  if(poses.some(t=>t.p.rdj))n.rdj=assembler(amenes(p=>p.rdj&&{x:p.rdj,c:p.contours[0]}),base);
+  return n;
+ }
+ /* Vrai si quelque chose est dessiné, ou mis de côté, dans ce plan. */
+ const rempli=p=>p.niv.some(n=>dessine(n)||n.autre)||Object.keys(p.reserve).length>0||!!p.ss?.some(occupe)||!!p.rdj&&utile({...p.rdj,gran:null,essai:null});
 
  /* batiments : fonction qui rend les bâtiments du terrain ; surChange : à appeler pour enregistrer.
   * pente(o) : ce que le relief dit d'un bâtiment, {rdj : {h, compte} ou null, sol(q) : hauteur du vrai sol au point q, vue du rez-de-chaussée}, ou null en terrain plat.
@@ -126,13 +161,38 @@
   debuter();
 
   /* ---------- suivre le bâtiment 3D ---------- */
-  const cle=o=>JSON.stringify([o.pts,o.n,K.cleToit(o),o.z0>0,K.sousSols(o).length]);
+  const cle=o=>JSON.stringify([o.pts,o.n,o.parts?K.reunis(o).map(e=>e.c):K.cleToit(o),o.z0>0,K.sousSols(o).length]);
   /* Le plan d'un bâtiment tel qu'il est aujourd'hui en 3D, sans toucher à celui laissé en 2D. */
   function vue(v,o){
-   const p=v.plans.get(o.id);if(!p)return null;
+   const g=groupe(o);if(g)return morceau(v,g,o);
+   const p=v.plans.get(cleDe(o));if(!p)return null;
    const m=vues.get(p),k=cle(o);if(m?.k===k)return m.r;
    const r=suivre(p,o);vues.set(p,{k,r});return r;
   }
+  /* La part d'une partie dans le plan de son bâtiment réuni : c'est elle que la 3D dessine. */
+  const parties=new WeakMap();
+  function morceau(v,g,o){
+   const r=vue(v,g);if(!r)return null;const {niv,ss,rdj,contours}=r.p,k=JSON.stringify([o.pts,o.n,K.cleToit(o),niv,ss,rdj,contours]),l=parties.get(r.p)||new Map(),m=l.get(o.id);if(m?.k===k)return m.r;
+   const x={p:decouper(r.p,o),change:r.change};l.set(o.id,{k,r:x});parties.set(r.p,l);return x;
+  }
+  /* Le plan gardé d'un bâtiment, ou de l'ensemble dont il est une partie, sans le recaler. */
+  const garde=(o,v=active)=>v.plans.get(cleDe(uniteDe(o)));
+
+  /* ---------- d'un choix à l'autre, « Le même bâtiment » ou « Deux cages d'escalier » ---------- */
+  /* Un plan qui manque se tire de ceux qu'on a : coupé dans celui d'un ensemble plus grand, ou réuni à partir de ceux des parties. null si rien n'est dessiné. */
+  function deriver(v,u){
+   if(u.souche===undefined)return null;const ici=new Map(batiments().map(o=>[String(cleDe(o)),o])),moi=String(cleDe(u)).split('+');
+   const l=[...v.plans].map(([k,p])=>({p,s:String(k).split('+')})).filter(e=>e.s.every(k=>ici.has(k))&&rempli(e.p)),voir=e=>{const o=former(e.s.map(k=>ici.get(k)));return{o,p:suivre(e.p,o).p}};
+   const grand=l.filter(e=>e.s.length>moi.length&&moi.every(k=>e.s.includes(k))).sort((a,b)=>a.s.length-b.s.length)[0];if(grand)return decouper(voir(grand).p,u);
+   const pris=new Set(),bouts=[];for(const e of l.filter(e=>e.s.length<moi.length&&e.s.every(k=>moi.includes(k))).sort((a,b)=>b.s.length-a.s.length))if(!e.s.some(k=>pris.has(k))){bouts.push(voir(e));for(const k of e.s)pris.add(k)}
+   return bouts.length?fusionner(bouts,u):null;
+  }
+  const poserPlan=(v,k,p)=>v.plans.set(k,Object.assign(p,{hist:[],futur:[]}));
+  /* Après un changement de choix : chaque bâtiment séparé retrouve son plan, ou en reçoit un tiré des autres. */
+  function relayer(){for(const v of V)for(const u of unites(batiments()))if(!v.plans.has(cleDe(u))){const p=deriver(v,u);if(p)poserPlan(v,cleDe(u),p)}}
+  /* Le bâtiment réuni u n'existe plus tel quel : chacun de ceux qui restent, l, garde sa part du plan. */
+  function partager(u,l){for(const v of V){const p=v.plans.has(cleDe(u))&&vue(v,u).p;if(p)for(const x of l)poserPlan(v,cleDe(x),decouper(p,x))}}
+
   /* ---------- le rez-de-jardin ajouté dans la pente ---------- */
   const leRdj=o=>pente(o)?.rdj||null;
   /* Les niveaux du plan p, du plus profond au plus haut ; et le niveau juste au-dessous ou au-dessus d'un autre. */
@@ -140,14 +200,14 @@
   const dessous=(o,i)=>i===K.RDJ?-1:i===0&&leRdj(o)?K.RDJ:i-1,dessus=(o,i)=>i===K.RDJ?0:i===-1&&leRdj(o)?K.RDJ:i+1;
   /* Entrer en 2D : les plans prennent la forme actuelle des bâtiments. Un rez-de-jardin sans plan en reçoit un, vide. */
   function brancher(){
-   suivreTous();for(const v of V)for(const o of batiments())if(leRdj(o))v.plans.get(o.id).rdj??=vide();
+   suivreTous();for(const v of V)for(const o of unites(batiments()))if(leRdj(o))v.plans.get(cleDe(o)).rdj??=vide();
   }
   function suivreTous(){
-   for(const v of V)for(const o of batiments()){
-    if(!v.plans.has(o.id)){v.plans.set(o.id,Object.assign(neuf(o),{hist:[],futur:[]}));continue}
-    const p=v.plans.get(o.id),r=vue(v,o),etages=p.n!==o.n||p.haut!==r.p.haut||(p.ss||[]).length!==(r.p.ss||[]).length||p.niv[0].usage!==r.p.niv[0].usage;if(r.p===p)continue;
+   for(const v of V)for(const o of unites(batiments())){
+    const k=cleDe(o);if(!v.plans.has(k)){poserPlan(v,k,deriver(v,o)||neuf(o));continue}
+    const p=v.plans.get(k),r=vue(v,o),etages=p.n!==o.n||p.haut!==r.p.haut||(p.ss||[]).length!==(r.p.ss||[]).length||p.niv[0].usage!==r.p.niv[0].usage;if(r.p===p)continue;
     // Un historique d'un autre contour ne s'applique plus.
-    v.plans.set(o.id,Object.assign(r.p,r.change||etages?{hist:[],futur:[]}:{},{change:r.change||p.change||false}));
+    v.plans.set(k,Object.assign(r.p,r.change||etages?{hist:[],futur:[]}:{},{change:r.change||p.change||false}));
    }
   }
   const lire=(x,c)=>{const k=JSON.stringify([x.murs,x.pieces,c]),m=lectures.get(x);if(m?.k===k)return m.r;const r=C.lire(x,c);lectures.set(x,{k,r});return r};
@@ -158,13 +218,13 @@
   /* SHAB, logements et niveaux d'une variante, tous bâtiments réunis. Seuls les niveaux dessinés comptent, et pas les logements d'un niveau en parking. */
   function total(v){
    const t={s:0,b:0,n:0,faits:0,niveaux:0,parType:{}};
-   for(const o of batiments()){
+   for(const o of unites(batiments())){
     const j=leRdj(o);t.niveaux+=niveaux(o).length+(j?1:0);const p=vue(v,o)?.p;if(!p)continue;
     [...(j&&p.rdj?[K.RDJ]:[]),...p.niv.keys()].forEach(i=>{const x=lireNiv(p,i);if(!dessine(x))return;t.faits++;if(enParking(x))return;const lu=lire(x,contourDe(p,i));for(const l of x.logements){const b=C.logement(l,x,lu);t.n++;t.s+=b.s;t.b+=b.b;t.parType[b.type]=(t.parType[b.type]||0)+1}});
    }
    t.types=Object.keys(t.parType).sort().map(k=>t.parType[k]+' '+k).join(', ');return t;
   }
-  const commence=()=>V.length>1||V.some(v=>[...v.plans.values()].some(p=>p.niv.some(n=>dessine(n)||n.autre)||Object.keys(p.reserve).length||p.ss?.some(occupe)||p.rdj&&utile({...p.rdj,gran:null,essai:null})));
+  const commence=()=>V.length>1||V.some(v=>[...v.plans.values()].some(rempli));
 
   /* ---------- niveaux en parking ---------- */
   /* Hauteur d'un niveau sous le rez-de-chaussée, et celle de son plancher vu du rez-de-chaussée. */
@@ -189,11 +249,19 @@
   function etats(p,i,o,allee){const x=lireNiv(p,i),c=contourDe(p,i),r=rampes(p,i,o);return S.controler(x,c,lire(x,c),[...r.propres,...r.dessous],allee)}
   /* Ce que les surfaces et les places du projet doivent savoir d'un bâtiment. null : ni niveau en parking, ni rez-de-jardin ajouté. */
   function info(v,o){
-   const n=K.sousSols(o).length,q=v.plans.get(o.id),avant=q?.niv[0],j=leRdj(o),rdj=parking=>j?{rdj:{compte:j.compte,logements:q?.rdj?.logements.length||0,parking}}:{};
+   const g=groupe(o);if(g)return partInfo(v,g,o);
+   const n=K.sousSols(o).length,q=v.plans.get(cleDe(o)),avant=q?.niv[0],j=leRdj(o),rdj=parking=>j?{rdj:{compte:j.compte,logements:q?.rdj?.logements.length||0,parking}}:{};
    // Sans sous-sol ni parking au niveau bas, rien à lire : adapter le plan à chaque changement de forme serait long pour rien.
    if(!n&&!(enParking(avant)||avant?.suspendu)&&!(j&&enParking(q?.rdj)))return j?{rdc:null,ss:[],...rdj(null)}:null;
    const p=vue(v,o)?.p||neuf(o);if(!n&&!j&&!enParking(p.niv[0]))return null;
    return{rdc:enParking(p.niv[0])?mesurer(p,0,o):null,ss:p.ss?p.ss.map((_,i)=>mesurer(p,-1-i,o)):[],...rdj(j&&enParking(p.rdj)?mesurer(p,K.RDJ,o):null)};
+  }
+  /* La part d'une partie dans les parkings de son bâtiment réuni : chaque place compte là où est son milieu, et les surfaces selon l'emprise. La somme des parts est le tout. */
+  function partInfo(v,g,o){
+   const i=info(v,g);if(!i)return null;const p=vue(v,g)?.p||neuf(g),r=repere(g),cs=g.parts.map(q=>q.pts.map(a=>tour(sub(a,r.o),-r.w))),moi=g.parts.findIndex(q=>q.id===o.id),aires=cs.map(surface),part=aires[moi]/aires.reduce((a,b)=>a+b,0);
+   const aQui=q=>{const j=cs.findIndex(c=>G.dans(q,c));return j>=0?j:cs.map((c,j)=>[proche(q,c),j]).sort((a,b)=>a[0]-b[0])[0][1]};
+   const ma=(m,k)=>{if(!m)return m;const x=lireNiv(p,k),bon=etats(p,k,g,0),l=x.places.filter(e=>bon.get(e.id).ok&&aQui(e.p)===moi);return{places:l.length,pmr:l.filter(e=>e.pmr).length,couvert:m.couvert*part,ferme:m.ferme*part}};
+   return{...i,rdc:ma(i.rdc,0),ss:i.ss.map((m,k)=>ma(m,-1-k)),...(i.rdj?{rdj:{...i.rdj,parking:ma(i.rdj.parking,K.RDJ)}}:{})};
   }
   /* Cocher ou décocher « RDC en parking couvert », ou la même case du rez-de-jardin. cibles : où passe la voiture, pour poser la porte de parking.
    * libre(mur, d, bas) : vrai si la façade est hors de terre à cet endroit, à cette hauteur au-dessus du plancher. */
@@ -202,18 +270,21 @@
    mettreNiv(p,niveau,basculer(n,oui?()=>S.enParking(n,p.contours[0],cibles,libre):vide));return true;
   }
 
-  /* Couper les plans du bâtiment o pour ses parties, dans chaque variante. Le plan d'origine reste gardé : « Annuler » le rend tel quel.
+  /* Couper les plans du bâtiment o pour ses parties, dans chaque variante. u : le bâtiment réuni dont il faisait partie, ou lui ; l : ce que cela devient.
+   * Rien n'est perdu : les plans d'origine restent gardés pour « Annuler », et une version pour « Le même bâtiment », celle d'avant la coupe.
    * Rend ce qui était sur le trait dans la variante active, et autres : vrai si d'autres variantes ont aussi perdu quelque chose. */
-  function separer(o,parts){
-   const r={escaliers:0,ouvertures:0,balcons:0,meubles:0,places:0,autres:false};
+  function separer(o,parts,u=o,l=parts){
+   const r={escaliers:0,ouvertures:0,balcons:0,meubles:0,places:0,autres:false},moi=String(cleDe(o)),num=k=>parseInt(k,10);
    for(const v of V){
-    const p=vue(v,o)?.p;if(!p)continue;const l=parts.map(q=>decouper(p,q)),t=perdus(p,l);parts.forEach((q,i)=>v.plans.set(q.id,Object.assign(l[i],{hist:[],futur:[]})));
+    const p=vue(v,u)?.p;
+    for(const [k,q] of [...v.plans]){const s=String(k).split('+');if(!s.includes(moi))continue;const x=k===cleDe(u)?p:q,{hist,futur,change,...reste}=x;if(rempli(x))poserPlan(v,[...s.filter(z=>z!==moi),...parts.map(q=>String(cleDe(q)))].sort((a,b)=>num(a)-num(b)).join('+'),copie(reste))}
+    if(!p)continue;const c=l.map(q=>decouper(p,q)),t=perdus(p,c);l.forEach((q,i)=>poserPlan(v,cleDe(q),c[i]));
     if(v===active)Object.assign(r,t);else if(Object.values(t).some(Boolean))r.autres=true;
    }
    return r;
   }
-  /* Ce que contiennent les plans d'un bâtiment, toutes variantes comprises. */
-  const empreinte=id=>JSON.stringify(V.map(v=>{const p=v.plans.get(id);return p&&[v.id,p.contours,p.niv,p.ss,p.rdj]}));
+  /* Ce que contient un plan, toutes variantes comprises. */
+  const empreinte=k=>JSON.stringify(V.map(v=>{const p=v.plans.get(k);return p&&[v.id,p.contours,p.niv,p.ss,p.rdj]}));
 
   /* ---------- historique d'un bâtiment dans une variante ---------- */
   const photo=p=>{const sans=({essai,...n})=>n,niv=p.niv.map(sans);return JSON.stringify(p.ss||p.rdj?{niv,...(p.ss?{ss:p.ss}:{}),...(p.rdj?{rdj:sans(p.rdj)}:{})}:niv)};
@@ -265,8 +336,8 @@
   const net=x=>typeof x==='number'?Math.round(x*1e4)/1e4:Array.isArray(x)?x.map(net):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,net(v)])):x;
   /* Ce qui s'enregistre : tout sauf l'historique. Un bâtiment supprimé n'emporte pas ses plans dans le fichier. */
   function donnees(){
-   const ids=new Set(batiments().map(o=>o.id));
-   return{format:FORMAT,active:active.id,nid,variantes:V.map(v=>({id:v.id,nom:v.nom,plans:[...v.plans].filter(([k])=>ids.has(k)).map(([k,{hist,futur,change,rdj,...p}])=>({bat:k,...net(p),haut:p.haut>1?p.haut:!!p.haut,...(utile(rdj)?{rdj:net(rdj)}:{}),...(change?{change}:{})}))}))};
+   const ids=new Set(batiments().map(o=>String(cleDe(o)))),reste=k=>String(k).split('+').every(x=>ids.has(x));
+   return{format:FORMAT,active:active.id,nid,variantes:V.map(v=>({id:v.id,nom:v.nom,plans:[...v.plans].filter(([k])=>reste(k)).map(([k,{hist,futur,change,rdj,...p}])=>({bat:k,...net(p),haut:p.haut>1?p.haut:!!p.haut,...(utile(rdj)?{rdj:net(rdj)}:{}),...(change?{change}:{})}))}))};
   }
   /* Rien à garder : une seule variante, au nom d'origine, sans aucun plan ni réglage. */
   const rien=()=>!commence()&&V[0].nom==='Variante A'&&[...V[0].plans.values()].every(p=>[...p.niv,...(p.rdj?[p.rdj]:[])].every(n=>!n.gran&&!n.essai));
@@ -276,7 +347,7 @@
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{haut:+p.haut,hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,separer,empreinte,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
+  return{garde,relayer,partager,numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,separer,empreinte,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */
@@ -328,13 +399,15 @@
   return{bat:o,r:{o:p.r.o.slice(),w:p.r.w},n:p.n,haut:p.haut,niv,contours,reserve,...(ss?{ss}:{}),...(rdj?{rdj}:{}),...(p.change===true?{change:true}:{})};
  }
  /* Seuls les champs connus et corrects passent. bats : numéros des bâtiments de la maquette.
+  * Un plan appartient à un bâtiment, par son numéro, ou à plusieurs parties réunies : « 3+7 », avec leur version « 3:12 ».
   * Le plan abîmé d'un bâtiment est refusé et signalé ; les autres restent. null si rien n'est lisible. */
+ const numerosDe=k=>Number.isInteger(k)?[k]:typeof k==='string'&&k.length<2000&&/^\d+(:\d+)?(\+\d+(:\d+)?)*$/.test(k)?k.split('+').map(x=>parseInt(x,10)):null;
  function controler(d,bats,signaler=()=>{}){
   if(!d||d.format!==FORMAT||!Array.isArray(d.variantes)||!d.variantes.length||d.variantes.length>200)return signaler(),null;
   const V=tous(d.variantes,v=>{
    if(!v||!ident(v.id)||!texte(v.nom,60)||!v.nom.trim()||!Array.isArray(v.plans))return null;
    const plans=[];
-   for(const p of v.plans){if(p&&Number.isInteger(p.bat)&&!bats.includes(p.bat))continue;const q=p&&bats.includes(p.bat)&&!plans.some(x=>x.bat===p.bat)?plan(p,p.bat,signaler):null;if(q)plans.push(q);else signaler()}
+   for(const p of v.plans){const l=p&&numerosDe(p.bat);if(l&&!l.every(n=>bats.includes(n)))continue;const q=l&&!plans.some(x=>x.bat===p.bat)?plan(p,p.bat,signaler):null;if(q)plans.push(q);else signaler()}
    return{id:v.id,nom:v.nom,plans};
   });
   if(!V||new Set(V.map(v=>v.id)).size!==V.length)return signaler(),null;

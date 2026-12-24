@@ -44,7 +44,7 @@
  const contour=l=>Array.isArray(l)&&l.length>2&&l.length<=2000&&l.every(p=>point(p,2)),unPeu=(v,n)=>typeof v==='string'&&v.length>0&&v.length<=n;
  function laPartie(o){
   if(o.kind!=='bat'||!Number.isInteger(o.souche)&&!o.moule)return{};const r={};
-  if(Number.isInteger(o.souche)&&o.souche>=0){r.souche=o.souche;if(typeof o.branche==='string'&&/^[12]{1,40}$/.test(o.branche))r.branche=o.branche;
+  if(Number.isInteger(o.souche)&&o.souche>=0){r.souche=o.souche;if(typeof o.branche==='string'&&/^[12]{1,40}$/.test(o.branche))r.branche=o.branche;for(const k of ['corps','vp'])if(Number.isInteger(o[k])&&o[k]>=0)r[k]=o[k];
    if(unPeu(o.enPlus?.cle,200)&&Array.isArray(o.enPlus.m2)&&o.enPlus.m2.length<=HAUTS_MAX&&o.enPlus.m2.every(x=>nombre(x,0,1e6)))r.enPlus={cle:o.enPlus.cle,m2:o.enPlus.m2.slice()};
    if(unPeu(o.coupe?.cle,1e5))r.coupe={cle:o.coupe.cle,...Object.fromEntries(['ajoute','lui','sousSol'].map(k=>[k,o.coupe[k]===true]))}}
   if(contour(o.moule?.de)&&contour(o.moule.tout)&&o.moule.de.length===o.pts.length)r.moule={de:o.moule.de.map(p=>p.slice()),tout:o.moule.tout.map(p=>p.slice())};

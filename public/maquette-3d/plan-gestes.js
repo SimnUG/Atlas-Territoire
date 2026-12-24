@@ -208,7 +208,7 @@
   q_p(o,t){const v=nombre(t);if(v===null||v<.5||v>5)return refuser('La profondeur va de 0,50 à 5 m. L’ancienne est conservée.');T.faire(()=>{o.p=v})}
  };
  $('props2d').addEventListener('change',e=>{const o=T.trouver();if(o)CHAMPS[e.target.id]?.(o,e.target.value)});
- $('total2d').addEventListener('change',e=>{if(e.target.id==='q_bat')T.changerBatiment(+e.target.value)});
+ $('total2d').addEventListener('change',e=>{if(e.target.id==='q_bat')T.changerBatiment(window.MaquetteSeparer.cle(M.projet.unites().find(o=>String(window.MaquetteSeparer.cle(o))===e.target.value)))});
 
  /* ---------- outils et bandeau ---------- */
  document.querySelector('.outils2d').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;if(b.dataset.o!=='choisir')T.sel=null;T.prendre(b.dataset.o);T.tout()});

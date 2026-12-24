@@ -39,6 +39,11 @@
 .p-guide{position:absolute;z-index:14;left:50%;top:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 150px);background:var(--plein);color:#fff;border-radius:12px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:14px;box-shadow:0 8px 26px #0004;font-size:14.5px}.p-guide[hidden]{display:none}.p-guide b{white-space:nowrap;flex:none}
 .p-guide button{flex:none;border:0;border-radius:8px;background:#ffffff2e;color:#fff;min-height:36px;padding:0 13px;font-weight:600}.p-guide button:hover{background:#ffffff4a}
 
+/* La question posée après une séparation, sur la scène. */
+.question{grid-area:scene;justify-self:start;align-self:start;z-index:12;margin:72px 0 0 24px;width:310px;max-width:calc(100% - 32px);display:grid;gap:8px;padding:12px;border:1px solid var(--trait);border-radius:14px;background:var(--papier);box-shadow:0 10px 34px #0004}.question[hidden],.en2d .question{display:none}
+.q-tete{display:flex;align-items:center;justify-content:space-between;font-size:15px;padding-left:6px}.q-fermer{border:0;background:none;border-radius:8px;width:36px;height:36px;display:grid;place-items:center}.q-fermer svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.question [data-meme]{display:grid;gap:2px;text-align:left;border:1px solid var(--trait);border-radius:10px;background:none;padding:10px 14px;min-height:58px}.question [data-meme] small{color:var(--doux);font-size:13px}.question button:hover{background:var(--creux)}
+
 /* ---------- fiche ---------- */
 .app>.fiche{position:relative;margin:0 12px 12px;border:1px solid var(--trait);border-radius:14px;background:var(--papier);gap:14px;padding:12px 14px 16px}
 .barrefiche{display:flex;align-items:center;gap:4px;flex:none}.barrefiche:has(.onglets[hidden]){position:absolute;right:10px;top:9px;z-index:1}
@@ -47,6 +52,7 @@
 .plier{flex:none;width:40px;height:44px;border:0;border-radius:9px;background:none;display:grid;place-items:center;margin-right:-6px}.plier:hover{background:var(--creux)}
 #props{display:flex;flex-direction:column;gap:10px}
 #nom{border-color:transparent;font-size:18px;font-weight:700;padding:0 6px;margin:0 -7px;width:calc(100% + 14px)}#nom:hover,#nom:focus{border-color:var(--trait)}
+.partie{margin:-8px 0 0!important}.champ.large{width:182px;font-size:14px;padding:0 2px 0 6px}
 .barrefiche:has(.onglets[hidden])+#props>:first-child{margin-right:36px;width:auto}
 #props>.style{border:0;padding:0}.barrefiche:not(:has(.onglets[hidden]))+#props .res,#props2d h2+.res{border:0;padding:0}.act.fin{border-top:1px solid var(--trait);padding-top:12px;margin-top:4px}
 .plusfin{position:relative;border:0;border-top:1px solid var(--trait);background:none;text-align:left;min-height:46px;padding:0 20px 0 0;font-weight:600;font-size:14px}
