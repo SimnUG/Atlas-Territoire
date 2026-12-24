@@ -56,7 +56,9 @@
  /* Une ligne par partie collée : le même bâtiment, ou deux cages d'escalier. */
  const lesParties=o=>{const n=M.projet.nomDe(o),l=window.MaquetteSeparer.membres(o);return M.projet.voisines(o).map(({o:q})=>{const oui=l.includes(q),qui=oui?'partie '+M.projet.nomDe(q).rang:q.nom;return`<div class="lig"><label for="p_avec${q.id}">Avec ${esc(qui)}</label><select class="champ large" id="p_avec${q.id}" data-avec="${q.id}"><option value="oui"${oui?' selected':''}>Le même bâtiment</option><option value="non"${oui?'':' selected'}>Deux cages d’escalier</option></select></div>`}).join('')+(n.rang?'<p class="note">Altitude, hauteurs, RDJ et sous-sols sont communs à toutes les parties.</p>':'')};
  const actions=o=>'<div class="act fin">'+(o.kind!=='terrain'?'<button id="dupli">Dupliquer</button>':'')+(o.kind==='bat'?`<button id="separer" aria-pressed="${E.outil==='separer'}">Séparer</button>`:'')+'<button id="suppr">Supprimer</button></div>';
- const cotes=o=>'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>'
+ /* Sous les longueurs : par défaut, une longueur saisie ne change qu'elle. */
+ M.garderAngles=()=>'<label class="r-case"><input type="checkbox" class="p_angles"'+(E.angles?' checked':'')+'>Garder les angles : d’autres côtés changent aussi</label>';
+ const cotes=o=>'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>'+M.garderAngles()
   +`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
  /* Ce qui empêche le toit choisi d'être dessiné. */
  const defautToit=o=>o.toit==='attique'&&K.hauts(o).length<K.nbHauts(o)?'<p class="alerte">Retrait trop grand pour cette forme.</p>':K.toitBas(o)?`<p class="alerte">Ce toit est trop bas pour ${K.nbHauts(o)} niveaux de combles.</p>`:'';

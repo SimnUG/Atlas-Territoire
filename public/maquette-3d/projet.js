@@ -16,7 +16,7 @@
   const biblio=B.creer({stockage,maintenant});
   /* fiche : nom, adresse et dates de la maquette, null tant qu'elle n'est pas enregistrée.
    * refus : vrai si le navigateur n'a pas pu l'enregistrer. planAbime : vrai si un plan 2D enregistré n'a pas pu être relu. */
-  const E={S:null,sel:null,etage:null,repris:[],hist:[],futur:[],outil:'choisir',trace:null,droits:false,mesure:null,trait:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
+  const E={S:null,sel:null,etage:null,repris:[],hist:[],futur:[],outil:'choisir',trace:null,droits:false,angles:false,mesure:null,trait:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
   /* Parcelles et bâtiments autour du terrain. Le dessin n'en garde que le nom, dans S.site. */
   let autour=null;
   const site=()=>!E.S.site?FICTIF:autour?.id===E.S.site?autour:{id:E.S.site,perdu:true,parcelles:[],voisins:[]};
@@ -292,6 +292,25 @@
    }
    vouloir();return accord;
   }
+  /* ---------- saisir une longueur ----------
+   * Seul ce côté change, les angles s'adaptent. E.angles, « Garder les angles » : les angles restent, le côté d'en face suit.
+   * formes : pour chaque contour obtenu ainsi, la forme d'avant la première saisie. Quand les longueurs s'accordent de nouveau, ses angles et son orientation reviennent. Jamais enregistré. */
+  const formes=new Map(),cap=(p,j)=>{const a=p[j],b=p[(j+1)%p.length];return Math.atan2(b[1]-a[1],b[0]-a[0])};
+  const SEUL='Impossible sans changer un autre côté : cocher « Garder les angles » pour l’autoriser.';
+  /* Le contour p dont le côté i mesure x, ou null. murs : les contours des parties collées ; leur mur commun reste en place. */
+  function mesurer(p,i,x,murs=[]){
+   if(E.angles){const q=G.propre(G.fixerCote(p,i,x));return x>=G.COTE_MIN&&valide(q)?q:null}
+   const f=formes.get(JSON.stringify(p))||{virages:G.virages(p),caps:p.map((_,j)=>cap(p,j)),coin:i},r=G.fixerSeul(p,i,x,f.virages);if(!r)return null;
+   const n=p.length,colle=p.map((a,j)=>j===i?0:murs.flatMap(m=>V.contre(a,p[(j+1)%n],m)).reduce((s,[a,b])=>s+b-a,0)),k=colle.indexOf(Math.max(...colle)),mur=colle[k]>.05;
+   let s=0,c=0;r.forEach((a,j)=>{if(mur&&j!==k)return;const e=(mur?cap(p,j):f.caps[j])-cap(r,j),l=G.lg(sub(r[(j+1)%n],a));s+=l*Math.sin(e);c+=l*Math.cos(e)});
+   const w=Math.atan2(s,c),o=mur?k:f.coin,q=r.map(a=>add(p[o],tour(sub(a,r[o]),w)));
+   if(!valide(q))return null;if(formes.size>300)formes.delete(formes.keys().next().value);formes.set(JSON.stringify(q),f);return q;
+  }
+  /* Donner la longueur x au côté i de l'objet o. Rend null si c'est fait, false ou une phrase si c'est refusé. */
+  function fixerLongueur(o,i,x){
+   if(!(x>=G.COTE_MIN))return false;const murs=o.kind==='bat'?V.voisines(o).map(v=>v.o.pts):[],p=mesurer(o.pts,i,x,murs);
+   return p?etirer(o,p)?null:false:E.angles?false:SEUL;
+  }
   /* Les autres parties du même bâtiment, avec leur contour : elles suivent celle que l'on déplace, tourne ou étire. */
   const suite=o=>o.kind!=='bat'?[]:V.membres(o).filter(p=>p!==o).map(p=>({o:p,pts:p.pts}));
   /* Donner un nouveau contour à o : le mur commun reste collé. avant et l : les contours d'où part le geste. Rend false si une autre partie n'y survit pas ; rien n'est alors changé. */
@@ -418,7 +437,7 @@
    const v=lire(texte);let bon=v!==null;
    const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
    if(bon){
-    if(typeof champ==='number'){const avant=o.pts,l=suite(o);bon=C.fixerLongueur(o,champ,v);if(bon&&!etirer(o,o.pts,avant,l)){o.pts=avant;bon=false}}
+    if(typeof champ==='number'){const dit=fixerLongueur(o,champ,v);if(typeof dit==='string'){valider();return dit}bon=dit===null}
     else if(champ==='h1')entre('h1',2,12);
     else if(champ==='h')entre('h',2,o.kind==='arbre'?30:8);
     else if(champ==='ret')entre('ret',.2,12);
@@ -456,7 +475,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

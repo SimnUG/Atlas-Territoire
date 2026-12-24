@@ -59,6 +59,39 @@
   if(Math.abs(cro(u,e))<.05){const r=p.slice();r[j]=add(B,u,x);return r}
   return pousser(p,j)(x*dot(u,nr));
  }
+ /* L'angle dont le contour tourne à chaque coin, du côté j-1 au côté j. Presque droit : tout à fait droit. */
+ const virages=p=>p.map((a,j)=>{const n=p.length,u=sub(a,p[(j-1+n)%n]),v=sub(p[(j+1)%n],a),w=Math.atan2(cro(u,v),dot(u,v)),q=Math.round(w/(Math.PI/2))*Math.PI/2;return Math.abs(w-q)<.01?q:w});
+ /* Résoudre un petit système linéaire. null s'il n'a pas de solution. */
+ function resoudre(A,b){
+  const n=b.length,M=A.map((l,i)=>[...l,b[i]]);
+  for(let c=0;c<n;c++){let k=c;for(let i=c+1;i<n;i++)if(Math.abs(M[i][c])>Math.abs(M[k][c]))k=i;if(Math.abs(M[k][c])<1e-12)return null;[M[c],M[k]]=[M[k],M[c]];
+   for(let i=0;i<n;i++)if(i!==c){const f=M[i][c]/M[c][c];if(f)for(let j=c;j<=n;j++)M[i][j]-=f*M[c][j]}}
+  return M.map((l,i)=>l[n]/l[i]);
+ }
+ /* Donner la longueur L au côté i sans changer aucun autre côté : ce sont les angles qui s'adaptent, le moins possible autour de ceux qui sont voulus.
+  * Le début du côté et sa direction ne bougent pas. Rend null si c'est impossible : un côté ne peut pas dépasser la somme des autres. */
+ function fixerSeul(p,i,L,voulus=virages(p)){
+  const n=p.length,l=p.map((a,j)=>lg(sub(p[(j+1)%n],a))),L0=l[i];if(L<COTE_MIN||2*Math.max(L,...l.filter((_,j)=>j!==i))>=l.reduce((s,x)=>s+x,0)-L0+L-1e-6)return null;
+  const w=virages(p),d=sub(p[(i+1)%n],p[i]),t=[Math.atan2(d[1],d[0])];for(let k=1;k<n;k++)t.push(t[k-1]+w[(i+k)%n]);
+  // t : la direction de chaque côté, en partant du côté i. On y va par petits pas, pour garder la même forme.
+  const pas=Math.max(1,Math.ceil(Math.abs(L-L0)/Math.max(L,L0)*20)),v=k=>voulus[(i+k)%n],tour1=t[0]+2*Math.PI*Math.sign(w.reduce((s,x)=>s+x,0));
+  for(let s=0;s<=pas;s++){
+   l[i]=L0+(L-L0)*s/pas;let bon=false;
+   for(let e=0;e<60&&!bon;e++){
+    const m=n-1,A=Array.from({length:m+2},()=>Array(m+2).fill(0)),b=Array(m+2).fill(0);
+    // Un ressort par coin, entre deux côtés qui se suivent ; le côté i est tenu.
+    for(let k=1;k<=n;k++){const x=k===n?tour1:t[k],e=x-t[k-1]-v(k);if(k<n){A[k-1][k-1]++;b[k-1]-=e}if(k>1){A[k-2][k-2]++;b[k-2]+=e}if(k<n&&k>1){A[k-1][k-2]--;A[k-2][k-1]--}}
+    const f=[0,0];t.forEach((x,k)=>{const q=l[(i+k)%n];f[0]+=q*Math.cos(x);f[1]+=q*Math.sin(x);if(k){A[k-1][m]=A[m][k-1]=-q*Math.sin(x);A[k-1][m+1]=A[m+1][k-1]=q*Math.cos(x)}});b[m]=-f[0];b[m+1]=-f[1];
+    // Des côtés tous alignés ne se referment pas : on aide un peu le calcul.
+    for(let k=0;k<2;k++)A[m+k][m+k]-=1e-9;
+    const x=resoudre(A,b);if(!x)return null;const grand=Math.max(...x.slice(0,m).map(Math.abs)),frein=Math.min(1,.4/grand);for(let k=1;k<n;k++)t[k]+=x[k-1]*frein;
+    bon=grand<1e-9&&lg(f)<1e-7;
+   }
+   if(!bon)return null;
+  }
+  const r=[];let q=p[i];for(let k=0;k<n;k++){r[(i+k)%n]=q;q=add(q,[Math.cos(t[k]),Math.sin(t[k])],l[(i+k)%n])}
+  return valide(r)&&aire(r)*aire(p)>0?r:null;
+ }
  /* k : le retrait, ou une liste, un retrait par côté. null si un côté disparaît : voir toits.js. */
  function retrait(p,k){
   const n=p.length,r=[],de=i=>Array.isArray(k)?k[i]:k;
@@ -89,7 +122,7 @@
   const d=sub(p,a),v=[-u[1],u[0]],x=dot(d,u),y=dot(d,v);
   return Math.abs(x)>=Math.abs(y)?add(a,u,arr(x,.01)):add(a,v,arr(y,.01));
  }
- const api={morceaux,unContour,surface,dedans,auCm,equerre,add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,retrait,regrouper,arr};
+ const api={morceaux,unContour,surface,dedans,auCm,equerre,add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,fixerSeul,virages,retrait,regrouper,arr};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteGeometrie=api;
 })(typeof window==='undefined'?globalThis:window);
