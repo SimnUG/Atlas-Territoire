@@ -38,3 +38,5 @@
   docs/ROADBOOK-FORMES-ET-SEPARATION.md. Simon a donné son accord d’avance le 24 décembre 2026
   pour enchaîner toutes les étapes, mise en ligne comprise. S’arrêter seulement dans les cas
   listés au début de ce road book.
+- Maquette 3D, saisir une longueur : demande de Simon du 24 décembre 2026. Seule la longueur saisie change, les
+  autres côtés gardent la leur, les angles s’adaptent. « Garder les angles » rend l’ancien comportement.

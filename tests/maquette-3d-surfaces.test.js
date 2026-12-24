@@ -21,7 +21,7 @@ test('Jeu d’essai : le tableau des surfaces',()=>{
   ['Toit plat',p=>p.regler('toit','plat'),[2008.8,1868.18]],
   ['Retrait de l’attique : 3 m',p=>p.regler('ret','3'),[2477.52,2304.09]],
   ['Retrait de l’attique : 7 m, avec alerte',p=>p.regler('ret','7'),[2008.8,1868.18]],
-  ['Côté A : 39 → 42 m',p=>p.regler(0,'42'),[2597.4,2415.58]],
+  ['Côté A : 39 → 42 m, « Garder les angles » coché',p=>{p.etat.angles=true;p.regler(0,'42')},[2597.4,2415.58]],
   ['Projet vide, puis Maison',p=>{p.vider();p.poser('maison')},[122.4,113.83]],
   ['Projet vide, puis En U',p=>{p.vider();p.poser('u')},[1814.4,1687.39]]
  ]){const p=P.creer();faire(p);assert.deepEqual(surfaces(p),attendu,action)}

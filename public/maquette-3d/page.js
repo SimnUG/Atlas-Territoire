@@ -29,11 +29,13 @@
  const REFUS='Le ratio va de 0,50 à 1,00. L’ancien est conservé.';
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
+  if(t.classList.contains('p_angles')){E.angles=t.checked;return}
   if(t.id==='p_chaque'){M.projet.retraitAttique(choisi(),t.checked);return}
   if(t.dataset.avec){M.choisirMeme(choisi(),M.projet.obj(+t.dataset.avec),t.value==='oui');return}
   if(t.dataset.cote!==undefined||t.closest('.aussi'))return; // la fiche d'un étage s'en occupe
   if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
-  if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
+  const bon=M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value);
+  if(typeof bon==='string')$('aide').textContent=bon;else if(!bon)$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
  $('props').addEventListener('click',e=>{
   const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;

@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,T=window.THREE,K=window.MaquetteCalculs,H=window.MaquetteEtages,{$,fr,A,V,oeil}=M,R=M.relief;
- const G=window.MaquetteGeometrie,{add,sub,lg,mil,pied,dans,surface,morceaux,fixerCote,propre}=G,{lettre,lire}=window.MaquetteProjet;
+ const G=window.MaquetteGeometrie,{add,sub,lg,mil,pied,dans,surface,morceaux}=G,{lettre,lire}=window.MaquetteProjet;
  const {etat:E,plans:P,etage,choisirEtage,contourNiveau,contourCommun,modifiables,tirerEtage,memeSorte,valider}=M.projet;
  const nom=(o,i)=>R.nomNiveau(o,i),SEUL=' Double-cliquer sur un étage pour le modifier seul.';
  M.aideEtage=()=>{const e=etage();return e?'Tirer ou pousser une façade, un coin ou un « + » : seul cet étage bouge. Échap ou « Tout le bâtiment » pour finir.':SEUL};
@@ -49,7 +49,7 @@
  M.tirerEtage=p=>{const e=etage();return e?tirerEtage(e.o,e.i,e.m,p):false};
  const morceau=e=>morceaux(contourNiveau(e.o,e.i))[e.m];M.contourEtage=()=>{const e=etage();return e&&morceau(e)};
  /* Donner la longueur x au côté k de l'étage. Rend false, ou une phrase, si c'est impossible. */
- M.longueurEtage=(k,x)=>{const e=etage();if(!e||x===null||x<G.COTE_MIN)return false;const r=M.tirerEtage(propre(fixerCote(morceau(e),k,x)));return r===null?true:r};
+ M.longueurEtage=(k,x)=>{const e=etage();if(!e||x===null||x<G.COTE_MIN)return false;const p=M.projet.mesurer(morceau(e),k,x,M.projet.voisines(e.o).flatMap(v=>morceaux(contourNiveau(v.o,Math.min(e.i,v.o.n-1)))));if(!p)return E.angles?false:M.projet.SEUL;const r=M.tirerEtage(p);return r===null?true:r};
  /* Ce qu'il faut dire après un geste : un étage qui ne tenait plus sur rien. */
  M.direRepris=()=>{if(E.repris.length)$('aide').textContent=E.repris.join(', ')+(E.repris.length>1?' ont repris':' a repris')+' le contour du bâtiment : '+(E.repris.length>1?'ils ne tenaient':'il ne tenait')+' plus sur rien.'};
 
@@ -70,7 +70,7 @@
    +'<div class="res">'+li('Surface de l’étage',fr(surface(c),1)+' m²')+(ligne?li('Surface de plancher',K.enM2(ligne.plancher)):'')+'</div>'
    +(bouge.length?'<ul class="bouge">'+bouge.map(b=>`<li>Façade ${lettre(b.j)} : ${b.d>0?'avancée':'reculée'} de ${fr(Math.abs(b.d))} m</li>`).join('')+'</ul>':o.propres?.[cle]?'<p class="note">Contour propre à cet étage.</p>':'<p class="note">Même contour que le bâtiment.</p>')
    +(sous>.02?`<p class="note">Porte-à-faux : ${fr(sous)} m</p>`:'')
-   +'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+p.map((a,k)=>`<label for="e${k}">${lettre(de+k)}<input class="champ" id="e${k}" data-cote="${k}" inputmode="decimal" autocomplete="off" value="${fr(lg(sub(p[(k+1)%p.length],a)))}"></label>`).join('')+'</div>'
+   +'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+p.map((a,k)=>`<label for="e${k}">${lettre(de+k)}<input class="champ" id="e${k}" data-cote="${k}" inputmode="decimal" autocomplete="off" value="${fr(lg(sub(p[(k+1)%p.length],a)))}"></label>`).join('')+'</div>'+M.garderAngles()
    +`<div class="act"><button id="e_reprendre"${o.propres?.[cle]?'':' disabled'}>Reprendre le contour du bâtiment</button><button id="e_aussi" aria-expanded="${liste}"${autres.length?'':' disabled'}>Appliquer aussi à…</button></div>`
    +(liste&&autres.length?'<fieldset class="aussi"><legend>Donner ce contour à</legend>'+autres.map(k=>`<label class="r-case"><input type="checkbox" value="${k}">${nom(o,k)}</label>`).join('')+'<div class="act"><button id="e_appliquer" class="rose">Appliquer</button></div></fieldset>':'')
    +'<div class="act fin"><button id="e_tout">Tout le bâtiment</button></div>';

@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {$,fr,esc,scene,A,oeil,V,vue}=M,T=window.THREE;
  const {add,sub,dot,cro,lg,uni,mil,centre,aire,angle,dans,pied,COTE_MIN,reperes}=window.MaquetteGeometrie;
- const {hautMur,hautTout,distances,fixerLongueur,fixerHauteur,fixerDistance}=window.MaquetteCalculs;
+ const {hautMur,hautTout,distances,fixerHauteur,fixerDistance}=window.MaquetteCalculs;
  const {lire}=window.MaquetteProjet;
  const {etat:E,choisi,terrains,bats,valider}=M.projet;
  /* M.nouvelAngle : côté dont on est en train de tirer le point ; ses deux moitiés n'en montrent pas encore. */
@@ -33,7 +33,7 @@
   const cote=(a,b,k,t,c,f,min=30)=>{const d=sub(b,a),L=lg(d);if(L<min)return;const u=uni(d),n=[-u[1]*k,u[0]*k],a2=add(a,n,1),b2=add(b,n,1),tk=uni(add(u,uni(n)));
    s+=`<path class="cote ${c}" d="M${a.slice(0,2)}L${a2}M${b.slice(0,2)}L${b2}M${a2}L${b2}M${add(a2,tk,-5)}L${add(a2,tk,5)}M${add(b2,tk,-5)}L${add(b2,tk,5)}"/>`;const m=mil(a2,b2);lab(m[0],m[1],t,c,f)};
   const cotesDe=(o,z,c,dist,edit)=>o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],pa=P(a,Z(o,a,z)),pb=P(b,Z(o,b,z));if(!pa[2]||!pb[2])return;const u=uni(sub(b,a)),m=mil(a,b),zm=Z(o,m,z),pm=P(m,zm),pn=P(add(m,[u[1],-u[0]],2),zm),d=sub(pb,pa),k=cro(d,sub(pn,pm))>=0?1:-1,L=lg(sub(b,a));if(oeil.mode==='face'&&dot([u[1],-u[0]],[Math.sin(oeil.az),-Math.cos(oeil.az)])<.1)return;const ec=1+.55*Math.abs(d[1])/(lg(d)||1);
-   cote(pa,pb,dist*k*ec,fr(L)+' m',c,edit?{v:L,f:x=>seul?M.longueurEtage(i,x):fixerLongueur(o,i,x)}:null)});
+   cote(pa,pb,dist*k*ec,fr(L)+' m',c,edit?{v:L,f:x=>seul?M.longueurEtage(i,x):M.projet.fixerLongueur(o,i,x)??true}:null)});
   /* Un étage choisi seul : ses cotes et ses poignées, à sa hauteur. */
   const vrai=choisi(),seul=M.projet.etage(),o=seul?{...vrai,pts:M.contourEtage()}:vrai,tout=$('c_tout').checked,pris=E.outil==='choisir'||E.outil==='couper',poignees=$('c_poi').checked||E.outil==='couper';
   /* Poignées de l'objet choisi, calculées d'abord : les étiquettes les évitent.
