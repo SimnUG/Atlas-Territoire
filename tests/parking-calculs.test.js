@@ -9,10 +9,10 @@ const verifier=(t,l,nom)=>{for(const k in l)pres(t[k],l[k],nom+', '+k,k==='shab'
 const niv=P=>JSON.stringify(P.active.plans.get(14).niv);
 
 test('Chiffres à retrouver : l’exemple avant, puis le rez-de-chaussée du bâtiment A en parking',()=>{
- const {P,totaux,plan}=exemple();assert.equal(P.active.nom,'A, balcons dehors');verifier(totaux(),AVANT,'avant');
+ const {P,A,totaux,plan}=exemple();assert.equal(P.active.nom,'A, balcons dehors');verifier(totaux(),AVANT,'avant');
  const p=plan(),communs=C.lire(p.niv[0],p.contours[0]).pieces.filter(x=>x.t.log==='commun').reduce((s,x)=>s+x.s,0);
  assert.equal(P.rdcParking(p,true),true);const t=totaux();
- verifier(t,{emprise:1030,plancher:2502.9+communs,habitable:2327.7,logements:35,shab:1735},'en parking');pres(communs,112.5,'communs',.2);
+ verifier(t,{emprise:1030,plancher:2502.9,habitable:2327.7,logements:35,shab:1735},'en parking');pres(P.info(P.active,A).rdc.ferme,communs,'hall, escalier et locaux : une information');
  assert.equal(t.rdc,0);assert.ok(t.couvert>540&&t.couvert<640);
  P.rdcParking(p,false);assert.deepEqual({...totaux(),pmr:0},{...exemple().totaux(),pmr:0});
 });
@@ -130,11 +130,11 @@ test('Étirer le bâtiment en 3D : parkings et sous-sols suivent, les places qui
  A.pts=A.pts.map(q=>G.add(G.tour(q,1.3),[80,-20]));t=totaux();assert.deepEqual([t.rdc,t.sousSol],[2,2],'déplacé et tourné');
  A.pts=G.pousser(A.pts,5)(3);t=totaux();assert.deepEqual([t.rdc,t.sousSol],[2,2],'le côté du premier coin poussé');P.brancher();t=totaux();assert.deepEqual([t.rdc,t.sousSol],[2,2]);
 });
-test('Un logement et un commerce dans des pièces fermées du rez-de-chaussée comptent dans les surfaces',()=>{
+test('Un logement et un commerce dessinés dans un rez-de-chaussée en parking ne comptent pas (road book 9)',()=>{
  const o=bat(CONTOUR),P=L.creer({batiments:()=>[o]});P.brancher();const p=P.active.plans.get(1);P.rdcParking(p,true);const x=p.niv[0];x.murs.push({id:'m1',type:'mur',a:[20,.15],b:[20,15.85]},{id:'m2',type:'mur',a:[20,8],b:[29.85,8]});
- x.pieces=[];S.nommer(x,p.contours[0]);const lu=C.lire(x,p.contours[0]),[haut,bas]=lu.pieces.filter(q=>q.c[0]>20).sort((a,b)=>b.c[1]-a.c[1]);assert.equal(P.info(P.active,o).rdc.plancher,0);
+ x.pieces=[];S.nommer(x,p.contours[0]);const lu=C.lire(x,p.contours[0]),[haut,bas]=lu.pieces.filter(q=>q.c[0]>20).sort((a,b)=>b.c[1]-a.c[1]);assert.equal(P.info(P.active,o).rdc.ferme,0);
  bas.t.nom='Commerce';haut.t.nom='Séjour';haut.t.log='l1';x.logements.push({id:'l1',nom:'001'});const i=P.info(P.active,o).rdc,s=G.aire(o.pts)*.9;
- pres(i.plancher,haut.s+bas.s);pres(i.habitable,haut.s);pres(K.plancher(o,P.info(P.active,o)),s*2+haut.s+bas.s);pres(K.habitable(o,.93,P.info(P.active,o)),s*2*.93+haut.s);assert.equal(P.total(P.active).n,1);
+ pres(i.ferme,haut.s+bas.s);pres(K.plancher(o,P.info(P.active,o)),s*2,'',1e-6);pres(K.habitable(o,.93,P.info(P.active,o)),s*2*.93,'',1e-6);const t=P.total(P.active);assert.deepEqual([t.n,t.s,t.b,t.types],[0,0,0,'']);assert.equal(x.logements.length,1,'le dessin reste');
  const e=K.etages(o,.93,P.info(P.active,o));assert.equal(e.length,3);pres(e.reduce((a,b)=>a+b.plancher,0),K.plancher(o,P.info(P.active,o)));assert.ok(e[0].parking&&!e[1].parking);
 });
 test('Une maquette d’avant reste identique : aucun champ nouveau dans ses plans',()=>{

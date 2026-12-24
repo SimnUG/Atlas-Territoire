@@ -115,12 +115,12 @@
   const retenir=(x,c,r)=>{lectures.set(x,{k:JSON.stringify([x.murs,x.pieces,c]),r})};
 
   /* ---------- totaux ---------- */
-  /* SHAB, logements et niveaux d'une variante, tous bâtiments réunis. Seuls les niveaux dessinés comptent. */
+  /* SHAB, logements et niveaux d'une variante, tous bâtiments réunis. Seuls les niveaux dessinés comptent, et pas les logements d'un niveau en parking. */
   function total(v){
    const t={s:0,b:0,n:0,faits:0,niveaux:0,parType:{}};
    for(const o of batiments()){
     const j=leRdj(o);t.niveaux+=niveaux(o).length+(j?1:0);const p=vue(v,o)?.p;if(!p)continue;
-    [...(j&&p.rdj?[K.RDJ]:[]),...p.niv.keys()].forEach(i=>{const x=lireNiv(p,i);if(!dessine(x))return;t.faits++;const lu=lire(x,contourDe(p,i));for(const l of x.logements){const b=C.logement(l,x,lu);t.n++;t.s+=b.s;t.b+=b.b;t.parType[b.type]=(t.parType[b.type]||0)+1}});
+    [...(j&&p.rdj?[K.RDJ]:[]),...p.niv.keys()].forEach(i=>{const x=lireNiv(p,i);if(!dessine(x))return;t.faits++;if(enParking(x))return;const lu=lire(x,contourDe(p,i));for(const l of x.logements){const b=C.logement(l,x,lu);t.n++;t.s+=b.s;t.b+=b.b;t.parType[b.type]=(t.parType[b.type]||0)+1}});
    }
    t.types=Object.keys(t.parType).sort().map(k=>t.parType[k]+' '+k).join(', ');return t;
   }

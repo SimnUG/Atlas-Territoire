@@ -22,24 +22,26 @@
  const PART_SOUS_TOIT=.7,PART_PLANCHER=.9,RATIO={depart:.93,min:.5,max:1};
  /* Ce qu'il y a au-dessus du dernier niveau. null pour un toit plat, ou si la forme ne permet pas de le dessiner. */
  const sousToit=o=>o.toit==='attique'&&attique(o)?'Attique':o.toit==='pente'&&o.pts.length===4?'Combles':null;
- /* info : ce que le plan 2D dit des niveaux en parking (road book 7), ou null. info.rdc : surfaces mesurées d'un rez-de-chaussée en parking. */
+ /* info : ce que le plan 2D dit des niveaux en parking, ou null. info.rdc : le stationnement d'un rez-de-chaussée en parking.
+  * Un niveau en parking compte 0 m² de surface de plancher et 0 m² de surface habitable, sans exception (road book 9). */
  const estime=(o,info)=>aire(o.pts)*(o.n-(info?.rdc?1:0)+(sousToit(o)?PART_SOUS_TOIT:0))*PART_PLANCHER;
- const plancher=(o,info)=>estime(o,info)+(info?.rdc?info.rdc.plancher:0)+duRdj(o,RATIO.depart,info).plancher;
+ const plancher=(o,info)=>estime(o,info)+duRdj(o,RATIO.depart,info).plancher;
+ const RIEN={plancher:0,habitable:0};
  /* Le ratio propre au bâtiment, ou à défaut celui du projet. */
  const ratioDe=(o,ratio=RATIO.depart)=>o.ratio??ratio;
- const habitable=(o,ratio,info)=>estime(o,info)*ratioDe(o,ratio)+(info?.rdc?info.rdc.habitable:0)+duRdj(o,ratio,info).habitable;
+ const habitable=(o,ratio,info)=>estime(o,info)*ratioDe(o,ratio)+duRdj(o,ratio,info).habitable;
  /* Le rez-de-jardin ajouté sous un bâtiment dans la pente (road book 8). info.rdj : {compte, logements, parking}, ou rien.
-  * En parking, il suit les règles d'un rez-de-chaussée en parking. Sinon, il reste hors total tant qu'il n'est pas compté. */
+  * En parking, il compte pour zéro, comme un rez-de-chaussée en parking. Sinon, il reste hors total tant qu'il n'est pas compté. */
  function rdj(o,ratio,info){
-  const j=info?.rdj;if(!j)return null;if(j.parking)return{nom:'RDJ',plancher:j.parking.plancher,habitable:j.parking.habitable,parking:j.parking};
+  const j=info?.rdj;if(!j)return null;if(j.parking)return{nom:'RDJ',...RIEN,parking:j.parking};
   const s=aire(o.pts)*PART_PLANCHER;return{nom:'RDJ',plancher:s,habitable:s*ratioDe(o,ratio),...(j.compte?{}:{hors:true})};
  }
- const RIEN={plancher:0,habitable:0},duRdj=(o,ratio,info)=>{const j=rdj(o,ratio,info);return j&&!j.hors?j:RIEN};
+ const duRdj=(o,ratio,info)=>{const j=rdj(o,ratio,info);return j&&!j.hors?j:RIEN};
  /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
  function etages(o,ratio,info){
   const s=aire(o.pts)*PART_PLANCHER,haut=sousToit(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
   if(haut)l.push({nom:haut,plancher:s*PART_SOUS_TOIT});
-  return l.map((e,i)=>!i&&info?.rdc?{nom:e.nom,plancher:info.rdc.plancher,habitable:info.rdc.habitable,parking:info.rdc}:{...e,habitable:e.plancher*ratioDe(o,ratio)});
+  return l.map((e,i)=>!i&&info?.rdc?{nom:e.nom,...RIEN,parking:info.rdc}:{...e,habitable:e.plancher*ratioDe(o,ratio)});
  }
  /* Les sous-sols, du plus haut au plus profond : un stationnement, sans surface de plancher ni surface habitable (article R111-22).
   * Un volume posé en hauteur n'en a pas. */
