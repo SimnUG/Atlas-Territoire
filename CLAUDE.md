@@ -34,3 +34,7 @@
 - Relief du terrain, RDJ et parkings dans la pente : suivre docs/ROADBOOK-RELIEF.md. Simon a donné son accord
   d’avance le 23 décembre 2026 pour enchaîner toutes les étapes, mise en ligne comprise. S’arrêter seulement
   dans les cas listés au début de ce road book. docs/reference/relief-reference.html ne se modifie pas.
+- Attiques, étage par étage, tracé libre, parking et séparation : suivre
+  docs/ROADBOOK-FORMES-ET-SEPARATION.md. Simon a donné son accord d’avance le 24 décembre 2026
+  pour enchaîner toutes les étapes, mise en ligne comprise. S’arrêter seulement dans les cas
+  listés au début de ce road book.
