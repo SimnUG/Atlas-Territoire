@@ -16,7 +16,7 @@
   const biblio=B.creer({stockage,maintenant});
   /* fiche : nom, adresse et dates de la maquette, null tant qu'elle n'est pas enregistrée.
    * refus : vrai si le navigateur n'a pas pu l'enregistrer. planAbime : vrai si un plan 2D enregistré n'a pas pu être relu. */
-  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,mesure:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
+  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,droits:false,mesure:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
   /* Parcelles et bâtiments autour du terrain. Le dessin n'en garde que le nom, dans S.site. */
   let autour=null;
   const site=()=>!E.S.site?FICTIF:autour?.id===E.S.site?autour:{id:E.S.site,perdu:true,parcelles:[],voisins:[]};
@@ -161,7 +161,8 @@
   }
 
   /* ---------- actions ---------- */
-  function prendre(o,k){E.outil=o;E.mesure=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
+  /* droits : « Angles droits », éteint à chaque nouveau tracé. */
+  function prendre(o,k){E.outil=o;E.droits=false;E.mesure=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
   function supprimer(){
    const o=choisi();if(!o)return;
    if(o.kind==='terrain'&&o.src==='parc')E.S.parc=[];

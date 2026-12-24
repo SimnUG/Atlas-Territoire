@@ -26,12 +26,12 @@ input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:var(--plein)}
 .scene>svg [data-h]{pointer-events:auto;cursor:grab}
 .cote{stroke:var(--encre);stroke-width:1.300;fill:none}.cote.r{stroke:var(--rose);stroke-dasharray:5 4;stroke-width:1.700}
 .cote.t{stroke:var(--doux)}
-.rappel{fill:none;stroke:var(--encre);stroke-width:1;opacity:.55}.rappel.r{stroke:var(--rose)}
+.rappel{fill:none;stroke:var(--encre);stroke-width:1;opacity:.55}.rappel.r{stroke:var(--rose)}.equerre{fill:none;stroke:var(--rose);stroke-width:1;opacity:.75}
 .pt{fill:var(--papier);stroke:var(--plein);stroke-width:2.500}
 .plus{fill:none;stroke:var(--encre);stroke-width:1.800;stroke-linecap:round}
 .zone{fill:transparent;stroke:none}
 #etiq button{position:absolute;transform:translate(-50%,-50%);border:0;border-radius:6px;background:var(--papier);padding:3px 7px;font-weight:600;font-size:13px;line-height:1.35;white-space:nowrap;box-shadow:0 1px 3px #0004}
-#etiq button.r{color:var(--rose)}#etiq button.t{color:var(--doux)}#etiq button.fixe{cursor:default}
+#etiq button.r{color:var(--rose)}#etiq button.t{color:var(--doux)}#etiq button.fixe{cursor:default}#etiq button.passe{pointer-events:none}
 #etiq button:not(.fixe):hover{background:var(--encre);color:var(--papier)}
 #saisie{position:absolute;transform:translate(-50%,-50%);width:92px;height:40px;border:2px solid var(--plein);border-radius:8px;background:var(--papier);text-align:center;font-weight:700;font-size:16px;z-index:5;user-select:text;-webkit-user-select:text}
 .aide{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}

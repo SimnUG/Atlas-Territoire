@@ -19,6 +19,7 @@
   M.construire();M.majRelief();M.panneau();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
+  $('droits').hidden=!E.trace;$('droits').setAttribute('aria-pressed',E.droits);
   M.bandeau();M.placer();M.dessiner();
  }
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
@@ -62,6 +63,7 @@
  /* ---------- outils et bandeau ---------- */
  document.querySelector('.outils').addEventListener('click',e=>{
   const b=e.target.closest('button:not(.bt)');if(!b||!A.monde)return;
+  if(b.id==='droits'){E.droits=!E.droits;M.maj();return}
   if(b.dataset.forme)M.projet.poser(b.dataset.forme,oeil.c);
   else if(b.dataset.trace)prendre('tracer',b.dataset.trace);
   else prendre(b.dataset.outil);
