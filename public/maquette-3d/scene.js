@@ -113,6 +113,8 @@
  const surPlan=(q,z)=>{viser(q);const v=new T.Vector3();return lanceur.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-z),v)?[v.x,-v.z]:null};
  /* Le point visé sur un plan de hauteur z ou, sans hauteur donnée, sur le vrai sol : le rayon avance jusqu'à passer dessous, puis se resserre. */
  function auSol(q,z){
+  // En façade, le sol est vu par la tranche : le point visé reste à la profondeur du centre de la vue.
+  if(oeil.mode==='face'){viser(q);const {x,z:y}=lanceur.ray.origin,u=[Math.cos(oeil.az),Math.sin(oeil.az)];return add(oeil.c,u,(x-oeil.c[0])*u[0]+(-y-oeil.c[1])*u[1])}
   if(z!==undefined||!Z.actif())return surPlan(q,z??0);
   viser(q);const {origin:o,direction:d}=lanceur.ray,lieu=t=>[o.x+d.x*t,-o.z-d.z*t],sous=t=>o.y+d.y*t<M.reliefScene.sol(lieu(t));if(d.y>-1e-4&&!sous(0))return surPlan(q,0);
   let a=0,b=null;for(let t=0,pas=1;t<6000;t+=pas){if(sous(t)){b=t;break}a=t;pas=Math.max(.5,Math.min(20,(o.y+d.y*t-M.reliefScene.sol(lieu(t)))*.4))}

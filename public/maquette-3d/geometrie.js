@@ -79,7 +79,14 @@
   return res;
  }
  const arr=(x,k=.5)=>Math.round(x/k)*k;
- const api={add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,retrait,regrouper,arr};
+ /* Le tracé libre (road book 9) : le point se pose où l'on clique, au centimètre. */
+ const auCm=p=>p.map(x=>Math.round(x*100)/100);
+ /* « Angles droits » : depuis a, le trait vers p devient parallèle ou perpendiculaire à la direction u, au plus près de p. */
+ function equerre(p,a,u){
+  const d=sub(p,a),v=[-u[1],u[0]],x=dot(d,u),y=dot(d,v);
+  return Math.abs(x)>=Math.abs(y)?add(a,u,arr(x,.01)):add(a,v,arr(y,.01));
+ }
+ const api={auCm,equerre,add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,retrait,regrouper,arr};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteGeometrie=api;
 })(typeof window==='undefined'?globalThis:window);

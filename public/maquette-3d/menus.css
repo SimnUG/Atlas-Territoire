@@ -27,6 +27,7 @@
 .outils{grid-area:scene;justify-self:center;align-self:end;z-index:11;display:flex;gap:4px;margin:0 0 24px 12px;padding:6px;border:1px solid var(--trait);border-radius:14px;background:var(--papier);box-shadow:0 6px 22px #0002}
 .outils button{flex:none;width:80px;min-height:56px;border:0;border-radius:10px;background:none;box-shadow:none;padding:6px 2px;font-size:12px;font-weight:550;line-height:1.15;white-space:normal;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .outils button:hover,.outils .bt[aria-expanded=true]{background:var(--creux)}.outils button[aria-pressed=true],.outils button[aria-pressed=true]:hover{background:var(--plein);color:#fff}
+.outils button[hidden]{display:none}@media(min-width:861px){#droits{width:92px;white-space:nowrap}}
 .outils svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .groupe .bt{position:relative}.groupe .bt::after{content:"";position:absolute;right:12px;top:19px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0;opacity:.6}
 .groupe .boite{left:50%;top:auto;bottom:calc(100% + 14px);transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,82px);gap:4px}.groupe .boite[hidden]{display:none}
