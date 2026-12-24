@@ -235,6 +235,19 @@
    valider();
   }
   function niveaux(o,d){o.n=Math.max(1,Math.min(20,o.n+d));valider()}
+  /* Un attique ou un niveau de combles de plus ou de moins, de 0 à 3 (road book 9). Rend la raison d'un refus, ou null. */
+  const TROP='Retrait trop grand pour cette forme.';
+  function hauts(o,d){
+   const n=(o.toit==='attique'?C.hauts(o).length:C.nbHauts(o))+d;if(n<0||n>C.HAUTS_MAX)return null;
+   if(n&&o.toit!=='pente'&&C.hauts({...o,toit:'attique',hauts:n}).length<n)return TROP;
+   if(o.toit==='plat')o.toit='attique';
+   if(!n&&o.toit==='attique')couvrir(o,'plat');else if(n===1)delete o.hauts;else o.hauts=n;
+   valider();return null;
+  }
+  /* Changer de toit. Passer d'un attique à un toit en pente, ou l'inverse, garde le nombre ; un attique en compte au moins un. */
+  function couvrir(o,toit){o.toit=toit;if(toit==='plat'){delete o.hauts;delete o.memeAttique}else if(!o.hauts)delete o.hauts}
+  /* Chaque attique en retrait du précédent, ou tous avec le contour du premier. */
+  function retraitAttique(o,oui){if(oui)delete o.memeAttique;else o.memeAttique=true;valider()}
   /* Un sous-sol de plus ou de moins, de 0 à 3, pour toutes les variantes. */
   function sousSols(o,d){const n=Math.max(0,Math.min(C.SOUS_SOL.max,(o.sous||0)+d));if(n)o.sous=n;else delete o.sous;valider()}
   /* Changer une dimension des places, pour tout le projet. Rend false si la valeur est refusée. */
@@ -269,7 +282,7 @@
   function regler(champ,texte){
    const o=choisi();if(!o)return true;
    if(champ==='nom'){o.nom=texte.slice(0,60)||D.NOMS[o.kind];valider();return true}
-   if(champ==='toit'){o.toit=texte;valider();return true}
+   if(champ==='toit'){couvrir(o,texte);valider();return true}
    const v=lire(texte);let bon=v!==null;
    const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
    if(bon){
@@ -311,7 +324,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

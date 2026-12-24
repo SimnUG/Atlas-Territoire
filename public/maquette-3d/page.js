@@ -29,6 +29,7 @@
  const REFUS='Le ratio va de 0,50 à 1,00. L’ancien est conservé.';
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
+  if(t.id==='p_chaque'){M.projet.retraitAttique(choisi(),t.checked);return}
   if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
   if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
@@ -36,6 +37,7 @@
   const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;
   if(i==='np')M.projet.niveaux(o,1);
   if(i==='nm')M.projet.niveaux(o,-1);
+  if(i==='ap'||i==='am'){const refus=M.projet.hauts(o,i==='ap'?1:-1);if(refus)$('aide').textContent=refus}
   if(i==='sp'){M.projet.sousSols(o,1);if(!$('c_sous').checked)$('aide').textContent='Sous-sol ajouté. Pour le voir en 3D, cocher « Sous-sols » dans « Afficher ».'}
   if(i==='sm')M.projet.sousSols(o,-1);
   if(i==='dupli')dupliquer();

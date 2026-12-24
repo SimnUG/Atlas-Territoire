@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {$,fr,esc}=M;
  const {aire}=window.MaquetteGeometrie;
- const K=window.MaquetteCalculs,{attique,hautTout,plancher,habitable,etages,sousSols,hautSous,ratioDe,enM2,enRatio,longueur,orientation,deborde,totaux}=K;
+ const K=window.MaquetteCalculs,{hautTout,plancher,habitable,etages,sousSols,hautSous,ratioDe,enM2,enRatio,longueur,orientation,deborde,totaux}=K;
  const {NOMS}=window.MaquetteDonnees,{lettre}=window.MaquetteProjet,R=M.relief;
  const {etat:E,site,contenance,choisi,terrains,ratio,places,dimensions,plans:P}=M.projet;
 
@@ -19,7 +19,7 @@
  /* Les niveaux en parking d'un bâtiment. Pendant un geste qui change sa forme, les derniers chiffres connus restent : les relire à chaque image serait long. */
  const connus=new Map(),couverts=i=>i?[i.rdc,i.rdj?.parking,...i.ss].filter(Boolean):[];
  function info(o){
-  const forme=JSON.stringify([o.n,o.toit,o.ret,o.pts.map((a,i)=>Math.round(longueur(o,i)*1e4))]),m=connus.get(o.id);if(m&&m.forme!==forme&&couverts(m.i).length&&M.enGeste?.())return m.i;
+  const forme=JSON.stringify([o.n,K.cleToit(o),o.pts.map((a,i)=>Math.round(longueur(o,i)*1e4))]),m=connus.get(o.id);if(m&&m.forme!==forme&&couverts(m.i).length&&M.enGeste?.())return m.i;
   const i=M.projet.info(o);connus.set(o.id,{forme,i});return i;
  }
  const bilan=()=>totaux(E.S.objs,ratio(),{dim:dimensions(),info});
@@ -57,13 +57,15 @@
  const cotes=o=>'<h3>Longueur des côtés, en mètres</h3><div class="cotes">'+o.pts.map((_,i)=>`<label for="k${i}">${lettre(i)}<input class="champ" id="k${i}" data-k="${i}" inputmode="decimal" autocomplete="off" value="${fr(longueur(o,i))}"></label>`).join('')+'</div>'
   +`<div class="act"><button id="couper" aria-pressed="${E.outil==='couper'}">Couper un côté</button></div>`;
  /* Ce qui empêche le toit choisi d'être dessiné. */
- const defautToit=o=>o.toit==='attique'&&!attique(o)?'<p class="alerte">Retrait trop grand pour cette forme.</p>':o.toit==='pente'&&o.pts.length!==4?'<p class="alerte">Le toit en pente demande quatre côtés.</p>':'';
+ const defautToit=o=>o.toit==='attique'&&K.hauts(o).length<K.nbHauts(o)?'<p class="alerte">Retrait trop grand pour cette forme.</p>':K.toitBas(o)?`<p class="alerte">Ce toit est trop bas pour ${K.nbHauts(o)} niveaux de combles.</p>`:'';
+ /* La ligne « Attique / comble », juste sous celle des niveaux. */
+ const lesHauts=o=>{const n=o.toit==='attique'?K.hauts(o).length:K.nbHauts(o);return`<div class="lig"><span>Attique / comble</span><div class="pas"><button id="am" aria-label="Un attique ou un comble de moins"${o.toit==='plat'||o.toit==='pente'&&!n?' disabled':''}>−</button><output>${n}</output><button id="ap" aria-label="Un attique ou un comble de plus"${n<K.HAUTS_MAX?'':' disabled'}>+</button></div></div>`};
  const ONGLETS={
-  volume:o=>`<div class="lig"><span>Niveaux${o.toit==='attique'?', hors attique':''}</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`
+  volume:o=>`<div class="lig"><span>Niveaux, hors attique / comble</span><div class="pas"><button id="nm" aria-label="Un niveau de moins">−</button><output>${o.n}</output><button id="np" aria-label="Un niveau de plus">+</button></div></div>`+lesHauts(o)
    +(o.z0>0?'':`<div class="lig"><span>Sous-sols</span><div class="pas"><button id="sm" aria-label="Un sous-sol de moins"${o.sous?'':' disabled'}>−</button><output>${o.sous||0}</output><button id="sp" aria-label="Un sous-sol de plus"${(o.sous||0)<K.SOUS_SOL.max?'':' disabled'}>+</button></div></div>`+(o.sous?champ('p_hs','Hauteur d’un sous-sol, m',fr(hautSous(o))):''))
    +champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h))
-   +`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente"${o.pts.length!==4?' disabled':''}>En pente</option></select></div>`
-   +(o.toit==='attique'?champ('p_ret','Retrait attique, m',fr(o.ret)):'')+(o.toit==='pente'?champ('p_pente','Pente du toit, degrés',fr(o.pente,0)):'')+defautToit(o)
+   +`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente">En pente</option></select></div>`
+   +(o.toit==='attique'?champ('p_ret','Retrait attique, m',fr(o.ret))+(K.nbHauts(o)>1?`<label class="r-case"><input type="checkbox" id="p_chaque"${o.memeAttique?'':' checked'}>Retrait à chaque attique</label>`:''):'')+(o.toit==='pente'?champ('p_pente','Pente du toit, degrés',fr(o.pente,0)):'')+defautToit(o)
    +`<button class="plusfin" id="fins" aria-expanded="${fins}">Côtés, orientation et base</button>`+(fins?champ('p_z0','Hauteur de la base, m',fr(o.z0))+champ('p_ang','Orientation, degrés',fr(orientation(o),1))+cotes(o):''),
   relief:o=>M.fichePente(o),
   style:o=>defautToit(o)+M.blocStyle(o,`<p class="note" id="facades">${facades(o)}</p>`),

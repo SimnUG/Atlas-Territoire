@@ -45,7 +45,7 @@
     for(let d=.7;d<l-.5;d+=.62)if(gene.every(q=>Math.abs(q.d-d)>q.l/2+.75)&&bas.every(x=>x.balcons.every(b=>b.mur!==m.id||Math.abs(b.d-d)>b.l/2+.5)))pieds.push(la(add(add(m.a,u,d),v,.75)));
    }
    niveaux.forEach(([i,n])=>{
-    if(!L.dessine(n)||o.toit==='pente'&&i===o.n)return;
+    if(!L.dessine(n)||o.toit==='pente'&&i>=o.n)return;
     const f=new Map(C.facades(plan.contours[Math.max(0,i)]).map(m=>[m.id,m])),z=pose+o.z0+(i<0?-j.h:i?o.h1+(i-1)*o.h:0);
     if(i<=0)for(const q of n.ouvertures)if((q.type==='porte'||q.type==='parking')&&f.has(q.mur)){const m=f.get(q.mur),{u,v}=face(m),e={p:la(add(add(m.a,u,q.d),v,.15)),n:dir(v),l:q.type==='porte'?1.7:q.l};if(auSol(e.p,e.n,z))(q.type==='porte'?portes:garages).push(e)}
     for(const b of n.balcons)if(f.has(b.mur)){const m=f.get(b.mur),{u,v}=face(m),e=i%2?1:-1;pots.push({u:dir([u[0]*e,u[1]*e]),n:dir(v),p:la(add(add(m.a,u,b.d+e*(b.l/2-.42)),v,b.p-.28)),z:z+(i>0&&i<=o.n-1?.02:.05)})}

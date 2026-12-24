@@ -1,7 +1,7 @@
 /* Les façades dans la scène : matières, dessin d'un bâtiment, et mémoire de ce qui est déjà dessiné. */
 (function(){
  'use strict';
- const M=window.Maquette3D,{A}=M,T=window.THREE,S=window.MaquetteStyles,F=window.MaquetteFacades,L=window.PlanProjet,P=M.projet.plans,{add,tour}=window.MaquetteGeometrie;
+ const M=window.Maquette3D,{A}=M,T=window.THREE,S=window.MaquetteStyles,F=window.MaquetteFacades,L=window.PlanProjet,K=window.MaquetteCalculs,P=M.projet.plans,{add,tour}=window.MaquetteGeometrie;
  if(!T)return;
  const trianguler=p=>T.ShapeUtils.triangulateShape(p.map(a=>new T.Vector2(a[0],a[1])),[]);
 
@@ -81,7 +81,7 @@
  M.habiller=(o,choisi,essai)=>{
   if(essai)return essayer(o,essai);
   const s=S.complet(o),brut=P.active.plans.get(o.id),relief=auPied(o),bas=relief?.rdj&&brut?.rdj,dessine=!!brut?.niv.some(L.dessine)||!!bas&&L.dessine(bas);
-  const forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,o.toit,o.ret,relief?.rdj]);let g=faits.get(o.id);
+  const forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,K.cleToit(o),relief?.rdj]);let g=faits.get(o.id);
   if(g&&dessine&&g.forme!==forme){
    jeter(g);const n=g={forme,...dresser(o,null,s,relief)};
    // Une main qui ralentit n'a pas fini son geste : les façades ne reviennent qu'une fois la poignée lâchée.

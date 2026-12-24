@@ -4,7 +4,7 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,li,niv}=T,G=window.PlanGranulometrie,L=window.PlanProjet;
- const {enM2}=window.MaquetteCalculs,{TYPES}=G,MOYENNES={T1:28,T2:42,T3:62,T4:84,T5:100},MAXI=40;
+ const {enM2}=window.MaquetteCalculs,{morceaux}=window.MaquetteGeometrie,{TYPES}=G,MOYENNES={T1:28,T2:42,T3:62,T4:84,T5:100},MAXI=40;
  const pluriel=n=>n+(n>1?' logements':' logement');
  let bilan=null; // résultat ou refus du dernier « Appliquer » : {niv, cle, html, conseil}
  const cle=n=>JSON.stringify([n.murs,n.pieces,n.logements,n.balcons.length]);
@@ -45,13 +45,14 @@
   const r=reglages(),n=niv(),i=T.iv,demande=TYPES.map(t=>({type:t,n:r.l[t].n,m:r.l[t].m})).filter(d=>d.n),plan=T.plan;
   const autres=T.numeros().filter(k=>!T.sousTerre(k)&&k!==i).map(k=>({niveau:L.lireNiv(plan,k),contour:L.contourDe(plan,k),k})).filter(x=>L.dessine(x.niveau)).sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i));
   const rdj=i<0,etage=rdj?0:i; // au rez-de-jardin, les logements se composent comme au rez-de-chaussée, puis prennent leurs numéros J01, J02…
-  const x=G.composer({contour:T.contour(),etage,niveau:n,autres,etages:plan.contours.filter((_,k)=>k!==i),balconDedans:r.balcon,demande});
+  // Un attique en plusieurs morceaux : le plus grand, qui est le premier, reçoit les logements et l'escalier.
+  const x=G.composer({contour:morceaux(T.contour())[0],etage,niveau:n,autres,etages:plan.contours.filter((_,k)=>k!==i).map(c=>morceaux(c)[0]),balconDedans:r.balcon,demande});
   if(!x.niveau)return annoncer(`<p class="alerte">${x.refus}</p>`+(x.conseil?`<p class="note">Ce qui tiendrait, avec les mêmes nombres : ${x.conseil.map(d=>d.n+' '+d.type+' de '+enM2(d.m)).join(', ')}.</p><div class="act"><button id="g_conseil">Reprendre ces surfaces</button></div>`:''),x.conseil);
   T.debut();if(rdj)L.renumeroter(x.niveau,0,i);x.niveau.gran={demande,balcon:r.balcon};if(n.autre)x.niveau.autre=n.autre; // le parking mis de côté au rez-de-chaussée reste
   L.mettreNiv(plan,i,x.niveau);T.sel=T.actif=null;T.relire();T.fin();
   const o=x.resultat;
   annoncer(`<table class="niveaux obtenu"><thead><tr><th scope="col">Obtenu</th><th scope="col">Total</th><th scope="col">De … à …</th></tr></thead><tbody>${o.lignes.map(l=>`<tr><th scope="row">${l.n} ${l.type}</th><td>${enM2(l.total)}</td><td>${fr(l.mini,1)} à ${fr(l.maxi,1)}</td></tr>`).join('')}</tbody></table>`
-   +(o.reste>1?`<p class="note">Surface restante, à attribuer à la main : ${enM2(o.reste)}.</p>`:'')+(x.avis?`<p class="alerte">${x.avis}</p>`:''));
+   +(o.reste>1?`<p class="note">Surface restante, à attribuer à la main : ${enM2(o.reste)}.</p>`:'')+(x.avis?`<p class="alerte">${x.avis}</p>`:'')+(morceaux(T.contour()).length>1?'<p class="note">Ce niveau est en plusieurs morceaux : seul le plus grand est composé.</p>':''));
   T.dire(T.nomNiveau()+' composé : '+o.lignes.map(l=>l.n+' '+l.type).join(', ')+', SHAB '+enM2(o.shab)+'. « Annuler » rend l’ancien plan.');
  }
  /* Le calcul peut prendre une ou deux secondes : le dire avant de commencer. */

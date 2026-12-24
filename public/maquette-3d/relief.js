@@ -124,7 +124,7 @@
   }
   /* Où se pose un bâtiment, ce qui en dépasse, son niveau bas et sa terre. fond : le plancher du niveau le plus bas, sous-sols compris. */
   function batiment(o){
-   const r=regle(),sous=C.sousSols(o).length*C.hautSous(o);return garder('b'+JSON.stringify([o.pts,o.n,o.h1,o.h,o.hj,o.toit,o.ret,o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
+   const r=regle(),sous=C.sousSols(o).length*C.hautSous(o);return garder('b'+JSON.stringify([o.pts,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
     const tour=pourtour(o.pts),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),auto=dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
     const ok=(d,h)=>d.long>=r.long-.01&&d.min<h/2; // assez dégagé d'un côté, enterré au moins à moitié d'un autre
     const sousLui=degage(tour,rdc-hj,hj,r.h),premier=degage(tour,rdc,o.h1,r.h),pose=!o.z0;

@@ -30,8 +30,8 @@ test('Jeu d’essai : le tableau des surfaces',()=>{
  assert.deepEqual(surfaces(trente({toit:'attique'})),[688.5,640.31],'640,305 m²');
 });
 test('Le retrait de l’attique change le dessin, mais plus la surface',()=>{
- const p=P.creer(),o=p.choisi(),avant=JSON.stringify(C.attique(o));p.regler('ret','3');
- assert.notEqual(JSON.stringify(C.attique(o)),avant);
+ const p=P.creer(),o=p.choisi(),avant=JSON.stringify(C.hauts(o));p.regler('ret','3');
+ assert.notEqual(JSON.stringify(C.hauts(o)),avant);
 });
 test('Jeu d’essai : détail par niveau',()=>{
  const p=P.creer(),n=[669.6,622.73];
@@ -47,7 +47,7 @@ test('Le total d’un bâtiment est toujours la somme de ses niveaux',()=>{
  for(const toit of ['plat','attique','pente'])for(const pts of [rect(30,15),[[0,0],[20,0],[26,9],[20,17],[0,17]]])for(const n of [1,7]){
   const o={kind:'bat',pts,n,toit,h1:3,h:2.8,z0:0,ret:2,pente:35},s=k=>C.etages(o,.87).reduce((a,e)=>a+e[k],0);
   assert.ok(Math.abs(s('plancher')-C.plancher(o))<1e-6&&Math.abs(s('habitable')-C.habitable(o,.87))<1e-6);
-  assert.equal(C.etages(o).length,n+(toit==='attique'||toit==='pente'&&pts.length===4?1:0),'cinq côtés : pas de combles');
+  assert.equal(C.etages(o).length,n+(toit==='plat'?0:1),'un niveau sous le toit, sur toutes les formes');
  }
 });
 test('Ratio du projet : de 0,50 à 1,00, avec une virgule ou un point',()=>{

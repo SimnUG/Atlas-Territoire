@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,R=M.relief,{$,fr,oeil,V,A}=M,T=window.THREE,K=window.MaquetteCalculs;
- const {add,sub,dot,cro}=window.MaquetteGeometrie,{hautMur,hautTout,hautSous}=K,{etat:E,choisi,terrains,bats,voisins}=M.projet,{alti}=M.ecrits;
+ const G=window.MaquetteGeometrie,{add,sub,dot,cro,lg}=G,{hautMur,hautTout,hautSous}=K,{etat:E,choisi,terrains,bats,voisins}=M.projet,{alti}=M.ecrits;
  const RECUL=M.RECUL_COUPE=1.32,SENS=['pente','travers'];
  /* pos : place du trait dans chaque sens, de 0 à 1 ; null tant qu'elle n'est pas choisie. */
  const coupe={on:false,travers:false,pos:[null,null]},boite=document.createElement('section');boite.className='r-coupe';boite.hidden=true;boite.setAttribute('aria-label','Coupe du terrain');
@@ -46,6 +46,12 @@
  function versants(o){
   const {p,r0,r1,h}=K.faite(o);return[[p[0],p[1],r1,r0],[p[2],p[3],r0,r1]].map(q=>{const [a,b,c]=q,e=sub(b,a),l=cro(e,sub(c,a))||1;return{pts:q,h:x=>h*cro(e,sub(x,a))/l}});
  }
+ /* Le dessus d'un toit à un versant par façade, le long du trait : [place, hauteur au-dessus des murs]. */
+ function profil(o,t){
+  const k=K.croupes(o.pts),r=[];
+  for(const b of k.bandes)for(const u of morceaux(t,[b.a,b.b,b.c,b.d])){const e=sub(b.b,b.a),f=sub(b.c,b.d),w=lg(e)>lg(f)?e:f,l=lg(w)||1;for(const v of u)r.push([v,(b.d0+cro(w,sub(t.en(v),b.a))/l)*K.pentu(o)])}
+  return r.sort((a,b)=>a[0]-b[0]);
+ }
  let vue=null;
  function dessiner(t){
   const boiteD=$('r_dessin'),W=boiteD.clientWidth||900,H=boiteD.clientHeight||230,l=[];for(let v=t.a;v<t.b;v+=.5)l.push([v,R.alt(t.en(v))]);l.push([t.b,R.alt(t.en(t.b))]);
@@ -66,8 +72,12 @@
    for(const [nom,h,genre] of niveaux(o,b)){const yh=Y(z+h);s+=`<rect class="c-bat ${genre}${on}" x="${n(x)}" y="${n(yh)}" width="${n(w)}" height="${n(h*k)}"/>`;if(w>nom.length*7.5+6&&h*k>13)mot('c-nom',x+w/2,yh+h*k/2+4.5,nom);z+=h}
    if(!o.z0)s+=terre(m,b.fond,Math.max,'h_enl');
    if(hautTout(o)<=hautMur(o)+.05)continue;
-   if(o.toit==='attique')for(const u of morceaux(t,K.attique(o))){const l=(u[1]-u[0])*k,h=(b.sommet-z)*k;s+=`<rect class="c-bat${on}" x="${n(X(u[0]))}" y="${n(Y(b.sommet))}" width="${n(l)}" height="${n(h)}"/>`;if(l>56&&h>13)mot('c-nom',X((u[0]+u[1])/2),Y(b.sommet)+h/2+4.5,'Attique')}
-   else for(const v of versants(o))for(const u of morceaux(t,v.pts))s+=`<path class="c-bat${on}" d="M${n(X(u[0]))} ${n(Y(z))}${u.map(v2=>`L${n(X(v2))} ${n(Y(z+v.h(t.en(v2))))}`).join('')}L${n(X(u[1]))} ${n(Y(z))}Z"/>`;
+   const hauts=K.hauts(o),nommer=(i,u,y,h)=>{const nom=R.nomNiveau(o,o.n+i);if((u[1]-u[0])*k>nom.length*7.5+6&&h*k>13)mot('c-nom',X((u[0]+u[1])/2),Y(y+h/2)+4.5,nom)};
+   if(o.toit==='attique'){hauts.forEach((c,i)=>{for(const p of G.morceaux(c))for(const u of morceaux(t,p)){s+=`<rect class="c-bat${on}" x="${n(X(u[0]))}" y="${n(Y(z+(i+1)*o.h))}" width="${n((u[1]-u[0])*k)}" height="${n(o.h*k)}"/>`;nommer(i,u,z+i*o.h,o.h)}});continue}
+   if(o.pts.length!==4){const l=profil(o,t).filter(q=>q[0]>=m[0]-.01&&q[0]<=m[1]+.01);if(l.length)s+=`<path class="c-bat${on}" d="M${n(x)} ${n(Y(z))}${l.map(q=>`L${n(X(q[0]))} ${n(Y(z+q[1]))}`).join('')}L${n(x+w)} ${n(Y(z))}Z"/>`}
+   // Deux niveaux de combles ou plus : leur plancher, là où le toit laisse la place.
+   if(hauts.length>1&&!K.toitBas(o))hauts.forEach((c,i)=>{for(const p of G.morceaux(c))for(const u of morceaux(t,p)){if(u[0]<m[0]-.01||u[1]>m[1]+.01)continue;if(i)mots+=`<path class="c-niv" d="M${n(X(u[0]))} ${n(Y(z+i*o.h))}H${n(X(u[1]))}"/>`;nommer(i,u,z+i*o.h,Math.min(o.h,K.hautToit(o)-i*o.h))}});
+   if(o.pts.length===4)for(const v of versants(o))for(const u of morceaux(t,v.pts))s+=`<path class="c-bat${on}" d="M${n(X(u[0]))} ${n(Y(z))}${u.map(v2=>`L${n(X(v2))} ${n(Y(z+v.h(t.en(v2))))}`).join('')}L${n(X(u[1]))} ${n(Y(z))}Z"/>`;
   }
   // Parkings, voies d'accès et talus : la terre ajoutée ou enlevée jusqu'au sol fini.
   let q=[];const poser=()=>{if(q.length>1){const plus=q.reduce((a,c)=>a+c[2]-c[1],0)>0,fin=q.map(c=>n(X(c[0]))+' '+n(Y(c[2])));s+=`<path fill="url(#${plus?'h_ajo':'h_enl'})" d="M${q.map(c=>n(X(c[0]))+' '+n(Y(c[1]))).join('L')}L${fin.slice().reverse().join('L')}Z"/><path class="c-fini" d="M${fin.join('L')}"/>`}q=[]};

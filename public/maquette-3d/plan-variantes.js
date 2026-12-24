@@ -44,7 +44,7 @@
  const resume={cle:null,texte:'',n:0,attente:0};
  M.lignesPlan=()=>{
   if(T.ouvert||!P.commence())return'';
-  const cle=JSON.stringify([P.active.id,M.projet.bats().map(o=>[o.id,L.local(o),o.n,o.toit,o.ret,!!M.projet.relief.rdj(o)])]);
+  const cle=JSON.stringify([P.active.id,M.projet.bats().map(o=>[o.id,L.local(o),o.n,window.MaquetteCalculs.cleToit(o),!!M.projet.relief.rdj(o)])]);
   if(cle!==resume.cle){
    clearTimeout(resume.attente);resume.texte='calcul…';
    resume.attente=setTimeout(()=>{if(T.ouvert)return;const t=P.total(P.active);resume.texte=enM2(t.s);resume.n=t.n;resume.cle=cle;M.panneau()},resume.cle===null?0:250);

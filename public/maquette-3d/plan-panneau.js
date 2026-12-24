@@ -42,8 +42,8 @@
   meuble:o=>`<h2>${T.NOMS[o.type]}</h2><p class="note">Glisser pour déplacer.</p><div class="act"><button id="q_tourner">Tourner</button><button id="q_dup">Dupliquer</button><button id="q_suppr">Supprimer</button></div>`,
   mur(o){
    if(T.facade(o.id)){
-    const c=contour(),i=+o.id.slice(1);
-    return`<h2>Façade</h2><div class="res">${li('Épaisseur','30 cm')}${li('Longueur',fr(lg(sub(c[(i+1)%c.length],c[i])))+' m')}</div><p class="note">Le contour vient du bâtiment dessiné en 3D. Le modifier là-bas met à jour le plan.</p><div class="act"><button id="q_3d">Modifier dans la vue 3D</button></div>`;
+    const {a,b}=T.cotes(contour())[+o.id.slice(1)];
+    return`<h2>Façade</h2><div class="res">${li('Épaisseur','30 cm')}${li('Longueur',fr(lg(sub(b,a)))+' m')}</div><p class="note">Le contour vient du bâtiment dessiné en 3D. Le modifier là-bas met à jour le plan.</p><div class="act"><button id="q_3d">Modifier dans la vue 3D</button></div>`;
    }
    return`<h2>${TYPES[o.type][0]}</h2><div class="lig"><label for="q_type">Type</label><select class="champ" id="q_type">${options(Object.entries(TYPES).map(([k,t])=>[k,t[1]]),o.type)}</select></div><div class="res">${li('Longueur',fr(long(o))+' m')}</div><p class="note">Glisser le mur pour le déplacer : les surfaces se recalculent. Cliquer sur une distance rose pour saisir une valeur exacte.</p><div class="act"><button id="q_suppr">Supprimer le mur</button></div>`;
   }
@@ -87,13 +87,13 @@
  function vide(){
   if(T.enParking())return T.parkingVide(autres().filter(i=>L.occupe(L.lireNiv(T.plan,i))),l=>boutons(l,'depuis',t=>'Partir du '+t.replace('Sous','sous')));
   const src=autres().filter(i=>L.dessine(L.lireNiv(T.plan,i)));
-  return'<p class="note">Ce niveau est vide. Remplir la granulométrie, tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t==='Attique'?'de l’attique':t==='Combles'?'des combles':'du '+t)):'');
+  return'<p class="note">Ce niveau est vide. Remplir la granulométrie, tracer des murs avec les outils, ou partir d’un niveau déjà dessiné.</p>'+(src.length?boutons(src,'depuis',t=>'Partir '+(t.startsWith('Attique')?'de l’a'+t.slice(1):t.startsWith('Combles')?'des c'+t.slice(1):'du '+t)):'');
  }
  function niveau(){
   const nom=nomNiveau(),plein=T.enParking()?L.occupe(niv()):L.dessine(niv());if(T.sousTerre()&&page==='logements')page='composer';montrerOnglet(page);
   $('onglets2').querySelector('[data-tab=logements]').hidden=T.sousTerre();
   return`<h2>${esc(objet().nom)}, ${nom}</h2>`+(T.message&&(T.message.iv??T.iv)===T.iv?`<p class="alerte">${T.message.texte}</p>`:'')
-   +(nom==='Combles'?'<p class="alerte">Combles : la surface sous 1,80 m de hauteur n’est pas encore retirée de la SHAB.</p>':'')
+   +(nom.startsWith('Combles')?'<p class="alerte">Combles : la surface sous 1,80 m de hauteur n’est pas encore retirée de la SHAB.</p>':'')
    +T.motEnterrees()
    +(plein||page==='composer'?ONGLETS[page]():'')+(plein?'':vide());
  }
