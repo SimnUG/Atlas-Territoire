@@ -1,18 +1,42 @@
 /* Calculs de la maquette 3D : hauteurs, surfaces, places et distances. */
 (function(root){
  'use strict';
- const G=typeof module==='object'&&module.exports?require('./geometrie'):root.MaquetteGeometrie;
- const {add,sub,dot,cro,lg,uni,mil,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,retrait}=G;
+ const node=typeof module==='object'&&module.exports,G=node?require('./geometrie'):root.MaquetteGeometrie,H=node?require('./toits'):root.MaquetteToits;
+ const {add,sub,dot,cro,lg,uni,mil,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,morceaux,unContour}=G;
 
  /* ---------- hauteurs et surfaces d'un objet ---------- */
  const hautMur=o=>o.kind==='bat'?o.h1+(o.n-1)*o.h:0;
- const attique=o=>o.toit==='attique'?retrait(o.pts,o.ret):null;
- const hautTout=o=>{
-  const m=hautMur(o);
-  if(o.toit==='attique')return m+(attique(o)?o.h:0);
-  if(o.toit==='pente'&&o.pts.length===4)return m+faite(o).h;
-  return m;
- };
+ /* Le nombre d'attiques ou de niveaux de combles choisi (road book 9). Une maquette d'avant n'en a qu'un. */
+ const HAUTS_MAX=3,COMBLES_MINI=1.8; // hauteur, en mètres, à garder au faîtage au-dessus du plancher des derniers combles
+ const nbHauts=o=>o.toit==='plat'?0:o.hauts??1;
+ /* Un calcul de forme n'est refait que si ce dont il dépend a changé. */
+ const garde=new Map(),retenir=(k,f)=>{if(garde.has(k))return garde.get(k);const v=f();if(garde.size>400)garde.clear();garde.set(k,v);return v};
+ /* Tout ce qui, dans un bâtiment, change la forme de ses attiques ou de ses combles, en dehors de son contour. */
+ const cleToit=o=>[o.toit,nbHauts(o),...(o.toit==='attique'?[o.ret,!!o.memeAttique]:o.toit==='pente'&&nbHauts(o)>1?[o.pente,o.h]:[])];
+ /* Le contour de chaque attique ou niveau de combles, du plus bas au plus haut, tant que la forme le permet. p : le contour du dernier étage.
+  * Chaque attique est en retrait du précédent, ou tous ont le contour du premier. Le premier niveau de combles a tout le contour ; le suivant, ce qui reste sous le toit à son plancher. */
+ const hauts=(o,p=o.pts)=>nbHauts(o)?retenir('h'+JSON.stringify([p,cleToit(o)]),()=>{
+  const l=[];
+  for(let k=0;k<nbHauts(o);k++){
+   if(o.toit==='pente'){l.push(k&&coupeToit(o,k*o.h,p)||p);continue}
+   if(k&&o.memeAttique){l.push(l[0]);continue}
+   const r=morceaux(l[k-1]||p).flatMap(q=>H.retraits(q,o.ret)).filter(q=>!k||aire(q)>=H.MINI);if(!r.length)break;l.push(unContour(r));
+  }
+  return l;
+ }):[];
+ /* Ce que le toit en pente laisse à la hauteur y au-dessus des murs, ou null. */
+ function coupeToit(o,y,p=o.pts){
+  if(p.length!==4){const r=H.retraits(p,y/pentu(o));return r.length?unContour(r):null}
+  const f=faite({...o,pts:p}),k=y/f.h;if(k>=.95)return null;const q=[f.r0,f.r1,f.r1,f.r0].map((r,i)=>add(f.p[i],sub(r,f.p[i]),k));
+  return f.p[0]===p[0]?q:[q[3],q[0],q[1],q[2]];
+ }
+ const pentu=o=>Math.tan(o.pente*Math.PI/180);
+ /* Le toit à un versant par façade, pour une forme qui n'a pas quatre côtés. */
+ const croupes=(p)=>retenir('c'+JSON.stringify(p),()=>H.croupes(p));
+ const hautToit=(o,p=o.pts)=>o.toit!=='pente'?0:p.length===4?faite({...o,pts:p}).h:croupes(p).max*pentu(o);
+ const hautTout=o=>hautMur(o)+(o.toit==='pente'?hautToit(o):hauts(o).length*o.h);
+ /* Le toit est trop bas pour tous les niveaux de combles demandés. */
+ const toitBas=o=>o.toit==='pente'&&nbHauts(o)>1&&hautToit(o)<(nbHauts(o)-1)*o.h+COMBLES_MINI;
  const faite=o=>{
   let p=o.pts;const L=i=>lg(sub(p[(i+1)%4],p[i]));
   if(L(0)+L(2)<L(1)+L(3))p=[p[1],p[2],p[3],p[0]];
@@ -20,11 +44,11 @@
  };
  /* Estimation de faisabilité (road book 3). Ces coefficients et le ratio de départ ne sont écrits qu'ici. */
  const PART_SOUS_TOIT=.7,PART_PLANCHER=.9,RATIO={depart:.93,min:.5,max:1};
- /* Ce qu'il y a au-dessus du dernier niveau. null pour un toit plat, ou si la forme ne permet pas de le dessiner. */
- const sousToit=o=>o.toit==='attique'&&attique(o)?'Attique':o.toit==='pente'&&o.pts.length===4?'Combles':null;
+ /* Part de l'étage courant que compte chaque attique ou niveau de combles : une part de celui d'en dessous, ou la même pour tous s'ils ont le même contour. */
+ const parts=o=>hauts(o).map((_,k)=>PART_SOUS_TOIT**(o.toit==='attique'&&o.memeAttique?1:k+1)),nomHaut=(o,k,n)=>(o.toit==='attique'?'Attique':'Combles')+(n>1?' '+(k+1):'');
  /* info : ce que le plan 2D dit des niveaux en parking, ou null. info.rdc : le stationnement d'un rez-de-chaussée en parking.
   * Un niveau en parking compte 0 m² de surface de plancher et 0 m² de surface habitable, sans exception (road book 9). */
- const estime=(o,info)=>aire(o.pts)*(o.n-(info?.rdc?1:0)+(sousToit(o)?PART_SOUS_TOIT:0))*PART_PLANCHER;
+ const estime=(o,info)=>aire(o.pts)*(o.n-(info?.rdc?1:0)+parts(o).reduce((a,x)=>a+x,0))*PART_PLANCHER;
  const plancher=(o,info)=>estime(o,info)+duRdj(o,RATIO.depart,info).plancher;
  const RIEN={plancher:0,habitable:0};
  /* Le ratio propre au bâtiment, ou à défaut celui du projet. */
@@ -39,8 +63,8 @@
  const duRdj=(o,ratio,info)=>{const j=rdj(o,ratio,info);return j&&!j.hors?j:RIEN};
  /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
  function etages(o,ratio,info){
-  const s=aire(o.pts)*PART_PLANCHER,haut=sousToit(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
-  if(haut)l.push({nom:haut,plancher:s*PART_SOUS_TOIT});
+  const s=aire(o.pts)*PART_PLANCHER,haut=parts(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
+  haut.forEach((x,k)=>l.push({nom:nomHaut(o,k,haut.length),plancher:s*x}));
   return l.map((e,i)=>!i&&info?.rdc?{nom:e.nom,...RIEN,parking:info.rdc}:{...e,habitable:e.plancher*ratioDe(o,ratio)});
  }
  /* Les sous-sols, du plus haut au plus profond : un stationnement, sans surface de plancher ni surface habitable (article R111-22).
@@ -156,7 +180,7 @@
   o.pts=p;return true;
  }
  function fixerHauteur(o,x){
-  const H=hautTout(o),reste=H-hautMur(o),m=o.toit==='attique'&&reste?(x-o.h1)/o.n:o.n>1?(x-reste-o.h1)/(o.n-1):null;
+  const H=hautTout(o),reste=H-hautMur(o),m=o.toit==='attique'&&reste?(x-o.h1)/(o.n-1+hauts(o).length):o.n>1?(x-reste-o.h1)/(o.n-1):null;
   if(m===null){const y=x-reste;if(y<2||y>12)return false;o.h1=y}
   else{if(m<2||m>8)return false;o.h=m}
   return true;
@@ -190,7 +214,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,hautMur,attique,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,hautMur,HAUTS_MAX,nbHauts,hauts,cleToit,coupeToit,pentu,croupes,hautToit,toitBas,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

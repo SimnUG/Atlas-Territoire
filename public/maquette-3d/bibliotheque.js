@@ -6,7 +6,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet;
+ const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,HAUTS_MAX,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet;
  const styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',VUES='atlas-maquette-3d-v-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
@@ -38,6 +38,8 @@
  /* Ce qu'un objet garde de la pente : altitude choisie, hauteur du RDJ, RDJ retiré ou compté, mur au lieu du talus. */
  const PENTE={bat:['alt','hj','sansRdj','rdjCompte'],parking:['alt','mur'],voirie:['mur']};
  const laPente=o=>Object.fromEntries((PENTE[o.kind]||[]).filter(k=>Z.LIMITES[k]?nombre(o[k],...Z.LIMITES[k]):o[k]===true).map(k=>[k,o[k]]));
+ /* Le nombre d'attiques ou de combles, s'il n'est pas celui de départ, et le même contour pour tous les attiques. */
+ const lesHauts=o=>o.kind!=='bat'?{}:{...(o.toit!=='plat'&&Number.isInteger(o.hauts)&&nombre(o.hauts,0,HAUTS_MAX)&&o.hauts!==1&&!(o.toit==='attique'&&!o.hauts)?{hauts:o.hauts}:{}),...(o.memeAttique===true?{memeAttique:true}:{})};
  const estRef=v=>typeof v==='string'&&/^\d[\dAB]\d{6}[\dA-Z]{2}\d{4}$/.test(v);
  function objet(o){
   if(!o||!Number.isInteger(o.id)||!Object.hasOwn(D.NOMS,o.kind)||!Array.isArray(o.pts))return null;
@@ -48,7 +50,7 @@
   const style=o.kind==='bat'?styles().controler(o.style):undefined; // un style abîmé redevient une maquette blanche
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
-   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...laPente(o)};
+   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laPente(o)};
  }
  /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
  const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];

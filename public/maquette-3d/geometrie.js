@@ -59,10 +59,11 @@
   if(Math.abs(cro(u,e))<.05){const r=p.slice();r[j]=add(B,u,x);return r}
   return pousser(p,j)(x*dot(u,nr));
  }
+ /* k : le retrait, ou une liste, un retrait par côté. null si un côté disparaît : voir toits.js. */
  function retrait(p,k){
-  const n=p.length,r=[];
-  for(let i=0;i<n;i++){const a=p[(i-1+n)%n],b=p[i],c=p[(i+1)%n],u=uni(sub(b,a)),v=uni(sub(c,b)),x=cro(u,v),p1=add(a,[-u[1],u[0]],k),p2=add(b,[-v[1],v[0]],k);
-   if(Math.abs(x)<.02)r.push(p2);else r.push(add(p1,u,cro(sub(p2,p1),v)/x))}
+  const n=p.length,r=[],de=i=>Array.isArray(k)?k[i]:k;
+  for(let i=0;i<n;i++){const j=(i-1+n)%n,a=p[j],b=p[i],c=p[(i+1)%n],u=uni(sub(b,a)),v=uni(sub(c,b)),x=cro(u,v),p1=add(a,[-u[1],u[0]],de(j)),p2=add(b,[-v[1],v[0]],de(i));
+   if(Math.abs(x)<.02){if(de(i)!==de(j))return null;r.push(p2)}else r.push(add(p1,u,cro(sub(p2,p1),v)/x))}
   if(!valide(r)||aire(r)>aire(p))return null;
   for(let i=0;i<n;i++)if(dot(sub(r[(i+1)%n],r[i]),sub(p[(i+1)%n],p[i]))<=0)return null;
   return r;
@@ -78,6 +79,8 @@
    if(net.length>2&&aire(net)>1)res.push(net)}
   return res;
  }
+ /* Le contour d'un niveau est une liste de points. Un attique en plusieurs morceaux est une liste de contours (road book 9). */
+ const morceaux=c=>Array.isArray(c[0]?.[0])?c:[c],unContour=l=>l.length===1?l[0]:l,surface=c=>morceaux(c).reduce((s,p)=>s+aire(p),0),dedans=(q,c)=>morceaux(c).some(p=>dans(q,p));
  const arr=(x,k=.5)=>Math.round(x/k)*k;
  /* Le tracé libre (road book 9) : le point se pose où l'on clique, au centimètre. */
  const auCm=p=>p.map(x=>Math.round(x*100)/100);
@@ -86,7 +89,7 @@
   const d=sub(p,a),v=[-u[1],u[0]],x=dot(d,u),y=dot(d,v);
   return Math.abs(x)>=Math.abs(y)?add(a,u,arr(x,.01)):add(a,v,arr(y,.01));
  }
- const api={auCm,equerre,add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,retrait,regrouper,arr};
+ const api={morceaux,unContour,surface,dedans,auCm,equerre,add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,simple,propre,valide,pied,angle,pousser,COTE_MIN,creerAngle,reperes,fixerCote,retrait,regrouper,arr};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteGeometrie=api;
 })(typeof window==='undefined'?globalThis:window);

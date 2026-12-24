@@ -85,7 +85,7 @@ test('Jeu d’essai : retrait d’attique de 3 m, puis de 7 m',()=>{
  assert.equal(p.regler('ret','3'),true);
  assert.equal(totaux(p).plancher,2478);assert.equal(a2(C.hautTout(p.choisi())),11.4);
  assert.equal(p.regler('ret','7'),true);
- assert.equal(C.attique(p.choisi()),null,'le panneau affiche l’alerte');
+ assert.deepEqual(C.hauts(p.choisi()),[],'le panneau affiche l’alerte');
  assert.equal(totaux(p).plancher,2009);assert.equal(a2(C.hautTout(p.choisi())),8.6);
 });
 test('Jeu d’essai : rez-de-chaussée de 3,50 m',()=>{

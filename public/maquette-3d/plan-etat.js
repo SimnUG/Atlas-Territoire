@@ -13,6 +13,8 @@
  /* Tous les niveaux affichables, du plus profond au plus haut. */
  const numeros=()=>P.numeros(T.plan,objet()),sousTerre=(i=T.iv)=>L.estSous(i),dessous=()=>L.lireNiv(T.plan,P.dessous(objet(),T.iv));
  const enParking=()=>L.enParking(niv());
+ /* Les côtés d'un contour, numérotés comme ses murs de façade, d'un morceau à l'autre. */
+ const cotes=c=>window.MaquetteGeometrie.morceaux(c).flatMap(p=>p.map((a,i)=>({a,b:p[(i+1)%p.length]}))).map((x,i)=>({...x,i}));
  const facade=id=>id[0]==='f'; // les murs f0, f1… sont les côtés du bâtiment
 
  /* ---------- lire et enregistrer le niveau ---------- */
@@ -122,6 +124,6 @@
  function changerBatiment(id){T.bat=id;T.iv=0;afficher();prendre('choisir');T.tout();T.cadrer()}
  function changerNiveau(i){T.iv=i;T.sel=null;T.lu=null;T.actif=null;relire();prendre('choisir');T.tout()}
 
- Object.assign(T,{objet,niv,contour,niveaux,nomNiveau,numeros,sousTerre,dessous,enParking,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,quitterLogement,prendre,trier,supprimer,copier,ouvrir,fermer,rafraichir,afficher,changerBatiment,changerNiveau,tout(){T.trier();T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
+ Object.assign(T,{objet,cotes,niv,contour,niveaux,nomNiveau,numeros,sousTerre,dessous,enParking,facade,relire,recaler,debut,fin,faire,abandonner,annuler,retablir,trouver,murDe,choisir,quitterLogement,prendre,trier,supprimer,copier,ouvrir,fermer,rafraichir,afficher,changerBatiment,changerNiveau,tout(){T.trier();T.dessiner();T.panneau()},dire(t){$('aide2').textContent=t}});
  T.LISTES=LISTES;
 })();

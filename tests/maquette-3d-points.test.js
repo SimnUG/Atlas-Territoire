@@ -36,9 +36,9 @@ test('Tirer un point : la forme suit, sauf si les lignes se croisent ou se repli
  assert.equal(G.aire(G.creerAngle(p,0,[15,-5])),360+75);assert.equal(G.aire(G.creerAngle(p,0,[15,5])),360-75);
  for(const [c,cas] of [[[15,20],'au-delà du côté opposé'],[[40,0],'dans le prolongement du côté'],[[-3,0],'derrière le premier coin'],[[30,5],'replié sur le côté voisin'],[[0,.1],'à moins de 30 cm d’un coin']])assert.equal(G.creerAngle(p,0,c),null,cas);
 });
-test('Toit en pente : un cinquième côté retire les combles du calcul',()=>{
+test('Toit en pente : un cinquième côté garde les combles (road book 9)',()=>{
  const p=P.creer();p.vider();p.poser('maison');const o=p.choisi();assert.equal(C.etages(o).at(-1).nom,'Combles');
- p.couperAuMilieu(o,1);assert.deepEqual(C.etages(o).map(e=>e.nom),['RDC']);assert.equal(Math.round(C.plancher(o)),72);
+ p.couperAuMilieu(o,1);assert.deepEqual(C.etages(o).map(e=>e.nom),['RDC','Combles']);assert.equal(Math.round(C.plancher(o)),122);
 });
 test('Le point et la barrette ne se recouvrent jamais : 32 px pour chacun, au doigt',()=>{
  // Formes et zooms tirés au hasard, toujours les mêmes d'un essai à l'autre.

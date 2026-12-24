@@ -2,12 +2,12 @@
 (function(){
  'use strict';
  const M=window.Maquette3D,T=window.Plan2D,{$,fr,esc}=M,C=window.PlanCalculs;
- const {add,sub,dot,cro,lg,uni,mil}=window.MaquetteGeometrie,{EPAIS,MEUBLES,sens,long,surMur}=C,{enM2}=window.MaquetteCalculs;
+ const {add,sub,dot,cro,lg,uni,mil,morceaux}=window.MaquetteGeometrie,{EPAIS,MEUBLES,sens,long,surMur}=C,{enM2}=window.MaquetteCalculs;
  const {vue,niv,contour,murDe}=T,svg=$('plan'),scene=$('scene2d');
  const COULEURS=['#4c8dd6','#e09a3e','#4fa56a','#b07cc6','#d66a6a','#2fa3a3','#b9a22c','#7d86d8','#cc78a6','#8a9b3f'];
  const couleur=l=>{const i=niv().logements.findIndex(x=>x.id===l);return i<0?null:COULEURS[i%COULEURS.length]};
  const logement=l=>C.logement(l,niv(),T.lu);
- const exterieur=()=>T.nomNiveau()==='Attique'?'Terrasse':'Balcon'; // en attique, le retrait devient une terrasse
+ const exterieur=()=>T.nomNiveau().startsWith('Attique')?'Terrasse':'Balcon'; // en attique, le retrait devient une terrasse
 
  /* ---------- du plan à l'écran ---------- */
  const ec=p=>[vue.x+p[0]*vue.k,vue.y-p[1]*vue.k],pl=q=>[(q[0]-vue.x)/vue.k,(vue.y-q[1])/vue.k];
@@ -15,7 +15,7 @@
  const cadre=ps=>{const x=ps.map(p=>p[0]),y=ps.map(p=>p[1]);return[Math.min(...x),Math.max(...x),Math.min(...y),Math.max(...y)]};
  /* Tout voir : le plan se met à côté de la pile des niveaux, ou au-dessous, là où il est le plus grand. */
  function cadrer(){
-  const [x0,x1,y0,y1]=cadre([contour(),...T.rampes().map(x=>window.PlanParking.coins(x.e))].flat()),r=scene.getBoundingClientRect(),petit=r.width<700,mg=petit?46:78,bas=petit?80:44,pile=$('etages');
+  const [x0,x1,y0,y1]=cadre([...morceaux(contour()),...T.rampes().map(x=>window.PlanParking.coins(x.e))].flat()),r=scene.getBoundingClientRect(),petit=r.width<700,mg=petit?46:78,bas=petit?80:44,pile=$('etages');
   const places=[[pile.offsetLeft+pile.offsetWidth,0],[0,pile.offsetTop+pile.offsetHeight]].map(([x,y])=>{
    const l=r.width-x-(x?mg*.9:mg)-(petit?mg*.8:mg),h=r.height-y-(y?mg*.8:mg)-mg-bas;return{k:Math.min(l/(x1-x0),h/(y1-y0)),x:x+(x?mg*.9:mg)+l/2,y:y+(y?mg*.8:mg)+h/2};
   }),m=places[0].k>=places[1].k?places[0]:places[1];
@@ -93,15 +93,15 @@
   return`<g class="cote2 ${cls}"><path d="M${A.map(n1).join(' ')}L${B.map(n1).join(' ')}${tic(A)}${tic(B)}"/>${L>t.length*6.4+4?`<text transform="translate(${n1(m[0])} ${n1(m[1])}) rotate(${n1(w)})" y="-4">${t}</text>`:''}</g>`;
  }
  function dCotes(){
-  let h='';const c=contour();
-  c.forEach((a,i)=>{
-   const b=c[(i+1)%c.length],u=uni(sub(b,a)),n=[u[1],-u[0]],l=lg(sub(b,a)),f=T.lu.murs.find(m=>m.id==='f'+i);
+  let h='';
+  for(const {a,b,i} of T.cotes(contour())){
+   const u=uni(sub(b,a)),n=[u[1],-u[0]],l=lg(sub(b,a)),f=T.lu.murs.find(m=>m.id==='f'+i);
    const av=Math.max(0,...niv().balcons.filter(x=>x.mur==='f'+i).map(x=>x.p))*vue.k,ts=[0,l];
    for(const m of niv().murs)if(m.type==='mur'&&Math.abs(cro(sens(m),u))>.2)for(const q of [m.a,m.b])if(f&&surMur(q,f)){const t=dot(sub(q,a),u);if(!ts.some(x=>Math.abs(x-t)<.3))ts.push(t)}
    ts.sort((x,y)=>x-y);
    if(ts.length>2)for(let k=0;k<ts.length-1;k++)h+=ligneCote(add(a,u,ts[k]),add(a,u,ts[k+1]),n,av+20,fr(ts[k+1]-ts[k]));
    h+=ligneCote(a,b,n,av+(ts.length>2?44:22),fr(l)+' m','forte');
-  });
+  }
   return h;
  }
  /* Distances libres de part et d'autre du mur choisi, jusqu'aux murs d'en face. */
@@ -124,7 +124,7 @@
  function dessiner(){
   if(!T.ouvert)return;
   const n=niv(),lu=T.lu,{sel,actif,trait,mesure,outil}=T,col=$('c_log').checked,surfs=$('c_surf').checked,mob=$('c_mob').checked;let h='',txt='';
-  const c=contour();h+=T.dessinPente()+`<path class="sol" d="${ch([c])}"/>`;
+  h+=T.dessinPente()+`<path class="sol" d="${ch(morceaux(contour()))}"/>`;
   h+=n.balcons.map(dBalcon).join('');
   for(const p of lu.pieces){
    const cl=col&&couleur(p.t.log),on=choisi('piece',p.t.id)||actif&&p.t.log===actif;

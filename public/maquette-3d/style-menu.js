@@ -26,11 +26,11 @@
  const image=id=>`<span class="vue v-${id}"></span>`;
  function toitConseille(o,s){
   if(s.toitConseil!=='en pente'||o.toit==='pente')return'';
-  return'<p class="note">Ce style prend tout son sens avec un toit en pente. '+(o.pts.length===4?'À choisir dans l’onglet « Volume », ligne « Toit » : cela change le volume.':'Sur cette forme, l’outil ne sait pas encore le dessiner.')+'</p>';
+  return'<p class="note">Ce style prend tout son sens avec un toit en pente. À choisir dans l’onglet « Volume », ligne « Toit » : cela change le volume.</p>';
  }
  /* Les réglages : un choix et, souvent, une couleur par ligne. La couverture n'apparaît qu'avec un toit en pente. */
  function reglages(o,s){
-  const pente=o.toit==='pente'&&K.etages(o).length>o.n,seul=K.etages(o).length<2;
+  const pente=o.toit==='pente',seul=K.etages(o).length<2;
   return'<div class="reglages" id="st_reglages">'+S.REGLAGES.filter(l=>!l[3]||pente).map(([t,k,c])=>`<div class="lig"><label for="st_${k}">${t}</label><span class="duo"><select class="champ" id="st_${k}" data-st="${k}">${Object.entries(S.CHOIX[k]).map(([i,x])=>`<option value="${i}"${i===s[k]?' selected':''}>${x}</option>`).join('')}</select>${c?`<input type="color" id="st_${c}" data-st="${c}" value="${s[c]}" aria-label="Couleur : ${COULEUR[c]||t.toLowerCase()}">`:'<i></i>'}</span></div>`).join('')
    +`<div class="lig"><label for="st_allege">Bas des fenêtres, m</label><input class="champ" id="st_allege" data-st="allege" inputmode="decimal" autocomplete="off" value="${M.fr(s.allege)}"></div>`
    +(seul?'<p class="note">Ce bâtiment n’a qu’un niveau : il garde la matière de la façade.</p>':'')
