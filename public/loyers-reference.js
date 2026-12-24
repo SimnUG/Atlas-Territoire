@@ -1,10 +1,10 @@
 'use strict';
 (function(){
  const kinds=[
-  {id:'appartements',label:'Ensemble des appartements',short:'APPARTEMENTS',color:'#263566'},
-  {id:'petits',label:'Appartements de 1 à 2 pièces',short:'APPARTEMENTS T1/T2',color:'#487d9f'},
-  {id:'grands',label:'Appartements de 3 pièces ou plus',short:'APPARTEMENTS T3 ET PLUS',color:'#7863a5'},
-  {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#db0079'}
+  {id:'appartements',label:'Ensemble des appartements',short:'APPARTEMENTS',color:'#552a2f'},
+  {id:'petits',label:'Appartements de 1 à 2 pièces',short:'APPARTEMENTS T1/T2',color:'#74594e'},
+  {id:'grands',label:'Appartements de 3 pièces ou plus',short:'APPARTEMENTS T3 ET PLUS',color:'#8f475a'},
+  {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#be3f1a'}
  ];
  const sourceURL='https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025';
  const dvfURL='https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees';
@@ -73,24 +73,24 @@
   const left=36,top=14,bottom=137,height=bottom-top,step=73;
   for(let j=0;j<=3;j++){
    const v=j*high/3,y=bottom-v/high*height;
-   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#eceef3','stroke-dasharray':'2 2'});
-   svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#9aa4b4','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
+   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#f5e9d4','stroke-dasharray':'2 2'});
+   svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#876b60','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
   }
   const nodes=[];
   for(let i=0;i<4;i++){
    const x=left+19+i*step,point=points[i];
    if(any(point)){
     const bh=Math.max(2,point/high*height);
-    svgNode('rect',{x,y:bottom-bh,width:35,height:bh,rx:1,fill:i===3?color:'#a3abc2',opacity:i===3?1:.86});
-    svgNode('text',{x:x+17.5,y:bottom-bh-7,'text-anchor':'middle',fill:'#243565','font-size':10,'font-weight':'700'},decimal(point,1));
+    svgNode('rect',{x,y:bottom-bh,width:35,height:bh,rx:1,fill:i===3?color:'#8a6e63',opacity:i===3?1:.86});
+    svgNode('text',{x:x+17.5,y:bottom-bh-7,'text-anchor':'middle',fill:'#54292e','font-size':10,'font-weight':'700'},decimal(point,1));
    }
-   svgNode('text',{x:x+17.5,y:bottom+17,'text-anchor':'middle',fill:'#8792a2','font-size':10},2022+i);
+   svgNode('text',{x:x+17.5,y:bottom+17,'text-anchor':'middle',fill:'#806459','font-size':10},2022+i);
    const ref=comps?.[i];if(any(ref))nodes.push([x+17.5,bottom-ref/high*height]);
   }
   if(nodes.length>=2){
    const path=nodes.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
    svgNode('path',{d:path,fill:'none',stroke:'#f2a12c','stroke-width':1.7,'stroke-dasharray':'4 4'});
-   nodes.forEach(([x,y])=>svgNode('circle',{cx:x,cy:y,r:2.4,fill:'#f4a236',stroke:'#fff','stroke-width':1}));
+   nodes.forEach(([x,y])=>svgNode('circle',{cx:x,cy:y,r:2.4,fill:'#f4a236',stroke:'#fffcf5','stroke-width':1}));
   }
   return svg;
  }
@@ -237,7 +237,7 @@
   }
   text.append(document.createTextNode(' · Rendement : données DVF géolocalisées DGFiP / Etalab. '));
   text.append(link('Jeu de données DVF géolocalisées',dvfURL));
-  text.append(document.createTextNode(' · Licence Ouverte 2.0. Traitement : Atlas Territoires.'));
+  text.append(document.createTextNode(' · Licence Ouverte 2.0. Traitement : Atlas.'));
   foot.append(text);root.append(foot);
  }
  function draw(){

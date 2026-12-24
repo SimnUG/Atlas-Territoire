@@ -17,13 +17,13 @@
  min-height:30px;font-size:10px;
 }
 .atlas-emploi-concentration-value strong{
- color:#252e3b;font-weight:840;font-size:11px;
+ color:#442225;font-weight:840;font-size:11px;
 }
 .atlas-emploi-concentration-value .atlas-pop-change{
- color:#728497;
+ color:#795e53;
 }
 .atlas-emploi-concentration-value .atlas-pop-change.atlas-pop-up{
- color:#2c9874;
+ color:#64823a;
 }
 .atlas-emploi-concentration-value .atlas-pop-change.atlas-pop-down{
  color:#d84d52;

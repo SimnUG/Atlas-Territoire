@@ -2,7 +2,7 @@
 /* Projection des graphiques et tableaux existants vers la synthèse.
  * Une rubrique sélectionnée n'est jamais remplie par des nombres simulés.
  * Les fragments sont obtenus à partir des mêmes renderers et du même state
- * que les pages normales d'Atlas Territoires.
+ * que les pages normales d'Atlas.
  */
 (function(){
  const RENDERERS={
@@ -290,7 +290,7 @@
     const tbody=el('tbody');valid.forEach(x=>{
      const row=el('tr');[x.nom,x.valeur,x.unite||'',x.millesime||''].forEach(v=>row.append(el('td',null,v)));tbody.append(row);
     });table.append(tbody);wrapper.append(table);
-    wrapper.append(el('p','sy-source-line','Source : indicateurs officiels collectés par Atlas Territoires, avec leurs millésimes.'));
+    wrapper.append(el('p','sy-source-line','Source : indicateurs officiels collectés par Atlas, avec leurs millésimes.'));
    }
   }
   return wrapper.childElementCount?wrapper:null;
@@ -317,7 +317,7 @@
   }
   if(!rows.length)return null;
   n.append(el('h3','sy-geographic-title',title),
-   el('p','sy-source-line','Source : données officielles déjà récupérées par Atlas Territoires. Les emplacements cartographiques interactifs sont représentés par leur inventaire dans le document Word.'));
+   el('p','sy-source-line','Source : données officielles déjà récupérées par Atlas. Les emplacements cartographiques interactifs sont représentés par leur inventaire dans le document Word.'));
   const table=el('table','sy-real-table'),thead=el('thead'),header=el('tr');
   columns.forEach(([,label])=>header.append(el('th',null,label)));
   thead.append(header);table.append(thead);

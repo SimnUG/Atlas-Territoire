@@ -3,7 +3,7 @@
  * Pas de marqueurs inventés : les dénombrements BPE sont communaux.
  */
 (function(){
- const COLORS={A:'#223363',B:'#D70077',C:'#4966FA',D:'#197F51',E:'#8061CD',F:'#BE781E',G:'#589FA6'};
+ const COLORS={A:'#52272c',B:'#ba3d19',C:'#a0690d',D:'#4f6c1f',E:'#974e60',F:'#be781e',G:'#788c5f'};
  const DOMAINS=[
   ['A','Services pour les particuliers'],['B','Commerces'],['C','Enseignement'],
   ['D','Santé et action sociale'],['E','Transports et déplacements'],
@@ -151,8 +151,8 @@
       (modeUnknown&&(SETTINGS.train||SETTINGS.bus));
     if(!selected)continue;
     const type=stop.train?'Train':stop.bus?'Bus':'Transport en commun (mode non précisé)';
-    const color=stop.train?'#1e2c62':stop.bus?'#8c52da':'#7f8e9f';
-    L.circleMarker([stop.lat,stop.lon],{radius:5,weight:1,color:'#fff',fillColor:color,fillOpacity:.9})
+    const color=stop.train?'#4d2227':stop.bus?'#964d60':'#7e6257';
+    L.circleMarker([stop.lat,stop.lon],{radius:5,weight:1,color:'#fffcf5',fillColor:color,fillOpacity:.9})
      .bindPopup('<strong>'+escapeHtml(stop.name)+'</strong><br>'+type+
       (stop.routes?.length?'<br>Lignes : '+stop.routes.map(escapeHtml).join(', '):''))
      .addTo(stopsLayer);visible++;
@@ -181,7 +181,7 @@
    if(gen!==mapGeneration||!map)return;
    if(!resp.ok||data.statut!=='disponible'||!data.geometry)throw Error(data.erreur||'Aucune géométrie IGN');
    const L=window.L;
-   isoLayer=L.geoJSON(data.geometry,{style:{color:'#7550dc',weight:2,fillColor:'#ad8afb',fillOpacity:.16}});
+   isoLayer=L.geoJSON(data.geometry,{style:{color:'#90475a',weight:2,fillColor:'#c07284',fillOpacity:.16}});
    isoLayer.addTo(map);
    status('Isochrone IGN : '+SETTINGS.minutes+' minutes '+(SETTINGS.mode==='car'?'en voiture':'à pied')+'.');
   }catch(e){if(gen!==mapGeneration)return;status('Isochrone IGN indisponible : '+(e.message||'source externe en erreur'))}
@@ -227,7 +227,7 @@
    onStatus:msg=>status(msg)
   });
   if(!googleSwitcher)showTechnicalBase();
-  pointMarker=L.circleMarker([lat,lon],{radius:8,color:'#d70077',weight:2,fillColor:'#ffdf44',fillOpacity:1})
+  pointMarker=L.circleMarker([lat,lon],{radius:8,color:'#ba3d19',weight:2,fillColor:'#ffdf44',fillOpacity:1})
     .bindTooltip('Adresse étudiée').addTo(map);
   stopsLayer=L.layerGroup().addTo(map);
   map.on('click',ev=>{
@@ -242,7 +242,7 @@
    const r=await fetch('/api/commune-contour?code_insee='+encodeURIComponent(state.loc?.code_insee||''));
    if(r.ok){const f=await r.json();
     if(map&&stage.isConnected&&generation===mapGeneration){
-     boundary=L.geoJSON(f,{style:{color:'#223363',weight:2,fillOpacity:0,interactive:false}}).addTo(map);
+     boundary=L.geoJSON(f,{style:{color:'#52272c',weight:2,fillOpacity:0,interactive:false}}).addTo(map);
      const bounds=boundary.getBounds();
      if(bounds.isValid())map.fitBounds(bounds.pad(.08),{maxZoom:13});
     }

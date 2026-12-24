@@ -34,14 +34,14 @@
 
  /* ---------- en couleur dans la scène ---------- */
  /* L'étage choisi s'éclaire en rose ; les matières du reste du bâtiment pâlissent. */
- const pales=new Map(),clair=T&&new T.Color(0xd8d8d6);
+ const pales=new Map(),clair=T&&new T.Color(0xe4cdb4);
  M.palir=m=>{if(!pales.has(m)){const c=m.clone();c.color.lerp(clair,.6);if(c.emissive)c.emissive.lerp(clair,.12);pales.set(m,c)}return pales.get(m)};
  M.etageDe=o=>{const e=etage();return e&&e.o===o?e:null};
  M.eclairer=o=>{
   const e=M.etageDe(o);if(!e)return;const [bas,haut]=altitudes(o,e.i),d=window.MaquetteSeparer;
   for(const [k,p] of morceaux(contourNiveau(o,e.i)).entries()){
-   const q=d.ecarter(p,()=>.05),m=M._.bloc(q,bas-.02,haut-bas+.04,0xd50a71,{id:o.id});Object.assign(m.material,{transparent:true,opacity:k===e.m?.42:.24,depthWrite:false});m.castShadow=m.receiveShadow=false;m.renderOrder=2;
-   M._.traits([...M._.boucle2(q,bas),...M._.boucle2(q,haut),...q.flatMap(a=>[V(a[0],a[1],bas),V(a[0],a[1],haut)])],0xd50a71);
+   const q=d.ecarter(p,()=>.05),m=M._.bloc(q,bas-.02,haut-bas+.04,0xb83e1c,{id:o.id});Object.assign(m.material,{transparent:true,opacity:k===e.m?.42:.24,depthWrite:false});m.castShadow=m.receiveShadow=false;m.renderOrder=2;
+   M._.traits([...M._.boucle2(q,bas),...M._.boucle2(q,haut),...q.flatMap(a=>[V(a[0],a[1],bas),V(a[0],a[1],haut)])],0xb83e1c);
   }
  };
 

@@ -34,7 +34,7 @@ test('Styles du menu identiques à la maquette approuvée',()=>{
  for(let i=0;i<original.length;i++){
   hash^=original.charCodeAt(i);hash=Math.imul(hash,16777619);
  }
- assert.equal(hash>>>0,3213786281);
+ assert.equal(hash>>>0,121467597);
  assert.match(original,/\.nav-button\.active/);
 });
 test('Les données de démonstration ne sont pas dans le site',()=>{

@@ -152,10 +152,10 @@ function mainTable(state){
  return card;
 }
 const compositionNames=[
- ['activite','Revenus d’activité','#df0076'],
- ['pensions','Pensions, retraites et rentes','#df0076'],
- ['patrimoine','Patrimoine et autres revenus','#df0076'],
- ['prestations','Prestations sociales','#df0076'],
+ ['activite','Revenus d’activité','#c0401b'],
+ ['pensions','Pensions, retraites et rentes','#c0401b'],
+ ['patrimoine','Patrimoine et autres revenus','#c0401b'],
+ ['prestations','Prestations sociales','#c0401b'],
  ['impots','Impôts','#ed6948']
 ];
 function fixedSummary(state,redraw){

@@ -1,5 +1,5 @@
 'use strict';
-/* ATLAS — graphiques de la Synthèse des données (PDF UNIQUEMENT).
+/* Atlas — graphiques de la Synthèse des données (PDF UNIQUEMENT).
  * Les valeurs sont exclusivement celles chargées depuis les jeux officiels.
  * Aucune donnée fictive, aucun effet sur le site, Word ou note de synthèse.
  * Les illustrations sont des SVG autonomes que l'export convertit en PNG.
@@ -18,7 +18,7 @@
  const bar=(title,rows,opts={})=>{
   const valid=(rows||[]).filter(r=>r&&nonneg(r.value)&&r.label).slice(0,12);
   return valid.length?{kind:'bars',title,rows:valid,
-   unit:opts.unit||'',subtitle:opts.subtitle||'',color:opts.color||'#D60072'}:null;
+   unit:opts.unit||'',subtitle:opts.subtitle||'',color:opts.color||'#b93d19'}:null;
  };
  const asList=specs=>specs.filter(Boolean);
  const movementOrigins=(state)=>{
@@ -196,7 +196,7 @@
   return node;
  }
  const drawText=(svg,x,y,text,attrs={})=>{
-  svg.append(make('text',{x,y,fill:'#2b3956','font-size':16,'font-family':'Arial, sans-serif',...attrs},text));
+  svg.append(make('text',{x,y,fill:'#562b2f','font-size':16,'font-family':'Arial, sans-serif',...attrs},text));
  };
  function draw(spec){
   if(!spec||!['bars','persona'].includes(spec.kind))return null;
@@ -204,18 +204,18 @@
   const width=960,height=spec.kind==='persona'?285:Math.max(210,108+rows.length*44);
   const svg=make('svg',{xmlns:NS,viewBox:'0 0 '+width+' '+height,width,height,role:'img',
    'aria-label':'Graphique Atlas : '+spec.title});
-  svg.append(make('rect',{x:0,y:0,width,height,rx:14,fill:'#fff',stroke:'#e2e8f0'}));
-  svg.append(make('rect',{x:0,y:0,width:7,height,fill:'#d60072'}));
+  svg.append(make('rect',{x:0,y:0,width,height,rx:14,fill:'#fffcf5',stroke:'#f0e2ca'}));
+  svg.append(make('rect',{x:0,y:0,width:7,height,fill:'#b93d19'}));
   drawText(svg,25,36,trimmed(spec.title,83),{'font-size':22,'font-weight':700});
-  if(spec.subtitle)drawText(svg,25,64,trimmed(spec.subtitle,100),{'font-size':12,fill:'#8390a3'});
+  if(spec.subtitle)drawText(svg,25,64,trimmed(spec.subtitle,100),{'font-size':12,fill:'#7f6358'});
   if(spec.kind==='persona'){
    const tiles=[
-    {label:'CATÉGORIE LA PLUS REPRÉSENTÉE',item:spec.represented,color:'#d60072'},
-    {label:'CATÉGORIE LA PLUS DYNAMIQUE',item:spec.dynamic,color:'#3f68b2'}
+    {label:'CATÉGORIE LA PLUS REPRÉSENTÉE',item:spec.represented,color:'#b93d19'},
+    {label:'CATÉGORIE LA PLUS DYNAMIQUE',item:spec.dynamic,color:'#8d5b00'}
    ];
    tiles.forEach((tile,i)=>{
     const x=24+i*458,y=84;
-    svg.append(make('rect',{x,y,width:445,height:164,rx:13,fill:'#f7f9fd',stroke:'#e1e6ef'}));
+    svg.append(make('rect',{x,y,width:445,height:164,rx:13,fill:'#fdf4e4',stroke:'#efe0c8'}));
     drawText(svg,x+18,y+28,tile.label,{'font-size':12,'font-weight':700,fill:tile.color});
     if(!tile.item){drawText(svg,x+18,y+88,'Évolution non disponible',{'font-size':15});return}
     drawText(svg,x+18,y+67,trimmed(tile.item.label,38),{'font-size':17,'font-weight':700});
@@ -234,13 +234,13 @@
   for(let i=0;i<rows.length;i++){
    const r=rows[i],y=93+i*44;
    drawText(svg,24,y+17,trimmed(r.label,40),{'font-size':14});
-   svg.append(make('rect',{x:355,y:y+4,width:446,height:18,rx:9,fill:'#edf1f7'}));
+   svg.append(make('rect',{x:355,y:y+4,width:446,height:18,rx:9,fill:'#f7ebd8'}));
    svg.append(make('rect',{x:355,y:y+4,width:Math.max(r.value===0?0:3,446*r.value/max),height:18,rx:9,
-    fill:spec.color||'#d60072'}));
+    fill:spec.color||'#b93d19'}));
    const label=spec.unit.startsWith('%')||spec.unit.startsWith('points')?pct(r.value):num(r.value);
-   drawText(svg,818,y+18,label,{'font-size':15,'font-weight':700,fill:'#1f3359'});
+   drawText(svg,818,y+18,label,{'font-size':15,'font-weight':700,fill:'#50252a'});
   }
-  drawText(svg,24,height-17,trimmed(spec.unit||'',100),{'font-size':12,fill:'#697b92'});
+  drawText(svg,24,height-17,trimmed(spec.unit||'',100),{'font-size':12,fill:'#765a50'});
   return svg;
  }
  const source=id=>({

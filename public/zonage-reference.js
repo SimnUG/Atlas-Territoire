@@ -77,7 +77,7 @@
   const bottom=make('div','za-footer');
   bottom.append(make('span','za-icon','ⓘ'));
   const text=make('p');
-  text.append(document.createTextNode('Source : zonage A/B/C en vigueur depuis le 26 juin 2026 — Ministère de la Transition écologique et du Logement (arrêté du 23 juin 2026). Le zonage conditionne les plafonds de plusieurs dispositifs d’aide au logement. La révision de juin 2026 concerne uniquement Alfortville (94) ; l’arrêté de septembre 2025 avait reclassé 468 communes. Traitement : Atlas Territoires. '));
+  text.append(document.createTextNode('Source : zonage A/B/C en vigueur depuis le 26 juin 2026 — Ministère de la Transition écologique et du Logement (arrêté du 23 juin 2026). Le zonage conditionne les plafonds de plusieurs dispositifs d’aide au logement. La révision de juin 2026 concerne uniquement Alfortville (94) ; l’arrêté de septembre 2025 avait reclassé 468 communes. Traitement : Atlas. '));
   text.append(link('Liste officielle des communes',SOURCE),document.createTextNode(' · '));
   text.append(link('Arrêté du 23 juin 2026',LEGAL),document.createTextNode(' · Licence : Ministère du Logement — Licence Ouverte 2.0.'));
   bottom.append(text);root.append(bottom);

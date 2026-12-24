@@ -2,138 +2,46 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="ATLAS Territoires — Études de marché, annuaire des contacts professionnels, maquette 3D.">
-<title>ATLAS Territoires — Choisir un outil</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Atlas : études de marché, annuaire des contacts professionnels, maquette 3D.">
+<meta name="theme-color" content="#fcf2e4">
+<title>Atlas · Accueil</title>
+<link rel="icon" href="data:,">
 <style>
-:root{color-scheme:light;--ink:#1f293f;--muted:#758299;--pink:#d80070;--navy:#233b67;--line:#e4e9f1;--bg:#f7f9fc}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px Inter,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-button{font:inherit}
-.header{height:81px;background:#fff;border-bottom:1px solid #e8ecf1;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,82px);gap:20px}
-.logo{display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:-.7px;font-weight:840;white-space:nowrap}
-.mark{width:37px;height:37px;border-radius:11px;background:var(--pink);color:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 6px 12px #d8007023}
-.logo span:last-child{font-weight:450;color:#697589}
-.header-note{display:flex;align-items:center;gap:9px;color:#7a8598;font-size:12px;font-weight:600}
-.live-dot{width:7px;height:7px;background:#2c9b74;border-radius:100%}
-main{width:min(1210px,calc(100% - 44px));margin:0 auto;padding:clamp(54px,8vh,92px) 0 42px}
-.intro{text-align:center;max-width:760px;margin:0 auto 52px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;color:#a91d66;text-transform:uppercase;letter-spacing:1.75px;font-size:11px;font-weight:800;margin-bottom:17px}
-.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pink)}
-h1{font-size:clamp(35px,5vw,59px);letter-spacing:-2.3px;line-height:1.13;font-weight:850;margin:0 0 17px}
-.intro p{font-size:16px;line-height:1.7;color:var(--muted);max-width:610px;margin:0 auto}
-.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
-.tool{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #e2e7ee;border-radius:20px;overflow:hidden;box-shadow:0 14px 38px #2437500c;transition:transform .19s,border-color .19s,box-shadow .19s;outline-offset:3px}
-.tool:hover,.tool:focus-visible{transform:translateY(-5px);border-color:#b9c9de;box-shadow:0 18px 48px #2437501c}
-.art{height:210px;position:relative;overflow:hidden}
-.study .art{background:linear-gradient(137deg,#e8edfa 0%,#e5eafd 55%,#f0eefb 100%)}
-.contacts .art{background:linear-gradient(138deg,#eef4fb 0%,#e3eff4 50%,#e6edf9 100%)}
-
-.art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.illus-shadow{filter:drop-shadow(0 11px 15px #2138601f)}
-.tool-content{padding:27px 26px 26px;display:flex;flex-direction:column;gap:0;flex:1}
-.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;font-weight:850;letter-spacing:.7px;color:#7f8ba0;text-transform:uppercase;margin-bottom:15px}
-.pill{display:inline-flex;white-space:nowrap;align-items:center;border:1px solid #dce5ec;background:#f6fafb;color:#54727f;border-radius:30px;padding:5px 8px;letter-spacing:0;font-size:10px;text-transform:none;font-weight:760}
-.pill.beta{border-color:#f0d7e5;background:#fff5fa;color:#a63874}
-h2{font-size:24px;line-height:1.25;letter-spacing:-.75px;margin:0 0 13px;font-weight:820}
-.copy{font-size:13px;line-height:1.77;color:#6b788b;margin:0;min-height:92px}
-.tags{display:flex;flex-wrap:wrap;gap:7px;margin:23px 0}
-.tags span{font-size:10px;color:#65748b;background:#f4f6fa;border:1px solid #ebeff4;border-radius:6px;padding:7px 8px;font-weight:650}
-.action{margin-top:auto;border-top:1px solid #ecf0f3;padding-top:20px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:780;color:#26375a}
-.action .arrow{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;background:#26375a;color:#fff;border-radius:50%;font-size:19px;transition:background .15s,transform .15s}
-.tool:hover .arrow{background:var(--pink);transform:translateX(2px)}
-.note{margin:35px auto 0;text-align:center;color:#8b96a7;font-size:12px;line-height:1.7}
-.note strong{color:#60738c}
-.footer{width:min(1210px,calc(100% - 44px));margin:auto;border-top:1px solid #e5eaf0;padding:23px 0 35px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;font-size:11px;color:#9aa3b0}
-.footer a{color:#697a92;text-decoration:underline;text-underline-offset:2px}
-@media(max-width:1180px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.copy{min-height:0}}
-@media(max-width:660px){.header{height:68px}.header-note{display:none}main{padding-top:47px}.intro{margin-bottom:32px}.intro p{font-size:14px}.tools{grid-template-columns:1fr;gap:16px}.tool-content{padding:23px}.art,h2{font-size:22px}.copy{min-height:0}.tags{margin:17px 0 22px}.note{margin-top:24px}}
-@media(prefers-reduced-motion:reduce){.tool,.arrow{transition:none!important}}
+html{color-scheme:light}
+html,body{margin:0;height:100%;overflow:hidden;background:#fcf2e4;color:#421d22}
+#accueil,.outil{position:fixed;inset:0;width:100%;height:100%}
+#accueil{z-index:2;background:linear-gradient(97.83deg,#fcf2e4,#ecd9bd)}
+#camera{width:100%;height:100%;transform-origin:0 0;will-change:transform}
+atlas-accueil{display:block}
+/* Les pages restent peintes sous l'accueil : elles s'ouvrent sans délai ni éclair. */
+.outil{z-index:1;border:0;background:#fcf2e4;color-scheme:light;transform-origin:0 0;will-change:transform,opacity;backface-visibility:hidden}
+.outil.monte{z-index:3;box-shadow:0 40px 120px -20px #421d2266;pointer-events:none}
+.outil.ouvert{z-index:4}
+.vol{position:fixed;z-index:5;left:0;top:0;margin:0;white-space:nowrap;transform-origin:0 0;pointer-events:none;will-change:transform;color:#421d22}
+.vol svg{position:absolute;color:#892e24;right:-.43em;top:.045em;width:.35em;height:.35em}
+#avis{position:fixed;z-index:6;left:50%;bottom:28px;margin:0;padding:12px 18px;border-radius:12px;background:#421d22;color:#fff6e8;font:15px/1.4 Arial,sans-serif;transform:translateX(-50%)}
+#avis[hidden]{display:none}
 </style>
 </head>
 <body>
-<header class="header">
- <a href="/" class="logo" aria-label="Atlas Territoires — accueil"><span class="mark">A</span><span>ATLAS <span>Territoires</span></span></a>
- <div class="header-note"><span class="live-dot" aria-hidden="true"></span> Espace d'analyse territoriale et foncière</div>
-</header>
-<main>
- <div class="intro">
-  <div class="eyebrow">Votre espace de travail</div>
-  <h1>Quel outil souhaitez-vous utiliser&nbsp;?</h1>
-  <p>Un accès unique à vos études immobilières, à vos contacts professionnels et à vos maquettes 3D.</p>
- </div>
- <nav class="tools" aria-label="Choisir un outil Atlas">
-  <a class="tool study" href="/recherche-adresse.html" id="toolEtudes" aria-label="Ouvrir l'étude de marché à partir d'une adresse">
-   <div class="art" aria-hidden="true">
-    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
-     <rect class="illus-shadow" x="85" y="24" width="190" height="185" rx="13" fill="#fff" stroke="#d7e0f0"/>
-     <rect x="106" y="47" width="91" height="9" rx="4" fill="#233b67" opacity=".8"/>
-     <rect x="106" y="68" width="145" height="5" rx="2.5" fill="#e0e7f2"/>
-     <path d="M110 144 L145 119 L178 129 L217 91 L250 108" fill="none" stroke="#e00079" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-     <path d="M110 144 L145 119 L178 129 L217 91 L250 108 L250 164 L110 164Z" fill="#e00079" opacity=".07"/>
-     <path d="M110 168H251" stroke="#dce4ef" stroke-width="2"/>
-     <g fill="#e7edfa"><rect x="112" y="177" width="31" height="7" rx="3"/><rect x="152" y="177" width="43" height="7" rx="3"/><rect x="204" y="177" width="26" height="7" rx="3"/></g>
-     <g transform="translate(239 10) rotate(8)"><rect x="0" y="0" width="69" height="62" rx="9" fill="#fff" stroke="#d4dff0"/><path d="M11 45 22 24 33 37 44 19 58 31" fill="none" stroke="#455dc5" stroke-width="3"/><circle cx="44" cy="19" r="4" fill="#e00079"/></g>
-    </svg>
-   </div>
-   <div class="tool-content">
-    <div class="meta">01 / Analyse territoriale <span class="pill">Disponible</span></div>
-    <h2>Étude de marché</h2>
-    <p class="copy">Recherchez une adresse pour accéder aux données immobilières, aux études territoriales et aux synthèses Word ou PDF.</p>
-    <div class="tags"><span>Recherche d’adresse</span><span>Étude de marché</span><span>Word / PDF</span></div>
-    <div class="action"><span>Accéder à l’étude</span><span class="arrow" aria-hidden="true">↗</span></div>
-   </div>
-  </a>
-  <a class="tool contacts" href="/contacts.html" id="toolContacts" aria-label="Ouvrir Atlas Contacts">
-   <div class="art" aria-hidden="true">
-    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">
-     <rect class="illus-shadow" x="88" y="28" width="194" height="153" rx="12" fill="#fff" stroke="#d5e0ec"/>
-     <rect x="107" y="46" width="115" height="8" rx="4" fill="#2b4369" opacity=".78"/>
-     <rect x="107" y="63" width="142" height="5" rx="2.5" fill="#e2e9f1"/>
-     <circle cx="127" cy="106" r="18" fill="#d9e8f4"/>
-     <circle cx="127" cy="100" r="7" fill="#688eaa"/>
-     <path d="M114 119c3-12 23-12 26 0" fill="#688eaa"/>
-     <rect x="159" y="94" width="89" height="7" rx="3.5" fill="#29405f" opacity=".8"/><rect x="159" y="108" width="63" height="5" rx="2.5" fill="#e0e7ef"/>
-     <circle cx="127" cy="152" r="13" fill="#f3e3ed"/><circle cx="127" cy="146" r="5" fill="#bd77a2"/><path d="M117 161c2-9 19-9 21 0" fill="#bd77a2"/>
-     <rect x="151" y="144" width="84" height="6" rx="3" fill="#71879f" opacity=".6"/><rect x="151" y="156" width="58" height="5" rx="2.5" fill="#e0e7ef"/>
-     <g transform="translate(254 110) rotate(5)"><rect x="0" y="0" width="61" height="55" rx="9" fill="#fff" stroke="#d3ddec"/><circle cx="18" cy="20" r="7" fill="#f1bbd5"/><rect x="30" y="17" width="22" height="5" rx="2" fill="#8a9ab0"/><rect x="11" y="36" width="42" height="5" rx="2" fill="#e0e7ef"/></g>
-    </svg>
-   </div>
-   <div class="tool-content">
-    <div class="meta">02 / Réseau professionnel <span class="pill">Disponible</span></div>
-    <h2>Atlas Contacts</h2>
-    <p class="copy">Centralisez et retrouvez vos contacts par commune, consultez leurs fiches et gérez votre annuaire professionnel.</p>
-    <div class="tags"><span>Annuaire</span><span>Fiches contacts</span><span>Sauvegarde / Excel</span></div>
-    <div class="action"><span>Accéder aux contacts</span><span class="arrow" aria-hidden="true">↗</span></div>
-   </div>
-  </a>
-
-  <a class="tool maquette" href="/maquette-3d/terrain.html" id="toolMaquette3D" aria-label="Ouvrir la maquette 3D">
-   <div class="art" style="background:#f1eff5" aria-hidden="true">
-    <svg viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round">
-     <path d="m180 188 128-58-128-58-128 58z" fill="#fff" stroke="#d80070" stroke-width="2"/>
-     <path d="M118 92v36l62 28v-36z" fill="#dfe5ee" stroke="#26375a" stroke-width="2"/>
-     <path d="M242 92v36l-62 28v-36z" fill="#c9d3e2" stroke="#26375a" stroke-width="2"/>
-     <path d="m180 64 62 28-62 28-62-28z" fill="#fbe1ed" stroke="#26375a" stroke-width="2"/>
-     <path d="M118 104l62 28 62-28M118 116l62 28 62-28" fill="none" stroke="#26375a" stroke-width="1" opacity=".45"/>
-     <path d="M258 92v36m-6-36h12m-12 36h12" fill="none" stroke="#d80070" stroke-width="2"/>
-     <rect x="266" y="99" width="54" height="22" rx="7" fill="#fff" stroke="#f0d7e5"/><text x="293" y="114" fill="#d80070" text-anchor="middle" font-size="11" font-weight="700">8,60 m</text>
-    </svg>
-   </div>
-   <div class="tool-content">
-    <div class="meta">03 / Volumes</div>
-    <h2>Maquette 3D</h2>
-    <p class="copy">Posez des bâtiments sur un terrain, étirez-les et lisez les cotes, les surfaces et les distances aux limites.</p>
-    <div class="tags"><span>Volumes cotés</span><span>Surfaces</span><span>Mot de passe</span></div>
-    <div class="action"><span>Ouvrir la maquette</span><span class="arrow" aria-hidden="true">↗</span></div>
-   </div>
-  </a>
-
- </nav>
- <p class="note"><strong>Une plateforme, trois outils.</strong> Couverture actuelle : Loire-Atlantique (44) et Vendée (85).<br>Les données cadastrales sont indicatives et proviennent des référentiels publics.</p>
-</main>
-<footer class="footer"><span>© ATLAS Territoires · Études immobilières et maquettes 3D</span><span>44 · Loire-Atlantique &nbsp;&nbsp; 85 · Vendée</span></footer>
+<div id="accueil"><div id="camera">
+<atlas-accueil etude-url="/recherche-adresse.html" contacts-url="/contacts.html" maquette-url="/maquette-3d/terrain.html">
+<!-- Sans JavaScript, ces liens s'affichent à la place de l'illustration. -->
+<h1>Atlas</h1>
+<p>Une plateforme, trois outils.</p>
+<nav class="tools" aria-label="Outils d’Atlas">
+<a class="tool study" href="/recherche-adresse.html" id="toolEtudes">Étude de marché</a>
+<a class="tool contacts" href="/contacts.html" id="toolContacts">Contacts</a>
+<a class="tool maquette" href="/maquette-3d/terrain.html" id="toolMaquette3D">Maquette 3D</a>
+</nav>
+</atlas-accueil>
+</div></div>
+<iframe class="outil" id="etude" title="Étude de marché" tabindex="-1"></iframe>
+<iframe class="outil" id="contacts" title="Contacts" tabindex="-1"></iframe>
+<iframe class="outil" id="maquette" title="Maquette 3D" tabindex="-1"></iframe>
+<p id="avis" role="status" hidden></p>
+<script src="/atlas-accueil.js"></script>
+<script src="/atlas-ouverture.js"></script>
 </body>
 </html>

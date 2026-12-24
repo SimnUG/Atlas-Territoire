@@ -4,7 +4,7 @@
  const M=window.Maquette3D,{$}=M,T=window.THREE,K=window.MaquetteCalculs,C=window.PlanCalculs,L=window.PlanProjet,S=window.PlanParking;
  if(!T)return;
  const {add,tour,aire}=window.MaquetteGeometrie,{bats,plans:P,relief:Z}=M.projet;
- const TEINTES={jour:{dalle:0x6d7585,paroi:0x3f5f9e,mur:0xb9bfca,rampe:0x9aa3b5,trait:0x35415c,ligne:0xffffff},nuit:{dalle:0x565e70,paroi:0x8fa6d8,mur:0x99a2b3,rampe:0x8089a0,trait:0xb9c6e4,ligne:0xf2f4f8}},ROUGE=0xd3322b,PMR=0x2f6fc0;
+ const TEINTES={jour:{dalle:0x74584e,paroi:0x815304,mur:0xcab49c,rampe:0x876b60,trait:0x5f3337,ligne:0xffffff},nuit:{dalle:0x694f44,paroi:0x886c61,mur:0x866a5f,rampe:0x7c6156,trait:0xd2bca3,ligne:0xf9efdd}},ROUGE=0xd3322b,PMR=0x93600a;
  /* Profondeur du plus grand sous-sol montré, en mètres. 0 : rien à montrer. */
  M.profondeur=()=>$('c_sous').checked?Math.max(0,...bats().map(o=>K.sousSols(o).length*K.hautSous(o))):0;
  /* Des triangles posés un par un, réunis dans une seule forme par matière. */
@@ -33,7 +33,7 @@
   const mat=(color,plus)=>new T.MeshLambertMaterial({color,side:T.DoubleSide,...plus});
   if(dalles.length)r.push(forme(dalles,mat(t.dalle),id));if(murs.length)r.push(forme(murs,mat(t.mur),id));if(rampes.length)r.push(forme(rampes,mat(t.rampe),id));
   r.push(forme(parois,mat(t.paroi,{transparent:true,opacity:.2,depthWrite:false}),id));
-  for(const [k,l] of [[choisi?0xd50a71:t.trait,traits],...Object.entries(lignes).map(([k,l])=>[+k,l])])if(l.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(l,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:k}));m.userData=id;r.push(m)}
+  for(const [k,l] of [[choisi?0xb83e1c:t.trait,traits],...Object.entries(lignes).map(([k,l])=>[+k,l])])if(l.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(l,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:k}));m.userData=id;r.push(m)}
   for(const m of r)m.position.y=base;return r;
  };
  /* La descente d'une rampe qui sort du bâtiment : la pente, ses murs, l'entrée sous la façade et le muret. */
@@ -43,6 +43,6 @@
   for(const {a,b,za,zb,ouvert} of x.murs){const ha=x.dessus(a)+.04,hb=x.dessus(b)+.04;(ouvert?noir:murs).push(...v(a,ha),...v(b,hb),...v(b,zb),...v(a,ha),...v(b,zb),...v(a,za))}
   for(const [c,...t] of x.bord){const p=plein(c),l=[p,...t].flat();for(const f of trier(p,t))for(const i of f)bord.push(...v(l[i],x.dessus(l[i])+.3));for(const g of [p,...t])g.forEach((a,i)=>{const b=g[(i+1)%g.length],ha=x.dessus(a),hb=x.dessus(b);bord.push(...v(a,ha),...v(b,hb),...v(b,hb+.3),...v(a,ha),...v(b,hb+.3),...v(a,ha+.3))})}
   const m=(l,color)=>{const f=forme(l,new T.MeshLambertMaterial({color,side:T.DoubleSide}),id);f.receiveShadow=true;return f};
-  return[[pente,nuit?0x5a5e68:0xa3a29c],[murs,nuit?0x7b7f89:0xc9c7c0],[noir,0x17181b],[bord,nuit?0x8a8e98:0xdedcd5]].filter(([l])=>l.length).map(([l,c])=>m(l,c));
+  return[[pente,nuit?0x6a4f44:0x866a5f],[murs,nuit?0x785c52:0xd3bda4],[noir,0x38171b],[bord,nuit?0x7e6258:0xe8d1b8]].filter(([l])=>l.length).map(([l,c])=>m(l,c));
  };
 })();

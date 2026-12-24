@@ -12,7 +12,7 @@ const PAGE_WIDTH=11906,PAGE_HEIGHT=16838;
 const MARGIN=650,CONTENT_WIDTH=PAGE_WIDTH-2*MARGIN;
 // Budget utile en twips. L'en-tête et les sources sont intégrés dans le calcul.
 const PAGE_BUDGET=PAGE_HEIGHT-2*MARGIN-240;
-const TEXT_COLOR='273246',ACCENT='E84C66',PALE='F3F5F9';
+const TEXT_COLOR='4D2328',ACCENT='C45E42',PALE='FAF0DF';
 const string=(v,n=250)=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').trim().slice(0,n);
 function validate(data){
  if(!data||typeof data!=='object'||!Array.isArray(data.groups)||!data.groups.length)throw Error('Aucune rubrique sélectionnée');
@@ -47,7 +47,7 @@ function wordImage(img,maxWidth,maxHeight=340){
  return new ImageRun({
   type:'png',data:source.data,
   transformation:{width:Math.round(width),height:Math.max(1,Math.round(width*source.height/source.width))},
-  altText:{title:'Graphique Atlas Territoires',
+  altText:{title:'Graphique Atlas',
    description:'Graphique représentant les données officielles de la rubrique sélectionnée',
    name:'Graphique'}
  });
@@ -111,7 +111,7 @@ function sumGroup(group){
 }
 function sourceParagraph(value){
  const sourceSize=value.length>170?10:value.length>115?11:12;
- return new Paragraph({children:[new TextRun({text:value,size:sourceSize,color:'687386',italics:true})],
+ return new Paragraph({children:[new TextRun({text:value,size:sourceSize,color:'73574D',italics:true})],
   spacing:{after:20},keepLines:false});
 }
 function bodyParagraph(value,dense){
@@ -162,7 +162,7 @@ function foldNarrowTable(rows){
 function docChildren(data){
  const address=string(data.address,240),city=string(data.commune,110),code=string(data.code_insee,10);
  const content=[
-  new Paragraph({children:[new TextRun({text:'ATLAS TERRITOIRES  |  SYNTHÈSE DES DONNÉES',
+  new Paragraph({children:[new TextRun({text:'Atlas  |  SYNTHÈSE DES DONNÉES',
    bold:true,size:15,color:ACCENT})],spacing:{after:35}}),
   new Paragraph({text:(address||city||'Étude territoriale')+(code?'  ·  INSEE '+code:''),
    spacing:{after:120}})
@@ -257,9 +257,9 @@ function docChildren(data){
 async function generate(input){
  const data=validate(input);
  const doc=new Document({
-  creator:'ATLAS Territoires',
+  creator:'Atlas',
   title:'Synthèse des données — '+(string(data.commune,110)||string(data.code_insee,10)),
-  description:'Synthèse A4 des données sélectionnées dans ATLAS Territoires',
+  description:'Synthèse A4 des données sélectionnées dans Atlas',
   sections:[{
    properties:{page:{size:{width:PAGE_WIDTH,height:PAGE_HEIGHT},
     margin:{top:MARGIN,right:MARGIN,bottom:MARGIN,left:MARGIN}}},

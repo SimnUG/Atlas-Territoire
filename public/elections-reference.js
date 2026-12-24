@@ -15,10 +15,10 @@ function winner(r){
 function nuance(c){return c?.nuance||'Non renseignée'}
 function nuanceColor(code){
  const x=(code||'').toUpperCase();
- if(x.includes('DVG')||x.includes('SOC')||x.includes('UG')||x.includes('EXG'))return '#ed88bd';
- if(x.includes('DVR')||x.includes('DVD')||x.includes('LR')||x.includes('UD')||x.includes('EXD'))return '#4e91d5';
+ if(x.includes('DVG')||x.includes('SOC')||x.includes('UG')||x.includes('EXG'))return '#dc9987';
+ if(x.includes('DVR')||x.includes('DVD')||x.includes('LR')||x.includes('UD')||x.includes('EXD'))return '#b67b21';
  if(x.includes('MDM')||x.includes('ENS')||x.includes('CEN'))return '#e5ac15';
- return '#c6c8cc';
+ return '#d4bea5';
 }
 function voteBar(root,values,expressed){
  const bar=el('div','el-vote-bar'),legend=el('div','el-vote-legend');
@@ -32,7 +32,7 @@ function voteBar(root,values,expressed){
  }
  root.append(bar,legend);
 }
-function lineBar(parent,label,count,share,color='#c8ccda'){
+function lineBar(parent,label,count,share,color='#d8c2a9'){
  const row=el('div','el-line'),lab=el('span',null,label),back=el('span','el-line-track'),fill=el('i');
  fill.style.width=(typeof share==='number'&&Number.isFinite(share)?Math.max(1,Math.min(100,share)):0)+'%';fill.style.background=color;back.append(fill);
  append(row,lab,back,el('b',null,n(count)),el('small',null,pct(share)));parent.append(row);
@@ -91,9 +91,9 @@ function behavioral(root,rs){
  const rounds=sorted(rs);
  root.append(el('h3',null,"Évolution du nombre d'inscrits"));
  const max=Math.max(1,...rounds.map(x=>x.inscrits||0));
- for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.inscrits,ratio(r.inscrits,max),'#c9cede');
+ for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.inscrits,ratio(r.inscrits,max),'#dac4ab');
  root.append(el('h3',null,"Évolution de l'abstention — premier et deuxième tour"));
- for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.abstentions,ratio(r.abstentions,r.inscrits),r.tour===2?'#ed92bf':'#c9cede');
+ for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.abstentions,ratio(r.abstentions,r.inscrits),r.tour===2?'#dda190':'#dac4ab');
  root.append(el('h3',null,"Taux d'abstention — série historique municipale"));
  createTable(root,['Indicateur',...rounds.map(r=>r.annee+' T'+r.tour)],
  [['Abstention',...rounds.map(r=>pct(ratio(r.abstentions,r.inscrits)))],
@@ -180,7 +180,7 @@ function bureauOverview(root,state,rs){
  const best=panel(root,'Où '+(selected||'le candidat sélectionné')+' fait ses meilleurs scores','Bureaux classés par score réel, sans interpolation des adresses des électeurs.');
  const holder=el('div','el-bureau-columns'),map=el('div'),ranking=el('div');
  window.AtlasElectionPointMaps?.render(map,{
-  code:state.loc?.code_insee,lat:state.loc?.latitude,lng:state.loc?.longitude,color:'#ee86b9'
+  code:state.loc?.code_insee,lat:state.loc?.latitude,lng:state.loc?.longitude,color:'#d68873'
  });
  holder.append(map,ranking);best.append(holder);
  function renderRanking(){
@@ -188,7 +188,7 @@ function bureauOverview(root,state,rs){
   const rows=offices.map(o=>{const c=o.candidats.find(y=>y.nom===selected);return {o,c,score:ratio(c?.voix,o.exprimes)}})
    .sort((a,b)=>(b.score??-1)-(a.score??-1));
   for(let i=0;i<rows.length;i++){
-   const r=rows[i];lineBar(ranking,(i+1)+'. Bureau '+r.o.code,r.c?.voix,r.score,'#ed8fc0');
+   const r=rows[i];lineBar(ranking,(i+1)+'. Bureau '+r.o.code,r.c?.voix,r.score,'#dd9f8e');
   }
  }
  renderRanking();
@@ -248,7 +248,7 @@ function typologies(root,state,rs){
  for(const candidate of candidates.slice(0,3)){
   section(root,candidate.nom+' — résultats par bureau',body=>{
    window.AtlasElectionPointMaps?.render(body,{
-    code:state.loc?.code_insee,lat:state.loc?.latitude,lng:state.loc?.longitude,color:'#16a05d'
+    code:state.loc?.code_insee,lat:state.loc?.latitude,lng:state.loc?.longitude,color:'#67863a'
    });
    const rows=offices.map(b=>({b,score:ratio(b.candidats.find(x=>x.nom===candidate.nom)?.voix,b.exprimes)}));
    createTable(body,['Bureau de vote','Score du candidat','Typologie'],rows.map(({b,score})=>[

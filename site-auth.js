@@ -50,7 +50,7 @@ function allow(req,res){
   'Pragma':'no-cache',
   'X-Robots-Tag':'noindex, nofollow, noarchive',
   'X-Content-Type-Options':'nosniff',
-  'X-Frame-Options':'DENY',
+  'X-Frame-Options':'SAMEORIGIN',
   'Referrer-Policy':'no-referrer',
   'Vary':'Authorization'
  };

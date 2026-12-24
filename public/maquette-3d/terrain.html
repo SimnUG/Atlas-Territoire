@@ -4,20 +4,19 @@
 <meta charset="utf-8">
 <title>Maquette 3D : choisir le terrain</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/maquette-3d/style.css">
 <style>
 [hidden]{display:none!important}
 .bouton{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);color:var(--encre);padding:0 16px;font-weight:600;font-size:14px;text-decoration:none}
 .bouton:hover{background:var(--creux)}
-.fort{background:var(--plein);border-color:var(--plein);color:#fff}.fort:hover{background:#b8095f}
+.fort{background:var(--plein);border-color:var(--plein);color:#fffcf5}.fort:hover{background:#9e3517}
 .fort:disabled{background:var(--creux);border-color:var(--trait);color:var(--doux);cursor:default}
 
 /* Champ d'adresse et propositions */
 .recherche{position:relative}
 .recherche input{width:100%;height:46px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);padding:0 14px;font-size:16px}
-.propositions{position:absolute;z-index:1200;left:0;right:0;top:calc(100% + 5px);margin:0;padding:5px;list-style:none;background:var(--papier);border:1px solid var(--trait);border-radius:11px;box-shadow:0 8px 26px #0003;max-height:min(60vh,360px);overflow:auto}
+.propositions{position:absolute;z-index:1200;left:0;right:0;top:calc(100% + 5px);margin:0;padding:5px;list-style:none;background:var(--papier);border:1px solid var(--trait);border-radius:11px;box-shadow:0 8px 26px #421d2233;max-height:min(60vh,360px);overflow:auto}
 .propositions li{padding:8px 11px;border-radius:7px;cursor:pointer;line-height:1.3}
 .propositions li[aria-selected=true],.propositions li:hover{background:var(--creux)}
 .propositions small{display:block;font-size:13px;color:var(--doux)}
@@ -46,27 +45,27 @@ body:has(.adresse:not([hidden])){overflow:auto}
 .outilsliste{display:flex;flex-wrap:wrap;gap:0 4px}
 .outilsliste button{min-height:44px;border:0;border-radius:8px;background:none;padding:0 10px;font-size:14px;font-weight:600}.outilsliste button:hover{background:var(--creux)}
 .renommer{display:flex;flex-wrap:wrap;gap:8px;padding:8px}.renommer input{flex:1 1 220px;height:46px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);padding:0 12px;font-size:16px}
-.p-terrain{fill:light-dark(#f7dcea,#5b2341)}.p-limite{fill:none;stroke:var(--plein)}.p-bat{fill:light-dark(#5a5e66,#c9cbd0);stroke:var(--papier)}.p-vert{fill:light-dark(#b9d3ae,#4c6b41)}.p-parking,.p-voirie{fill:light-dark(#c3c5c9,#5a5e66)}.p-arbre{fill:light-dark(#7fa56f,#7fa56f)}
+.p-terrain{fill:light-dark(#eedfc7,#51271c)}.p-limite{fill:none;stroke:var(--plein)}.p-bat{fill:light-dark(#694f44,#d7c1a8);stroke:var(--papier)}.p-vert{fill:light-dark(#adbe99,#4c5f33)}.p-parking,.p-voirie{fill:light-dark(#d1bba2,#694f44)}.p-arbre{fill:light-dark(#7b945c,#7b945c)}
 .fichiers{display:flex;flex-wrap:wrap;gap:8px}
 
 /* Écran Parcelles */
 .choix{height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 336px;grid-template-areas:"haut haut" "carte fiche"}
 .choix header{flex-wrap:nowrap}.choix .recherche{flex:1;max-width:620px}
-.choix .recherche p{position:absolute;z-index:1200;top:calc(100% + 5px);margin:0;padding:8px 13px;border-radius:9px;background:var(--papier);box-shadow:0 1px 4px #0003}
+.choix .recherche p{position:absolute;z-index:1200;top:calc(100% + 5px);margin:0;padding:8px 13px;border-radius:9px;background:var(--papier);box-shadow:0 1px 4px #421d2233}
 .fonds{margin-left:auto;flex:none}
 .plan{grid-area:carte;position:relative;isolation:isolate}
 /* Fond clair même en mode sombre : les contours des parcelles restent lisibles si les images manquent. */
-#carte{position:absolute;inset:0;background:#e2e1dc;cursor:pointer;font:inherit}#carte.photo{background:#71766c}
+#carte{position:absolute;inset:0;background:#ebdbc1;cursor:pointer;font:inherit}#carte.photo{background:#73584e}
 #carte:focus-visible{outline-offset:-3px}#carte.souris{outline:0}
 #carte.leaflet-grab{cursor:pointer}#carte.leaflet-dragging,#carte .leaflet-dragging{cursor:grabbing}
 .plan .aide{z-index:1000;bottom:26px;flex-direction:column;align-items:flex-start}
 .plan .aide p{max-width:100%}
 .plan .aide div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.epingle svg{display:block;filter:drop-shadow(0 1px 2px #0007)}
+.epingle svg{display:block;filter:drop-shadow(0 1px 2px #421d2277)}
 .leaflet-numeros-pane{pointer-events:none}
-.numero{width:0!important;height:0!important;font:600 11px/1 Inter,"Segoe UI",Arial,sans-serif;color:#16181d;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;white-space:nowrap}
+.numero{width:0!important;height:0!important;font:600 11px/1 Inter,"Segoe UI",Arial,sans-serif;color:#38171b;text-shadow:0 0 2px #fffcf5,0 0 2px #fffcf5,0 0 3px #fffcf5;white-space:nowrap}
 .numero span{position:absolute;transform:translate(-50%,-50%)}
-.photo .numero{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
+.photo .numero{color:#fffcf5;text-shadow:0 0 2px #421d22,0 0 2px #421d22,0 0 3px #421d22}
 .choix .fiche{overflow:hidden;padding:0;gap:0}
 .defile{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
 #lieu{overflow-wrap:anywhere}
@@ -79,8 +78,8 @@ body:has(.adresse:not([hidden])){overflow:auto}
 .pied .res{border:0;padding:0}
 .actions{background:var(--creux);padding:0 16px 14px;display:flex;flex-direction:column;gap:8px}
 .actions .fort{font-size:16px;min-height:48px}.actions .bouton:disabled{color:var(--doux);cursor:default}
-dialog{width:min(460px,calc(100vw - 32px));border:0;border-radius:14px;background:var(--papier);color:var(--encre);padding:20px;box-shadow:0 14px 50px #0007}
-dialog::backdrop{background:#0007}
+dialog{width:min(460px,calc(100vw - 32px));border:0;border-radius:14px;background:var(--papier);color:var(--encre);padding:20px;box-shadow:0 14px 50px #421d2277}
+dialog::backdrop{background:#421d2277}
 dialog h2{margin:0 0 8px;font-size:18px}dialog p{margin:0 0 16px}
 dialog div{display:flex;flex-wrap:wrap;gap:10px}dialog .bouton{flex:1 1 160px}
 #quitter .bouton{flex-basis:100%}#quitter .alerte{margin-bottom:16px}
@@ -95,11 +94,11 @@ dialog div{display:flex;flex-wrap:wrap;gap:10px}dialog .bouton{flex:1 1 160px}
 .adresse main{padding-top:4vh}.adresse h1{font-size:25px}
 }
 </style>
-</head>
-<body>
+<link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-cadre.js"></script></head>
+<body class="p-terrain">
 
 <div class="adresse" id="ecranAdresse">
-<div><a class="bouton" href="/">‹ Accueil d’Atlas</a></div>
+<header class="atlas-tete"><a class="atlas-logo" href="/" aria-label="Atlas, retour à l’accueil">Atlas<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(13 24 24)" stroke="currentColor" fill="none"><circle cx="24" cy="24" r="15" stroke-width="1.5"/><path d="M24 1L28 21 45 24 28 27 24 47 20 27 3 24 20 21Z" fill="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.55" fill="#f5e8d4" stroke="none"/></g></svg></a><span class="atlas-outil">Maquette 3D</span><span class="atlas-droite"><a class="atlas-retour" href="/">← Accueil</a></span></header>
 <main>
 <h1>Maquette 3D</h1>
 <p class="note">Trouver le terrain, choisir ses parcelles, puis dessiner les bâtiments. En Loire-Atlantique et en Vendée.</p>

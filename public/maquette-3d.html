@@ -4,16 +4,15 @@
 <meta charset="utf-8">
 <title>Maquette 3D cotée</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/maquette-3d/style.css">
 <link rel="stylesheet" href="/maquette-3d/menus.css">
 <link rel="stylesheet" href="/maquette-3d/relief.css">
-</head>
-<body>
+<link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-cadre.js"></script></head>
+<body class="p-maquette">
 <div class="app">
 
 <header>
-<div class="cote-g">
+<div class="cote-g"><a class="atlas-logo atlas-petit" href="/" aria-label="Atlas, retour à l’accueil"><svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(13 24 24)" stroke="currentColor" fill="none"><circle cx="24" cy="24" r="15" stroke-width="1.5"/><path d="M24 1L28 21 45 24 28 27 24 47 20 27 3 24 20 21Z" fill="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.55" fill="#f5e8d4" stroke="none"/></g></svg></a>
 <div class="pop projet"><h1><button class="bt" aria-expanded="false" aria-controls="m_projet">Maquette 3D cotée<small id="origine">Aucun terrain ouvert</small></button></h1>
 <div class="boite" id="m_projet" hidden><button id="mes">Mes maquettes</button><button id="variante" class="si3d">Nouvelle variante</button></div></div>
 <div class="seg si3d" role="group" aria-label="Historique"><button id="annuler" title="Annuler" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h11a5 5 0 010 10h-2"/></svg></button><button id="retablir" title="Rétablir" aria-label="Rétablir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H9a5 5 0 000 10h2"/></svg></button></div>

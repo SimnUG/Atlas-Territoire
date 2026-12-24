@@ -1,4 +1,4 @@
-# Atlas Territoires
+# Atlas
 
 - Parler français, simplement. Simon n'est pas développeur.
 - Node.js 22, sans framework. Pages simples dans public/.
@@ -40,3 +40,9 @@
   listés au début de ce road book.
 - Maquette 3D, saisir une longueur : demande de Simon du 24 décembre 2026. Seule la longueur saisie change, les
   autres côtés gardent la leur, les angles s’adaptent. « Garder les angles » rend l’ancien comportement.
+- Le nom est « Atlas », jamais « Atlas Territoires », dans tout ce qui se voit.
+- Couleurs, polices et en-têtes : suivre docs/ROADBOOK-IDENTITE-ACCUEIL.md et public/atlas-theme.css.
+  Ne plus utiliser l’ancien rose ni l’ancien bleu marine. docs/reference/identite/ ne se modifie pas
+  et appliquer.js ne se relance pas.
+  Les matériaux des façades, la lumière de la scène 3D et les styles de bâtiments gardent leurs couleurs.
+- Une nouvelle page d’outil charge /atlas-theme.css et /atlas-cadre.js, et son logo mène à « / ».

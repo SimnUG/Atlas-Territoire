@@ -4,7 +4,7 @@
  const M=window.Maquette3D,T=window.Plan2D,{$,fr,esc}=M,C=window.PlanCalculs;
  const {add,sub,dot,cro,lg,uni,mil,morceaux}=window.MaquetteGeometrie,{EPAIS,MEUBLES,sens,long,surMur}=C,{enM2}=window.MaquetteCalculs;
  const {vue,niv,contour,murDe}=T,svg=$('plan'),scene=$('scene2d');
- const COULEURS=['#4c8dd6','#e09a3e','#4fa56a','#b07cc6','#d66a6a','#2fa3a3','#b9a22c','#7d86d8','#cc78a6','#8a9b3f'];
+ const COULEURS=['#b4781a','#e09a3e','#6f8f43','#b26578','#d66a6a','#728d4e','#b9a22c','#b87d25','#b97867','#8a9b3f'];
  const couleur=l=>{const i=niv().logements.findIndex(x=>x.id===l);return i<0?null:COULEURS[i%COULEURS.length]};
  const logement=l=>C.logement(l,niv(),T.lu);
  const exterieur=()=>T.nomNiveau().startsWith('Attique')?'Terrasse':'Balcon'; // en attique, le retrait devient une terrasse

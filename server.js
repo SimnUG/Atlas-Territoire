@@ -773,7 +773,7 @@ http.createServer(async(req,res)=>{
       const requestedCode=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
       const requestedBan=(url.searchParams.get('ban_id')||'').trim();
       if(requestedCode&&!scope4485.supported(requestedCode))
-        return send(res,422,{erreur:'Atlas Territoires étudie actuellement uniquement les communes du 44 et du 85.'});
+        return send(res,422,{erreur:'Atlas étudie actuellement uniquement les communes du 44 et du 85.'});
       if(requestedBan.length>120)return send(res,400,{erreur:'Identifiant BAN invalide'});
       // L'analyse avec suggestion doit pouvoir retrouver un des résultats
       // proposés, pas seulement le premier nouveau résultat de géocodage.
@@ -825,8 +825,8 @@ http.createServer(async(req,res)=>{
   }
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
 }).listen(PORT,'0.0.0.0',()=>{
- console.log('ATLAS Territoires — port '+PORT);
- if(!privateAccess.configured?.())console.warn('ATLAS accès privé fermé : définir ATLAS_PRIVE_MOT_DE_PASSE (16 caractères au minimum).');
+ console.log('Atlas — port '+PORT);
+ if(!privateAccess.configured?.())console.warn('Atlas accès privé fermé : définir ATLAS_PRIVE_MOT_DE_PASSE (16 caractères au minimum).');
  if(process.env.RENDER==='true'&&process.env.ATLAS_VEILLE_LECTURE)
   require('./foncier-veille-releves').releve().then(v=>console.info('ATLAS-VEILLE',v?.dernier?.date||'différée')).catch(()=>{});
  if(process.env.RENDER==='true')require('./foncier-service').warm().catch(()=>console.warn('ATLAS-FONCIER initialisation différée'));

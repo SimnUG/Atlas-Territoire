@@ -19,7 +19,7 @@
   Object.assign(soleil.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:400});soleil.shadow.bias=-.0002;soleil.shadow.normalBias=.05;A.monde.add(soleil,soleil.target);
   const ro=new ResizeObserver(()=>{A.larg=scene.clientWidth||1;A.haut=scene.clientHeight||1;rendu.setSize(A.larg,A.haut,false);A.sale=true});ro.observe(scene);
   const th=new MutationObserver(()=>M.maj());th.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>M.maj());
+  matchMedia('not all').addEventListener('change',()=>M.maj());
   A.larg=scene.clientWidth||1;A.haut=scene.clientHeight||1;rendu.setSize(A.larg,A.haut,false);
   const boucle=()=>{if(A.sale){A.sale=false;placer();rendu.render(A.monde,vue());M.dessiner()}requestAnimationFrame(boucle)};requestAnimationFrame(boucle);return true;
  }
@@ -34,7 +34,7 @@
   const o=soleil.shadow.camera,demi=Math.max(95,A.etendue*.75);if(o.right!==demi){Object.assign(o,{left:-demi,right:demi,top:demi,bottom:-demi});o.updateProjectionMatrix()}
   k.updateProjectionMatrix();k.updateMatrixWorld();soleil.position.set(c[0]-62,74,-c[1]+72);soleil.target.position.set(c[0],0,-c[1]);
  }
- const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+ const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('not all').matches};
  const forme=(p,trous=[])=>{const s=new T.Shape();p.forEach((a,i)=>i?s.lineTo(a[0],a[1]):s.moveTo(a[0],a[1]));s.holes=trous.map(t=>new T.Path(t.map(a=>new T.Vector2(a[0],a[1]))));return s};
  /* Le sol devient transparent quand les sous-sols sont montrés. */
  const verre=()=>A.fond?{transparent:true,opacity:.3,depthWrite:false}:{};
@@ -59,7 +59,7 @@
   const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face,A.fond>0,trous,E.S.parc,terrains().map(t=>t.pts)]);
   if(cle===decor.cle){for(const m of decor.objets)A.groupe.add(m);return}
   decor.objets.forEach(jeter);
-  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const q of p.ps){for(const [c,...t] of percer(q,trous))plat(c,pris?.06:0,pris?0xf4a9cd:C.sol,{parc:i},t);traits(boucle2(q[0],.08),C.lim)}});
+  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const q of p.ps){for(const [c,...t] of percer(q,trous))plat(c,pris?.06:0,pris?0xe6b4a7:C.sol,{parc:i},t);traits(boucle2(q[0],.08),C.lim)}});
   // Sans hauteur connue, le bâtiment reste à plat au sol : seul son contour est sûr.
   if(!face)for(const v of voisins().dessines)for(const [c,...trous] of v.ps){
    if(v.h)bloc(c,0,v.h,C.vois,{voisin:true},trous);else plat(c,.05,C.vois,{},trous);
@@ -71,21 +71,21 @@
  function construire(essai){
   const vus=new Set(),garde=new Set(decor.objets);A.groupe.children.forEach(m=>{if(!garde.has(m)&&!m.isFacade)jeter(m)}); // les façades se gèrent elles-mêmes
   A.groupe.clear();A.fond=essai?0:M.profondeur();
-  const nuit=sombre(),C=nuit?{fond:0x23252a,sol:0x2e3138,ter:0x4b4f57,lim:0x767b85,vois:0x5b5f68,vert:0x55794a,voi:0x3b3e45,park:0x494d55}:{fond:0xd9d8d3,sol:0xe6e5e0,ter:0xfaf9f6,lim:0x9a9a94,vois:0xcfcdc6,vert:0xa6c98c,voi:0xb4b3ae,park:0xc6c5c0};
+  const nuit=sombre(),C=nuit?{fond:0x3a191d,sol:0x4c2227,ter:0x6e4044,lim:0x765b50,vois:0x6a4f45,vert:0x566b3a,voi:0x5b2f34,park:0x6b3e42}:{fond:0xe4cdb4,sol:0xeedfc7,ter:0xfdf4e5,lim:0x83675c,vois:0xd9c3aa,vert:0xa6c98c,voi:0xbea991,park:0xd1baa2};
   A.monde.background=new T.Color(C.fond);
   const rampes=dehors(M.projet),trous=rampes.flatMap(r=>r.sol),relief=Z.actif();if(relief)M.reliefScene.commencer(C,nuit,trous);else decorer(C,nuit,trous);
   const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};
   for(const o of E.S.objs){const s=!essai&&o.id===E.sel,id={id:o.id},pied=Z.pied(o);
    if(relief&&!(o.kind==='terrain'&&E.outil==='parcelles')&&M.reliefScene.objet(o,C,s,nuit))continue;
-   if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x7a6248}));t.position.copy(V(p[0],p[1],pied+o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xe0539a:nuit?0x4c7a45:0x7fae67}));f.position.copy(V(p[0],p[1],pied+o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;A.groupe.add(m)}continue}
+   if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x6e5348}));t.position.copy(V(p[0],p[1],pied+o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xc76146:nuit?0x536b30:0x7d9c53}));f.position.copy(V(p[0],p[1],pied+o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;A.groupe.add(m)}continue}
    if(o.kind!=='bat'){
     if(o.kind==='terrain'&&E.outil==='parcelles')continue;
     for(const [c,...t] of percer([o.pts],trous))plat(c,rang[o.kind],{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id,t);
-    traits(boucle2(o.pts,rang[o.kind]+.05),s?0xd50a71:o.kind==='terrain'?0xd50a71:C.lim);
-    if(o.kind==='parking')marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id);
+    traits(boucle2(o.pts,rang[o.kind]+.05),s?0xb83e1c:o.kind==='terrain'?0xb83e1c:C.lim);
+    if(o.kind==='parking')marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id);
     continue}
    // Vu de dessus, le bâtiment cacherait ses sous-sols : il n'en reste que le contour.
-   vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xd50a71:nuit?0xe6e9ef:0x16181d);else for(const m of M.habiller(o,s,essai)){m.position.y=pied-o.z0;A.groupe.add(m)}
+   vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xb83e1c:nuit?0xf1e3cd:0x38171b);else for(const m of M.habiller(o,s,essai)){m.position.y=pied-o.z0;A.groupe.add(m)}
    if(s)M.eclairer?.(o);
    if(relief)M.reliefScene.bas(o,s);
    if(A.fond)for(const m of M.enterrer(o,s,nuit,M.enGeste?.()))A.groupe.add(m);

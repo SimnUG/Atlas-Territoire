@@ -55,9 +55,9 @@ function populationSummary(root){
  const annual=(Math.pow(last.population/first.population,1/years)-1)*100;
  const items=[
   {nom:'Évolution de population '+first.annee+'–'+last.annee,valeur:Math.round(change*10)/10,unite:'%',millesime:last.annee,
-   niveau:'commune',source:{nom:'Calcul ATLAS à partir des populations INSEE',url:'https://www.insee.fr/'},statut:'disponible'},
+   niveau:'commune',source:{nom:'Calcul Atlas à partir des populations INSEE',url:'https://www.insee.fr/'},statut:'disponible'},
   {nom:'Taux de variation annuel moyen',valeur:Math.round(annual*100)/100,unite:'%/an',millesime:last.annee,
-   niveau:'commune',source:{nom:'Calcul ATLAS à partir des populations INSEE',url:'https://www.insee.fr/'},statut:'disponible'}
+   niveau:'commune',source:{nom:'Calcul Atlas à partir des populations INSEE',url:'https://www.insee.fr/'},statut:'disponible'}
  ];
  metrics(root,items);
 }
@@ -196,7 +196,7 @@ function logements(root){
 }
 function loyers(root){
  const columns=elem('div','rent-grid');
- const palette=['#293767','#427b9d','#6e5aa4','#d10973'];
+ const palette=['#572c30','#73584d','#884053','#b53d1a'];
  rents().forEach((o,j)=>{
   const x=elem('article','card rent-card');
   append(x,elem('div','rent-head',o.nom),elem('div','rent-value',num(o.dernier,'€/m²/mois')));
@@ -421,7 +421,7 @@ function realInsight(root){
    if(b.annee>a.annee&&a.population>0){
     const delta=(b.population/a.population-1)*100;
     line='Population '+(delta>=0?'en hausse':'en baisse')+' de '+num(Math.abs(delta),'%')+' entre '+a.annee+' et '+b.annee+'.';
-    sub='Calcul ATLAS sur la série de populations INSEE ; cette évolution ne suffit pas à établir seule le besoin en logements.';
+    sub='Calcul Atlas sur la série de populations INSEE ; cette évolution ne suffit pas à établir seule le besoin en logements.';
    }
   }
  }else if(state.tab==='logements'){
