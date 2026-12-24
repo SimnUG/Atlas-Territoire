@@ -89,7 +89,9 @@
   s+=`<path class="c-sol" d="M${trace(l)}"/>`;
   for(const o of terrains())for(const m of morceaux(t,o.pts))for(const v of m)s+=`<path class="c-lim" d="M${n(X(v))} ${n(Y(haut)+2)}V${n(Y(bas))}"/>`;
   // Hauteurs depuis le vrai sol, de part et d'autre de chaque bâtiment coupé.
-  for(const {o,m,b} of lesBats)if(!o.z0)for(const [v,c] of [[m[0],-1],[m[1],1]]){const z=R.alt(t.en(v)),x=X(v)+c*11;if(x<gx||x>X(t.b))continue;s+=`<path class="c-cote" d="M${n(x-3)} ${n(Y(b.sommet))}h6M${n(x)} ${n(Y(b.sommet))}V${n(Y(z))}M${n(x-3)} ${n(Y(z))}h6"/><text class="c-haut" text-anchor="${c<0?'end':'start'}" x="${n(x+c*5)}" y="${n(Y((b.sommet+z)/2)+4)}">${fr(b.sommet-z)} m</text>`}
+  // Contre l'autre partie du même bâtiment, pas de cote : elle passerait sur les noms de ses niveaux. Chaque partie garde celle de l'autre côté.
+  const auMur=(o,v,c)=>MaquetteSeparer.voisines(o).some(w=>lesBats.some(x=>x.o===w.o&&x.m[0]<v+c*.3&&x.m[1]>v+c*.3));
+  for(const {o,m,b} of lesBats)if(!o.z0)for(const [v,c] of [[m[0],-1],[m[1],1]]){const z=R.alt(t.en(v)),x=X(v)+c*11;if(x<gx||x>X(t.b)||auMur(o,v,c))continue;s+=`<path class="c-cote" d="M${n(x-3)} ${n(Y(b.sommet))}h6M${n(x)} ${n(Y(b.sommet))}V${n(Y(z))}M${n(x-3)} ${n(Y(z))}h6"/><text class="c-haut" text-anchor="${c<0?'end':'start'}" x="${n(x+c*5)}" y="${n(Y((b.sommet+z)/2)+4)}">${fr(b.sommet-z)} m</text>`}
   boiteD.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Coupe du terrain et des bâtiments">${s}${mots}<path id="r_fil" class="c-fil"/></svg>`;
   $('r_lu').textContent='Dénivelé : '+fr(Math.abs(l[0][1]-l.at(-1)[1]))+' m';
  }
