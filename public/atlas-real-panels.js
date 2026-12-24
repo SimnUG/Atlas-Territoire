@@ -68,22 +68,22 @@ function lineChart(points){
  for(let i=0;i<4;i++){
   const line=document.createElementNS(svgNS,'line');
   [['x1',m],['x2',w-m],['y1',m+(h-2*m)*i/3],['y2',m+(h-2*m)*i/3],
-   ['stroke','#e9edf4'],['stroke-width','1']].forEach(([k,v])=>line.setAttribute(k,v));
+   ['stroke','#f4e7d2'],['stroke-width','1']].forEach(([k,v])=>line.setAttribute(k,v));
   svg.append(line);
  }
  const p=vals.map((v,i)=>[m+i*dx,h-m-(v-mn)/(mx-mn)*(h-2*m)]);
  const poly=document.createElementNS(svgNS,'path');
  const area='M '+p[0][0]+' '+(h-m)+' L '+p.map(a=>a.join(' ')).join(' L ')
   +' L '+p[p.length-1][0]+' '+(h-m)+' Z';
- poly.setAttribute('d',area);poly.setAttribute('fill','#dfebf8');poly.setAttribute('opacity','.65');svg.append(poly);
+ poly.setAttribute('d',area);poly.setAttribute('fill','#f1e4cd');poly.setAttribute('opacity','.65');svg.append(poly);
  const path=document.createElementNS(svgNS,'path');
  path.setAttribute('d','M '+p.map(a=>a.join(' ')).join(' L '));
- path.setAttribute('fill','none');path.setAttribute('stroke','#d30a71');
+ path.setAttribute('fill','none');path.setAttribute('stroke','#b63e1b');
  path.setAttribute('stroke-width','3.5');path.setAttribute('stroke-linecap','round');svg.append(path);
  p.forEach(([x,y],i)=>{
   const c=document.createElementNS(svgNS,'circle');
-  [['cx',x],['cy',y],['r',i===p.length-1?'6':'4'],['fill','#fff'],
-   ['stroke','#d30a71'],['stroke-width','3']].forEach(([k,v])=>c.setAttribute(k,v));
+  [['cx',x],['cy',y],['r',i===p.length-1?'6':'4'],['fill','#fffcf5'],
+   ['stroke','#b63e1b'],['stroke-width','3']].forEach(([k,v])=>c.setAttribute(k,v));
   svg.append(c);
   const caption=document.createElementNS(svgNS,'text');
   caption.setAttribute('x',x);caption.setAttribute('y',h-6);
@@ -384,7 +384,7 @@ function execute(s,id){
   const fg=classes.filter(x=>['F','G'].includes(x.label)).reduce((sum,x)=>sum+x.value,0);
   const allClasses=classes.reduce((sum,x)=>sum+x.value,0);
   if(allClasses>0)obj.kpi.push(record('DPE classés F ou G',
-    Math.round(fg/allClasses*1000)/10,'%',{nom:'Calcul ATLAS à partir des DPE ADEME',url:'https://data.ademe.fr/'}));
+    Math.round(fg/allClasses*1000)/10,'%',{nom:'Calcul Atlas à partir des DPE ADEME',url:'https://data.ademe.fr/'}));
   obj.bar1=classes.length?{title:'Étiquettes de performance énergétique',
     rows:classes,source:{nom:'ADEME',url:'https://data.ademe.fr/'}}:null;
   obj.table=D.length?{title:'Diagnostics authentifiés',
@@ -506,7 +506,7 @@ function officialKpi(s,id,label,live){
    if(first&&last&&first.population>0&&last.annee>first.annee){
     const growth=(last.population/first.population-1)*100;
     return record(label,Math.round(growth*10)/10,'%',{
-     nom:'Calcul ATLAS à partir des populations INSEE',url:'https://www.insee.fr/'},last.annee);
+     nom:'Calcul Atlas à partir des populations INSEE',url:'https://www.insee.fr/'},last.annee);
    }
   }
   if(key==='densite')return lookup(/^densitedepopulation/);
@@ -579,7 +579,7 @@ function officialKpi(s,id,label,live){
    if(vals.length){
     const bad=vals.filter(x=>x==='F'||x==='G').length;
     return record(label,Math.round(bad/vals.length*1000)/10,'%',
-     {nom:'Calcul ATLAS sur les DPE ADEME',url:'https://data.ademe.fr/'});
+     {nom:'Calcul Atlas sur les DPE ADEME',url:'https://data.ademe.fr/'});
    }
   }
  }
@@ -725,7 +725,7 @@ function blankSeriesSvg(count){
  for(let i=0;i<4;i++){
   const line=document.createElementNS(ns,'line');
   [['x1',24],['x2',506],['y1',24+167*i/3],['y2',24+167*i/3],
-   ['stroke','#e9edf4']].forEach(([k,v])=>line.setAttribute(k,v));
+   ['stroke','#f4e7d2']].forEach(([k,v])=>line.setAttribute(k,v));
   svg.append(line);
  }
  const n=Math.max(2,count||5);

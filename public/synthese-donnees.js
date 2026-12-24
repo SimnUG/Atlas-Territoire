@@ -246,7 +246,7 @@
    if(previewTimer)clearTimeout(previewTimer);
    sheet.replaceChildren();
    const heading=node('div','sy-paper-header');
-   heading.append(node('div','sy-paper-kicker','ATLAS TERRITOIRES'),
+   heading.append(node('div','sy-paper-kicker','Atlas'),
     node('h3','sy-paper-title','SYNTHÈSE DES DONNÉES'),
     node('p','sy-paper-address',state?.loc?.adresse||state?.loc?.commune||'Étude territoriale'));
    sheet.append(heading);
@@ -366,7 +366,7 @@
        }
        const images=await sectionImages(g,item,state);
        const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||
-        'Source : référentiels publics indiqués dans l’onglet Atlas Territoires correspondant.';
+        'Source : référentiels publics indiqués dans l’onglet Atlas correspondant.';
        result.parts.push({id:item.id,title:item.label,images,tables:[],
         paragraphs:[source,...(!images.length?['Visuel du site indisponible : aucune image de remplacement n’a été inventée.']:[])]});
        continue;
@@ -492,7 +492,7 @@
       // évolution = graphiques seulement ; âge/CSP/origines = tableaux seulement.
       // Les autres onglets conservent leur fonctionnement précédent.
       if(g.id==='population'){
-       const source='Source : INSEE — Recensement de la population (RP), millésimes indiqués sur Atlas Territoires.';
+       const source='Source : INSEE — Recensement de la population (RP), millésimes indiqués sur Atlas.';
        if(item.id==='evolution'){
         result.parts.push({id:item.id,title:item.label,paragraphs:[source],tables:[],images});
        }else if(['ages','csp','origines'].includes(item.id)){
@@ -555,7 +555,7 @@
    // clip-path le masque totalement sans display:none/opacity:0, qui
    // produiraient une capture blanche. html2canvas le dévoile uniquement
    // dans sa copie isolée du DOM (voir onclone ci-dessous).
-   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#fff;overflow:visible;clip-path:inset(100%);';
+   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#fffcf5;overflow:visible;clip-path:inset(100%);';
    if(group==='migrations')stage.classList.add('atlas-migrations-active');
    document.body.append(stage);
    try{
@@ -601,7 +601,7 @@
   }
   async function pngFromStyledBlock(block){
    const canvas=await window.html2canvas(block,{
-    backgroundColor:'#ffffff',scale:1.3,useCORS:true,allowTaint:false,
+    backgroundColor:'#fffcf5',scale:1.3,useCORS:true,allowTaint:false,
     logging:false,removeContainer:true,scrollX:0,scrollY:0,
     onclone:doc=>{
      // Dévoiler le moteur UNIQUEMENT dans le document cloné de la capture.
@@ -640,20 +640,20 @@
    const canvas=document.createElement('canvas');
    canvas.width=1600;canvas.height=800;
    const c=canvas.getContext('2d');
-   c.fillStyle='#fff';c.fillRect(0,0,1600,800);
-   c.strokeStyle='#e3e7ed';c.lineWidth=3;c.strokeRect(4,4,1592,792);
+   c.fillStyle='#fffcf5';c.fillRect(0,0,1600,800);
+   c.strokeStyle='#efe1c9';c.lineWidth=3;c.strokeRect(4,4,1592,792);
    const name=card.querySelector('.atlas-pop-charttitle')?.textContent?.trim()||'Territoire';
    const label=card.querySelector('.atlas-pop-chartsub')?.textContent?.trim()||'';
    const change=card.querySelector('.atlas-pop-neutral-pill')?.textContent?.trim()||'';
-   c.fillStyle='#13233b';c.font='bold 34px Arial, sans-serif';
+   c.fillStyle='#38171b';c.font='bold 34px Arial, sans-serif';
    let title=name;
    while(c.measureText(title).width>1480&&title.length>10)title=title.slice(0,-2);
    if(title!==name)title+='…';
    c.fillText(title,36,64);
-   c.fillStyle='#8c95a6';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
-   c.fillStyle=change.startsWith('-')?'#fce5e5':'#e5f6ea';
+   c.fillStyle='#81655a';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
+   c.fillStyle=change.startsWith('-')?'#f3e6d0':'#eff3e3';
    c.fillRect(36,121,140,45);
-   c.fillStyle=change.startsWith('-')?'#a44040':'#238047';
+   c.fillStyle=change.startsWith('-')?'#a44040':'#4f6d20';
    c.font='bold 24px Arial, sans-serif';c.fillText(change||'—',53,153);
    // Conserver le rapport largeur/hauteur du SVG original :
    // aucune déformation des axes ni des courbes à l'export.
@@ -693,7 +693,7 @@
       // sur une feuille A4 et lors de la conversion PDF.
       const scale=Math.min(3,1800/width,1400/height);
       canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
-      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fffcf5';ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(img,0,0,canvas.width,canvas.height);
       const png=canvas.toDataURL('image/png').split(',')[1];
       resolve({png,width:Math.min(470,width),height:Math.round(Math.min(470,width)*height/width)});

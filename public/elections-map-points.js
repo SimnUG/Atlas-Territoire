@@ -1,6 +1,6 @@
 'use strict';
 /*
- * ATLAS Territoires — Plan et points d'adresses BAN.
+ * Atlas — Plan et points d'adresses BAN.
  * Les points ne représentent ni des électeurs, ni un vote à l'adresse.
  * Google Maps (ROADMAP) uniquement si une clé navigateur autorisée est configurée.
  * Sinon, fond Plan OpenStreetMap interactif via Leaflet.
@@ -71,7 +71,7 @@
   const renderer=L.canvas({padding:.5});
   const layer=L.layerGroup();
   for(const p of points){
-   const dot=L.circleMarker([p.lat,p.lng],{renderer,radius:2,color:'#fff',
+   const dot=L.circleMarker([p.lat,p.lng],{renderer,radius:2,color:'#fffcf5',
     weight:.4,opacity:.9,fillColor:color,fillOpacity:.72});
    // Never insert an untrusted BAN address using an HTML parser.
    const text=document.createElement('span');
@@ -100,7 +100,7 @@
   const features=points.map((p,i)=>({type:'Feature',id:String(i),geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{adresse:p.adresse||'Adresse BAN'}}));
   map.data.addGeoJson({type:'FeatureCollection',features});
   const pin={path:maps.SymbolPath.CIRCLE,scale:2.4,fillColor:color,fillOpacity:.85,
-   strokeColor:'#ffffff',strokeOpacity:.55,strokeWeight:.6};
+   strokeColor:'#fffcf5',strokeOpacity:.55,strokeWeight:.6};
   map.data.setStyle({icon:pin,clickable:true});
   const info=new maps.InfoWindow();
   map.data.addListener('click',e=>{
@@ -124,7 +124,7 @@
  }
  async function render(root,options={}){
   const code=options.code,lat=num(options.lat)?options.lat:46.739,lng=num(options.lng)?options.lng:-1.385;
-  const color=options.color||'#ee86b9';
+  const color=options.color||'#d68873';
   const box=add(root,'div','atlas-point-map');
   const heading=add(box,'div','atlas-point-map-toolbar');
   add(heading,'strong',null,'Plan et points géographiques');
@@ -155,8 +155,8 @@
   add(heading,'small',null,'Plan IGN · communes et rues lisibles');
   const div=add(wrapper,'div','atlas-point-map-canvas');
   const legend=add(wrapper,'div','atlas-epci-map-legend');
-  const palette=[['Divers gauche','#ed88bd'],['Divers droite','#4e91d5'],
-   ['Centre','#e5ac15'],['Autres / non renseignées','#c6c8cc']];
+  const palette=[['Divers gauche','#dc9987'],['Divers droite','#b67b21'],
+   ['Centre','#e5ac15'],['Autres / non renseignées','#d4bea5']];
   for(const [label,color] of palette){
    const span=add(legend,'span',null);
    const i=add(span,'i',null);i.style.background=color;
@@ -167,10 +167,10 @@
    'Points : adresses BAN non nominatives, pas des électeurs. Aucun vote n’est attribué à une adresse.');
   function nuColor(code){
    const s=(code||'').toUpperCase();
-   if(/DVG|SOC|UG|EXG|VEC/.test(s))return '#ed88bd';
-   if(/DVR|DVD|LR|UD|EXD/.test(s))return '#4e91d5';
+   if(/DVG|SOC|UG|EXG|VEC/.test(s))return '#dc9987';
+   if(/DVR|DVD|LR|UD|EXD/.test(s))return '#b67b21';
    if(/MDM|ENS|CEN/.test(s))return '#e5ac15';
-   return '#c6c8cc';
+   return '#d4bea5';
   }
   try{
    let epci=options.epci;
@@ -200,7 +200,7 @@
     const data=featureCollection.features.filter(f=>f.geometry&&f.properties);
     map.data.addGeoJson({type:'FeatureCollection',features:data});
     map.data.setStyle(f=>({fillColor:polygonColor({properties:{code:f.getProperty('code')}}),
-     fillOpacity:.55,strokeColor:f.getProperty('code')===code?'#26395e':'#fff',
+     fillOpacity:.55,strokeColor:f.getProperty('code')===code?'#562b30':'#fffcf5',
      strokeWeight:f.getProperty('code')===code?3:1.3}));
     const popup=new google.maps.InfoWindow();
     map.data.addListener('click',ev=>{
@@ -220,7 +220,7 @@
      dots.addGeoJson({type:'FeatureCollection',features:addressPoints.map((p,i)=>({
       type:'Feature',id:String(i),geometry:{type:'Point',coordinates:[p.lng,p.lat]},
       properties:{adresse:p.adresse}}))});
-     dots.setStyle({icon:{path:google.maps.SymbolPath.CIRCLE,scale:1.9,fillColor:'#ec8cba',
+     dots.setStyle({icon:{path:google.maps.SymbolPath.CIRCLE,scale:1.9,fillColor:'#db9c8b',
       fillOpacity:.8,strokeOpacity:0}});
      dots.addListener('click',ev=>{
       const text=document.createElement('span');text.textContent=(ev.feature.getProperty('adresse')||'Adresse BAN')+
@@ -235,11 +235,11 @@
     const map=L.map(div,{preferCanvas:true,scrollWheelZoom:false}).setView([options.lat||46.73,options.lng||-1.4],11);
     addReadableBaseMap(L,map);
     const polygons=L.geoJSON(featureCollection,{style:f=>({
-     color:f.properties?.code===code?'#283b61':'#56627b',weight:f.properties?.code===code?2.7:1.1,
+     color:f.properties?.code===code?'#592d32':'#6c5146',weight:f.properties?.code===code?2.7:1.1,
      fillColor:polygonColor(f),fillOpacity:.22
     }),onEachFeature:(f,l)=>l.bindPopup(districtInfo(f))}).addTo(map);
     map.fitBounds(polygons.getBounds().pad(.03));
-    addPointLayers(L,map,addressPoints,'#e978ad',14);
+    addPointLayers(L,map,addressPoints,'#d07d67',14);
     requestAnimationFrame(()=>map.invalidateSize());
    }
    await leafletMap()

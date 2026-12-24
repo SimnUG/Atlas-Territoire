@@ -103,8 +103,8 @@
  M.planDeCoupe=()=>{
   const t=coupe.on&&R.actif()&&trait();if(!t)return;const a=t.en(t.a),b=t.en(t.b),bs=bats(),h=Math.max(17,...bs.map(o=>R.pied(o)+hautTout(o)+3)),l=M.reliefScene.suivre(a,b,q=>R.hauteur(q)+.25),v=[],en=x=>new T.Vector3(x.x,h,x.z);
   for(let i=0;i<l.length;i+=2)v.push(l[i],l[i+1],en(l[i+1]),l[i],en(l[i+1]),en(l[i]));
-  const m=new T.Mesh(new T.BufferGeometry().setFromPoints(v),new T.MeshBasicMaterial({color:0xd50a71,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false}));A.groupe.add(m);
-  const [p,q,r,s]=[[a,R.hauteur(a)],[b,R.hauteur(b)],[b,h],[a,h]].map(([x,z])=>V(x[0],x[1],z));M._.traits([...l,p,s,q,r,s,r],0xd50a71);
+  const m=new T.Mesh(new T.BufferGeometry().setFromPoints(v),new T.MeshBasicMaterial({color:0xb83e1c,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false}));A.groupe.add(m);
+  const [p,q,r,s]=[[a,R.hauteur(a)],[b,R.hauteur(b)],[b,h],[a,h]].map(([x,z])=>V(x[0],x[1],z));M._.traits([...l,p,s,q,r,s,r],0xb83e1c);
  };
  let montree=false;
  M.majCoupe=()=>{

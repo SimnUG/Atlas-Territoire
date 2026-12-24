@@ -3,41 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Préchargement des données officielles d’Atlas Territoires">
-<title>Chargement de l'étude — ATLAS Territoires</title>
+<meta name="description" content="Préchargement des données officielles d’Atlas">
+<title>Chargement de l'étude — Atlas</title>
 <style>
 *{box-sizing:border-box}
-html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff;color:#16171d}
+html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#fffcf5;color:#38171b}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column}
 header{height:82px;padding:0 clamp(22px,5vw,75px);display:flex;align-items:center;justify-content:space-between}
-.brand{font-size:17px;font-weight:800;letter-spacing:-.4px}.brand span{color:#80818a;font-weight:450}
-header small{color:#a7a9b2}
+.brand{font-size:17px;font-weight:800;letter-spacing:-.4px}.brand span{color:#795e53;font-weight:450}
+header small{color:#8a6d62}
 main{width:min(780px,100%);margin:auto;padding:55px 26px 90px}
-.eyebrow{letter-spacing:1.9px;color:#777a86;font-size:11px;font-weight:760;text-transform:uppercase;margin-bottom:12px}
+.eyebrow{letter-spacing:1.9px;color:#765b50;font-size:11px;font-weight:760;text-transform:uppercase;margin-bottom:12px}
 h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.2px;margin:0 0 12px}
-.address{color:#646875;font-size:15px;line-height:1.5;margin:0 0 42px;overflow-wrap:anywhere}
+.address{color:#6e5349;font-size:15px;line-height:1.5;margin:0 0 42px;overflow-wrap:anywhere}
 .progress-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
 .progress-head strong{font-size:18px;font-weight:720}
 .percent{font-size:29px;font-weight:760;font-variant-numeric:tabular-nums;letter-spacing:-.8px}
-.progress-track{height:16px;border-radius:20px;background:#eceef3;overflow:hidden;margin:13px 0 12px;border:1px solid #e6e8ee}
-.progress-fill{height:100%;width:0;background:#15161d;border-radius:20px;transition:width .25s ease}
-.message{font-size:14px;color:#535967;line-height:1.6;min-height:45px}
-.meta{display:flex;justify-content:space-between;color:#878c99;font-size:12px;margin:9px 0 0}
+.progress-track{height:16px;border-radius:20px;background:#f5e9d4;overflow:hidden;margin:13px 0 12px;border:1px solid #f0e2cc}
+.progress-fill{height:100%;width:0;background:#38171b;border-radius:20px;transition:width .25s ease}
+.message{font-size:14px;color:#644a40;line-height:1.6;min-height:45px}
+.meta{display:flex;justify-content:space-between;color:#7e6257;font-size:12px;margin:9px 0 0}
 .errors{font-size:12px;color:#9b5b28;line-height:1.5;min-height:16px;margin:12px 0 0}
 .steps{padding:0;margin:27px 0 0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 22px;max-height:230px;overflow:auto}
-.steps li{font-size:11px;padding:8px 10px;border:1px solid #e9ebf0;border-radius:7px;background:#f8f9fb;color:#657080;overflow-wrap:anywhere}
-.steps .step-ok{color:#416f57}.steps .step-error{color:#9e6131;background:#fff9f1}
+.steps li{font-size:11px;padding:8px 10px;border:1px solid #f3e5d0;border-radius:7px;background:#fdf4e4;color:#71564c;overflow-wrap:anywhere}
+.steps .step-ok{color:#50603b}.steps .step-error{color:#9e6131;background:#fef5e6}
 .actions{display:flex;gap:12px;margin-top:22px}
-.actions button,.actions a{padding:10px 19px;border-radius:9px;border:1px solid #15161d;color:#15161d;background:#fff;cursor:pointer;font-size:13px}
-.actions button:first-child{color:white;background:#15161d}
-.note{font-size:12px;line-height:1.65;color:#979ba6;margin-top:24px}
-footer{text-align:center;color:#bbbcc2;font-size:11px;padding:22px}
+.actions button,.actions a{padding:10px 19px;border-radius:9px;border:1px solid #38171b;color:#38171b;background:#fffcf5;cursor:pointer;font-size:13px}
+.actions button:first-child{color:white;background:#38171b}
+.note{font-size:12px;line-height:1.65;color:#84685d;margin-top:24px}
+footer{text-align:center;color:#c8b29a;font-size:11px;padding:22px}
 @media(max-width:600px){header small{display:none}.steps{grid-template-columns:1fr}main{padding-top:45px}.address{margin-bottom:28px}}
 @media(prefers-reduced-motion:reduce){.progress-fill{transition:none}}
 </style>
-</head>
-<body>
-<header><div class="brand">ATLAS <span>Territoires</span></div><small>Explorer les territoires, comprendre les adresses.</small></header>
+<link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-cadre.js"></script></head>
+<body class="p-chargement">
+<header class="atlas-tete"><a class="atlas-logo" href="/" aria-label="Atlas, retour à l’accueil">Atlas<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(13 24 24)" stroke="currentColor" fill="none"><circle cx="24" cy="24" r="15" stroke-width="1.5"/><path d="M24 1L28 21 45 24 28 27 24 47 20 27 3 24 20 21Z" fill="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.55" fill="#f5e8d4" stroke="none"/></g></svg></a><span class="atlas-outil">Étude de marché</span><span class="atlas-droite"></span></header>
 <main>
 <div class="eyebrow">Création de votre analyse territoriale</div>
 <h1 id="progressHeadline">Identification de l’adresse</h1>
@@ -60,7 +60,7 @@ footer{text-align:center;color:#bbbcc2;font-size:11px;padding:22px}
 </div>
 <p class="note">Les statistiques se chargent dans les rubriques de l’étude. Elle s’ouvre dès que l’adresse est identifiée.</p>
 </main>
-<footer>ATLAS Territoires · INSEE, DVF, ADEME, BDNB et autres sources publiques autorisées</footer>
+<footer>Atlas · INSEE, DVF, ADEME, BDNB et autres sources publiques autorisées</footer>
 <script src="/atlas-history.js"></script>
 <script src="/atlas-preload.js"></script>
 </body>

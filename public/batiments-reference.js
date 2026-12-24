@@ -1,6 +1,6 @@
 'use strict';
 (function(){
- const COLORS={A:'#168044',B:'#59bd20',C:'#a0da1a',D:'#f6dd20',E:'#f6a112',F:'#e65c16',G:'#c92320',NR:'#777e88'};
+ const COLORS={A:'#4f6c1f',B:'#7f9f53',C:'#a0da1a',D:'#f6dd20',E:'#f6a112',F:'#e65c16',G:'#c92320',NR:'#775c51'};
  const CATEGORIES=[
   ['dpe','DPE représentatifs',Object.keys(COLORS).map(k=>[k,k==='NR'?'Non renseigné':k])],
   ['surface','Emprise au sol (BDNB)',[['lt250','< 250 m²'],['250-500','251 à 500 m²'],['500-1000','501 à 1 000 m²'],['1000-1500','1001 à 1500 m²'],['1500-2000','1501 à 2000 m²'],['2000-2500','2001 à 2500 m²'],['gt2500','> 2500 m²'],['unknown','Non renseigné']]],
@@ -43,7 +43,7 @@
     const row=make('label','bd-filter-row');
     const input=make('input');input.type='checkbox';input.checked=enabled[key].has(value);
     input.onchange=()=>{input.checked?enabled[key].add(value):enabled[key].delete(value);update()};
-    const square=make('span','bd-color');square.style.background=key==='dpe'?COLORS[value]:'#bdc3cf';
+    const square=make('span','bd-color');square.style.background=key==='dpe'?COLORS[value]:'#cfb8a0';
     const name=make('span','bd-filter-name',label),n=make('span','bd-count',format(count));
     const pct=make('span','bd-percent',all.length?(100*count/all.length).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'—');
     row.append(input,square,name,n,pct);section.append(row);
@@ -99,7 +99,7 @@
       const clas=String(props.classe_bilan_dpe||'').toUpperCase();
       const code=String(props.code_commune_insee||'').toUpperCase();
       if(code!==data?.code_insee||!enabled.dpe.has(COLORS[clas]?clas:'NR'))return {fill:false,stroke:false,weight:0};
-      return {fill:true,fillColor:COLORS[clas]||COLORS.NR,fillOpacity:.35,color:'#34384b',weight:.7};
+      return {fill:true,fillColor:COLORS[clas]||COLORS.NR,fillOpacity:.35,color:'#562a2f',weight:.7};
      }
     },attribution:'© BDNB / CSTB'
    });
@@ -136,7 +136,7 @@
    map.on('zoomend',()=>{if(layers.emprises&&map.getZoom()>=14&&!outlineLayer)updateOutlines()});
    map.on('zoomend',()=>{if(map&&layers.addresses)showPoints()});
    if(Number.isFinite(loc.latitude)&&Number.isFinite(loc.longitude)){
-    const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#f4007e',fillOpacity:1}).addTo(map);
+    const location=L.circleMarker([lat,lon],{radius:9,color:'#ffc400',weight:4,fillColor:'#d2471f',fillOpacity:1}).addTo(map);
     location.bindPopup('Adresse étudiée : '+esc(loc.adresse||loc.commune||''));
    }
    showPoints();
@@ -151,7 +151,7 @@
   const all=data?.batiments||[],filtered=all.filter(visible),fg=L.featureGroup(),bounds=[];
   for(const b of filtered){
    if(!Number.isFinite(b.latitude)||!Number.isFinite(b.longitude))continue;
-   const layer=L.circleMarker([b.latitude,b.longitude],{radius:3,color:'#23262f',weight:.8,fillColor:COLORS[b.dpe||'NR'],fillOpacity:.85});
+   const layer=L.circleMarker([b.latitude,b.longitude],{radius:3,color:'#3c1b1e',weight:.8,fillColor:COLORS[b.dpe||'NR'],fillOpacity:.85});
    layer.bindPopup('<strong>'+esc(b.adresse||'Groupe BDNB')+'</strong><p>Classe DPE représentative : '+esc(b.dpe||'non renseignée')+'</p><p>Emprise : '+esc(format(b.surface))+' m²</p>');
    if(layers.addresses&&map.getZoom()>=16&&filtered.length<=300&&b.adresse)
     layer.bindTooltip(esc(b.adresse),{permanent:true,direction:'top',opacity:.8});

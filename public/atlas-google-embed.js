@@ -1,4 +1,4 @@
-/* ATLAS — intégration officielle Maps Embed API (Maps / Street View).
+/* Atlas — intégration officielle Maps Embed API (Maps / Street View).
  * Compatible avec la clé Google Cloud Maps Embed API uniquement.
  * La clé n'est pas écrite dans le dépôt. Elle est exposée par le navigateur
  * uniquement lors de l'ouverture d'une vue Google, comme l'exige cette API.
@@ -51,7 +51,7 @@
    container.replaceChildren();
    const el=document.createElement('div');
    el.className='atlas-google-placeholder';
-   el.style.cssText='display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;height:100%;line-height:1.55;color:#566b83;font-size:12px;background:#f3f7fc;';
+   el.style.cssText='display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;height:100%;line-height:1.55;color:#6f5449;font-size:12px;background:#fbf1e1;';
    el.textContent=msg;
    container.append(el);
   }
@@ -115,20 +115,20 @@
   if(!host)throw Error('Carte Atlas absente');
   const overlay=document.createElement('div');
   overlay.className='atlas-google-map-overlay';
-  overlay.style.cssText='position:absolute;inset:0;z-index:2000;background:#f4f7fb;';
+  overlay.style.cssText='position:absolute;inset:0;z-index:2000;background:#fcf1e1;';
   const frame=document.createElement('div');
   frame.style.cssText='width:100%;height:100%;min-height:200px;';
   overlay.append(frame);
   const control=document.createElement('div');
   control.className='atlas-google-map-controls';
-  control.style.cssText='position:absolute;top:10px;right:10px;z-index:2200;display:flex;flex-wrap:wrap;gap:5px;padding:5px;border:1px solid #e4e9f1;border-radius:11px;background:#fff;box-shadow:0 6px 18px #25344d20;max-width:calc(100% - 20px)';
+  control.style.cssText='position:absolute;top:10px;right:10px;z-index:2200;display:flex;flex-wrap:wrap;gap:5px;padding:5px;border:1px solid #f1e3cc;border-radius:11px;background:#fffcf5;box-shadow:0 6px 18px #4f252a20;max-width:calc(100% - 20px)';
   const view=create({container:frame,onStatus});
   view.setPosition(lat,lon);
   const buttons={};
   for(const [name,title] of [['place','Google Maps'],['streetview','Street View'],['analysis',analysisLabel]]){
    const b=document.createElement('button');
    b.type='button';b.textContent=title;
-   b.style.cssText='border:0;border-radius:7px;background:#fff;color:#425875;font-size:10px;font-weight:730;padding:8px 10px;cursor:pointer;';
+   b.style.cssText='border:0;border-radius:7px;background:#fffcf5;color:#62473d;font-size:10px;font-weight:730;padding:8px 10px;cursor:pointer;';
    b.addEventListener('click',()=>{void select(name)});
    control.append(b);buttons[name]=b;
   }
@@ -137,8 +137,8 @@
   function active(name){
    mode=name;
    for(const [k,btn] of Object.entries(buttons)){
-    btn.style.background=k===name?'#fff0f8':'#fff';
-    btn.style.color=k===name?'#b00065':'#425875';
+    btn.style.background=k===name?'#faefde':'#fffcf5';
+    btn.style.color=k===name?'#993012':'#62473d';
     btn.setAttribute('aria-pressed',String(k===name));
    }
   }

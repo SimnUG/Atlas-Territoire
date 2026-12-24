@@ -1,6 +1,6 @@
 'use strict';
 /*
- * ATLAS — Emploi et activité. Présentation des trois captures fournies.
+ * Atlas — Emploi et activité. Présentation des trois captures fournies.
  * Étape visuelle conservée, puis injection de valeurs de l'INSEE Melodi.
  * Ne touche pas aux autres composants Population / Familles.
  */

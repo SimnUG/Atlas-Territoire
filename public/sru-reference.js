@@ -79,7 +79,7 @@
   const foot=el('div','sru-footnote');
   foot.append(el('span','sru-info','ⓘ'));
   const description=el('p');
-  description.append(document.createTextNode('Source : Inventaire SRU (loi Solidarité et Renouvellement Urbain, art. 55) — Ministère chargé du Logement, périmètre des communes suivies en 2026 (bilan au 1er janvier 2025). Le taux cible dépend du régime applicable à la commune (20 % ou 25 %). Le prélèvement net inclut la majoration lorsqu’elle est publiée. Les communes absentes du fichier ne sont pas automatiquement considérées comme conformes. Publication : août 2026. Traitement : Atlas Territoires. '));
+  description.append(document.createTextNode('Source : Inventaire SRU (loi Solidarité et Renouvellement Urbain, art. 55) — Ministère chargé du Logement, périmètre des communes suivies en 2026 (bilan au 1er janvier 2025). Le taux cible dépend du régime applicable à la commune (20 % ou 25 %). Le prélèvement net inclut la majoration lorsqu’elle est publiée. Les communes absentes du fichier ne sont pas automatiquement considérées comme conformes. Publication : août 2026. Traitement : Atlas. '));
   const link=el('a',null,'Consulter le jeu officiel');link.href=SOURCE;link.target='_blank';link.rel='noopener noreferrer';
   description.append(link,document.createTextNode(' · '));
   if(d?.source?.fichier&&/^https:\/\//.test(d.source.fichier)){

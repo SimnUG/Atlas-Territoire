@@ -5,7 +5,7 @@
 const PDFDocument=require('pdfkit');
 const {validate,imageData}=require('./synthese-word');
 const W=595.28,H=841.89,M=44,INNER=W-2*M;
-const TEXT='#283247',PINK='#E84C66',MUTED='#6E7789';
+const TEXT='#4e2328',PINK='#c45e42',MUTED='#75594f';
 const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').trim().slice(0,n);
 // Protection côté serveur : les parties « Familles et ménages »,
 // « Emploi et activité », « Salaires nets » et « Revenus disponibles »
@@ -26,14 +26,14 @@ function generate(input,omissions=[]){
  const data=validate(input);
  return new Promise((resolve,reject)=>{
   const doc=new PDFDocument({size:'A4',margin:M,compress:true,
-   info:{Title:'ATLAS Territoires — Synthèse des données',
-    Author:'ATLAS Territoires',Subject:'Rapport territorial'}});
+   info:{Title:'Atlas — Synthèse des données',
+    Author:'Atlas',Subject:'Rapport territorial'}});
   const chunks=[];doc.on('data',x=>chunks.push(x));
   doc.on('error',reject);doc.on('end',()=>resolve(Buffer.concat(chunks)));
   let number=0;
   function pageFooter(){
    doc.save().font('Helvetica').fontSize(8).fillColor(MUTED)
-    .text('ATLAS TERRITOIRES — Synthèse des données',M,H-M-18,{width:INNER,align:'left',lineBreak:false})
+    .text('Atlas — Synthèse des données',M,H-M-18,{width:INNER,align:'left',lineBreak:false})
     .text('Page '+number,M,H-M-18,{width:INNER,align:'right',lineBreak:false}).restore();
   }
   doc.on('pageAdded',()=>{number++;});
@@ -95,14 +95,14 @@ function generate(input,omissions=[]){
     const h=Math.max(19,...heights.map(x=>x+2*pad));
     room(h);
     const y=doc.y;
-    if(isHeader){doc.rect(M,y,INNER,h).fill('#F0F2F6')}
+    if(isHeader){doc.rect(M,y,INNER,h).fill('#f8edda')}
     doc.font(isHeader?'Helvetica-Bold':'Helvetica').fontSize(fontSize).fillColor(TEXT);
     for(let i=0;i<cols;i++){
-     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#E6E9EE').lineWidth(.5).stroke();
+     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#f1e3cd').lineWidth(.5).stroke();
      doc.text(normalized[i],M+i*width+pad,y+pad,
       {width:width-2*pad,height:h-2*pad,lineGap:1,ellipsis:true});
     }
-    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#E6E9EE').lineWidth(.5).stroke();
+    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#f1e3cd').lineWidth(.5).stroke();
     doc.y=y+h;
    }
    items.forEach((row,i)=>line(row,i,i===0));
@@ -112,7 +112,7 @@ function generate(input,omissions=[]){
    if(gi)nextPage();
    limit=H-M-66;
    doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED)
-    .text('ATLAS TERRITOIRES  /  SYNTHÈSE DES DONNÉES',M,M);
+    .text('Atlas  /  SYNTHÈSE DES DONNÉES',M,M);
    body(safe(data.address||data.commune,160)+' · INSEE '+data.code_insee,9);
    heading((gi+1)+'. '+safe(g.title,170),1);
    const omitted=[];

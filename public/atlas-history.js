@@ -1,5 +1,5 @@
 'use strict';
-/* Historique local durable d'Atlas Territoires.
+/* Historique local durable d'Atlas.
  * IndexedDB sur cet appareil, aucune date d'expiration fixée.
  * Les réponses API déjà consultées sont relues localement à la visite suivante.
  * Les cartes externes et les onglets jamais ouverts restent chargés normalement.

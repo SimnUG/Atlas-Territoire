@@ -1,0 +1,116 @@
+/* Atlas : les pages d'outils reprennent les couleurs et les caractères de la page de présentation.
+ * Les teintes du site (bleu marine, rose, gris) sont converties fichier par fichier ; cette feuille pose le reste. */
+@font-face{font-family:AtlasTitre;src:url(/fonts/atlas-titre.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dm-sans-latin.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dm-sans-latin-ext.woff2) format("woff2");font-weight:100 1000;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
+:root{
+ color-scheme:light;
+ --a-encre:#421d22;--a-doux:#7a5a52;--a-brique:#b9472a;--a-brique-fonce:#892e24;--a-miel:#d99a2b;--a-olive:#6f7f2c;
+ --a-creme:#fcf2e4;--a-sable:#ecd9bd;--a-ivoire:#fffcf5;--a-trait:#5c233526;
+ --a-fond:radial-gradient(circle at 4% 92%,#fffae966,transparent 65%),linear-gradient(97.83deg,#fcf2e4,#ecd9bd);
+}
+html,body,html body button,html body input,html body select,html body textarea{font-family:"DM Sans",Arial,sans-serif}
+html{color:var(--a-encre);min-height:100%;background:var(--a-fond) fixed #fcf2e4}
+html body{color:var(--a-encre);background:none;-webkit-font-smoothing:antialiased}
+::selection{background:#e9b98f88}
+/* Passer d'une page à l'autre dans un outil : fondu enchaîné, sans éclair blanc. */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:atlas-sort .22s ease both}
+::view-transition-new(root){animation:atlas-entre .38s cubic-bezier(.2,.7,.2,1) both}
+@keyframes atlas-sort{to{opacity:0}}
+@keyframes atlas-entre{from{opacity:0;transform:translateY(14px)}}
+
+/* En-tête commun */
+.atlas-tete{display:flex!important;align-items:center;gap:0;height:84px;padding:0 clamp(28px,4.2vw,64px)!important;background:none!important;border:0!important;border-bottom:1px solid var(--a-trait)!important;box-shadow:none!important;flex:none}
+a.atlas-logo{position:relative;display:inline-block;font:400 38px/1 AtlasTitre,Georgia,serif;letter-spacing:-.075em;color:var(--a-encre);text-decoration:none;padding-right:.42em;border-radius:6px}
+a.atlas-logo svg{position:absolute;right:0;top:-.02em;width:.35em;height:.35em;color:var(--a-brique-fonce);transition:transform .5s cubic-bezier(.3,.7,.2,1)}
+a.atlas-logo:hover svg{transform:rotate(90deg)}
+a.atlas-logo:focus-visible,.atlas-retour:focus-visible{outline:2px solid var(--a-encre);outline-offset:4px}
+.atlas-outil{margin-left:22px;padding-left:22px;border-left:1px solid #5c233540;font-size:18px;line-height:30px;letter-spacing:-.03em;color:var(--a-encre)}
+.atlas-droite{margin-left:auto}
+.atlas-retour{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:14px;color:var(--a-encre);text-decoration:none;font-size:15px;letter-spacing:-.02em;transition:background .2s}
+.atlas-retour:hover{background:#fffbf2cc}
+
+/* Grands titres en Fraunces */
+.p-recherche h1,.p-chargement h1,.p-contacts .hero h1,.p-terrain .adresse h1,.p-etude .headline h1,.history-title,.p-contacts .results-title,.p-contacts .detail-name,.p-contacts .dialog h2,.p-terrain .maquettes h2{font-family:AtlasTitre,Georgia,serif!important;font-weight:400!important;letter-spacing:-.035em!important;color:var(--a-encre)!important}
+
+/* Recherche et chargement */
+.p-recherche .hero{background:none}
+.p-recherche h1{font-size:56px!important;margin-bottom:34px}
+.p-recherche .search,.p-contacts .search-box{background:var(--a-ivoire)!important;border:1px solid #5c233533!important;box-shadow:0 18px 44px -18px #6b2f1a40!important}
+.p-recherche .search input{background:transparent;color:var(--a-encre)}
+.p-recherche .round,.p-contacts .search-action,.p-contacts .primary{background:var(--a-encre)!important;border-color:var(--a-encre)!important;color:#fff6e8!important}
+.p-recherche .round:hover,.p-contacts .search-action:hover,.p-contacts .primary:hover{background:var(--a-brique-fonce)!important;border-color:var(--a-brique-fonce)!important}
+.p-recherche .suggestions,.p-contacts .suggestions{background:var(--a-ivoire)!important}
+.p-recherche .suggestions button:hover,.p-contacts .suggestions button:hover{background:#f6e7d0!important}
+.p-recherche .history-card{border:1px solid #5c233530;background:#fffbf2cc}
+.p-recherche .history-card:hover{background:var(--a-ivoire);border-color:#5c233560}
+.p-recherche .footer,.p-chargement footer{background:none;color:var(--a-doux)}
+.p-chargement h1{font-size:46px}
+.p-chargement .progress-track{background:#fffbf2;border-color:var(--a-trait)}
+.p-chargement .progress-fill{background:linear-gradient(90deg,var(--a-miel),var(--a-brique))}
+
+/* Contacts */
+.p-contacts .main{padding-top:0}
+.p-contacts .hero h1{font-size:50px}
+.p-contacts .eyebrow{letter-spacing:.02em;text-transform:none;font-size:14px;font-weight:500;color:var(--a-doux)}
+.p-contacts .card{background:#fffbf2cc;border-color:var(--a-trait);box-shadow:none}
+.p-contacts .card:hover,.p-contacts .card:focus-visible{background:var(--a-ivoire);border-color:#5c233550;box-shadow:0 16px 34px -18px #6b2f1a55}
+.p-contacts .avatar{background:#f3e0c4;border-color:#e0c49c;color:var(--a-brique-fonce)}
+.p-contacts .avatar-icon{filter:none}
+.p-contacts .detail-drawer{background:#fbf1e2}
+html .p-contacts .detail-drawer:not(.open){box-shadow:none;visibility:hidden;transition:transform .24s,visibility 0s .24s}
+.p-contacts .detail-overlay{background:#421d2255}
+.p-contacts .export-button{background:#fffbf2cc!important;border-color:#5c233530;color:var(--a-encre);box-shadow:none}
+.p-contacts .export-button:hover{background:var(--a-ivoire)!important}
+
+/* Étude de marché : le menu de gauche reprend les onglets de l'accueil */
+.p-etude .app{background:none}
+.p-etude .sidebar{background:#f7e8d2;color:var(--a-encre);border-right:1px solid var(--a-trait);scrollbar-color:#cfae85 transparent}
+.p-etude .sidebar .brand{height:84px;border-bottom:1px solid var(--a-trait);padding:0 24px}
+.p-etude .address{background:none;border-bottom:1px solid var(--a-trait);padding:18px 24px}
+.p-etude .address .tiny{color:var(--a-doux);text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+.p-etude .address .line1{color:var(--a-encre);font-size:14px;font-weight:600;line-height:1.35}
+.p-etude .address .line2{color:var(--a-doux);font-size:12px}
+.p-etude .nav-heading{color:#8a5f50;text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;padding:20px 24px 6px}
+.p-etude .nav-button{color:var(--a-encre);font-size:13.5px;letter-spacing:-.015em;padding:9px 12px;border-radius:12px;margin:1px 12px;width:calc(100% - 24px)}
+.p-etude .nav-button:hover{background:#fffbf280;color:var(--a-encre)}
+.p-etude .nav-button.active{background:var(--a-ivoire);color:var(--a-encre);font-weight:600;box-shadow:0 8px 20px -12px #6b2f1a66}
+.p-etude .nav-button.active .symbol{color:var(--a-brique)}
+.p-etude .sidebar-foot{color:var(--a-doux);padding:20px 24px}
+.p-etude .topbar{height:84px;background:#fdf5e9e6;border-bottom:1px solid var(--a-trait)}
+.p-etude .headline h1{font-size:40px}
+.p-etude .eyebrow{letter-spacing:0;text-transform:none;font-size:13px;font-weight:600}
+.p-etude .demo-banner{background:#fbe9c8;border-color:#eccf98;color:#6d4313}
+
+/* Maquette 3D */
+.p-terrain .adresse{padding:0}
+.p-terrain .adresse main{padding:8vh 16px 40px;width:min(660px,100%)}
+.p-terrain .adresse h1{font-size:56px}
+.p-terrain .bouton{background:#fffbf2cc}.p-terrain .bouton:hover{background:var(--a-ivoire)}
+.p-terrain .maquettes li{background:#fffbf2cc}
+.p-maquette header,.p-maquette .fiche,.p-maquette .outils{background:#fdf5e9}
+.p-maquette a.atlas-petit{width:30px;height:30px;padding:0;flex:none}
+.p-maquette a.atlas-petit svg{position:static;width:30px;height:30px}
+.p-recherche .suggestions{top:auto!important;margin-top:8px}
+input[type=search]::-webkit-search-cancel-button{filter:grayscale(1) brightness(.45) sepia(.6)}
+/* Étude : même fond et mêmes titres sur les 23 onglets */
+.p-etude .app .main,.p-etude .app .content,.p-etude .app #body{background:none!important}
+.p-etude .app .main h1{font-family:AtlasTitre,Georgia,serif!important;font-weight:400!important;font-size:38px!important;line-height:1.1!important;letter-spacing:-.035em!important;color:var(--a-encre)!important}
+.p-etude .app .main .dv-root h1.dv-title{font-size:26px!important}
+.p-etude .main,.p-etude .main :is(div,section,p,span,strong,small,h2,h3,h4,td,th,label,button,select,input,a,li,text){font-family:"DM Sans",Arial,sans-serif}
+.p-etude .main a:not([class]){color:var(--a-brique)}
+.p-etude .main button:not([class]){background:var(--a-ivoire);border:1px solid #5c233540;border-radius:9px;color:var(--a-encre);min-height:36px;padding:7px 14px}
+.leaflet-container{background:#eadac1!important}
+.p-etude .app[class]{background:none!important}
+html,body{scrollbar-width:thin;scrollbar-color:#cfae85 transparent}
+.p-recherche .hero{min-height:calc(100svh - 160px);padding-top:clamp(56px,11vh,140px);padding-bottom:30px}
+/* Pas de flou de fond sur des calques fermés : ils ralentissent l'ouverture de la page */
+.p-contacts .detail-overlay:not(.open),.p-contacts .modal:not(.open){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* Petits écrans : les pages gardent leur disposition actuelle, seul l'en-tête se resserre. */
+@media(max-width:700px){
+ .atlas-tete{height:68px;padding:0 18px!important}a.atlas-logo{font-size:30px}.atlas-outil{margin-left:14px;padding-left:14px;font-size:15px}
+ .atlas-retour{padding:0 6px;font-size:14px}.p-recherche h1,.p-terrain .adresse h1{font-size:38px!important}.p-contacts .hero h1,.p-chargement h1{font-size:34px}
+}
+/* À l'impression, pas de fond beige. */
+@media print{html,html body{background:#fff!important}.atlas-retour{display:none}}

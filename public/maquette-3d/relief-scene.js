@@ -188,8 +188,8 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face&&f,A.fond>0,E.S.parc,terrains().map(o=>o.pts)]);
   if(decor.cle===cle&&decor.trame===t){for(const m of decor.objets)A.groupe.add(m);return}
   decor.propres.forEach(g=>g.dispose());const propres=[],objets=[],mettre=(m,propre=true)=>{m.isFacade=true;objets.push(m);if(propre)propres.push(m.geometry);return m};
-  const cadre=[[t.cadre[0],t.cadre[1]],[t.cadre[2],t.cadre[1]],[t.cadre[2],t.cadre[3]],[t.cadre[0],t.cadre[3]]],socle=()=>t.mini-2,terre=nuit?0x3b3f47:0xe6e5e0,fond=plein(etaler([cadre],-.02),matiere(nuit?0x33363e:0xd2d0c9),{sol:true},false);mettre(fond);
-  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const q of p.ps){const m=mettre(plein(parcelle(q),matiere(pris?0xf4a9cd:C.sol),{parc:i,sol:true},false),false);m.position.y=pris?.05:.01}});
+  const cadre=[[t.cadre[0],t.cadre[1]],[t.cadre[2],t.cadre[1]],[t.cadre[2],t.cadre[3]],[t.cadre[0],t.cadre[3]]],socle=()=>t.mini-2,terre=nuit?0x5c3035:0xeedfc7,fond=plein(etaler([cadre],-.02),matiere(nuit?0x52272c:0xdcc5ad),{sol:true},false);mettre(fond);
+  s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const q of p.ps){const m=mettre(plein(parcelle(q),matiere(pris?0xe6b4a7:C.sol),{parc:i,sol:true},false),false);m.position.y=pris?.05:.01}});
   mettre(segments(s.parcelles.flatMap(p=>p.ps.flatMap(q=>q.flatMap(c=>contour(c,a=>sol(a)+.1,2)))),trait(C.lim)));
   if(!A.fond)mettre(plein(mur(cadre,socle,sol),libre(terre)));
   if(f&&!A.fond){const o=[f.u[0]*f.d,f.u[1]*f.d],n=[-f.u[1],f.u[0]],k=lg([t.cadre[2]-t.cadre[0],t.cadre[3]-t.cadre[1]]),c=[oeil.c[0]*n[0]+oeil.c[1]*n[1],1],bout=v=>add(o,n,c[0]+v),l=[];for(let v=-k;v<=k;v+=1)if(dedans(bout(v)))l.push(bout(v));if(l.length>1)mettre(plein(mur([l[0],l.at(-1)],socle,sol,false),libre(terre),null,false))}
@@ -203,7 +203,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  /* Avant les objets du projet : le sol, percé là où il est creusé. rampes : les trous des rampes de sous-sol. */
  function commencer(C,nuit,creux){
   tempo.splice(0).forEach(m=>m.geometry.dispose());creuser(creux,E.S.objs.filter(o=>R.ouvrage(o)).map(o=>o.pts));decorer(C,nuit);
-  if($('c_courbes').checked){const [f,g]=lesCourbes().l;poser(new T.LineSegments(f,trait(nuit?0x5d636e:0xb9b4a6)));poser(new T.LineSegments(g,trait(nuit?0x99a0ab:0x8b8573)))}
+  if($('c_courbes').checked){const [f,g]=lesCourbes().l;poser(new T.LineSegments(f,trait(nuit?0x6c5147:0xc0aa92)));poser(new T.LineSegments(g,trait(nuit?0x86695e:0x7b5f54)))}
  }
  const finir=()=>{for(const [k,g] of etales)if(!servies.has(k)){g.geo.dispose();etales.delete(k)}servies=new Set()};
 
@@ -213,7 +213,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  function objet(o,C,choisi,nuit){
   if(o.kind==='bat'||o.kind==='arbre')return false;
   const g=R.ouvrage(o);if(g){ouvrage(o,g,C,choisi,nuit);return true}
-  const id={id:o.id},dz=RANG[o.kind],ligne=choisi||o.kind==='terrain'?0xd50a71:C.lim;
+  const id={id:o.id},dz=RANG[o.kind],ligne=choisi||o.kind==='terrain'?0xb83e1c:C.lim;
   drape([o.pts],dz,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
   passer(segments(contour(o.pts,a=>sol(a)+dz+.06),trait(ligne)));
   return true;
@@ -221,9 +221,9 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  /* Un parking plat, ou la voie en rampe qui le touche. Autour : la terre ajoutée descend en talus, de la couleur du sol, avec un trait fin à son pied ;
   * un mur gris ferme ce que le talus n'a pas la place de couvrir, et le côté où le terrain est creusé. */
  function ouvrage(o,g,C,choisi,nuit){
-  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,gris=nuit?0x6b6e75:0xa7a59f;
-  passer(plein(etaler([g.p],0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(contour(g.p,a=>z(a)+.05),filet(choisi?0xd50a71:C.lim)));
-  if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xc9ccd2:0xffffff,id,z);
+  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,gris=nuit?0x71564b:0x886b61;
+  passer(plein(etaler([g.p],0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(contour(g.p,a=>z(a)+.05),filet(choisi?0xb83e1c:C.lim)));
+  if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id,z);
   const {talus,murs,pied}=bords(g,dz),forme=l=>{const b=new T.BufferGeometry().setFromPoints(l);b.computeVertexNormals();return b};
   if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));
  }
@@ -243,10 +243,10 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  }
  /* Au pied d'un bâtiment : le vide sous son niveau le plus bas est fermé par un soubassement gris.
   * Bâtiment choisi, onglet « Pente » ouvert : une bande de couleur dit ce qui est dégagé, en partie enterré ou enterré. */
- const TEINTES={degage:0x2f9e63,partie:0xe0952b,enterre:0x8a5a3a};
+ const TEINTES={degage:0x67863b,partie:0xe0952b,enterre:0x8a5a3a};
  function bas(o,choisi){
   if(o.z0>0)return;const b=R.batiment(o),REF=R.REF(),id={id:o.id},p=window.MaquetteCalculs.auSol(o),z0=b.plancher-REF;
-  if(b.plancher-b.bas>.03)passer(plein(mur(p,a=>Math.min(sol(a)-.05,z0),()=>z0),libre(0xa7a59f),id));
+  if(b.plancher-b.bas>.03)passer(plein(mur(p,a=>Math.min(sol(a)-.05,z0),()=>z0),libre(0x886b61),id));
   if(!choisi||!M.voirFacades?.())return;
   const d=b.ajoute?b.dessous:b.premier,par={},direct=aire(p)>0?1:-1;
   b.tour.forEach((c,i)=>{

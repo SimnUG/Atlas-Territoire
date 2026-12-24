@@ -1,11 +1,11 @@
 'use strict';
-/* Note de synthèse résidentielle ATLAS - A4, 5 pages, données vérifiées par les API existantes.
+/* Note de synthèse résidentielle Atlas - A4, 5 pages, données vérifiées par les API existantes.
  * Aucun score ni prix de sortie inventé : observations et réserves sont explicites.
  */
 const PDFDocument=require('pdfkit');
-const P={navy:'#233349',navyDark:'#17263B',blue:'#3C688D',sky:'#EAF1F8',
- pink:'#C94D72',text:'#2B3747',muted:'#64758B',line:'#DFE6EF',white:'#FFFFFF',
- teal:'#2D806F',pale:'#F5F7FA',amber:'#A36A32'};
+const P={navy:'#4e2328',navyDark:'#3b1a1e',blue:'#6c5147',sky:'#f6ebd7',
+ pink:'#ad5942',text:'#52272c',muted:'#73584d',line:'#eedfc7',white:'#fffcf5',
+ teal:'#586e3b',pale:'#fcf2e1',amber:'#a36a32'};
 const W=595.28,H=841.89,M=44,INNER=W-M*2;
 const safe=(v,length=140)=>String(v??'').replace(/[\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,length);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
@@ -81,8 +81,8 @@ function generate(input){
  if(!opinion.opportunities.length)opinion.opportunities.push('Aucune opportunité forte ne peut être déduite des indicateurs disponibles seuls.');
  if(!opinion.cautions.length)opinion.cautions.push('Les indicateurs communaux ne remplacent pas une étude de concurrence et de solvabilité.');
  const document=new PDFDocument({size:'A4',margin:0,compress:true,
-  info:{Title:'ATLAS Territoires - Note de synthèse - '+(v.commune||v.code),
-  Author:'ATLAS Territoires',Subject:'Marché résidentiel communal - note automatique'}});
+  info:{Title:'Atlas - Note de synthèse - '+(v.commune||v.code),
+  Author:'Atlas',Subject:'Marché résidentiel communal - note automatique'}});
  const chunks=[];
  return new Promise((resolve,reject)=>{
   document.on('data',x=>chunks.push(x));document.on('end',()=>resolve(Buffer.concat(chunks)));document.on('error',reject);
@@ -99,15 +99,15 @@ function generate(input){
   function header(page,title,subtitle){
    doc.rect(0,0,W,96).fill(P.navyDark);
    doc.rect(M,19,32,3).fill(P.pink);
-   text('ATLAS  TERRITOIRES',M,28,INNER,{size:10,color:P.white,bold:true});
-   text('NOTE DE SYNTHÈSE  /  '+String(page).padStart(2,'0'),M,52,INNER,{size:10,color:'#BBC9DA'});
+   text('Atlas',M,28,INNER,{size:10,color:P.white,bold:true});
+   text('NOTE DE SYNTHÈSE  /  '+String(page).padStart(2,'0'),M,52,INNER,{size:10,color:'#d3bda4'});
    text(title,M,115,INNER,{size:23,color:P.navyDark,bold:true});
    text(subtitle,M,150,INNER,{size:9,color:P.muted});
    line(M,177,W-M);
   }
   function footer(page){
    line(M,791,W-M);
-   text('ATLAS TERRITOIRES  |  '+v.code+'  |  '+v.date,M,801,INNER-60,{size:7,color:P.muted});
+   text('Atlas  |  '+v.code+'  |  '+v.date,M,801,INNER-60,{size:7,color:P.muted});
    text(page+' / 5',W-M-65,801,65,{size:7,color:P.muted,align:'right'});
   }
   function box(x,y,w,h,fill=P.pale){doc.roundedRect(x,y,w,h,10).fill(fill)}
@@ -134,7 +134,7 @@ function generate(input){
   function sourceFoot(textValue,y){text('SOURCE  '+textValue,M,y,INNER,{size:7,color:P.muted,height:17})}
   function lineChart(curves,y,h){
    const series=curves.filter(c=>c.values&&c.values.length>1);
-   if(!series.length){box(M,y,INNER,h,'#F5F7FA');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
+   if(!series.length){box(M,y,INNER,h,'#fcf2e1');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
    const x0=M+24,x1=W-M-14,top=y+18,bottom=y+h-37;
    const years=[...new Set(series.flatMap(c=>c.values.map(p=>p.year)))].sort((a,b)=>a-b);
    if(years.length<2)return;
@@ -144,7 +144,7 @@ function generate(input){
     return {...c,points:c.values.filter(p=>p.year>=first&&p.year<=last).map(p=>({year:p.year,value:p.value/ref.value*100}))};
    });
    const vals=pairs.flatMap(c=>c.points.map(p=>p.value)),vmin=Math.min(90,...vals),vmax=Math.max(110,...vals);
-   for(let t=0;t<=3;t++){const yy=top+(bottom-top)*t/3;line(x0,yy,x1,'#E6EAF0');
+   for(let t=0;t<=3;t++){const yy=top+(bottom-top)*t/3;line(x0,yy,x1,'#f2e4ce');
     text(decimal(vmax-(vmax-vmin)*t/3),M,yy-5,25,{size:6.5,color:P.muted})}
    pairs.forEach(c=>{const points=c.points;doc.strokeColor(c.color).lineWidth(2.5);
     points.forEach((p,i)=>{const xx=x0+(p.year-first)/(last-first)*(x1-x0);
@@ -193,7 +193,7 @@ function generate(input){
   const ffLine=finite(familial)?'Ménages avec famille : '+percent(familial)+' du total':'Part des ménages avec famille : indisponible';
   para(hhLine,557,M,INNER,22,{bold:true});para(ffLine,582,M,INNER,22);
   if(finite(one)&&finite(familial)&&one+familial<=100.2)stackedBar(612,[
-   {value:one,color:P.blue},{value:familial,color:P.pink},{value:Math.max(0,100-one-familial),color:'#BCC6D3'}]);
+   {value:one,color:P.blue},{value:familial,color:P.pink},{value:Math.max(0,100-one-familial),color:'#d1baa2'}]);
   section('Niveau de vie disponible',653);
   para('Médiane annuelle par unité de consommation : '+price(median)+'.',682,M,INNER,25,{bold:true});
   para('Cette médiane n’est pas un budget d’achat ni un revenu mensuel par ménage. Le financement dépend notamment des prix de sortie, des taux, de l’apport et de la composition familiale.',711,M,INNER,57,{size:8.7});
@@ -252,8 +252,8 @@ function generate(input){
   doc.addPage();
   header(5,'Équipements et accessibilité','Présence communale de services et vérification de leur accessibilité');
   section('Équipements recensés par domaine',196);
-  const domainColors={A:'#223363',B:'#D70077',C:'#4966FA',D:'#197F51',
-    E:'#8061CD',F:'#BE781E',G:'#589FA6'};
+  const domainColors={A:'#52272c',B:'#ba3d19',C:'#a0690d',D:'#4f6c1f',
+    E:'#974e60',F:'#be781e',G:'#788c5f'};
   const values=Array.isArray(equips.domains)?equips.domains.filter(d=>d&&
     /^[A-G]$/.test(d.id)&&finite(d.count)&&d.count>=0).slice(0,7):[];
   if(!equips.available||!values.length){
@@ -265,7 +265,7 @@ function generate(input){
     const y=243+i*41;
     const labelText=safe(d.label||'Domaine '+d.id,80);
     text(labelText,M,y,176,{size:9.1,color:P.navy});
-    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#EBEEF2');
+    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#f5e8d4');
     if(d.count>0)doc.roundedRect(M+184,y+1,Math.max(3,258*d.count/domainMax),9,4.5)
       .fill(domainColors[d.id]||P.blue);
     text(number(d.count),W-M-55,y-1,55,{size:9.1,bold:true,align:'right'});
