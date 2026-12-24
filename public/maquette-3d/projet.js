@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages;
  const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
@@ -16,7 +16,7 @@
   const biblio=B.creer({stockage,maintenant});
   /* fiche : nom, adresse et dates de la maquette, null tant qu'elle n'est pas enregistrée.
    * refus : vrai si le navigateur n'a pas pu l'enregistrer. planAbime : vrai si un plan 2D enregistré n'a pas pu être relu. */
-  const E={S:null,sel:null,hist:[],futur:[],outil:'choisir',trace:null,droits:false,mesure:null,trait:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
+  const E={S:null,sel:null,etage:null,repris:[],hist:[],futur:[],outil:'choisir',trace:null,droits:false,mesure:null,trait:null,avant:'',nid:10,fiche:null,refus:false,planAbime:false};
   /* Parcelles et bâtiments autour du terrain. Le dessin n'en garde que le nom, dans S.site. */
   let autour=null;
   const site=()=>!E.S.site?FICTIF:autour?.id===E.S.site?autour:{id:E.S.site,perdu:true,parcelles:[],voisins:[]};
@@ -97,8 +97,53 @@
    }
    if(voulu)plans.relayer();
   }
+  /* ---------- un seul étage (road book 9) ---------- */
+  /* Les niveaux dont le contour peut changer seul : les étages courants et les attiques. Ni les combles, ni le RDJ, ni les sous-sols. */
+  const hautsPropres=o=>o.toit==='attique'?C.hautsDe(o):[],modifiables=o=>[...Array(o.n+hautsPropres(o).length).keys()];
+  const contourNiveau=(o,i)=>i<o.n?C.etageDe(o,i):hautsPropres(o)[i-o.n]?.c,commun=(o,i)=>i<o.n?o.pts:hautsPropres(o)[i-o.n]?.auto; // commun : ce qu'il serait sans modification
+  const APPUI=1,VIDE='Cet étage ne tiendrait sur rien.',DEDANS='Cet étage entrerait dans l’autre partie du bâtiment.';
+  /* Le premier niveau qui ne recouvre pas celui du dessous d'au moins 1 m², ou undefined. */
+  const flottant=o=>modifiables(o).slice(1).find(i=>(o.propres?.[C.cleNiveau(o,i)]||o.propres?.[C.cleNiveau(o,i-1)])&&G.morceaux(contourNiveau(o,i)).some(m=>V.commun([m],G.morceaux(contourNiveau(o,i-1)),1e-6).reduce((s,p)=>s+aire(p),0)<Math.min(APPUI,aire(m)/2)));
+  /* L'étage choisi seul : {o, i, m : son morceau, pour un attique en plusieurs}, ou null. */
+  function etage(){
+   const e=E.etage;if(!e)return null;const o=obj(e.id);if(!o||E.sel!==e.id||!modifiables(o).includes(e.i)){E.etage=null;return null}
+   return{o,i:e.i,m:Math.min(e.m,G.morceaux(contourNiveau(o,e.i)).length-1)};
+  }
+  function choisirEtage(o,i,m=0){E.etage=null;if(!o||o.kind!=='bat'||!modifiables(o).includes(i))return false;E.sel=o.id;E.etage={id:o.id,i,m};return true}
+  /* Donner ces contours, {niveau : contour, ou null pour reprendre celui du bâtiment}, d'un seul coup. Rend la raison d'un refus, ou null ; rien n'est alors changé. */
+  function poserEtages(o,l){
+   const avant=o.propres,p={...avant};
+   for(const [k,c] of Object.entries(l)){const i=+k,cle=C.cleNiveau(o,i);if(c)p[cle]={base:copieDe(commun(o,i)),pts:copieDe(c)};else delete p[cle]}
+   o.propres=p;let refus=flottant(o)!==undefined?VIDE:null;
+   for(const k of Object.keys(l))for(const v of V.voisines(o)){const i=+k,q=l[k]&&i<v.o.n+hautsPropres(v.o).length&&contourNiveau(v.o,i);if(q&&!refus&&V.commun(G.morceaux(contourNiveau(o,i)),G.morceaux(q),.05).length&&!V.commun(G.morceaux(commun(o,i)),G.morceaux(q),.05).length)refus=DEDANS}
+   if(refus||!Object.keys(p).length){if(refus&&avant)o.propres=avant;else delete o.propres}
+   return refus;
+  }
+  /* Tirer ou pousser l'étage i : son morceau m prend le contour p. Rend false si la forme est impossible, une phrase si l'étage ne tient pas, ou null. */
+  function tirerEtage(o,i,m,p){
+   if(!valide(p)||aire(p)<H.MINI)return false;const c=G.morceaux(contourNiveau(o,i)).map((x,k)=>k===m?p:x);
+   if(c.length>1&&V.reunir(c).length<c.length)return false;return poserEtages(o,{[i]:G.unContour(c)});
+  }
+  const memeSorte=(o,i)=>modifiables(o).filter(k=>k!==i&&k<o.n===i<o.n); // les niveaux auxquels « Appliquer aussi à… » peut donner ce contour
+  function reprendreContour(o,i){const r=poserEtages(o,{[i]:null});if(!r)valider();return r}
+  function appliquerAussi(o,i,l){const c=contourNiveau(o,i),r=poserEtages(o,Object.fromEntries(l.map(k=>[k,c])));if(!r)valider();return r}
+  /* Après chaque changement, les contours propres repartent du bâtiment tel qu'il est : l'écart reste le même. Un étage revenu au contour commun n'est plus à part.
+   * Un étage qui ne tient plus sur rien reprend le contour du bâtiment, et E.repris le nomme. */
+  const proches=(a,b)=>{const x=G.morceaux(a),y=G.morceaux(b);return x.length===y.length&&x.every((p,i)=>p.length===y[i].length&&p.every((q,k)=>G.lg(sub(q,y[i][k]))<1e-6))};
+  function ranger(){
+   E.repris=[];
+   for(const o of bats())if(o.propres){
+    const mettre=(k,e,base)=>{
+     const r=H.suivre(e.base,e.pts,base),p={...o.propres};if(H.memes(r.pts,base)&&G.morceaux(r.pts).flat().length===G.morceaux(base).flat().length)delete p[k];else if(!proches(e.base,base))p[k]={base:copieDe(base),pts:copieDe(r.pts),...(r.fixe||e.fixe?{fixe:true}:{})};o.propres=p;
+    };
+    for(const [k,e] of Object.entries(o.propres))if(k[0]!=='h')mettre(k,e,o.pts);
+    for(let k=0;k<hautsPropres(o).length;k++){const cle=C.cleNiveau(o,o.n+k);if(o.propres[cle])mettre(cle,o.propres[cle],hautsPropres(o)[k].auto)}
+    for(let i;(i=flottant(o))!==undefined;){const j=o.propres[C.cleNiveau(o,i)]?i:i-1;E.repris.push(relief.nomNiveau(o,j));const p={...o.propres};delete p[C.cleNiveau(o,j)];o.propres=p}
+    if(!Object.keys(o.propres).length)delete o.propres;
+   }
+  }
   function valider(){
-   lier();accorder();
+   lier();accorder();ranger();
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
    surChange();
@@ -193,7 +238,7 @@
 
   /* ---------- actions ---------- */
   /* droits : « Angles droits », éteint à chaque nouveau tracé. */
-  function prendre(o,k){E.outil=o;E.droits=false;E.mesure=E.trait=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
+  function prendre(o,k){E.outil=o;E.etage=null;E.droits=false;E.mesure=E.trait=null;E.trace=k?{kind:k,pts:[],cur:null}:null;surChange()}
   function supprimer(){
    const o=choisi();if(!o)return;
    if(o.kind==='terrain'&&o.src==='parc')E.S.parc=[];
@@ -209,14 +254,24 @@
    * Rien d'autre ne bouge : altitude, niveaux, toit, style, sous-sols et surfaces. Rend {refus}, ou {ids, perdus} : le plus grand d'abord, et ce qui était sur le trait des plans. */
   function separer(o,a,b){
    const c=V.couper(o.pts,a,b);if(c.refus)return c;
-   const avant=C.parts(o),S=aire(o.pts),pente=relief.complet()&&!o.z0?relief.batiment(o):null,toit=o.toit==='pente'&&(C.moule(o)||o.pts),{enPlus,coupe,moule,corps,vp,...base}=JSON.parse(JSON.stringify(o)),u=V.unite(o),autres=V.membres(o).filter(p=>p!==o);
-   const parts=c.morceaux.map((pts,i)=>({...copieDe(base),id:E.nid++,pts,souche:o.souche??o.id,branche:(o.branche||'')+(i+1),...(pente?{alt:pente.rdc}:{}),...(toit?{moule:{de:copieDe(pts),tout:copieDe(toit)}}:{})}));
+   const avant=C.parts(o),S=aire(o.pts),pente=relief.complet()&&!o.z0?relief.batiment(o):null,toit=o.toit==='pente'&&(C.moule(o)||C.dernier(o)),{enPlus,coupe,moule,corps,vp,propres,...base}=JSON.parse(JSON.stringify(o)),u=V.unite(o),autres=V.membres(o).filter(p=>p!==o);
+   // Le trait coupe chaque étage selon son propre contour.
+   const etages=[{},{}],coupes2=[];
+   for(const k of Object.keys(propres||{})){
+    const i=k[0]==='h'?o.n+(+k.slice(4)||1)-1:+k,la=modifiables(o).includes(i);if(!la&&k[0]==='h')continue;
+    const l=H.couper(la?contourNiveau(o,i):C.etageDe(o,i),c.morceaux,a,b);
+    if(l.some(x=>!x||i<o.n&&G.morceaux(x).length>1||G.morceaux(x).some(m=>!valide(m)))){if(!la)continue;return{refus:l.includes(null)?relief.nomNiveau(o,i)+' ne serait que d’un seul côté du trait. Le déplacer, ou reprendre le contour du bâtiment.':relief.nomNiveau(o,i)+' serait coupé en plusieurs morceaux. Déplacer le trait.'}}
+    if(k[0]==='h')coupes2.push([k,l]);else l.forEach((x,j)=>{if(!H.memes(x,c.morceaux[j]))etages[j][k]={base:copieDe(c.morceaux[j]),pts:x}});
+   }
+   const parts=c.morceaux.map((pts,i)=>({...copieDe(base),id:E.nid++,pts,souche:o.souche??o.id,branche:(o.branche||'')+(i+1),...(pente?{alt:pente.rdc}:{}),...(Object.keys(etages[i]).length?{propres:etages[i]}:{})}));
+   if(toit)for(const p of parts)p.moule={de:copieDe(C.dernier(p)),tout:copieDe(toit)};
    const l=parts.slice().sort((p,q)=>aire(q.pts)-aire(p.pts));l[1].nom=nomBat();
    const objs=E.S.objs.flatMap(x=>x===o?parts:[x]);V.relier(objs,()=>objs.filter(x=>x.kind==='bat'),relief.base);
+   for(const [k,l] of coupes2)parts.forEach((p,j)=>{const h=hautsPropres(p)[(+k.slice(4)||1)-1];if(h&&!H.memes(l[j],h.auto))p.propres={...p.propres,[k]:{base:copieDe(h.auto),pts:l[j]}}});
    // Coupée dans un bâtiment réuni, la plus grande partie qui le touche encore y reste ; l'autre devient indépendante.
    const reste=l.find(p=>autres.some(q=>V.touche(p.pts,q.pts)));if(reste){const c=o.id===corps?reste.id:corps;for(const p of [reste,...autres])p.corps=c}
    // Un attique ou des combles qui ne tiennent que d'un côté : ce côté compte la surface entière, le total ne bouge pas.
-   avant.forEach((x,k)=>{const manque=x*S-parts.reduce((s,p)=>s+(C.parts(p)[k]||0)*aire(p.pts),0),q=l.find(p=>C.parts(p).length>k);if(manque>1e-6&&q){const m2=q.enPlus?.m2||[];while(m2.length<k)m2.push(0);m2[k]=(m2[k]||0)+manque;q.enPlus={cle:C.cleEnPlus(q),m2}}});
+   avant.forEach((x,k)=>{const manque=x*S-parts.reduce((s,p)=>s+(C.parts(p)[k]||0)*aire(p.pts),0),q=l.find(p=>C.parts(p).length>k);if((manque>1e-6||propres&&manque<-1e-6)&&q){const m2=q.enPlus?.m2||[];while(m2.length<k)m2.push(0);m2[k]=(m2[k]||0)+manque;q.enPlus={cle:C.cleEnPlus(q),m2}}});
    if(pente)for(const p of parts){const x=relief.batiment(p);if(x.possible!==pente.possible||x.lui!==pente.lui||x.sousSol!==pente.sousSol)p.coupe={cle:relief.cleCoupe(p),ajoute:pente.possible,lui:pente.lui,sousSol:pente.sousSol}}
    const suite=V.unites([...parts,...autres]);for(const x of suite)for(const p of x.parts||[x])if(autres.includes(p)&&!(x.parts||[]).some(p=>parts.includes(p)))p.vp=E.nid++;
    const photo=plans.empreinte(V.cle(u)),perdus=plans.separer(o,parts,u,V.unites([...parts,...autres])),ids=l.map(p=>p.id);
@@ -401,7 +456,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

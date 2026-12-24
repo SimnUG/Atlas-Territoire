@@ -98,7 +98,7 @@
  /* Afficher le plan du bâtiment T.bat, dans la variante en cours. */
  function afficher(){
   P.brancher();T.plan=P.active.plans.get(T.bat);if(!numeros().includes(T.iv))T.iv=T.iv===K.RDJ?0:Math.max(-(T.plan.ss?.length||0),Math.min(T.plan.niv.length-1,T.iv));
-  T.sel=null;T.actif=null;T.trait=T.mesure=null;T.lu=null;T.message=T.plan.change?{texte:SUIVI}:null;relire();
+  T.sel=null;T.actif=null;T.trait=T.mesure=null;T.lu=null;const dits=T.plan.dits||[];T.message=T.plan.change?{texte:[SUIVI,...dits.map(d=>nomNiveau(d.i)+'\u00a0: '+M.ditsEtage(d,true))].join(' ')}:null;relire();
  }
  function montrer(o){
   T.ouvert=o;document.querySelector('.app').classList.toggle('en2d',o);
@@ -113,7 +113,7 @@
  }
  function fermer(){
   if(!T.ouvert)return;
-  T.fermerSaisie(true);T.fermerMenu();prendre('choisir');for(const v of P.variantes)for(const p of v.plans.values())delete p.change;
+  T.fermerSaisie(true);T.fermerMenu();prendre('choisir');for(const v of P.variantes)for(const p of v.plans.values()){delete p.change;delete p.dits}
   montrer(false);P.enregistrer();T.oublier();const o=objet();if(o&&!(o.parts||[o]).some(p=>p.id===E.sel))E.sel=(o.parts||[o])[0].id;M.boutonsVue();M.maj();
  }
  /* La maquette a été changée dans un autre onglet : montrer les plans relus. */

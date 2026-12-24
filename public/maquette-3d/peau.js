@@ -95,8 +95,8 @@
    // Déplacé dans la pente, un bâtiment dessiné garde ses façades jusqu'à la fin du geste : seul le terrain change à son pied.
    if(g?.cle!==cle&&!(g&&dessine&&relief&&M.enGeste?.())){jeter(g);const plan=dessine?P.vue(P.active,o).p:null;g={cle,forme,plan,...dresser(o,plan,s,relief)};faits.set(o.id,g);M.comptes[o.id]=g.compte}
   }
-  placer(o,g.objets);
-  g.traits.material=ligne(s,choisi);for(const x of g.communs){x.material=g.traits.material;x.visible=!!choisi||M.projet.etat.sel!==x.avec&&o.id<x.avec}
+  placer(o,g.objets);const pale=!!choisi&&!!M.etageDe?.(o);for(const x of g.objets)if(x.isMesh){x.pleine??=x.material;x.material=pale?M.palir(x.pleine):x.pleine}
+  g.traits.material=ligne(s,choisi&&!pale);for(const x of g.communs){x.material=g.traits.material;x.visible=!!choisi||M.projet.etat.sel!==x.avec&&o.id<x.avec}
   return g.objets;
  };
  const essais=[];

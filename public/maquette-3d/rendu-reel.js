@@ -146,7 +146,7 @@
  /* Le vrai sol sous tout le reste, jusqu'à l'horizon, et le soubassement des bâtiments qui le dépassent. */
  function poserRelief(fond){
   const [x0,y0,x1,y1]=RS.cadre();etendre(RS.draper(percer([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]],[...zones.trous,...zones.creux]),-.06,true),fond);etendre(RS.lointain(-.06),fond);
-  const beton=mat('#b3afa6','beton',{pied:false,side:T.DoubleSide});for(const o of bats()){if(o.z0>0)continue;const b=Z.batiment(o),z=b.plancher-Z.REF();if(b.plancher-b.bas>.03)etendre(RS.mur(o.pts,a=>Math.min(RS.sol(a)-.1,z),()=>z),beton,true)}
+  const beton=mat('#b3afa6','beton',{pied:false,side:T.DoubleSide});for(const o of bats()){if(o.z0>0)continue;const b=Z.batiment(o),z=b.plancher-Z.REF();if(b.plancher-b.bas>.03)etendre(RS.mur(window.MaquetteCalculs.auSol(o),a=>Math.min(RS.sol(a)-.1,z),()=>z),beton,true)}
  }
  /* Parkings et voies : à leur niveau, avec leur talus d'herbe et leurs murs. Une voie sans parking suit le sol. */
  function amenager(route,enrobe){

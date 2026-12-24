@@ -1,8 +1,8 @@
 /* Calculs de la maquette 3D : hauteurs, surfaces, places et distances. */
 (function(root){
  'use strict';
- const node=typeof module==='object'&&module.exports,G=node?require('./geometrie'):root.MaquetteGeometrie,H=node?require('./toits'):root.MaquetteToits,V=node?require('./separer'):root.MaquetteSeparer;
- const {add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,morceaux,unContour}=G;
+ const node=typeof module==='object'&&module.exports,G=node?require('./geometrie'):root.MaquetteGeometrie,H=node?require('./toits'):root.MaquetteToits,V=node?require('./separer'):root.MaquetteSeparer,E=node?require('./etages'):root.MaquetteEtages;
+ const {add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,morceaux,unContour,surface}=G;
 
  /* ---------- hauteurs et surfaces d'un objet ---------- */
  const hautMur=o=>o.kind==='bat'?o.h1+(o.n-1)*o.h:0;
@@ -15,17 +15,28 @@
  /* Le déplacement qui pose le contour a sur le contour b, le même ailleurs : premier coin sur premier coin, côté A sur côté A. */
  const passer=(a,b)=>{if(a===b)return q=>q;const w=angleDe(b)-angleDe(a);return q=>add(tour(sub(q,a[0]),w),b[0])},angleDe=p=>Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0]);
  const porter=(c,t)=>unContour(morceaux(c).map(m=>m.map(t)));
+ /* ---------- le contour propre d'un étage (road book 9) ---------- */
+ /* o.propres : les niveaux modifiés seuls, par numéro, et les attiques par leur rang : {base, pts, fixe}. Voir etages.js. Un niveau absent a le contour du bâtiment. */
+ const cleNiveau=(o,i)=>i<o.n?String(i):i>o.n?'haut'+(i-o.n+1):'haut';
+ /* Le contour de l'étage courant i, quand le bâtiment a le contour p ; celui du dernier étage, d'où partent les attiques et le toit ; celui du rez-de-chaussée, posé au sol. */
+ const etageDe=(o,i,p=o.pts)=>{const e=o.propres?.[i];return e?porter(E.suivre(e.base,e.pts,o.pts).pts,passer(o.pts,p)):p};
+ const dernier=(o,p=o.pts)=>o.propres?etageDe(o,o.n-1,p):p,auSol=o=>!o.parts?etageDe(o,0):o.parts.some(p=>p.propres?.[0])?morceaux(reunis(o)[0].c)[0]:o.pts;
+ /* Les niveaux de ce bâtiment qui ont leur propre contour : numéros des étages, puis des attiques. */
+ const modifies=o=>!o.propres?[]:[...Array.from({length:o.n},(_,i)=>i).filter(i=>o.propres[i]),...(o.toit==='attique'?hautsDe(o).flatMap((h,k)=>h.propre?[o.n+k]:[]):[])];
+ /* L'ombre du bâtiment sur le sol, tous étages réunis : son contour, et sa surface. */
+ const silhouette=o=>!modifies(o).length?o.pts:retenir('o'+JSON.stringify([o.pts,o.n,o.propres,cleToit(o)]),()=>V.reunir([...Array.from({length:o.n},(_,i)=>etageDe(o,i)),...(o.toit==='attique'?hauts(o).flatMap(morceaux):[])])[0]);
+ const emprise=o=>aire(silhouette(o));
  /* Les parties qui touchent le bâtiment o, dans le repère du contour p. Les hauteurs partent du plancher de son niveau bas.
   * bas, mur : bas et haut de ses murs ; dit : le haut de son dernier attique, tel qu'il est demandé ; hauts : ses attiques ; pente(q) : hauteur de son toit en pente au-dessus de ses murs.
   * Une partie posée au sol descend jusqu'au sol. */
  function mitoyens(o,p=o.pts){
   const l=V.voisines(o);if(!l.length)return l;const t=passer(o.pts,p),r=passer(p,o.pts);
   return l.map(({o:q,dz})=>{const b=dz+(q.z0||0)-(o.z0||0),mur=b+hautMur(q);
-   return{id:q.id,sol:!q.z0,bas:q.z0?b:-1e3,mur,dit:mur+(q.toit==='attique'?nbHauts(q)*q.h:0),pts:q.pts.map(t),get hauts(){return q.toit==='attique'?hauts(q).map((c,k)=>({bas:mur+k*q.h,haut:mur+(k+1)*q.h,c:porter(c,t)})):[]},pente:q.toit==='pente'?x=>sousPans(q,r(x)):null,forme:q.toit==='pente'?[q.pente,q.moule||0]:0}});
+   return{id:q.id,sol:!q.z0,bas:q.z0?b:-1e3,mur,...(Array.from({length:q.n},(_,i)=>i).some(i=>q.propres?.[i])?{niv:Array.from({length:q.n},(_,i)=>({bas:i?b+q.h1+(i-1)*q.h:q.z0?b:-1e3,haut:b+q.h1+i*q.h,c:etageDe(q,i).map(t)})),dessus:dernier(q).map(t)}:{}),dit:mur+(q.toit==='attique'?nbHauts(q)*q.h:0),pts:q.pts.map(t),get hauts(){return q.toit==='attique'?hauts(q).map((c,k)=>({bas:mur+k*q.h,haut:mur+(k+1)*q.h,c:porter(c,t)})):[]},pente:q.toit==='pente'?x=>sousPans(q,r(x)):null,forme:q.toit==='pente'?[q.pente,q.moule||0]:0}});
  }
  const sousPans=(q,x)=>Math.max(0,...(pans(q)||pansDe(q)).filter(v=>dans(x,v.pts)).map(v=>v.z(x)));
  /* Ce que les parties vs cachent du mur ab : {id, t0, t1 : le long du mur, bas, haut, v}. */
- const caches=(vs,a,b)=>vs.flatMap(v=>[...V.contre(a,b,v.pts).map(([t0,t1])=>({id:v.id,t0,t1,bas:v.bas,haut:v.mur,v})),...v.hauts.flatMap(h=>morceaux(h.c).flatMap(p=>V.contre(a,b,p).map(([t0,t1])=>({id:v.id,t0,t1,bas:h.bas,haut:h.haut}))))]);
+ const caches=(vs,a,b)=>vs.flatMap(v=>[...(v.niv?v.niv.flatMap((e,i)=>V.contre(a,b,e.c).map(([t0,t1])=>({id:v.id,t0,t1,bas:e.bas,haut:e.haut,...(i===v.niv.length-1?{v}:{})}))):V.contre(a,b,v.pts).map(([t0,t1])=>({id:v.id,t0,t1,bas:v.bas,haut:v.mur,v}))),...v.hauts.flatMap(h=>morceaux(h.c).flatMap(p=>V.contre(a,b,p).map(([t0,t1])=>({id:v.id,t0,t1,bas:h.bas,haut:h.haut}))))]);
  /* Ce qui reste visible d'un mur de longueur L entre les hauteurs z0 et z1 : des bandes {t0, t1, r : [[bas, haut], …]}. */
  function visibles(l,L,z0,z1){
   const res=[],cs=[...new Set([0,L,...l.flatMap(c=>[c.t0,c.t1]).filter(t=>t>.05&&t<L-.05)])].sort((x,y)=>x-y);
@@ -48,19 +59,38 @@
  }
  const repereDe=p=>{const w=angleDe(p);return p.map(a=>tour(sub(a,p[0]),-w))},auMm=x=>Array.isArray(x)?x.map(auMm):Math.round(x*1e3)/1e3||0;
  /* Tout ce qui, chez les parties qui le touchent, change le dessin d'un bâtiment. */
- const cleMitoyens=o=>{const m=mitoyens(o);if(!m.length)return[];return mitoyens(o,repereDe(o.pts)).map(v=>[auMm([v.id,v.bas,v.mur,v.dit,v.pts,v.hauts.map(h=>[h.bas,h.haut,h.c])]),v.forme])};
+ const cleMitoyens=o=>{const m=mitoyens(o);if(!m.length)return[];return mitoyens(o,repereDe(o.pts)).map(v=>[auMm([v.id,v.bas,v.mur,v.dit,v.pts,v.hauts.map(h=>[h.bas,h.haut,h.c]),...(v.niv?[v.niv.map(e=>[e.bas,e.haut,e.c])]:[])]),v.forme])};
  /* Les parties au moins aussi hautes que l'attique k d'un bâtiment : contre elles, il n'a pas de retrait. */
  const hautes=(o,m,k)=>m.filter(v=>v.dit>=hautMur(o)+(k+1)*o.h-.02);
  /* Un toit en pente coupé garde la forme du toit d'origine tant que la partie garde la sienne : le contour entier, ou null. */
- function moule(o,p=o.pts){
+ function moule(o,p=dernier(o)){
   const m=o.toit==='pente'&&o.moule;if(!m||m.de.length!==p.length)return null;const t=passer(m.de,p);return m.de.some((a,i)=>lg(sub(t(a),p[i]))>.005)?null:m.tout.map(t);
  }
  /* Tout ce qui, dans un bâtiment, change la forme de ses attiques ou de ses combles, en dehors de son contour. */
- const cleToit=o=>[o.toit,nbHauts(o),...(o.toit==='attique'?[o.ret,!!o.memeAttique,...cleHautes(o)]:o.toit==='pente'?[...(nbHauts(o)>1?[o.pente,o.h]:[]),...(moule(o)?[o.moule]:[])]:[])];
- const cleHautes=o=>{const m=mitoyens(o),l=m.length&&nbHauts(o)?hautes(o,mitoyens(o,repereDe(o.pts)),0):[];return l.map(v=>[Array.from({length:nbHauts(o)},(_,k)=>v.dit>=hautMur(o)+(k+1)*o.h-.02?1:0),auMm(v.pts)])};
+ const cleToit=o=>[o.toit,nbHauts(o),...(o.toit==='attique'?[o.ret,!!o.memeAttique,...cleHautes(o)]:o.toit==='pente'?[...(nbHauts(o)>1?[o.pente,o.h]:[]),...(moule(o)?[o.moule]:[])]:[]),...proprePlan(o)];
+ /* Les contours propres, dans le repère du bâtiment : le déplacer ou le tourner n'y change rien. */
+ const proprePlan=o=>{const l=o.propres?modifies(o):[];if(!l.length)return[];const p=repereDe(o.pts);return[l.map(i=>[i,auMm(i<o.n?etageDe(o,i,p):porter(hauts(o)[i-o.n],passer(o.pts,p)))])]};
+ const cleHautes=o=>{const m=mitoyens(o),l=m.length&&nbHauts(o)?hautes(o,mitoyens(o,repereDe(o.pts)),0):[];return l.map(v=>[Array.from({length:nbHauts(o)},(_,k)=>v.dit>=hautMur(o)+(k+1)*o.h-.02?1:0),auMm(v.dessus||v.pts)])};
  /* Le contour de chaque attique ou niveau de combles, du plus bas au plus haut, tant que la forme le permet. p : le contour du dernier étage.
   * Chaque attique est en retrait du précédent, ou tous ont le contour du premier. Le premier niveau de combles a tout le contour ; le suivant, ce qui reste sous le toit à son plancher. */
- const hauts=(o,p=o.pts)=>nbHauts(o)?retenir('h'+JSON.stringify([p,cleToit(o)]),()=>{
+ const hauts=(o,p=o.pts)=>!nbHauts(o)?[]:!o.propres?lesHauts(o,p):o.toit==='pente'?lesHauts({...o,propres:null},dernier(o,p)):hautsDe(o).map(h=>p===o.pts?h.c:porter(h.c,passer(o.pts,p)));
+ /* Les attiques d'un bâtiment dont un niveau a son propre contour : {c, auto : le contour qu'il aurait sans modification, propre}. Le suivant part de celui d'en dessous. */
+ const hautsDe=o=>o.toit!=='attique'?[]:retenir('d'+JSON.stringify([o.pts,o.n,o.propres||0,nbHauts(o),o.ret,!!o.memeAttique,cleHautes(o)]),()=>{
+  const l=[],p=dernier(o),nu={...o,propres:null},m=hautes(o,mitoyens(o),0),pris=k=>o.propres?.[cleNiveau(o,o.n+k)];let R=null,nb=0;
+  for(let k=0;k<nbHauts(o);k++){
+   let auto;const sous=k?l[k-1].c:p;
+   if(k&&o.memeAttique)auto=l[0].c;
+   else if(!m.length){const r=k?morceaux(sous).flatMap(q=>H.retraits(q,o.ret)).filter(q=>aire(q)>=H.MINI):lesHauts({...nu,hauts:1,memeAttique:false},p).flatMap(morceaux);if(!r.length)break;auto=unContour(r)}
+   else{
+    const h=hautes(o,m,k),W=!k?V.reunir([p,...h.map(v=>v.dessus||v.pts)]):h.length===nb?R:V.commun(R,[p,...h.map(v=>v.dessus||v.pts)],.01);nb=h.length;
+    R=W.flatMap(q=>H.retraits(q,o.ret)).filter(q=>!k||aire(q)>=H.MINI);const r=V.commun(R,[p]).map(q=>V.depuis(q,p[0]));if(!r.length)break;auto=unContour(r);
+   }
+   const e=pris(k),c=e?E.suivre(e.base,e.pts,auto).pts:auto;if(e&&m.length&&!o.memeAttique)R=V.reunir([...V.moins(R,[p]),...morceaux(c)]);
+   l.push({c,auto,propre:!!e});
+  }
+  return l;
+ });
+ const lesHauts=(o,p=o.pts)=>nbHauts(o)?retenir('h'+JSON.stringify([p,cleToit(o)]),()=>{
   const l=[],m=o.toit==='attique'?hautes(o,mitoyens(o,p),0):[];if(m.length)return hautsColles(o,p,m);
   for(let k=0;k<nbHauts(o);k++){
    if(o.toit==='pente'){l.push(k&&coupeToit(o,k*o.h,p)||p);continue}
@@ -74,13 +104,13 @@
   const l=[];let R=null,nb=0;
   for(let k=0;k<nbHauts(o);k++){
    if(k&&o.memeAttique){l.push(l[0]);continue}
-   const h=hautes(o,m,k),W=!k?V.reunir([p,...h.map(v=>v.pts)]):h.length===nb?R:V.commun(R,[p,...h.map(v=>v.pts)],.01);nb=h.length;
+   const h=hautes(o,m,k),W=!k?V.reunir([p,...h.map(v=>v.dessus||v.pts)]):h.length===nb?R:V.commun(R,[p,...h.map(v=>v.dessus||v.pts)],.01);nb=h.length;
    R=W.flatMap(q=>H.retraits(q,o.ret)).filter(q=>!k||aire(q)>=H.MINI);const r=V.commun(R,[p]).map(q=>V.depuis(q,p[0]));if(!r.length)break;l.push(unContour(r));
   }
   return l;
  }
  /* Ce que le toit en pente laisse à la hauteur y au-dessus des murs, ou null. */
- function coupeToit(o,y,p=o.pts){
+ function coupeToit(o,y,p=dernier(o)){
   const M=moule(o,p);if(M){const c=coupeToit({...o,moule:null},y,M),r=c?V.commun(morceaux(c),[p]).map(q=>V.depuis(q,p[0])):[];return r.length?unContour(r):null}
   if(p.length!==4){const r=H.retraits(p,y/pentu(o));return r.length?unContour(r):null}
   const f=faite({...o,pts:p}),k=y/f.h;if(k>=.95)return null;const q=[f.r0,f.r1,f.r1,f.r0].map((r,i)=>add(f.p[i],sub(r,f.p[i]),k));
@@ -90,7 +120,7 @@
  /* Le toit à un versant par façade, pour une forme qui n'a pas quatre côtés. */
  const croupes=(p)=>retenir('c'+JSON.stringify(p),()=>H.croupes(p));
  /* Les versants d'un toit en pente coupé : {pts : contour à plat, a, b : la façade dont ils partent, z(q) : hauteur au-dessus des murs}. null si le toit est entier. */
- function pans(o,p=o.pts){
+ function pans(o,p=dernier(o)){
   const M=moule(o,p);if(!M)return null;
   return retenir('p'+JSON.stringify([p,o.pente,o.moule]),()=>pansDe({...o,moule:null,pts:M}).flatMap(v=>V.commun([v.pts],[p],0).map(pts=>({...v,pts}))));
  }
@@ -98,10 +128,10 @@
   if(o.pts.length===4){const {p,r0,r1,h}=faite(o);return[[p[0],p[1],r1,r0],[p[2],p[3],r0,r1]].map(q=>{const [a,b,c]=q,e=sub(b,a),l=cro(e,sub(c,a))||1;return{pts:q,a,b,z:x=>h*cro(e,sub(x,a))/l}})}
   const tan=pentu(o);return croupes(o.pts).bandes.map(v=>{const a=o.pts[v.i],b=o.pts[(v.i+1)%o.pts.length],u=uni(sub(b,a));return{pts:[v.a,v.b,v.c,v.d],a,b,z:x=>cro(u,sub(x,a))*tan}});
  }
- const hautToit=(o,p=o.pts)=>o.toit!=='pente'?0:moule(o,p)?Math.max(0,...pans(o,p).flatMap(v=>v.pts.map(v.z))):p.length===4?faite({...o,pts:p}).h:croupes(p).max*pentu(o);
+ const hautToit=(o,p=dernier(o))=>o.toit!=='pente'?0:moule(o,p)?Math.max(0,...pans(o,p).flatMap(v=>v.pts.map(v.z))):p.length===4?faite({...o,pts:p}).h:croupes(p).max*pentu(o);
  const hautTout=o=>hautMur(o)+(o.toit==='pente'?hautToit(o):hauts(o).length*o.h);
  /* Le toit est trop bas pour tous les niveaux de combles demandés. */
- const toitBas=o=>o.toit==='pente'&&nbHauts(o)>1&&hautToit(moule(o)?{...o,moule:null,pts:moule(o)}:o)<(nbHauts(o)-1)*o.h+COMBLES_MINI;
+ const toitBas=o=>o.toit==='pente'&&nbHauts(o)>1&&hautToit(moule(o)?{...o,moule:null,propres:null,pts:moule(o)}:o)<(nbHauts(o)-1)*o.h+COMBLES_MINI;
  const faite=o=>{
   let p=o.pts;const L=i=>lg(sub(p[(i+1)%4],p[i]));
   if(L(0)+L(2)<L(1)+L(3))p=[p[1],p[2],p[3],p[0]];
@@ -110,12 +140,17 @@
  /* Estimation de faisabilité (road book 3). Ces coefficients et le ratio de départ ne sont écrits qu'ici. */
  const PART_SOUS_TOIT=.7,PART_PLANCHER=.9,RATIO={depart:.93,min:.5,max:1};
  /* Part de l'étage courant que compte chaque attique ou niveau de combles : une part de celui d'en dessous, ou la même pour tous s'ils ont le même contour. */
- const part=(o,k)=>PART_SOUS_TOIT**(o.toit==='attique'&&o.memeAttique?1:k+1),parts=o=>{const plus=o.enPlus?.cle===cleEnPlus(o)?o.enPlus.m2:[];return hauts(o).map((_,k)=>part(o,k)+(plus[k]||0)/aire(o.pts))},nomHaut=(o,k,n)=>(o.toit==='attique'?'Attique':'Combles')+(n>1?' '+(k+1):'');
+ const part=(o,k)=>PART_SOUS_TOIT**(o.toit==='attique'&&o.memeAttique?1:k+1),parts=o=>{
+  const plus=o.enPlus?.cle===cleEnPlus(o)?o.enPlus.m2:[],l=modifies(o);if(!l.length)return hauts(o).map((_,k)=>part(o,k)+(plus[k]||0)/aire(o.pts));
+  // Un attique tiré seul compte sa part en proportion : agrandi de 10 %, il compte 10 % de plus. Le tout est rapporté au contour du bâtiment.
+  const s=aire(dernier(o))/aire(o.pts),h=o.toit==='attique'?hautsDe(o):hauts(o).map(c=>({c,auto:c})),r=[];
+  h.forEach((e,k)=>r.push((!k?s*PART_SOUS_TOIT:o.toit==='attique'&&o.memeAttique?r[0]:r[k-1]*PART_SOUS_TOIT)*(e.propre?surface(e.c)/surface(e.auto):1)));return r.map((x,k)=>x+(plus[k]||0)/aire(o.pts));
+ },nomHaut=(o,k,n)=>(o.toit==='attique'?'Attique':'Combles')+(n>1?' '+(k+1):'');
  /* Quand une coupe laisse un attique d'un seul côté, ce côté compte aussi la part de l'autre, enPlus.m2 : le total ne bouge pas. Cela cesse dès que son contour ou son toit change. */
- const cleEnPlus=o=>JSON.stringify([o.toit,nbHauts(o),o.ret,!!o.memeAttique,o.toit==='pente'?o.pente:0,Math.round(aire(o.pts)*100)]);
+ const cleEnPlus=o=>JSON.stringify([o.toit,nbHauts(o),o.ret,!!o.memeAttique,o.toit==='pente'?o.pente:0,Math.round(aire(o.pts)*100),...proprePlan(o)]);
  /* info : ce que le plan 2D dit des niveaux en parking, ou null. info.rdc : le stationnement d'un rez-de-chaussée en parking.
   * Un niveau en parking compte 0 m² de surface de plancher et 0 m² de surface habitable, sans exception (road book 9). */
- const estime=(o,info)=>aire(o.pts)*(o.n-(info?.rdc?1:0)+parts(o).reduce((a,x)=>a+x,0))*PART_PLANCHER;
+ const estime=(o,info)=>modifies(o).some(i=>i<o.n)?(Array.from({length:o.n},(_,i)=>i&&1||!info?.rdc?aire(etageDe(o,i)):0).reduce((a,x)=>a+x,0)+aire(o.pts)*parts(o).reduce((a,x)=>a+x,0))*PART_PLANCHER:aire(o.pts)*(o.n-(info?.rdc?1:0)+parts(o).reduce((a,x)=>a+x,0))*PART_PLANCHER;
  const plancher=(o,info)=>estime(o,info)+duRdj(o,RATIO.depart,info).plancher;
  const RIEN={plancher:0,habitable:0};
  /* Le ratio propre au bâtiment, ou à défaut celui du projet. */
@@ -125,22 +160,22 @@
   * En parking, il compte pour zéro, comme un rez-de-chaussée en parking. Sinon, il reste hors total tant qu'il n'est pas compté. */
  function rdj(o,ratio,info){
   const j=info?.rdj;if(!j)return null;if(j.parking)return{nom:'RDJ',...RIEN,parking:j.parking};
-  const s=aire(o.pts)*PART_PLANCHER;return{nom:'RDJ',plancher:s,habitable:s*ratioDe(o,ratio),...(j.compte?{}:{hors:true})};
+  const s=aire(auSol(o))*PART_PLANCHER;return{nom:'RDJ',plancher:s,habitable:s*ratioDe(o,ratio),...(j.compte?{}:{hors:true})};
  }
  const duRdj=(o,ratio,info)=>{const j=rdj(o,ratio,info);return j&&!j.hors?j:RIEN};
  /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
  function etages(o,ratio,info){
   if(o.parts)return etagesReunis(o,ratio,info);
-  const s=aire(o.pts)*PART_PLANCHER,haut=parts(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
+  const s=aire(o.pts)*PART_PLANCHER,haut=parts(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:o.propres?.[i]?aire(etageDe(o,i))*PART_PLANCHER:s}));
   haut.forEach((x,k)=>l.push({nom:nomHaut(o,k,haut.length),plancher:s*x}));
   return l.map((e,i)=>!i&&info?.rdc?{nom:e.nom,...RIEN,parking:info.rdc}:{...e,habitable:e.plancher*ratioDe(o,ratio)});
  }
  /* Les niveaux d'un bâtiment réuni, « Le même bâtiment » : {nom, c : le contour réuni de toutes les parties qui ont ce niveau, l : leurs numéros dans o.parts}. */
- const reunis=o=>retenir('r'+JSON.stringify([o.z0>0,o.parts.map(p=>[p.pts,p.n,cleToit(p)])]),()=>{
+ const reunis=o=>retenir('r'+JSON.stringify([o.z0>0,o.parts.map(p=>[p.pts,p.n,cleToit(p),p.propres||0])]),()=>{
   const h=o.parts.map(p=>hauts(p));
   return Array.from({length:Math.max(...o.parts.map((p,j)=>p.n+h[j].length))},(_,i)=>{
-   const l=o.parts.flatMap((p,j)=>i<p.n+h[j].length?[j]:[]),plein=l.length===o.parts.length&&o.parts.every(p=>i<p.n),j=l[0];
-   return{l,nom:i<o.n?o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC':nomHaut(o.parts[j],i-o.parts[j].n,h[j].length),c:plein?o.pts:unContour(V.assembler(l.flatMap(j=>{const p=o.parts[j];return i<p.n?[p.pts]:morceaux(h[j][i-p.n])})))};
+   const l=o.parts.flatMap((p,j)=>i<p.n+h[j].length?[j]:[]),plein=l.length===o.parts.length&&o.parts.every(p=>i<p.n&&!p.propres?.[i]),j=l[0];
+   return{l,nom:i<o.n?o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC':nomHaut(o.parts[j],i-o.parts[j].n,h[j].length),c:plein?o.pts:unContour(V.assembler(l.flatMap(j=>{const p=o.parts[j];return i<p.n?[etageDe(p,i)]:morceaux(h[j][i-p.n])})))};
   });
  });
  function etagesReunis(o,ratio,info){
@@ -212,19 +247,23 @@
  function totaux(objs,ratio,{dim=PLACE,info=()=>null}={}){
   const som=(k,f)=>objs.filter(x=>x.kind===k).reduce((a,x)=>a+f(x),0),infos=new Map(objs.filter(x=>x.kind==='bat').map(b=>[b,info(b)]));
   const terrain=som('terrain',x=>aire(x.pts)),vert=som('vert',x=>aire(x.pts));
-  const emprise=objs.filter(b=>b.kind==='bat'&&!b.z0).reduce((a,b)=>a+aire(b.pts),0);
+  // L'emprise est l'ombre des bâtiments : deux parties séparées dont un étage avance ne la comptent pas deux fois.
+  const poses=objs.filter(b=>b.kind==='bat'&&!b.z0),bougees=new Set(poses.filter(b=>b.souche!==undefined&&modifies(b).length).map(b=>b.souche)),faites=new Set();
+  const lEmprise=poses.reduce((a,b)=>{if(!bougees.has(b.souche))return a+emprise(b);if(faites.has(b.souche))return a;faites.add(b.souche);return a+V.reunir(poses.filter(q=>q.souche===b.souche).map(silhouette)).reduce((s,p)=>s+aire(p),0)},0);
   const part=x=>terrain?x/terrain*100:null,exterieures=som('parking',x=>places(x,dim).n);
   const n={RDC:0,RDJ:0,'Sous-sol':0};let couvert=0,pmr=0,rdjLibre=0,avecCouvert=false;
   for(const [b,i] of infos){
    if(!i)continue;for(const [k,s] of [[i.bas||'RDC',i.rdc],['RDJ',i.rdj?.parking],...i.ss.map(s=>['Sous-sol',s])])if(s){avecCouvert=true;n[k]+=s.places;couvert+=s.couvert;pmr+=s.pmr}
    const j=rdj(b,ratio,i);if(j?.hors&&!i.rdj.logements)rdjLibre+=j.plancher;
   }
-  return{terrain,emprise,partEmprise:part(emprise),plancher:som('bat',b=>plancher(b,infos.get(b))),habitable:som('bat',b=>habitable(b,ratio,infos.get(b))),vert,partVert:part(vert),
+  return{terrain,emprise:lEmprise,partEmprise:part(lEmprise),plancher:som('bat',b=>plancher(b,infos.get(b))),habitable:som('bat',b=>habitable(b,ratio,infos.get(b))),vert,partVert:part(vert),
    places:exterieures+n.RDC+n.RDJ+n['Sous-sol'],exterieures,rdc:n.RDC,rdj:n.RDJ,sousSol:n['Sous-sol'],pmr,couvert,avecCouvert,rdjLibre};
  }
 
  /* ---------- distances du bâtiment choisi aux limites du terrain et aux autres bâtiments ---------- */
+ /* Elles se mesurent depuis l'étage qui avance le plus. */
  function distances(o,terrains,bats){
+  if(o.kind==='bat'){const nu=b=>b.propres?{...b,propres:null,pts:silhouette(b)}:b;if(o.propres||bats.some(b=>b.propres)){bats=bats.filter(q=>q===o||!(o.souche!==undefined&&q.souche===o.souche&&V.touche(o.pts,q.pts))).map(nu);o=nu(o)}}
   const res=[],coupe=(a,b,p)=>{const x=add(a,sub(b,a),.02),y=add(a,sub(b,a),.98);return p.some((q,i)=>croise(x,y,q,p[(i+1)%p.length]))};
   for(const t of terrains)t.pts.forEach((a,i)=>{
    const b=t.pts[(i+1)%t.pts.length],u=uni(sub(b,a));let m=null;
@@ -247,8 +286,8 @@
   }
   return res;
  }
- const deborde=(o,terrains)=>terrains.length>0&&o.pts.some((a,i)=>{
-  const m=mil(a,o.pts[(i+1)%o.pts.length]),c=centre(o.pts);
+ const deborde=(o,terrains,p=o.kind==='bat'?silhouette(o):o.pts)=>terrains.length>0&&p.some((a,i)=>{
+  const m=mil(a,p[(i+1)%p.length]),c=centre(p);
   return[a,m].some(q=>!terrains.some(t=>dans(add(q,uni(sub(c,q)),.03),t.pts)));
  });
 
@@ -294,7 +333,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,reunis,mitoyens,caches,visibles,bouches,cleMitoyens,moule,pans,part,parts,cleEnPlus,hautMur,HAUTS_MAX,nbHauts,hauts,cleToit,coupeToit,pentu,croupes,hautToit,toitBas,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,cleNiveau,etageDe,dernier,auSol,modifies,silhouette,emprise,hautsDe,reunis,mitoyens,caches,visibles,bouches,cleMitoyens,moule,pans,part,parts,cleEnPlus,hautMur,HAUTS_MAX,nbHauts,hauts,cleToit,coupeToit,pentu,croupes,hautToit,toitBas,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

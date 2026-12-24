@@ -9,7 +9,7 @@ const vm=require('node:vm');
 const B=require('../public/maquette-3d/bibliotheque'),P=require('../public/maquette-3d/projet'),R=require('../public/maquette-3d/terrain-reel');
 
 const RACINE=path.join(__dirname,'..'),ETAT='atlas-maquette-3d-choix-v1',PASSAGE='atlas-maquette-3d-ouvrir-v1';
-const CODE=['node_modules/clipper-lib/clipper.js',...['geometrie','union','toits','separer','terrain-reel','calculs','relief','donnees','plan-calculs','plans','bibliotheque','projet','choix-terrain'].map(n=>'public/maquette-3d/'+n+'.js')]
+const CODE=['node_modules/clipper-lib/clipper.js',...['geometrie','union','toits','separer','etages','terrain-reel','calculs','relief','donnees','plan-calculs','plans','bibliotheque','projet','choix-terrain'].map(n=>'public/maquette-3d/'+n+'.js')]
  .map(f=>new vm.Script(fs.readFileSync(path.join(RACINE,f),'utf8'),{filename:f}));
 
 /* Deux terrains à 70 km l'un de l'autre, deux parcelles sur chacun. */
@@ -169,4 +169,12 @@ test('La question du road book et ses trois réponses sont dans la page',()=>{
  const h=fs.readFileSync(path.join(RACINE,'public/maquette-3d/terrain.html'),'utf8').match(/<dialog id="quitter"[\s\S]*?<\/dialog>/)[0],t=h.replace(/<[^>]+>/g,'\n').split('\n').filter(x=>x.trim());
  assert.equal(t.slice(0,2).join(' '),'Les parcelles choisies ne sont pas validées. Que faire avant de changer de terrain ?');
  assert.deepEqual(t.slice(2),['Enregistrer dans « Mes maquettes »','Ne pas garder','Annuler']);
+});
+
+test('La page du terrain et la page 3D chargent tous les fichiers de calcul, avant ceux qui s’en servent',()=>{
+ for(const page of ['public/maquette-3d/terrain.html','public/maquette-3d.html']){
+  const html=require('node:fs').readFileSync(page,'utf8'),place=f=>html.indexOf(`/maquette-3d/${f}.js"`);
+  for(const f of ['separer','etages','calculs','plans','bibliotheque','projet'])assert.ok(place(f)>0,page+' : '+f);
+  assert.ok(place('etages')<place('calculs')&&place('calculs')<place('projet'),page);
+ }
 });

@@ -51,7 +51,7 @@
  let onglet='volume',fins=false; // fins : « Côtés, orientation et base » ouvert
  const montrerOnglet=M.onglets('onglets',k=>{onglet=k;if(R.actif())M.maj();else panneau()}); // dans la pente, la scène montre aussi l'onglet ouvert
  /* L'onglet montré, ou null si aucun bâtiment n'est choisi. « Pente » n'existe pas en terrain plat. */
- const ouvert=()=>choisi()?.kind!=='bat'?null:onglet==='relief'&&!R.actif()?'volume':onglet;M.ongletOuvert=ouvert;
+ const ouvert=()=>choisi()?.kind!=='bat'||M.projet.etage()?null:onglet==='relief'&&!R.actif()?'volume':onglet;M.ongletOuvert=ouvert;
  const nommer=o=>`<input class="champ" id="nom" aria-label="Nom" value="${esc((o.kind==='bat'?M.projet.nomDe(o).nom:o.nom)||NOMS[o.kind])}">`+(o.kind==='bat'&&M.projet.nomDe(o).rang?`<p class="note partie">Partie ${M.projet.nomDe(o).rang} sur ${M.projet.nomDe(o).sur}</p>`:'');
  /* Une ligne par partie collée : le même bâtiment, ou deux cages d'escalier. */
  const lesParties=o=>{const n=M.projet.nomDe(o),l=window.MaquetteSeparer.membres(o);return M.projet.voisines(o).map(({o:q})=>{const oui=l.includes(q),qui=oui?'partie '+M.projet.nomDe(q).rang:q.nom;return`<div class="lig"><label for="p_avec${q.id}">Avec ${esc(qui)}</label><select class="champ large" id="p_avec${q.id}" data-avec="${q.id}"><option value="oui"${oui?' selected':''}>Le même bâtiment</option><option value="non"${oui?'':' selected'}>Deux cages d’escalier</option></select></div>`}).join('')+(n.rang?'<p class="note">Altitude, hauteurs, RDJ et sous-sols sont communs à toutes les parties.</p>':'')};
@@ -68,11 +68,11 @@
    +champ('p_h1','Rez-de-chaussée, m',fr(o.h1))+champ('p_h','Étage courant, m',fr(o.h))
    +`<div class="lig"><label for="p_toit">Toit</label><select class="champ" id="p_toit"><option value="plat">Plat</option><option value="attique">Attique</option><option value="pente">En pente</option></select></div>`
    +(o.toit==='attique'?champ('p_ret','Retrait attique, m',fr(o.ret))+(K.nbHauts(o)>1?`<label class="r-case"><input type="checkbox" id="p_chaque"${o.memeAttique?'':' checked'}>Retrait à chaque attique</label>`:''):'')+(o.toit==='pente'?champ('p_pente','Pente du toit, degrés',fr(o.pente,0)):'')+defautToit(o)
-   +lesParties(o)+`<button class="plusfin" id="fins" aria-expanded="${fins}">Côtés, orientation et base</button>`+(fins?champ('p_z0','Hauteur de la base, m',fr(o.z0))+champ('p_ang','Orientation, degrés',fr(orientation(o),1))+cotes(o):''),
+   +M.ligneEtages(o)+lesParties(o)+`<button class="plusfin" id="fins" aria-expanded="${fins}">Côtés, orientation et base</button>`+(fins?champ('p_z0','Hauteur de la base, m',fr(o.z0))+champ('p_ang','Orientation, degrés',fr(orientation(o),1))+cotes(o):''),
   relief:o=>M.fichePente(o),
   style:o=>defautToit(o)+M.blocStyle(o,`<p class="note" id="facades">${facades(o)}</p>`),
   surfaces:o=>defautToit(o)+champ('p_ratio','Ratio habitable',enRatio(ratioDe(o,ratio())))+(o.ratio===undefined?'':'<div class="act"><button id="ratioProjet">Reprendre le ratio du projet</button></div>')
-   +'<div class="res">'+li('Emprise',fr(aire(o.pts),0)+' m²')+li('Surface de plancher',enM2(plancher(o,info(o))))+li('Surface habitable',enM2(habitable(o,ratio(),info(o))))+lignesParking(info(o))+li('Hauteur totale',fr(hautTout(o))+' m')+'</div>'+deCote([o])+detail(o)
+   +'<div class="res">'+li('Emprise',fr(K.emprise(o),0)+' m²')+li('Surface de plancher',enM2(plancher(o,info(o))))+li('Surface habitable',enM2(habitable(o,ratio(),info(o))))+lignesParking(info(o))+li('Hauteur totale',fr(hautTout(o))+' m')+'</div>'+deCote([o])+detail(o)
  };
  /* Le stationnement d'un bâtiment, dans l'onglet « Surfaces ». */
  function lignesParking(i){
@@ -92,11 +92,11 @@
   else{
    h=nommer(o);
    if(o.enclave)h+=`<p class="alerte">Une parcelle non choisie est enclavée : ${fr(o.enclave,0)} m² sont comptés en trop.</p>`;
-   if(o.kind==='bat')h+=(deborde(o,terrains())?'<p class="alerte">Ce bâtiment dépasse du terrain.</p>':'')+ONGLETS[ouvert()](o);
+   if(o.kind==='bat')h+=(deborde(o,terrains())?'<p class="alerte">Ce bâtiment dépasse du terrain.</p>':'')+(M.projet.etage()?M.ficheEtage():ONGLETS[ouvert()](o));
    else if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
    else h+=(o.kind==='parking'||o.kind==='voirie'?M.ficheParking(o):'')+(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
     +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+(o.kind==='terrain'?M.ficheTerrain(o):'')+'</div>'+(o.kind==='terrain'?M.noteTerrain():'')+(o.kind==='parking'?M.blocPlaces():'');
-   h+=actions(o);
+   if(!M.projet.etage())h+=actions(o);
   }
   $('ongletPente').hidden=!R.actif();montrerOnglet(ouvert());
   const actif=document.activeElement?.id;$('props').innerHTML=h;if($('p_toit'))$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});
@@ -111,7 +111,7 @@
   const c=terrains().map(contenance);if(!c.length||c.some(x=>!x||x.inconnues.length))return'';
   const a=fr(c.reduce((s,x)=>s+x.total,0),0);return a===fr(totaux(E.S.objs).terrain,0)?'':' Contenance cadastrale : '+a+' m².';
  };
- const AIDES={choisir:()=>choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer, un « + » pour créer un angle. Cliquer sur une cote pour saisir une valeur exacte.':'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
+ const AIDES={choisir:()=>M.projet.etage()?M.aideEtage():choisi()?.kind==='bat'?'Glisser le bâtiment pour le déplacer, une poignée pour l\'étirer, un « + » pour créer un angle. Cliquer sur une cote pour saisir une valeur exacte.'+M.aideEtage():'Cliquer sur un élément pour le modifier. Glisser dans le vide pour tourner la vue.',
   parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.')+officielle(),
   mesurer:()=>E.mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
   separer:()=>M.aideSeparer(),

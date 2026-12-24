@@ -38,8 +38,8 @@
  /* ---------- le dessin ---------- */
  /* Les niveaux d'un bâtiment, du plus profond au plus haut : nom, hauteur, genre. */
  function niveaux(o,b){
-  const l=K.sousSols(o).map((_,i)=>[R.nomNiveau(o,-1-i),hautSous(o),'sous']).reverse();if(b.ajoute)l.push(['RDJ',b.hj,'rdj']);
-  for(let i=0;i<o.n;i++){const nom=R.nomNiveau(o,i);l.push([nom,i?o.h:o.h1,nom==='RDJ'?'rdj':''])}
+  const l=K.sousSols(o).map((_,i)=>[R.nomNiveau(o,-1-i),hautSous(o),'sous',o.pts]).reverse();if(b.ajoute)l.push(['RDJ',b.hj,'rdj',K.auSol(o)]);
+  for(let i=0;i<o.n;i++){const nom=R.nomNiveau(o,i);l.push([nom,i?o.h:o.h1,nom==='RDJ'?'rdj':'',K.etageDe(o,i)])}
   return l;
  }
  /* Les deux versants d'un toit en pente : leur contour, et leur hauteur en un point au-dessus des murs. */
@@ -55,7 +55,7 @@
  let vue=null;
  function dessiner(t){
   const boiteD=$('r_dessin'),W=boiteD.clientWidth||900,H=boiteD.clientHeight||230,l=[];for(let v=t.a;v<t.b;v+=.5)l.push([v,R.alt(t.en(v))]);l.push([t.b,R.alt(t.en(t.b))]);
-  const lesBats=bats().flatMap(o=>morceaux(t,o.pts).map(m=>({o,m,b:R.batiment(o)}))),sols=l.map(q=>q[1]);
+  const lesBats=bats().flatMap(o=>morceaux(t,K.silhouette(o)).map(m=>({o,m,b:R.batiment(o)}))),sols=l.map(q=>q[1]);
   const haut=Math.max(...sols,...lesBats.map(x=>x.b.sommet)),bas=Math.min(...sols,...lesBats.map(x=>x.o.z0?Infinity:x.b.fond))-1.2;
   const k=Math.max(.5,Math.min((W-74)/(t.b-t.a),(H-34)/(haut-bas+1))),gx=52+(W-74-(t.b-t.a)*k)/2,vide=Math.max(0,(H-34-(haut-bas+1)*k)/2),X=v=>gx+(v-t.a)*k,Y=z=>H-12-vide-(z-bas)*k,n=x=>x.toFixed(1);vue={t,k,gx,H,X};
   let mots='';const mot=(c,x,y,t)=>{mots+=`<text class="${c}" x="${n(x)}" y="${n(y)}">${t}</text>`};
@@ -67,18 +67,20 @@
   /* Sous un bâtiment : terre enlevée au-dessus du fond, ajoutée en dessous. */
   const terre=(m,f,g,c)=>{const q=sol(...m);return`<path fill="url(#${c})" d="M${trace(q.map(a=>[a[0],g(a[1],f)]))}L${n(X(m[1]))} ${n(Y(f))}L${n(X(m[0]))} ${n(Y(f))}Z"/>`};
   for(const {o,m,b} of lesBats){
+   // Un étage qui a son contour se coupe selon le sien ; le toit part du dernier étage. dedans : les morceaux d'un contour qui sont dans le morceau m du trait.
+   const propre=K.modifies(o).length>0,dedans=c=>propre?morceaux(t,c).filter(u=>u[1]>m[0]+.01&&u[0]<m[1]-.01):[m];
    const x=X(m[0]),w=(m[1]-m[0])*k,on=o.id===E.sel?' on':'';let z=o.z0?b.rdc+o.z0:b.fond;
-   if(!o.z0)s+=terre(m,b.fond,Math.min,'h_ajo')+`<rect class="c-air" x="${n(x)}" y="${n(Y(b.sommet))}" width="${n(w)}" height="${n((b.sommet-b.fond)*k)}"/>`;
-   for(const [nom,h,genre] of niveaux(o,b)){const yh=Y(z+h);s+=`<rect class="c-bat ${genre}${on}" x="${n(x)}" y="${n(yh)}" width="${n(w)}" height="${n(h*k)}"/>`;if(w>nom.length*7.5+6&&h*k>13)mot('c-nom',x+w/2,yh+h*k/2+4.5,nom);z+=h}
-   if(!o.z0)s+=terre(m,b.fond,Math.max,'h_enl');
+   if(!o.z0)for(const g of dedans(K.auSol(o)))s+=terre(g,b.fond,Math.min,'h_ajo')+`<rect class="c-air" x="${n(X(g[0]))}" y="${n(Y(b.sommet))}" width="${n((g[1]-g[0])*k)}" height="${n((b.sommet-b.fond)*k)}"/>`;
+   for(const [nom,h,genre,c] of niveaux(o,b)){const yh=Y(z+h);for(const g of dedans(c)){const x=X(g[0]),w=(g[1]-g[0])*k;s+=`<rect class="c-bat ${genre}${on}" x="${n(x)}" y="${n(yh)}" width="${n(w)}" height="${n(h*k)}"/>`;if(w>nom.length*7.5+6&&h*k>13)mot('c-nom',x+w/2,yh+h*k/2+4.5,nom)}z+=h}
+   if(!o.z0)for(const g of dedans(K.auSol(o)))s+=terre(g,b.fond,Math.max,'h_enl');
    if(hautTout(o)<=hautMur(o)+.05)continue;
    const hauts=K.hauts(o),nommer=(i,u,y,h)=>{const nom=R.nomNiveau(o,o.n+i);if((u[1]-u[0])*k>nom.length*7.5+6&&h*k>13)mot('c-nom',X((u[0]+u[1])/2),Y(y+h/2)+4.5,nom)};
    if(o.toit==='attique'){hauts.forEach((c,i)=>{for(const p of G.morceaux(c))for(const u of morceaux(t,p)){s+=`<rect class="c-bat${on}" x="${n(X(u[0]))}" y="${n(Y(z+(i+1)*o.h))}" width="${n((u[1]-u[0])*k)}" height="${n(o.h*k)}"/>`;nommer(i,u,z+i*o.h,o.h)}});continue}
-   const coupe=K.pans(o); // le toit d'une partie séparée : les versants d'origine, coupés à la partie
-   if(!coupe&&o.pts.length!==4){const l=profil(o,t).filter(q=>q[0]>=m[0]-.01&&q[0]<=m[1]+.01);if(l.length)s+=`<path class="c-bat${on}" d="M${n(x)} ${n(Y(z))}${l.map(q=>`L${n(X(q[0]))} ${n(Y(z+q[1]))}`).join('')}L${n(x+w)} ${n(Y(z))}Z"/>`}
+   const coupe=K.pans(o),haut=propre?{...o,pts:K.dernier(o),propres:null}:o; // le toit d'une partie séparée : les versants d'origine, coupés à la partie
+   if(!coupe&&haut.pts.length!==4)for(const m of dedans(haut.pts)){const x=X(m[0]),w=(m[1]-m[0])*k,l=profil(haut,t).filter(q=>q[0]>=m[0]-.01&&q[0]<=m[1]+.01);if(l.length)s+=`<path class="c-bat${on}" d="M${n(x)} ${n(Y(z))}${l.map(q=>`L${n(X(q[0]))} ${n(Y(z+q[1]))}`).join('')}L${n(x+w)} ${n(Y(z))}Z"/>`}
    // Deux niveaux de combles ou plus : leur plancher, là où le toit laisse la place.
    if(hauts.length>1&&!K.toitBas(o))hauts.forEach((c,i)=>{for(const p of G.morceaux(c))for(const u of morceaux(t,p)){if(u[0]<m[0]-.01||u[1]>m[1]+.01)continue;if(i)mots+=`<path class="c-niv" d="M${n(X(u[0]))} ${n(Y(z+i*o.h))}H${n(X(u[1]))}"/>`;nommer(i,u,z+i*o.h,Math.min(o.h,K.hautToit(o)-i*o.h))}});
-   if(coupe||o.pts.length===4)for(const v of coupe?coupe.map(v=>({pts:v.pts,h:v.z})):versants(o))for(const u of morceaux(t,v.pts))s+=`<path class="c-bat${on}" d="M${n(X(u[0]))} ${n(Y(z))}${u.map(v2=>`L${n(X(v2))} ${n(Y(z+v.h(t.en(v2))))}`).join('')}L${n(X(u[1]))} ${n(Y(z))}Z"/>`;
+   if(coupe||haut.pts.length===4)for(const v of coupe?coupe.map(v=>({pts:v.pts,h:v.z})):versants(haut))for(const u of morceaux(t,v.pts))s+=`<path class="c-bat${on}" d="M${n(X(u[0]))} ${n(Y(z))}${u.map(v2=>`L${n(X(v2))} ${n(Y(z+v.h(t.en(v2))))}`).join('')}L${n(X(u[1]))} ${n(Y(z))}Z"/>`;
   }
   // Parkings, voies d'accès et talus : la terre ajoutée ou enlevée jusqu'au sol fini.
   let q=[];const poser=()=>{if(q.length>1){const plus=q.reduce((a,c)=>a+c[2]-c[1],0)>0,fin=q.map(c=>n(X(c[0]))+' '+n(Y(c[2])));s+=`<path fill="url(#${plus?'h_ajo':'h_enl'})" d="M${q.map(c=>n(X(c[0]))+' '+n(Y(c[1]))).join('L')}L${fin.slice().reverse().join('L')}Z"/><path class="c-fini" d="M${fin.join('L')}"/>`}q=[]};
