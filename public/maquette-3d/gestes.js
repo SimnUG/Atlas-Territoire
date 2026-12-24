@@ -5,7 +5,7 @@
  const {scene,A,oeil,P,auSol,touche,parcelleSous,poigneeSous,zoomer,decaler,ouvrir,fermerSaisie}=M;
  const {add,sub,dot,lg,uni,mil,tour,centre,angle,pied,pousser,creerAngle,propre,valide,arr,auCm,equerre}=window.MaquetteGeometrie;
  const {hautMur}=window.MaquetteCalculs;
- const {places,etat:E,obj,choisi,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet,R=M.relief;
+ const {places,etat:E,obj,choisi,suite,etirer,bouger,pivot,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet,R=M.relief;
 
  const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  /* Une forme prête aligne son point sur ses voisins, puis au demi-mètre. Une forme tracée librement le garde où il est, au centimètre. */
@@ -29,10 +29,10 @@
   g={q0:q,q,bouge:false,bouton:e.button};
   if(l){g.type='etiq';g.a=M.actions[+l.dataset.l];g.x=[parseFloat(l.style.left),parseFloat(l.style.top)];return}
   if(e.button===2||e.button===1||e.shiftKey&&!h){g.type='glisser';return}
-  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.annule=()=>{M.nouvelAngle=null;Object.assign(o,JSON.parse(j));M.maj()};
+  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.suite=suite(o);g.annule=()=>{M.nouvelAngle=null;Object.assign(o,JSON.parse(j));for(const s of g0.suite)s.o.pts=s.pts;M.maj()};const g0=g;
    if(E.outil==='couper'&&(g.type==='cote'||g.type==='milieu')){g.type='fond'}return}
   if(E.outil==='choisir'){const t=touche(q),c=t&&t.object.userData.id!==undefined&&obj(t.object.userData.id);
-   if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===E.sel)){const z=t.point.y;Object.assign(g,{type:'deplacer',o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice())});const k=JSON.stringify(c);g.annule=()=>{Object.assign(c,JSON.parse(k));M.maj()};return}
+   if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===E.sel)){const z=t.point.y;Object.assign(g,{type:'deplacer',o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice()),suite:suite(c)});const k=JSON.stringify(c),l=g.suite;g.annule=()=>{Object.assign(c,JSON.parse(k));for(const s of l)s.o.pts=s.pts;M.maj()};return}
    g.type='fond';g.c=c;return}
   g.type='fond';
  });
@@ -46,15 +46,15 @@
   if(g.type==='fond'||g.type==='etiq'){if(oeil.mode==='face'){oeil.mode='3d';oeil.ortho=false;M.boutonsVue();M.maj()}oeil.az-=d[0]*.0065;oeil.pol=Math.max(.05,Math.min(1.5,oeil.pol-d[1]*.0055));A.sale=true;return}
   if(g.type==='monter'){const c=centre(g.pts),a=P(c,R.pied(o)),b=P(c,R.pied(o)+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));M.maj();return}
   const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);let p=null;
-  if(g.type==='deplacer'){if(E.sel!==o.id)E.sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);o.pts=g.pts.map(a=>add(a,f));M.maj();return}
+  if(g.type==='deplacer'){if(E.sel!==o.id)E.sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);bouger(o,a=>add(a,f),g.pts,g.suite);M.maj();return}
   if(g.type==='coin'){const n=g.pts.length,a=g.pts[(g.i-1+n)%n],b=g.pts[(g.i+1)%n];p=g.pts.slice();p[g.i]=accroche(add(g.pts[g.i],v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre)}
   if(g.type==='milieu'){ // le point suit la souris et devient un angle, entre deux nouveaux côtés
    const a=g.pts[g.i],b=g.pts[(g.i+1)%g.pts.length];p=creerAngle(g.pts,g.i,accroche(add(mil(a,b),v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre));
    if(p)M.nouvelAngle=g.i;
   }
   if(g.type==='cote'){const n=g.pts.length,a=g.pts[g.i],b=g.pts[(g.i+1)%n],u=uni(sub(b,a)),k=dot(v,[u[1],-u[0]]);p=propre(pousser(g.pts,g.i)(libre?k:arr(k)))}
-  if(g.type==='tourner'){const c=centre(g.pts),w0=Math.atan2(g.s[1]-c[1],g.s[0]-c[0]),w1=Math.atan2(s[1]-c[1],s[0]-c[0]);let w=w1-w0;const base=angle(g.pts);if(!libre){const cible=base+w,x=axe(),pas=Math.PI/12,pr=x+arr(cible-x,pas);w=(Math.abs(pr-cible)<.05?pr:arr(cible,Math.PI/180))-base}p=g.pts.map(a=>tour(a,w,c))}
-  if(p&&valide(p)){o.pts=p;M.maj()}
+  if(g.type==='tourner'){g.pivot??=o.kind==='bat'?pivot(o):centre(g.pts);const c=g.pivot,w0=Math.atan2(g.s[1]-c[1],g.s[0]-c[0]),w1=Math.atan2(s[1]-c[1],s[0]-c[0]);let w=w1-w0;const base=angle(g.pts);if(!libre){const cible=base+w,x=axe(),pas=Math.PI/12,pr=x+arr(cible-x,pas);w=(Math.abs(pr-cible)<.05?pr:arr(cible,Math.PI/180))-base}bouger(o,a=>tour(a,w,c),g.pts,g.suite);M.maj();return}
+  if(p&&valide(p)&&etirer(o,p,g.pts,g.suite))M.maj();
  });
  /* Le point du tracé visé en q : exactement là, au centimètre. Il ne s'accroche qu'au premier point, pour fermer la forme. */
  function pointTrace(q){

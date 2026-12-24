@@ -20,7 +20,7 @@
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
   $('droits').hidden=!E.trace&&E.outil!=='separer';$('droits').setAttribute('aria-pressed',E.droits);
-  M.bandeau();M.placer();M.dessiner();
+  M.suivreQuestion();M.bandeau();M.placer();M.dessiner();
  }
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
@@ -30,6 +30,7 @@
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
   if(t.id==='p_chaque'){M.projet.retraitAttique(choisi(),t.checked);return}
+  if(t.dataset.avec){M.choisirMeme(choisi(),M.projet.obj(+t.dataset.avec),t.value==='oui');return}
   if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
   if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
@@ -103,7 +104,7 @@
   else if(k.startsWith('arrow')&&choisi()&&choisi().kind!=='terrain'&&!e.target.closest('button')){
    e.preventDefault();
    const o=choisi(),w=axe(),p=e.shiftKey?1:.1,d={arrowleft:[-p,0],arrowright:[p,0],arrowup:[0,p],arrowdown:[0,-p]}[k];
-   o.pts=o.pts.map(a=>add(a,tour(d,w)));valider();
+   M.projet.bouger(o,a=>add(a,tour(d,w)));valider();
   }
  });
 

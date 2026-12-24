@@ -80,6 +80,57 @@
   const l=o[LIEN];if(!l||o.souche===undefined)return[];
   return l.bats().filter(q=>q.souche===o.souche&&q.id!==o.id&&touche(o.pts,q.pts)).map(q=>({o:q,dz:l.base(q)-l.base(o)}));
  }
- const api={depuis,REFUS,COLLE,MINI,couper,cotesDe,surContour,enFace,contre,touche,reunir,commun,ecarter,relier,voisines};
+ /* ---------- « Le même bâtiment » ---------- */
+ /* Des parties qui se touchent et portent le même numéro, corps, ne font qu'un bâtiment : une seule cage d'escalier, un seul plan. corps est le numéro de la partie qui donne son nom à l'ensemble.
+  * Le nom d'un plan : le numéro de sa partie, ou les numéros de toutes ses parties. vp : une version, quand le plan d'une partie a dû être refait sans effacer l'ancien. */
+ const cle=o=>o.parts?o.id:o.vp?o.id+':'+o.vp:o.id,parNumero=(a,b)=>a.id-b.id;
+ const touches=new Map(),seTouchent=(p,q)=>{const k=JSON.stringify([p,q]);if(!touches.has(k)){if(touches.size>600)touches.clear();touches.set(k,touche(p,q))}return touches.get(k)};
+ /* Les bâtiments de la liste qui se touchent, de proche en proche, à partir de o. */
+ function proches(o,l){const r=[o],reste=l.filter(q=>q!==o);for(let i=0;i<r.length;i++)for(let j=reste.length-1;j>=0;j--)if(seTouchent(r[i].pts,reste[j].pts))r.push(...reste.splice(j,1));return r.sort(parNumero)}
+ /* Toutes les parties du même bâtiment que o, lui compris. */
+ const membres=o=>{const l=o[LIEN];return!l||o.parts||o.corps===undefined?[o]:proches(o,l.bats().filter(q=>q.corps===o.corps&&q.souche===o.souche))};
+ /* La partie qui donne son nom ; puis toutes les parties, elle d'abord : « partie 1, partie 2 ». */
+ const premiere=l=>l.find(p=>p.id===p.corps)||l.slice().sort(parNumero)[0],rangees=l=>{const t=premiere(l);return[t,...l.filter(p=>p!==t).sort(parNumero)]};
+ /* Des contours collés réunis en gardant leurs points exacts : ceux des façades restent, ceux du trait de coupe disparaissent. */
+ function assembler(ps){
+  if(ps.length<2)return ps;const S=ps.flatMap((p,j)=>p.map(a=>({a,j}))),pres=(a,b)=>lg(sub(a,b))<.003;
+  return reunir(ps).map(c=>{
+   c=c.map(q=>S.find(s=>pres(s.a,q))?.a.slice()||q);
+   return depuis(remettre(c,S.filter(({a,j})=>!S.some(s=>s.j!==j&&pres(s.a,a))).map(s=>s.a)),ps[0][0]);
+  });
+ }
+ /* Remettre dans un contour les points de ses côtés qui comptaient pour deux façades. */
+ function remettre(c,l){
+  for(const a of l){if(c.some(q=>lg(sub(q,a))<.003))continue;const i=c.findIndex((q,k)=>{const b=suivant(c,k),f=pied(a,q,b);return f.t>0&&f.t<1&&lg(sub(a,f.p))<.003});if(i>=0)c.splice(i+1,0,a.slice())}
+  return c;
+ }
+ /* Ce que toutes les parties d'un même bâtiment ont en commun : un palier dessert les deux côtés. */
+ const COMMUNS=['alt','h1','h','hj','z0','sous','hs','sansRdj','rdjCompte'];
+ const contours=new Map();
+ /* Les parties l vues comme un seul bâtiment, sur leur contour réuni. Il n'est jamais enregistré. */
+ function former(l){
+  if(l.length<2)return l[0];const t=premiere(l),p=l.slice().sort((a,b)=>(a.branche||'')<(b.branche||'')?-1:(a.branche||'')>(b.branche||'')?1:a.id-b.id),k=JSON.stringify(p.map(q=>q.pts));
+  if(!contours.has(k)){if(contours.size>200)contours.clear();contours.set(k,assembler(p.map(q=>q.pts))[0])}
+  const o={id:l.slice().sort(parNumero).map(cle).join('+'),kind:'bat',nom:t.nom,pts:contours.get(k),n:Math.max(...l.map(q=>q.n)),toit:'plat',ret:2,pente:35,souche:t.souche,parts:p},m=t[LIEN];
+  for(const c of COMMUNS)if(t[c]!==undefined)o[c]=t[c];
+  if(m)o[LIEN]={bats:()=>m.bats().filter(q=>!l.some(x=>x.id===q.id)),base:m.base};return o;
+ }
+ /* Le bâtiment réuni dont o est une partie, ou null ; et ce qui a son propre plan : lui, ou le bâtiment réuni. */
+ const groupe=o=>{const l=membres(o);return l.length>1?former(l):null},unite=o=>groupe(o)||o;
+ const unites=l=>{const vus=new Set();return l.flatMap(o=>{if(vus.has(o.id))return[];const m=membres(o);for(const q of m)vus.add(q.id);return[former(m)]})};
+ /* Le contour b après que son voisin est passé de a0 à a1 : le mur commun reste collé. null si b n'y survit pas. */
+ function suivreMur(a0,a1,b){
+  const plus=[];
+  a0.forEach((a,i)=>{const e=suivant(a0,i),u=uni(sub(e,a)),v=[-u[1],u[0]];for(const [t0,t1] of contre(a,e,b))a1.forEach((c,j)=>{
+   // Un côté tourné vers l'ancien mur : ce qui s'est ouvert entre les deux revient à b.
+   const d=suivant(a1,j),x0=dot(sub(c,a),u),x1=dot(sub(d,a),u),y0=dot(sub(c,a),v),y1=dot(sub(d,a),v);if(x1-x0<1e-6)return;const g=Math.max(t0,x0),h=Math.min(t1,x1);if(h-g<.01)return;
+   const y=x=>Math.max(0,y0+(y1-y0)*(x-x0)/(x1-x0)),en=(x,z)=>add(add(a,u,x),v,z);if(Math.max(y(g),y(h))>.001)plus.push([en(g,-.005),en(h,-.005),en(h,y(h)),en(g,y(g))]);
+  })});
+  if(!plus.length&&!commun([a1],[b],.001).length)return b;
+  const r=clip(L.ClipType.ctDifference,plus.length?reunir([b,...plus]):[b],[a1]).map(met).filter(p=>aire(p)>.01).sort((x,y)=>aire(y)-aire(x))[0];if(!r)return null;
+  const libres=b.filter(q=>!a0.some((a,i)=>{const e=suivant(a0,i),f=pied(q,a,e);return lg(sub(q,add(a,sub(e,a),borne(f.t))))<COLLE})),c=depuis(remettre(U.lisser(r,.003).map(q=>[...b,...a1].find(x=>lg(sub(x,q))<.001)?.slice()||q),libres),b[0]);
+  return aire(c)>=MINI&&valide(c)?c:null;
+ }
+ const api={cle,membres,proches,premiere,rangees,assembler,COMMUNS,former,groupe,unite,unites,suivreMur,depuis,REFUS,COLLE,MINI,couper,cotesDe,surContour,enFace,contre,touche,reunir,commun,ecarter,relier,voisines};
  if(node)module.exports=api;else root.MaquetteSeparer=api;
 })(typeof window==='undefined'?globalThis:window);

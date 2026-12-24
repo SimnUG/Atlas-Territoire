@@ -4,9 +4,6 @@
  const M=window.Maquette3D,{$,A,fr,P,auSol,touche}=M,V=window.MaquetteSeparer,R=M.relief;
  const {sub,lg,mil,aire,centre,dans}=window.MaquetteGeometrie,{hautMur}=window.MaquetteCalculs,{etat:E,obj,choisi,bats}=M.projet;
  const ACCROCHE=12; // pixels
- /* Le bouton reste caché en ligne jusqu'à la fin de l'étape 5 du road book 9. */
- M.separable=/^(localhost|127\.)/.test(location.hostname);
- for(const b of document.querySelectorAll('[data-outil=separer]'))b.hidden=!M.separable;
 
  const haut=o=>R.pied(o)+hautMur(o);
  /* Le point de façade visé en q sur le bâtiment o : exactement là, ou sur un coin à moins de 12 pixels. d : son écart à la souris, en pixels. */
@@ -32,7 +29,24 @@
   const v=viser(q);if(!v||!E.trait&&v.d>60)return;
   if(!E.trait){E.sel=v.o.id;E.trait={o:v.o.id,a:v.q};M.maj();return}
   const r=M.projet.separer(v.o,E.trait.a,v.q);if(r.refus){$('aide').textContent=r.refus;return}
-  $('aide').textContent='Bâtiment séparé : « '+r.ids.map(i=>obj(i).nom).join(' » et « ')+' ».'+dire(r.perdus);M.apresSeparation?.(r);
+  $('aide').textContent='Bâtiment séparé : « '+r.ids.map(i=>obj(i).nom).join(' » et « ')+' ».'+dire(r.perdus);demander(r.ids);
+ };
+ /* ---------- « Le même bâtiment » ou « Deux cages d'escalier » ---------- */
+ /* La question posée juste après la coupe. La fermer garde deux cages, le choix de départ. */
+ const boite=document.createElement('div');let paire=null;
+ boite.className='question';boite.hidden=true;boite.setAttribute('role','dialog');boite.setAttribute('aria-labelledby','q_titre');
+ boite.innerHTML='<div class="q-tete"><b id="q_titre">Ces deux parties, c’est…</b><button class="q-fermer" aria-label="Fermer sans répondre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><button data-meme="oui"><b>Le même bâtiment</b><small>Une seule cage d’escalier pour les deux.</small></button><button data-meme="non"><b>Deux cages d’escalier</b><small>Chaque partie a son entrée et son escalier.</small></button>';
+ document.querySelector('.app').append(boite);
+ const fermer=()=>{if(boite.hidden)return false;boite.hidden=true;paire=null;return true};
+ function demander(ids){paire=ids;boite.hidden=false}
+ boite.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=paire;fermer();if(b.dataset.meme==='oui')M.choisirMeme(obj(l[0]),obj(l[1]),true);else $('aide').textContent=DEUX});
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&fermer()){e.stopImmediatePropagation();e.preventDefault()}},true);
+ /* À chaque changement : la question s'en va si ses deux parties ne sont plus là, ou si un autre outil est pris. */
+ M.suivreQuestion=()=>{if(paire&&(E.outil!=='choisir'||paire.some(i=>!obj(i))||!V.voisines(obj(paire[0])).some(v=>v.o.id===paire[1])))fermer()};
+ const DEUX='Deux cages d’escalier : chaque partie a son entrée et son escalier.';
+ M.choisirMeme=(a,b,oui)=>{
+  if(!a||!b)return;const de=M.projet.memeBatiment(a,b,oui);
+  $('aide').textContent=oui?'« '+M.projet.nomDe(a).nom+' » : une seule cage d’escalier et un seul plan 2D pour toutes ses parties.'+(de?' Altitude et hauteurs reprises de « '+de+' ».':''):DEUX;
  };
  M.aideSeparer=()=>!bats().length?'Dessiner d’abord un bâtiment.':E.trait?'Cliquer sur un second point, sur une autre façade.':'Cliquer sur un premier point d’une façade.';
  /* Appelé à chaque image : le trait et les deux surfaces, là où le clic les poserait. */

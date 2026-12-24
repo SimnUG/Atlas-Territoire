@@ -86,7 +86,7 @@
 
  /* ---------- ouvrir, fermer ---------- */
  /* Ce que l'image montre : elle n'est refaite que si l'un de ces éléments a changé. */
- const signature=()=>JSON.stringify([E.S.objs,site().id,site().parcelles.length,voisins().dessines.length,bats().map(o=>{const b=plans.active.plans.get(o.id);return b&&[b.contours,Object.keys(b.reserve),[...b.niv,...(b.rdj?[b.rdj]:[])].map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces]),b.ss?.[0]?.rampes,b.rdj?.rampes]}),Z.actif()&&[Z.sol().REF,Z.sol().cadre,E.S.rdj,E.S.places]]);
+ const signature=()=>JSON.stringify([E.S.objs,site().id,site().parcelles.length,voisins().dessines.length,bats().map(o=>{const b=plans.garde(o);return b&&[b.contours,Object.keys(b.reserve),[...b.niv,...(b.rdj?[b.rdj]:[])].map(n=>[n.murs,n.ouvertures,n.balcons,n.pieces]),b.ss?.[0]?.rampes,b.rdj?.rampes]}),Z.actif()&&[Z.sol().REF,Z.sol().cadre,E.S.rdj,E.S.places]]);
  let sig='',essaye=false;
  function accorder(){
   const s=signature();if(s===sig)return;

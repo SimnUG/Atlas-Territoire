@@ -48,7 +48,8 @@
   if(l.some(q=>{const p=ici(q);return p&&!claires.has(p)&&!reste.some(x=>x.type==='fenetre'&&p.face.some((a,i)=>{const m=r.lu.murs.find(w=>w.id===x.mur);return m&&C.surMur(add(m.a,C.sens(m),x.d),{a,b:p.face[(i+1)%p.face.length]},.05)}))}))return false;
   n.ouvertures=reste;return true;
  }
- const valable=(r,g,seul)=>r&&r.niveau&&(!r.murs||boucher(r,r.murs))&&intactes(r.lu,g)&&!F.controle(r.niveau,r.lu,r.tous,seul)&&(seul||F.acces(r.niveau,r.lu))?r:null;
+ const bienPlace=(n,g)=>g.some(x=>x.coeur)||K.permis(n.meubles.filter(m=>/^(escalier|ascenseur)/.test(m.type)).map(m=>m.p));
+ const valable=(r,g,seul)=>r&&r.niveau&&bienPlace(r.niveau,g)&&(!r.murs||boucher(r,r.murs))&&intactes(r.lu,g)&&!F.controle(r.niveau,r.lu,r.tous,seul)&&(seul||F.acces(r.niveau,r.lu))?r:null;
  const reperer=o=>F.reperer({contour:o.contour,gardes:o.g,etages:o.etages});
  /* Les recherches s'arrêtent au bout d'un temps donné. Sur un appareil lent, ce temps s'allonge : un refus ne doit jamais
   * venir de la vitesse de l'appareil. Mesure faite une fois, sur une petite maison. */
@@ -67,7 +68,7 @@
   const maison=()=>seul&&g.every(x=>x.coeur)?valable(avec(M.composer({contour,etage,gardes:g,item:l[0],dedans,limite:Math.min(700,limite)*x})),g,true):null;
   let r=petit?maison():null;
   // Barre, L, U : le calcul droit d'abord. Bâtiment ramassé ou forme libre : le calcul général d'abord.
-  const droit=()=>{const d=D.composer({contour,etage,gardes:g,etages:o.etages,demande,dedans,limite:Math.min(900*x,(fin-Date.now())*(o.compact?.5:.65))});o.libre=!!d.refus;r=valable(avec(d),g,false)};
+  const droit=()=>{const d=D.composer({contour,etage,gardes:g,etages:o.etages,permis:K.permis,demande,dedans,limite:Math.min(900*x,(fin-Date.now())*(o.compact?.5:.65))});o.libre=!!d.refus;r=valable(avec(d),g,false)};
   if(!r&&!o.compact)droit();
   if(!r&&Date.now()<fin)r=valable(avec(F.composer({contour,etage,gardes:g,items:l,dedans,limite:Math.max(Date.now()+250*x<o.fin?250*x:60*x,(fin-Date.now())*(o.compact?.7:1)),ou:o.L??=reperer(o)})),g,false);
   if(!r&&o.compact)droit();
@@ -76,7 +77,14 @@
  }
  /* demande : [{type:'T2', n:4, m:42}, …]. Rend {niveau, resultat}, ou {refus, conseil} et le plan ne change pas. */
  /* murs : les murs communs avec une autre partie du bâtiment, en segments [a, b]. */
- function composer(o){try{K.murer(o.murs||[]);return calculer(o)}finally{K.murer([])}}
+ /* haute : « Le même bâtiment », les contours de sa partie la plus haute, où va l'escalier s'il n'y en a pas encore. */
+ const AILLEURS='L’escalier ne tient pas dans la partie la plus haute avec ces logements : il a été placé dans une autre partie. À vérifier avant de continuer.';
+ function composer(o){
+  try{
+   K.murer(o.murs||[]);if(!o.haute||gardes({...o}).some(g=>g.coeur))return calculer(o);
+   K.tenir(o.haute);dernier=null;const r=calculer({...o});if(r.niveau)return r;K.tenir(null);dernier=null;const x=calculer({...o});if(x.niveau)x.avis=x.avis||AILLEURS;return x;
+  }finally{K.murer([]);K.tenir(null)}
+ }
  function calculer(o){
   const demande=o.demande.filter(d=>d.n>0);if(!demande.length)return{refus:'Indiquer au moins un logement.'};
   o={...o,demande};o.g=gardes(o);o={...o,compact:K.compact(C.facades(o.contour).map(f=>f.a)),temps:o.temps||mesurer()};o.fin=Date.now()+TOTAL*o.temps;

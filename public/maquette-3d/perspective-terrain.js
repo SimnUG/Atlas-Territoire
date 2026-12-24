@@ -32,7 +32,7 @@
  function facades(projet){
   const {plans:P,relief:R}=projet,pente=!!R?.actif(),portes=[],garages=[],pots=[],pieds=[],murs=[];
   for(const o of projet.bats()){
-   const garde=P.active.plans.get(o.id),j=pente&&R.rdj(o),plan=garde&&(garde.niv.some(L.dessine)||j&&garde.rdj&&L.dessine(garde.rdj))?P.vue(P.active,o).p:null;
+   const garde=P.garde(o),j=pente&&R.rdj(o),plan=garde&&(garde.niv.some(L.dessine)||j&&garde.rdj&&L.dessine(garde.rdj))?P.vue(P.active,o).p:null;
    const pose=pente?R.pied(o)-o.z0:0,rdj=j&&plan?.rdj&&L.dessine(plan.rdj)?plan.rdj:null,niveaux=plan?[...(rdj?[[-1,rdj]]:[]),...plan.niv.entries()]:[],bas=niveaux.filter(([i,n])=>i<=0&&L.dessine(n)).map(e=>e[1]);
    const auSol=(p,n,z)=>{if(!pente)return true;const h=z-R.surface(add(p,n,.5));return h<PERCHEE&&h>-ENTERREE};
    const {o:org,w}=L.repere(o),co=Math.cos(w),si=Math.sin(w),dir=p=>[p[0]*co-p[1]*si,p[0]*si+p[1]*co],la=p=>add(org,dir(p));

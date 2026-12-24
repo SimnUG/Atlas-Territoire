@@ -82,7 +82,7 @@
  * essai : montrer un autre style le temps d'une image, sans toucher au bâtiment ni à ce qui est déjà dessiné. */
  M.habiller=(o,choisi,essai)=>{
   if(essai)return essayer(o,essai);
-  const s=S.complet(o),brut=P.active.plans.get(o.id),relief=auPied(o),bas=relief?.rdj&&brut?.rdj,dessine=!!brut?.niv.some(L.dessine)||!!bas&&L.dessine(bas);
+  const s=S.complet(o),brut=P.garde(o),relief=auPied(o),bas=relief?.rdj&&brut?.rdj,dessine=!!brut?.niv.some(L.dessine)||!!bas&&L.dessine(bas);
   const voisins=K.cleMitoyens(o),forme=JSON.stringify([L.local(o).map(q=>q.map(x=>Math.round(x*1e4))),o.n,K.cleToit(o),relief?.rdj]);let g=faits.get(o.id);
   if(g&&dessine&&g.forme!==forme){
    jeter(g);const n=g={forme,...dresser(o,null,s,relief)};
@@ -101,7 +101,7 @@
  };
  const essais=[];
  function essayer(o,id){
-  const g=faits.get(o.id),plan=g&&!g.attente?g.plan:P.active.plans.has(o.id)?P.vue(P.active,o).p:null;
+  const g=faits.get(o.id),plan=g&&!g.attente?g.plan:P.garde(o)?P.vue(P.active,o).p:null;
   const e=dresser(o,plan,S.complet({style:{id,allege:o.style?.allege}}),auPied(o));essais.push(e);placer(o,e.objets);return e.objets;
  }
  M.jeterEssais=()=>{while(essais.length)jeter(essais.pop())};

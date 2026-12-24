@@ -130,9 +130,22 @@
  const duRdj=(o,ratio,info)=>{const j=rdj(o,ratio,info);return j&&!j.hors?j:RIEN};
  /* Surfaces de chaque niveau, du bas vers le haut. Un volume posé en hauteur n'a pas de rez-de-chaussée. */
  function etages(o,ratio,info){
+  if(o.parts)return etagesReunis(o,ratio,info);
   const s=aire(o.pts)*PART_PLANCHER,haut=parts(o),l=Array.from({length:o.n},(_,i)=>({nom:o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC',plancher:s}));
   haut.forEach((x,k)=>l.push({nom:nomHaut(o,k,haut.length),plancher:s*x}));
   return l.map((e,i)=>!i&&info?.rdc?{nom:e.nom,...RIEN,parking:info.rdc}:{...e,habitable:e.plancher*ratioDe(o,ratio)});
+ }
+ /* Les niveaux d'un bâtiment réuni, « Le même bâtiment » : {nom, c : le contour réuni de toutes les parties qui ont ce niveau, l : leurs numéros dans o.parts}. */
+ const reunis=o=>retenir('r'+JSON.stringify([o.z0>0,o.parts.map(p=>[p.pts,p.n,cleToit(p)])]),()=>{
+  const h=o.parts.map(p=>hauts(p));
+  return Array.from({length:Math.max(...o.parts.map((p,j)=>p.n+h[j].length))},(_,i)=>{
+   const l=o.parts.flatMap((p,j)=>i<p.n+h[j].length?[j]:[]),plein=l.length===o.parts.length&&o.parts.every(p=>i<p.n),j=l[0];
+   return{l,nom:i<o.n?o.z0>0?'Niveau '+(i+1):i?'R+'+i:'RDC':nomHaut(o.parts[j],i-o.parts[j].n,h[j].length),c:plein?o.pts:unContour(V.assembler(l.flatMap(j=>{const p=o.parts[j];return i<p.n?[p.pts]:morceaux(h[j][i-p.n])})))};
+  });
+ });
+ function etagesReunis(o,ratio,info){
+  const s=o.parts.map(p=>etages(p,ratio));
+  return reunis(o).map((e,i)=>{const som=k=>e.l.reduce((a,j)=>a+s[j][i][k],0);return!i&&info?.rdc?{nom:e.nom,...RIEN,parking:info.rdc}:{nom:e.nom,plancher:som('plancher'),habitable:som('habitable')}});
  }
  /* Les sous-sols, du plus haut au plus profond : un stationnement, sans surface de plancher ni surface habitable (article R111-22).
   * Un volume posé en hauteur n'en a pas. */
@@ -281,7 +294,7 @@
   return{az:mieux.az,pol:mieux.pol};
  }
 
- const api={regard,mitoyens,caches,visibles,bouches,cleMitoyens,moule,pans,part,parts,cleEnPlus,hautMur,HAUTS_MAX,nbHauts,hauts,cleToit,coupeToit,pentu,croupes,hautToit,toitBas,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
+ const api={regard,reunis,mitoyens,caches,visibles,bouches,cleMitoyens,moule,pans,part,parts,cleEnPlus,hautMur,HAUTS_MAX,nbHauts,hauts,cleToit,coupeToit,pentu,croupes,hautToit,toitBas,hautTout,faite,RATIO,PLACE,LIMITES,ARRONDI,RDJ,SOUS_SOL,hautSous,sousSols,ratioDe,rdj,plancher,habitable,etages,enM2,enRatio,longueur,orientation,places,totaux,distances,deborde,fixerLongueur,fixerHauteur,fixerDistance};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MaquetteCalculs=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -13,6 +13,8 @@
  const repere=(O,U,V)=>({O,U,V,de:p=>{const d=sub(p,O);return[dot(d,U),dot(d,V)]},vers:(u,v)=>add(add(O,U,u),V,v)});
  /* Les murs communs avec une autre partie du bâtiment, en segments [a, b] : ni fenêtre ni porte n'y va. Posés le temps d'un calcul. */
  let aveugles=[];const murer=l=>{aveugles=l};
+ /* « Le même bâtiment » (road book 9) : l'escalier neuf doit tenir dans la partie la plus haute. haute : ses contours, ou null. */
+ let haute=null;const tenir=l=>{haute=l},permis=l=>!haute||l.every(p=>haute.some(c=>dans(p,c)));
  const ecart=(p,f)=>lg(sub(f.p,p));
  const cachee=(p,jeu=.1)=>aveugles.some(([a,b])=>{const f=pied(p,a,b);return ecart(p,f)<jeu&&f.t>-.01&&f.t<1.01});
  /* Un côté du bâtiment, coupé là où commence et finit un mur commun. */
@@ -233,12 +235,13 @@
    const b=k[(i+1)%k.length],T=lg(sub(b,a));if(T<4.9)return;const U=uni(sub(b,a)),V=[U[1],-U[0]],R=repere(a,U,V),segs=profil(R,groupes,0,T);
    for(const f of [NOYAU,COUCHE]){
     const la=u=>{ // l'escalier à cette place, ou null s'il n'y tient pas
-    if(u<-.001||u>T-f.l+.001)return null;const s=segs.filter(x=>x.b>u+.02&&x.a<u+f.l-.02);if(!s.length||s.some(x=>x.vide||!x.sol||Math.min(x.da,x.db)<f.p-.05))return null;
+    if(u<-.001||u>T-f.l+.001||!permis([[.1,.1],[f.l-.1,.1],[f.l-.1,f.p-.1],[.1,f.p-.1]].map(([a,b])=>R.vers(u+a,b))))return null;const s=segs.filter(x=>x.b>u+.02&&x.a<u+f.l-.02);if(!s.length||s.some(x=>x.vide||!x.sol||Math.min(x.da,x.db)<f.p-.05))return null;
     let perte=0,arriere=99;for(const x of s){const w=Math.min(x.b,u+f.l)-Math.max(x.a,u),d=(x.da+x.db)/2;if(x.fac&&d<=DMAX){perte+=w*d;arriere=Math.min(arriere,Math.min(x.da,x.db)-f.p)}else arriere=0}
     if(f===COUCHE&&perte&&s.some(x=>Math.min(x.da,x.db)>=NOYAU.p))return null; // debout quand il y a la place
     const m=R.vers(u+f.l/2,f.p/2),hors=etages.filter(e=>[[.1,.1],[f.l-.1,.1],[f.l-.1,f.p-.1],[.1,f.p-.1],[.7,.1-PALIER],[f.l-.7,.1-PALIER]].some(([a,b])=>!dans(R.vers(u+a,b),e))).length;return{R,u,f,la,perte,hors,arriere:perte?arriere:0,x:perte+hors*60+lg(sub(m,c))*.9+(u>.05&&u<2.8||T-f.l-u>.05&&T-f.l-u<2.8?6:0)};
     };
-    for(let u=0;u<=T-f.l+.001;u+=Math.max(.1,(T-f.l)/14)){const x=la(u);if(x)r.push(x)}
+    // Dans une seule partie du bâtiment, il y a moins de places : chercher plus serré.
+    for(let u=0;u<=T-f.l+.001;u+=Math.max(.1,(T-f.l)/(haute?40:14))){const x=la(u);if(x)r.push(x)}
    }
   });
   r.sort((a,b)=>a.x-b.x);const choix=[];for(const x of r){if(choix.length>=4)break;if(!choix.some(y=>lg(sub(y.R.vers(y.u,0),x.R.vers(x.u,0)))<3))choix.push(x)}
@@ -281,7 +284,7 @@
   return r;
  }
 
- const api={PALIER,FACADE,DMIN,DMAX,NOYAU,COUCHE,repere,profil,bande,reculee,rect,coin,reseaux,noyauDe,raccorder,placesNoyau,reunir,bandes,bouts,touchent,directions,compact,murer,cachee};
+ const api={PALIER,FACADE,DMIN,DMAX,NOYAU,COUCHE,repere,profil,bande,reculee,rect,coin,reseaux,noyauDe,raccorder,placesNoyau,reunir,bandes,bouts,touchent,directions,compact,murer,cachee,tenir,permis};
  if(node)module.exports=api;
  else root.PlanCirculation=api;
 })(typeof window==='undefined'?globalThis:window);
