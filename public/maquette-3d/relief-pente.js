@@ -30,7 +30,7 @@
  /* Atlas dit ce qui est dégagé et ce qui ne l'est pas. Il ne propose jamais l'usage du RDJ. */
  function blocRdj(o,b){
   const r=R.regle(),dit=d=>`${fr(d.long,1)} m de façade dégagés sur au moins ${fr(r.h)} m`,j=M.projet.info(o)?.rdj;let h='';
-  const compter=()=>j?.parking?'<p>RDJ en parking couvert dans cette variante : mêmes règles de surface qu’un RDC en parking.</p>':`<label class="r-case"><input type="checkbox" id="p_rdjCompte"${o.rdjCompte?' checked':''}>Compter ses ${enM2(rdj(o,undefined,{rdj:{}}).plancher)} en surface de plancher</label>`;
+  const compter=()=>j?.parking?'<p>RDJ en parking couvert dans cette variante : il compte 0 m² de surface de plancher et de surface habitable.</p>':`<label class="r-case"><input type="checkbox" id="p_rdjCompte"${o.rdjCompte?' checked':''}>Compter ses ${enM2(rdj(o,undefined,{rdj:{}}).plancher)} en surface de plancher</label>`;
   if(b.ajoute)h=`<div class="r-carte"><b>RDJ</b><p>${dit(b.dessous)}. Le reste est enterré, en tout ou en partie.${j?.parking||j?.logements?'':' L’usage reste à choisir.'}</p>${champ('p_hj','Hauteur du RDJ, m',fr(b.hj))}${compter()}<div class="act"><button id="r_oter">Retirer le RDJ</button></div></div>`;
   else if(b.possible)h=`<div class="r-carte"><b>Un RDJ tient ici</b><p>${dit(b.dessous)}. Sans lui, ce volume est remblayé.</p><div class="act"><button class="rose" id="r_mettre">Remettre le RDJ</button></div></div>`;
   else if(b.lui)h=`<div class="r-carte"><b>Le niveau bas devient le RDJ</b><p>${dit(b.premier)}. Le niveau au-dessus devient le RDC. Les surfaces ne changent pas.</p></div>`;

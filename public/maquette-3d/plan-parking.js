@@ -44,9 +44,9 @@
  }
  /* ---------- onglet « Niveau » ---------- */
  T.niveauParking=()=>{
-  const m=mesure(),l=niv().logements.length;
-  return`<div class="res">${li('Places',m.places)}${surfaces(m)}`+(T.sousTerre()?li('Caves et locaux',enM2(m.plancher))+'</div><p class="note">Un sous-sol ne compte ni en surface de plancher, ni en surface habitable.</p>'
-   :li('Surface de plancher',enM2(m.plancher))+(l?li('SHAB dessinée',enM2(m.habitable)):'')+'</div><p class="note">Le stationnement ne compte pas dans la surface de plancher : seules les pièces fermées hors parking sont mesurées.</p>');
+  const m=mesure();
+  return`<div class="res">${li('Places',m.places)}${surfaces(m)}`+(T.sousTerre()?li('Caves et locaux',enM2(m.ferme))+'</div><p class="note">Un sous-sol ne compte ni en surface de plancher, ni en surface habitable.</p>'
+   :li('Pièces fermées, hors total',enM2(m.ferme))+'</div><p class="note">Le hall, les escaliers et les locaux peuvent compter dans la surface de plancher officielle. À vérifier au moment du permis.</p>');
  };
  /* Un niveau de parking où rien n'est dessiné. pleins : niveaux du même usage déjà dessinés ; boutons : ce qui permet d'en partir. */
  T.parkingVide=(pleins,boutons)=>{

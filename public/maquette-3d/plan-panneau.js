@@ -28,7 +28,7 @@
  /* Une fiche par sorte d'élément choisi. */
  const FICHES={
   log(o){
-   return`<div class="tete"><h2>${pastille(o.id)}Logement ${esc(o.nom)}</h2><span class="typo">${logement(o).type}</span></div><div class="lig"><label for="q_nom">Numéro ou nom</label><input class="champ" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+tableau(o)
+   return`<div class="tete"><h2>${pastille(o.id)}Logement ${esc(o.nom)}</h2><span class="typo">${logement(o).type}</span></div><div class="lig"><label for="q_nom">Numéro ou nom</label><input class="champ" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.enParking()?'<p class="alerte">Ce logement ne compte pas : le niveau est en parking.</p>':'')+tableau(o)
     +(T.actif===o.id?'<p class="note">Cliquer sur les pièces du plan pour les ajouter à ce logement ou les retirer.</p><div class="act"><button id="q_ok" class="rose">Terminer</button></div>':'<div class="act"><button id="q_pres">Voir de près</button><button id="q_pieces">Ajouter ou retirer des pièces</button><button id="q_suppr">Dissoudre le logement</button></div>');
   },
   piece(o){
@@ -56,7 +56,7 @@
  function typologies(){
   const l=niv().logements;if(!l.length)return'<h3>Logements</h3><p class="note">Aucun logement. Remplir la granulométrie, ou prendre l’outil « Logement » et cliquer sur ses pièces.</p>';
   const par=new Map();for(const x of l){const b=logement(x);if(!par.has(b.type))par.set(b.type,[]);par.get(b.type).push({x,s:b.s})}
-  return'<h3>Logements</h3>'+[...par.keys()].sort().map(t=>{
+  return'<h3>Logements</h3>'+(T.enParking()?'<p class="alerte">'+(l.length>1?'Ces logements ne comptent pas':'Ce logement ne compte pas')+' : le niveau est en parking.</p>':'')+[...par.keys()].sort().map(t=>{
    const g=par.get(t),s=g.reduce((a,e)=>a+e.s,0);
    return volet(t,t==='à compléter'?'À compléter':t,g.length+(g.length>1?' logements':' logement')+' · '+enM2(s).replace(' ','\u00a0'),()=>'<ul class="logs">'+g.map(({x,s})=>`<li><button data-va="log" data-i="${x.id}">${pastille(x.id)}<b>${esc(x.nom)}</b><span></span><strong>${enM2(s)}</strong></button></li>`).join('')+'</ul><p class="note moy">Moyenne : '+enM2(s/g.length)+'</p>');
   }).join('');
@@ -109,10 +109,10 @@
  }
  /* Le bas du panneau : la variante entière, tous bâtiments et tous niveaux réunis. */
  function total(){
-  const t=P.total(P.active),l=M.projet.bats();
+  const t=P.total(P.active),l=M.projet.bats(),sp=enM2(M.projet.bilan().plancher);
   $('titreTotal').textContent=P.active.nom;T.bouton(t);
-  M.chiffres('chiffres2',[['SHAB',enM2(t.s)],['Logements',t.n],...(t.n?[['Moyenne',enM2(t.s/t.n)]]:[]),['Niveaux',t.faits+' sur '+t.niveaux]]);
-  $('total2d').innerHTML=(l.length>1?`<div class="lig"><label for="q_bat">Bâtiment affiché</label><select class="champ" id="q_bat">${options(l.map(o=>[String(o.id),o.nom]),String(T.bat))}</select></div>`:'')+li('Niveaux aménagés',t.faits+' sur '+t.niveaux)+li('Logements',t.n)+(t.n?li('Répartition',t.types):'')+li('SHAB',enM2(t.s))+(t.n?li('Moyenne par logement',enM2(t.s/t.n)):'')+(t.b?li('Annexes',enM2(t.b)):'');
+  M.chiffres('chiffres2',[['Plancher',sp],['SHAB',enM2(t.s)],['Logements',t.n],...(t.n?[['Moyenne',enM2(t.s/t.n)]]:[]),['Niveaux',t.faits+' sur '+t.niveaux]]);
+  $('total2d').innerHTML=(l.length>1?`<div class="lig"><label for="q_bat">Bâtiment affiché</label><select class="champ" id="q_bat">${options(l.map(o=>[String(o.id),o.nom]),String(T.bat))}</select></div>`:'')+li('Surface de plancher',sp)+li('Niveaux aménagés',t.faits+' sur '+t.niveaux)+li('Logements',t.n)+(t.n?li('Répartition',t.types):'')+li('SHAB',enM2(t.s))+(t.n?li('Moyenne par logement',enM2(t.s/t.n)):'')+(t.b?li('Annexes',enM2(t.b)):'');
  }
 
  const AIDES={choisir:'Cliquer sur une pièce, un mur ou un meuble. Glisser un mur pour le déplacer : les surfaces se recalculent.',mesurer:'Cliquer sur deux points pour mesurer.',

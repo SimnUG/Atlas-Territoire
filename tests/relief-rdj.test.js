@@ -54,7 +54,7 @@ test('Copier un niveau vers le RDJ et retour : numéros J01 et 101, rien d’aut
 test('RDJ en parking : les règles d’un RDC en parking, chaque version gardée, ni porte ni grille derrière la terre',()=>{
  const p=ouvrir(),o=()=>p.bats()[0],q=lePlan(p);loger(p);const logements=copie(q.rdj),libre=(k,d,bas)=>!p.relief.enterree(o(),R,+k.slice(1),d,.4,bas);
  faire(p,q=>{assert.equal(p.plans.rdcParking(q,true,[],{niveau:R,libre}),true);q.rdj.places.push({id:'a',p:[27,24],rot:0,l:2.75,L:5})});
- const i=p.info(o()).rdj,t=p.bilan();assert.ok(i.parking);assert.equal(t.rdj,1);assert.equal(i.parking.places,1);assert.equal(t.places,t.exterieures+t.rdj);assert.ok(t.couvert>500);assert.equal(t.avecCouvert,true);assert.equal(t.rdjLibre,0);pres(t.plancher,1637.1+i.parking.plancher);
+ const i=p.info(o()).rdj,t=p.bilan();assert.ok(i.parking);assert.equal(t.rdj,1);assert.equal(i.parking.places,1);assert.equal(t.places,t.exterieures+t.rdj);assert.ok(t.couvert>500);assert.equal(t.avecCouvert,true);assert.equal(t.rdjLibre,0);pres(t.plancher,1637.1);
  for(const e of q.rdj.ouvertures)assert.equal(libre(e.mur,e.d,.9),true,'derrière la terre : '+e.mur+' à '+e.d);assert.ok(q.rdj.ouvertures.some(e=>e.type==='parking'),'une porte du côté dégagé');
  faire(p,q=>p.plans.rdcParking(q,false,[],{niveau:R}));const {autre,...n}=copie(q.rdj);assert.deepEqual(n,logements);assert.equal(autre.places.length,1);assert.equal(L.enParking(q.niv[0]),false,'le RDC n’a pas bougé');
  // Sans la pente, un RDC en parking garde toutes ses grilles.

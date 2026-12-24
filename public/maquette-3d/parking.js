@@ -53,10 +53,11 @@
   }
   return r;
  }
- /* Places et surfaces d'un niveau de parking. plancher et habitable ne servent qu'au rez-de-chaussée : un sous-sol n'en a pas. */
+ /* Places et surfaces d'un niveau de parking. Il ne compte ni en surface de plancher, ni en surface habitable (road book 9).
+  * ferme : ses pièces fermées, hall, escalier, caves ou locaux, pour information. */
  function mesurer(x,contour,lu,rampes){
   const c=controler(x,contour,lu,rampes,0),bonnes=(x.places||[]).filter(e=>c.get(e.id).ok),som=f=>lu.pieces.filter(f).reduce((s,p)=>s+p.s,0);
-  return{places:bonnes.length,pmr:bonnes.filter(e=>e.pmr).length,couvert:som(p=>estParking(p.t)),plancher:som(p=>!estParking(p.t)),habitable:x.logements.reduce((s,l)=>s+C.logement(l,x,lu).s,0)};
+  return{places:bonnes.length,pmr:bonnes.filter(e=>e.pmr).length,couvert:som(p=>estParking(p.t)),ferme:som(p=>!estParking(p.t))};
  }
 
  /* ---------- garder une partie d'un niveau ---------- */
