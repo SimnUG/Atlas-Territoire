@@ -86,6 +86,7 @@
     continue}
    // Vu de dessus, le bâtiment cacherait ses sous-sols : il n'en reste que le contour.
    vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xd50a71:nuit?0xe6e9ef:0x16181d);else for(const m of M.habiller(o,s,essai)){m.position.y=pied-o.z0;A.groupe.add(m)}
+   if(s)M.eclairer?.(o);
    if(relief)M.reliefScene.bas(o,s);
    if(A.fond)for(const m of M.enterrer(o,s,nuit,M.enGeste?.()))A.groupe.add(m);
   }

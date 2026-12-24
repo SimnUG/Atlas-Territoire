@@ -23,7 +23,7 @@
   ss.forEach((_,i)=>{plaque(dalles,c,-(i+1)*h);boucle(c,-(i+1)*h+.02)});
   const p=!seul&&P.vue(P.active,o)?.p;
   if(p?.ss)p.ss.forEach((x,i)=>{
-   const z=-(i+1)*h,ici=a=>add(tour(a,p.r.w),p.r.o),lu=P.lire(x,p.contours[0]),haut=h-.25;
+   const z=-(i+1)*h,ici=a=>add(tour(a,p.r.w),p.r.o),lu=P.lire(x,window.PlanProjet.baseDe(p)),haut=h-.25;
    for(const m of lu.murs)if(m.id[0]!=='f'){const b=plein(C.bande(m,lu.murs).map(ici));cotes(murs,b,z,z+haut);plaque(murs,b,z+haut)}
    for(const e of x.poteaux){const b=S.coins(e).map(ici);cotes(murs,b,z,z+haut);plaque(murs,b,z+haut)}
    const g=window.MaquetteSeparer.groupe(o),etat=g?P.etats(P.vue(P.active,g).p,-1-i,g):P.etats(p,-1-i,o);

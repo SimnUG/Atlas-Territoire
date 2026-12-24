@@ -33,17 +33,18 @@
   const cote=(a,b,k,t,c,f,min=30)=>{const d=sub(b,a),L=lg(d);if(L<min)return;const u=uni(d),n=[-u[1]*k,u[0]*k],a2=add(a,n,1),b2=add(b,n,1),tk=uni(add(u,uni(n)));
    s+=`<path class="cote ${c}" d="M${a.slice(0,2)}L${a2}M${b.slice(0,2)}L${b2}M${a2}L${b2}M${add(a2,tk,-5)}L${add(a2,tk,5)}M${add(b2,tk,-5)}L${add(b2,tk,5)}"/>`;const m=mil(a2,b2);lab(m[0],m[1],t,c,f)};
   const cotesDe=(o,z,c,dist,edit)=>o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],pa=P(a,Z(o,a,z)),pb=P(b,Z(o,b,z));if(!pa[2]||!pb[2])return;const u=uni(sub(b,a)),m=mil(a,b),zm=Z(o,m,z),pm=P(m,zm),pn=P(add(m,[u[1],-u[0]],2),zm),d=sub(pb,pa),k=cro(d,sub(pn,pm))>=0?1:-1,L=lg(sub(b,a));if(oeil.mode==='face'&&dot([u[1],-u[0]],[Math.sin(oeil.az),-Math.cos(oeil.az)])<.1)return;const ec=1+.55*Math.abs(d[1])/(lg(d)||1);
-   cote(pa,pb,dist*k*ec,fr(L)+' m',c,edit?{v:L,f:x=>fixerLongueur(o,i,x)}:null)});
-  const o=choisi(),tout=$('c_tout').checked,pris=E.outil==='choisir'||E.outil==='couper',poignees=$('c_poi').checked||E.outil==='couper';
+   cote(pa,pb,dist*k*ec,fr(L)+' m',c,edit?{v:L,f:x=>seul?M.longueurEtage(i,x):fixerLongueur(o,i,x)}:null)});
+  /* Un étage choisi seul : ses cotes et ses poignées, à sa hauteur. */
+  const vrai=choisi(),seul=M.projet.etage(),o=seul?{...vrai,pts:M.contourEtage()}:vrai,tout=$('c_tout').checked,pris=E.outil==='choisir'||E.outil==='couper',poignees=$('c_poi').checked||E.outil==='couper';
   /* Poignées de l'objet choisi, calculées d'abord : les étiquettes les évitent.
    * En vue « Façade », le contour est vu par la tranche : comme pour un terrain, les côtés gardent la seule barrette. */
   let zt=0,coins=[],milieux=[],points=[],barres=[],monter=null,tourner=null;
-  if(o&&o.kind!=='arbre'&&pris)zt=R.pied(o)+hautMur(o);
+  if(o&&o.kind!=='arbre'&&pris)zt=seul?M.hautEtage(vrai,seul.i):R.pied(o)+hautMur(o);
   if(o&&o.kind!=='arbre'&&pris&&poignees){
    coins=o.pts.map(a=>P(a,Z(o,a,zt)));milieux=o.pts.map((a,i)=>{const m=mil(a,o.pts[(i+1)%o.pts.length]);return P(m,Z(o,m,zt))});
    const c=centre(o.pts);
-   if(o.kind==='bat'&&oeil.mode!=='plan')monter=P(c,R.pied(o)+hautTout(o)+2.5);
-   if(o.kind!=='terrain'&&oeil.mode!=='face')tourner=P(add(c,(w=>[Math.cos(w),Math.sin(w)])(angle(o.pts)+Math.PI/2),Math.max(...o.pts.map(a=>lg(sub(a,c))))+4),zt);
+   if(o.kind==='bat'&&!seul&&oeil.mode!=='plan')monter=P(c,R.pied(o)+hautTout(o)+2.5);
+   if(o.kind!=='terrain'&&!seul&&oeil.mode!=='face')tourner=P(add(c,(w=>[Math.cos(w),Math.sin(w)])(angle(o.pts)+Math.PI/2),Math.max(...o.pts.map(a=>lg(sub(a,c))))+4),zt);
    if(o.kind==='terrain'||oeil.mode==='face')barres=milieux.map((m,i)=>lg(sub(coins[(i+1)%coins.length],coins[i]))>46?m:null);
    else{
     ({points,barres}=reperes(coins.map(a=>a.slice(0,2)),milieux.map(a=>a.slice(0,2)),[monter,tourner].filter(Boolean).map(a=>[a[0],a[1],14])));
@@ -54,16 +55,16 @@
    if(monter)occ.push([monter[0],monter[1],15,15]);
   }
   if($('c_ter').checked||tout)terrains().forEach(t=>{if(t!==o)cotesDe(t,0,'t',-20,false)});
-  if(tout)E.S.objs.forEach(b=>{if(b!==o&&b.kind!=='arbre'&&b.kind!=='terrain')cotesDe(b,R.pied(b)+hautMur(b),'t',18,false)});
+  if(tout)E.S.objs.forEach(b=>{if(b!==vrai&&b.kind!=='arbre'&&b.kind!=='terrain')cotesDe(b,R.pied(b)+hautMur(b),'t',18,false)});
   if(o&&o.kind!=='arbre'&&pris){
    if($('c_bat').checked||tout)cotesDe(o,zt,'',30,true);
-   if(o.kind==='bat'&&($('c_bat').checked||tout)&&oeil.mode!=='plan'){
+   if(o.kind==='bat'&&!seul&&($('c_bat').checked||tout)&&oeil.mode!=='plan'){
     if(R.actif()&&!o.z0){ // hauteurs depuis le vrai sol, au coin le plus à gauche et au coin le plus à droite
      const haut=R.pied(o)+hautTout(o),l=o.pts.map(a=>[a,P(a,R.hauteur(a))]).sort((a,b)=>a[1][0]-b[1][0]);
      for(const [q,k] of [[l[0][0],-34],[l.at(-1)[0],34]])cote(P(q,R.hauteur(q)),P(q,haut),k,fr(haut-R.hauteur(q))+' m','',null)}
     else{const H=hautTout(o),q=o.pts.map(a=>[a,P(a,R.pied(o))]).sort((a,b)=>b[1][0]-a[1][0])[0][0],b=P(q,R.pied(o)),h=P(q,R.pied(o)+H);
     cote(b,h,34,fr(H)+' m','',{v:H,f:x=>fixerHauteur(o,x)})}}
-   if($('c_rec').checked&&o.kind==='bat')for(const r of distances(o,terrains(),bats())){const a=P(r.a,R.hauteur(r.a)+.1),b=P(r.b,R.hauteur(r.b)+.1);s+=`<path class="cote r" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><circle cx="${a[0]}" cy="${a[1]}" r="3" fill="var(--rose)"/><circle cx="${b[0]}" cy="${b[1]}" r="3" fill="var(--rose)"/>`;if(lg(sub(a,b))>16){const m=mil(a,b),d=lg(sub(r.b,r.a));lab(m[0],m[1],fr(d)+' m','r',{v:d,f:x=>fixerDistance(o,r,x)})}}
+   if($('c_rec').checked&&o.kind==='bat')for(const r of distances(vrai,terrains(),bats())){const a=P(r.a,R.hauteur(r.a)+.1),b=P(r.b,R.hauteur(r.b)+.1);s+=`<path class="cote r" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><circle cx="${a[0]}" cy="${a[1]}" r="3" fill="var(--rose)"/><circle cx="${b[0]}" cy="${b[1]}" r="3" fill="var(--rose)"/>`;if(lg(sub(a,b))>16){const m=mil(a,b),d=lg(sub(r.b,r.a));lab(m[0],m[1],fr(d)+' m','r',seul?null:{v:d,f:x=>fixerDistance(o,r,x)})}}
    barres.forEach((m,i)=>{if(!m)return;const pa=coins[i],pb=coins[(i+1)%coins.length],t=Math.atan2(pb[1]-pa[1],pb[0]-pa[0])*57.3;s+=`<g data-h="cote" data-i="${i}" transform="translate(${m[0]} ${m[1]}) rotate(${t})"><circle class="zone" r="16"/><rect class="pt" x="-11" y="-4.500" width="22" height="9" rx="4.500"/></g>`});
    points.forEach((m,i)=>{if(m)s+=`<g data-h="milieu" data-i="${i}" transform="translate(${m[0]} ${m[1]})"><circle class="zone" r="16"/><circle class="pt" r="7.500"/><path class="plus" d="M-3.500 0H3.500M0-3.500V3.500"/></g>`});
    coins.forEach((p,i)=>{s+=`<g data-h="coin" data-i="${i}" transform="translate(${p[0]} ${p[1]})"><circle class="zone" r="15"/><rect class="pt" x="-5.500" y="-5.500" width="11" height="11"/></g>`});
@@ -77,7 +78,7 @@
   s+=M.dessinSeparer?.(souris,lab)||'';
   // Le nom « RDJ » sur la façade dégagée la plus visible du bâtiment choisi.
   if(o?.kind==='bat'&&!o.z0&&R.actif()&&!M.perspective){
-   const b=R.batiment(o),bas=b.ajoute?b.dessous:b.lui?b.premier:null,sens=aire(o.pts)<0?-1:1;let m=null;
+   const b=R.batiment(vrai),bas=b.ajoute?b.dessous:b.lui?b.premier:null,sens=aire(vrai.pts)<0?-1:1;let m=null;
    if(bas)b.tour.forEach((c,i)=>{const u=uni(sub(c.b,c.a)),v=sens*dot([u[1],-u[0]],[Math.sin(oeil.az),-Math.cos(oeil.az)])*bas.cotes[i].long;if(v>.5&&(!m||v>m.v))m={v,c}});
    if(m){const q=P(mil(m.c.a,m.c.b),(b.ajoute?b.plancher:b.rdc)-R.REF()+(b.ajoute?b.hj:o.h1)*.55);lab(q[0],q[1],'RDJ','rdj',null)}
   }
@@ -107,7 +108,7 @@
  function ouvrir(a,x){if(!a)return;if(a.suppr!==undefined){E.S.mes.splice(a.suppr,1);valider();return}
   const i=document.createElement('input');i.id='saisie';i.inputMode='decimal';i.autocomplete='off';i.setAttribute('aria-label','Nouvelle cote en mètres');i.value=fr(a.v);i.style.left=Math.max(50,Math.min(A.larg-50,x[0]))+'px';i.style.top=x[1]+'px';saisie={i,a};scene.append(i);i.focus();i.select();
   i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')fermerSaisie(true);if(e.key==='Escape')fermerSaisie(false)};i.onblur=()=>fermerSaisie(true)}
- function fermerSaisie(ok){if(!saisie)return;const {i,a}=saisie;saisie=null;const v=lire(i.value);i.onblur=null;i.remove();if(ok&&v!==null&&Math.abs(v-a.v)>.004){if(a.f(v)===false){M.maj();$('aide').textContent='Cette valeur n\'est pas possible avec cette forme.';return}valider()}}
+ function fermerSaisie(ok){if(!saisie)return;const {i,a}=saisie;saisie=null;const v=lire(i.value);i.onblur=null;i.remove();if(ok&&v!==null&&Math.abs(v-a.v)>.004){const r=a.f(v);if(r===false||typeof r==='string'){M.maj();$('aide').textContent=r||'Cette valeur n\'est pas possible avec cette forme.';return}valider();M.direRepris?.()}}
  $('etiq').addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('[data-l]');if(b)ouvrir(M.actions[+b.dataset.l],[parseFloat(b.style.left),parseFloat(b.style.top)])}});
 
  Object.assign(M,{P,dessiner,poigneeSous,ouvrir,fermerSaisie});

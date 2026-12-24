@@ -4,7 +4,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const CL=node?require('clipper-lib'):root.ClipperLib,{add,sub,dot,lg,uni,dans,aire}=node?require('./geometrie'):root.MaquetteGeometrie,{repere}=node?require('./terrain-reel'):root.MaquetteTerrain;
- const C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('./plans'):root.PlanProjet,{dehors,percer}=node?require('./rampes'):root.MaquetteRampes;
+ const C=node?require('./plan-calculs'):root.PlanCalculs,L=node?require('./plans'):root.PlanProjet,K=node?require('./calculs'):root.MaquetteCalculs,{dehors,percer}=node?require('./rampes'):root.MaquetteRampes;
 
  /* ---------- contours : réunir, élargir, retirer ---------- */
  const Z=1000,vers=p=>p.map(a=>({X:Math.round(a[0]*Z),Y:Math.round(a[1]*Z)})),de=p=>p.map(a=>[a.X/Z,a.Y/Z]);
@@ -37,8 +37,8 @@
    const auSol=(p,n,z)=>{if(!pente)return true;const h=z-R.surface(add(p,n,.5));return h<PERCHEE&&h>-ENTERREE};
    const {o:org,w}=L.repere(o),co=Math.cos(w),si=Math.sin(w),dir=p=>[p[0]*co-p[1]*si,p[0]*si+p[1]*co],la=p=>add(org,dir(p));
    const face=m=>{const u=C.sens(m);return{u,v:[u[1],-u[0]],l:lg(sub(m.b,m.a))}};
-   for(const m of C.facades(plan?plan.contours[0]:L.local(o))){
-    const {u,v,l}=face(m),communs=L.murees(o,0,plan?plan.contours[0]:L.local(o)).filter(x=>x.mur===m.id);if(communs.some(x=>x.t1-x.t0>l-.5))continue; // contre une autre partie du bâtiment : ni pied de mur, ni arbre
+   for(const m of C.facades(plan?plan.contours[0]:L.contour(o,0))){
+    const {u,v,l}=face(m),communs=L.murees(o,0,plan?plan.contours[0]:L.contour(o,0)).filter(x=>x.mur===m.id);if(communs.some(x=>x.t1-x.t0>l-.5))continue; // contre une autre partie du bâtiment : ni pied de mur, ni arbre
     const n=!plan?0:niveaux.reduce((t,[,x])=>t+x.balcons.filter(b=>b.mur===m.id).length*3+x.ouvertures.filter(b=>b.mur===m.id).length,0);
     murs.push({m:la(add(m.a,u,l/2)),u:dir(u),n:dir(v),l,ouvert:n});
     if(!bas.length)continue;
@@ -79,7 +79,7 @@
  /* Tout ce que l'image doit savoir du sol, relu à chaque changement du projet. */
  function creer(projet,vrai){
   const s=projet.site(),ter=projet.terrains().map(t=>t.pts),bats=projet.bats(),{dessines}=projet.voisins(),f=facades(projet),objs=k=>projet.etat.S.objs.filter(o=>o.kind===k).map(o=>o.pts);
-  const hauts=dessines.filter(v=>v.h).flatMap(v=>v.ps),projetes=bats.map(o=>[o.pts]);
+  const hauts=dessines.filter(v=>v.h).flatMap(v=>v.ps),projetes=bats.map(o=>[K.silhouette(o)]);
   const occupe=ranger([...projetes,...hauts]),bati=ranger([...projetes,...dessines.flatMap(v=>v.ps)]);
   const murs=[...projetes,...dessines.flatMap(v=>v.ps)].flatMap(q=>q.flatMap(c=>c.map((a,i)=>[a,c[(i+1)%c.length]])));
   const loinDe=p=>murs.reduce((d,[a,b])=>Math.min(d,auMur(p,a,b)),99);
@@ -89,7 +89,7 @@
    let k=.6;while(k<26&&surTerrain(add(d.p,d.n,k))&&!surDur(add(d.p,d.n,k))&&!occupe(add(d.p,d.n,k+1)))k+=.25;
    const u=[-d.n[1],d.n[0]],a=add(d.p,d.n,.05),b=add(d.p,d.n,k<26?k+.1:4);chemin.push([add(a,u,-d.l/2),add(b,u,-d.l/2),add(b,u,d.l/2),add(a,u,d.l/2)]);
   }
-  const T=ter.map(t=>sens(t)),B=bats.map(o=>sens(o.pts)),CH=chemin.map(c=>sens(c)),D=dur.map(c=>sens(c)),pied=elargir(B,.35);
+  const T=ter.map(t=>sens(t)),B=bats.map(o=>sens(K.auSol(o))),CH=chemin.map(c=>sens(c)),D=dur.map(c=>sens(c)),pied=elargir(B,.35);
   const parcelles=elargir(elargir([...chemins(s.parcelles.flatMap(p=>p.ps)),...T],.05),-.05);
   const chaussee=rue(s,parcelles),R=chemins(chaussee);
   // pas de trottoir dans une rue de moins de 6 m ; les accès le traversent
@@ -128,10 +128,10 @@
   function lieux(){
    const surRue=ranger(zones.rue),pub=p=>surRue(p)&&libre(p),l=[],arbres=projet.etat.S.objs.filter(o=>o.kind==='arbre');
    const degage=(p,c)=>net(p,c)&&arbres.every(o=>auMur(o.pts[0],p,c)>o.h*.28+.6);
-   const cotes=bats.flatMap(o=>o.pts.map((a,i)=>[a,o.pts[(i+1)%o.pts.length]])),recul=p=>cotes.every(([a,b])=>auMur(p,a,b)>4);
+   const cotes=bats.flatMap(o=>{const p=K.silhouette(o);return p.map((a,i)=>[a,p[(i+1)%p.length]])}),recul=p=>cotes.every(([a,b])=>auMur(p,a,b)>4);
    let coin=null,face=null,entree=null,jardin=null;
-   for(const o of bats){const s=aire(o.pts)<0?-1:1,n=o.pts.length;o.pts.forEach((b,i)=>{
-    const a=o.pts[(i+n-1)%n],c=o.pts[(i+1)%n],u1=uni(sub(b,a)),u2=uni(sub(c,b)),n1=[u1[1]*s,-u1[0]*s],n2=[u2[1]*s,-u2[0]*s];
+   for(const o of bats){const p=K.auSol(o),s=aire(p)<0?-1:1,n=p.length;p.forEach((b,i)=>{
+    const a=p[(i+n-1)%n],c=p[(i+1)%n],u1=uni(sub(b,a)),u2=uni(sub(c,b)),n1=[u1[1]*s,-u1[0]*s],n2=[u2[1]*s,-u2[0]*s];
     if((u1[0]*u2[1]-u1[1]*u2[0])*s>.5){
      const di=uni(add(n1,n2));for(let r=17;r>=9;r-=1)for(const w of [0,.35,-.35,.6,-.6]){
       const e=[di[0]*Math.cos(w)-di[1]*Math.sin(w),di[0]*Math.sin(w)+di[1]*Math.cos(w)],p=add(b,e,r),note=Math.min(lg(sub(a,b)),lg(sub(c,b)),18)+r*.4-Math.abs(w)*12;

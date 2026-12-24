@@ -245,7 +245,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   * Bâtiment choisi, onglet « Pente » ouvert : une bande de couleur dit ce qui est dégagé, en partie enterré ou enterré. */
  const TEINTES={degage:0x2f9e63,partie:0xe0952b,enterre:0x8a5a3a};
  function bas(o,choisi){
-  if(o.z0>0)return;const b=R.batiment(o),REF=R.REF(),id={id:o.id},p=o.pts,z0=b.plancher-REF;
+  if(o.z0>0)return;const b=R.batiment(o),REF=R.REF(),id={id:o.id},p=window.MaquetteCalculs.auSol(o),z0=b.plancher-REF;
   if(b.plancher-b.bas>.03)passer(plein(mur(p,a=>Math.min(sol(a)-.05,z0),()=>z0),libre(0xa7a59f),id));
   if(!choisi||!M.voirFacades?.())return;
   const d=b.ajoute?b.dessous:b.premier,par={},direct=aire(p)>0?1:-1;

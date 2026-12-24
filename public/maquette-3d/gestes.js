@@ -15,6 +15,7 @@
   const b=r[0]||[0,0];return tour([x??b[0]+arr(a[0]-b[0]),y??b[1]+arr(a[1]-b[1])],w)}
  function pointMesure(q){let m=null;const voir=(a,z)=>{const s=P(a,z),d=lg(sub(s,q));if(d<16&&(!m||d<m.d))m={d,p:[a[0],a[1],z]}};
   for(const o of E.S.objs)if(o.kind!=='arbre')o.pts.forEach(a=>{voir(a,o.kind==='bat'?R.pied(o):R.auPied(o,a));if(o.kind==='bat')voir(a,R.pied(o)+hautMur(o))});
+  for(const o of E.S.objs)if(o.propres)M.projet.modifiables(o).forEach(i=>{for(const a of [M.projet.contourNiveau(o,i)].flatMap(window.MaquetteGeometrie.morceaux).flat())voir(a,M.hautEtage(o,i))});
   for(const o of E.S.objs)if(o.kind==='parking')places(o).lignes.flat().forEach(a=>voir(a,R.auPied(o,a)));if(m)return m.p;
   const t=touche(q);if(t)return[t.point.x,-t.point.z,R.actif()?t.point.y:Math.max(0,t.point.y>.5?t.point.y:0)];const s=auSol(q);return s&&[...s,R.hauteur(s)]}
  const doigts=new Map();let g=null,dernier=null,souris=null; // souris : où elle est dans la scène, null au doigt
@@ -25,14 +26,16 @@
   const q=pos(e);souris=e.pointerType==='touch'?null:q;doigts.set(e.pointerId,q);try{scene.setPointerCapture(e.pointerId)}catch{}
   if(doigts.size===2){if(g?.annule)g.annule();const [a,b]=[...doigts.values()];g={type:'pince',d:lg(sub(a,b)),m:mil(a,b)};return}
   if(doigts.size>2)return;
-  const h=e.target.closest('[data-h]')||e.target.closest('[data-l]')&&poigneeSous(q),l=!h&&!M.traverse()&&e.target.closest('[data-l]:not(.passe)'),o=choisi(),j=o&&JSON.stringify(o);
-  g={q0:q,q,bouge:false,bouton:e.button};
+  // Le second clic d'un double-clic sur un bâtiment vise encore le bâtiment, même si une poignée vient d'apparaître sous la souris.
+  const second=!!dernier?.bat&&e.timeStamp-dernier.t<380&&lg(sub(q,dernier.q))<14;
+  const h=second?null:e.target.closest('[data-h]')||e.target.closest('[data-l]')&&poigneeSous(q),l=!h&&!second&&!M.traverse()&&e.target.closest('[data-l]:not(.passe)'),o=choisi(),j=o&&JSON.stringify(o);
+  g={q0:q,q,bouge:false,bouton:e.button,t0:e.timeStamp,second};
   if(l){g.type='etiq';g.a=M.actions[+l.dataset.l];g.x=[parseFloat(l.style.left),parseFloat(l.style.top)];return}
   if(e.button===2||e.button===1||e.shiftKey&&!h){g.type='glisser';return}
-  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.suite=suite(o);g.annule=()=>{M.nouvelAngle=null;Object.assign(o,JSON.parse(j));for(const s of g0.suite)s.o.pts=s.pts;M.maj()};const g0=g;
+  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.suite=suite(o);const e=M.projet.etage();if(e){g.seul=e;g.pts=M.contourEtage().map(a=>a.slice());g.z=M.hautEtage(o,e.i);g.s=auSol(q,g.z)}g.annule=()=>{M.nouvelAngle=null;delete o.propres;Object.assign(o,JSON.parse(j));for(const s of g0.suite)s.o.pts=s.pts;M.maj()};const g0=g;
    if(E.outil==='couper'&&(g.type==='cote'||g.type==='milieu')){g.type='fond'}return}
   if(E.outil==='choisir'){const t=touche(q),c=t&&t.object.userData.id!==undefined&&obj(t.object.userData.id);
-   if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===E.sel)){const z=t.point.y;Object.assign(g,{type:'deplacer',o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice()),suite:suite(c)});const k=JSON.stringify(c),l=g.suite;g.annule=()=>{Object.assign(c,JSON.parse(k));for(const s of l)s.o.pts=s.pts;M.maj()};return}
+   if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===E.sel)){if(M.projet.etage()?.o===c){Object.assign(g,{type:'fond',c,touche:t});return}const z=t.point.y;Object.assign(g,{type:'deplacer',touche:t,o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice()),suite:suite(c)});const k=JSON.stringify(c),l=g.suite;g.annule=()=>{delete c.propres;Object.assign(c,JSON.parse(k));for(const s of l)s.o.pts=s.pts;M.maj()};return}
    g.type='fond';g.c=c;return}
   g.type='fond';
  });
@@ -41,11 +44,12 @@
   if(e.pointerType!=='touch')souris=q;
   if(!g){if(E.trace?.pts.length||E.mesure||E.outil==='separer')A.sale=true;return}
   if(g.type==='pince'){if(doigts.size<2)return;const [a,b]=[...doigts.values()],d=lg(sub(a,b)),m=mil(a,b);zoomer(g.d/(d||1));decaler(sub(m,g.m));g.d=d;g.m=m;return}
-  const d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<4)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
+  // e.timeStamp : l'heure du clic lui-même, même si la page a pris du retard. Un double-clic rapide ou un peu tremblé ne déplace jamais le bâtiment.
+  const seuil=(g.type==='deplacer'||g.touche)&&(g.second||e.timeStamp-g.t0<250)?14:4,d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<seuil)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
   if(g.type==='glisser'||g.type==='fond'&&oeil.mode==='plan'){decaler(d);return}
   if(g.type==='fond'||g.type==='etiq'){if(oeil.mode==='face'){oeil.mode='3d';oeil.ortho=false;M.boutonsVue();M.maj()}oeil.az-=d[0]*.0065;oeil.pol=Math.max(.05,Math.min(1.5,oeil.pol-d[1]*.0055));A.sale=true;return}
   if(g.type==='monter'){const c=centre(g.pts),a=P(c,R.pied(o)),b=P(c,R.pied(o)+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));M.maj();return}
-  const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);let p=null;
+  const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);let p=null;if(g.seul){tirerSeul(v);return}
   if(g.type==='deplacer'){if(E.sel!==o.id)E.sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);bouger(o,a=>add(a,f),g.pts,g.suite);M.maj();return}
   if(g.type==='coin'){const n=g.pts.length,a=g.pts[(g.i-1+n)%n],b=g.pts[(g.i+1)%n];p=g.pts.slice();p[g.i]=accroche(add(g.pts[g.i],v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre)}
   if(g.type==='milieu'){ // le point suit la souris et devient un angle, entre deux nouveaux côtés
@@ -56,6 +60,14 @@
   if(g.type==='tourner'){g.pivot??=o.kind==='bat'?pivot(o):centre(g.pts);const c=g.pivot,w0=Math.atan2(g.s[1]-c[1],g.s[0]-c[0]),w1=Math.atan2(s[1]-c[1],s[0]-c[0]);let w=w1-w0;const base=angle(g.pts);if(!libre){const cible=base+w,x=axe(),pas=Math.PI/12,pr=x+arr(cible-x,pas);w=(Math.abs(pr-cible)<.05?pr:arr(cible,Math.PI/180))-base}bouger(o,a=>tour(a,w,c),g.pts,g.suite);M.maj();return}
   if(p&&valide(p)&&etirer(o,p,g.pts,g.suite))M.maj();
  });
+ /* Un étage choisi seul : le côté, le coin ou le « + » suit la souris au centimètre, sans arrondi au demi-mètre. */
+ function tirerSeul(v){
+  const n=g.pts.length,i=g.i,a=g.pts[i],b=g.pts[(i+1)%n],cm=x=>Math.round(x*100)/100;let p=null;
+  if(g.type==='coin'){p=g.pts.slice();p[i]=add(a,v.map(cm))}
+  else if(g.type==='milieu'){p=creerAngle(g.pts,i,add(mil(a,b),v.map(cm)));if(p)M.nouvelAngle=i}
+  else{const u=uni(sub(b,a));p=propre(pousser(g.pts,i)(cm(dot(v,[u[1],-u[0]]))))}
+  if(!p)return;const r=M.tirerEtage(p);if(r===null)M.maj();else if(r)document.getElementById('aide').textContent=r;
+ }
  /* Le point du tracé visé en q : exactement là, au centimètre. Il ne s'accroche qu'au premier point, pour fermer la forme. */
  function pointTrace(q){
   const s=auSol(q),t=E.trace.pts,n=t.length;if(!s)return null;
@@ -70,16 +82,19 @@
  };
  function lacher(e){
   doigts.delete(e.pointerId);if(!g)return;if(g.type==='pince'){if(!doigts.size)g=null;return}const f=g,q=pos(e);g=null;
-  if(f.bouge){M.nouvelAngle=null;if(f.o)valider();return}
+  if(f.bouge){M.nouvelAngle=null;if(f.o){valider();M.direRepris?.()}return}
   if(e.type==='pointercancel')return;
   if(f.type==='etiq'){ouvrir(f.a,f.x);return}
-  const t=Date.now(),dbl=dernier&&t-dernier.t<380&&dernier.k===f.type+f.i;dernier={t,k:f.type+f.i};
+  const t=e.timeStamp,bat=f.touche?(f.o||f.c).id:null,k=bat!==null?'bat'+bat:f.type+f.i,dbl=dernier&&t-dernier.t<380&&dernier.k===k;dernier={t,k,q,bat:bat!==null};
+  if(f.touche&&dbl&&!f.bouton&&E.outil==='choisir'){dernier=null;M.entrerEtage(f.touche,f.o||f.c);return}
+  if(f.touche&&f.type==='fond')return; // un clic sur le bâtiment garde l'étage choisi
+  if(f.seul){const p=f.pts,a=dbl&&f.type==='coin'&&p.length>3?p.filter((_,j)=>j!==f.i):f.type==='milieu'||dbl&&f.type==='cote'?creerAngle(p,f.i):null;if(a){const r=M.tirerEtage(a);if(r===null)valider();else if(r)document.getElementById('aide').textContent=r}return}
   if(dbl&&f.type==='coin'&&f.o.pts.length>3){supprimerCoin(f.o,f.i);return}
   if(f.type==='milieu'){couperAuMilieu(f.o,f.i);return}
   if(dbl&&f.type==='cote'){couperAuMilieu(f.o,f.i);return}
-  if(f.type==='deplacer'){E.sel=f.o.id;M.maj();return}
+  if(f.type==='deplacer'){E.etage=null;E.sel=f.o.id;M.maj();return}
   if(f.type!=='fond'||f.bouton)return;
-  if(E.outil==='choisir'){E.sel=f.c?f.c.id:null;M.maj()}
+  if(E.outil==='choisir'){E.etage=null;E.sel=f.c?f.c.id:null;M.maj()}
   else if(E.outil==='parcelles'){const i=parcelleSous(q);if(i!==undefined)basculerParcelle(i)}
   else if(E.outil==='arbre'){const s=auSol(q);if(s)planter(s)}
   else if(E.outil==='mesurer'){const s=pointMesure(q);if(!s)return;if(E.mesure){E.S.mes.push({a:E.mesure.a,b:s,...(R.actif()?{r:true}:{})});E.mesure=null;valider()}else{E.mesure={a:s,b:null};M.bandeau();A.sale=true}}

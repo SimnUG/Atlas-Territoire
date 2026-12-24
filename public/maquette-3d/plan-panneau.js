@@ -28,7 +28,7 @@
  /* Une fiche par sorte d'élément choisi. */
  const FICHES={
   log(o){
-   return`<div class="tete"><h2>${pastille(o.id)}Logement ${esc(o.nom)}</h2><span class="typo">${logement(o).type}</span></div><div class="lig"><label for="q_nom">Numéro ou nom</label><input class="champ" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.enParking()?'<p class="alerte">Ce logement ne compte pas : le niveau est en parking.</p>':'')+(coupe(o)?`<p class="alerte">Logement coupé par la séparation du bâtiment : il reste ${enM2(o.coupe.reste)} sur ${enM2(o.coupe.avant)}. L’autre morceau est dans l’autre partie.</p>`:'')+tableau(o)
+   return`<div class="tete"><h2>${pastille(o.id)}Logement ${esc(o.nom)}</h2><span class="typo">${logement(o).type}</span></div><div class="lig"><label for="q_nom">Numéro ou nom</label><input class="champ" id="q_nom" maxlength="60" autocomplete="off" value="${esc(o.nom)}"></div>`+(T.enParking()?'<p class="alerte">Ce logement ne compte pas : le niveau est en parking.</p>':'')+(coupe(o)?`<p class="alerte">Logement coupé par ${o.coupe.etage?'le nouveau contour de l’étage':'la séparation du bâtiment'} : il reste ${enM2(o.coupe.reste)} sur ${enM2(o.coupe.avant)}.${o.coupe.etage?'':' L’autre morceau est dans l’autre partie.'}</p>`:'')+tableau(o)
     +(T.actif===o.id?'<p class="note">Cliquer sur les pièces du plan pour les ajouter à ce logement ou les retirer.</p><div class="act"><button id="q_ok" class="rose">Terminer</button></div>':'<div class="act"><button id="q_pres">Voir de près</button><button id="q_pieces">Ajouter ou retirer des pièces</button><button id="q_suppr">Dissoudre le logement</button></div>');
   },
   piece(o){
@@ -91,7 +91,7 @@
  }
  /* Un logement traversé par la coupe d'un bâtiment séparé, tant qu'il n'a pas été repris : sa surface est encore celle qui restait. */
  const coupe=l=>l.coupe&&Math.abs(logement(l).s-l.coupe.reste)<.1;
- const coupes=()=>{const l=niv().logements.filter(coupe);return l.length?`<p class="alerte">${l.length>1?'Logements coupés':'Logement coupé'} par la séparation : ${l.map(x=>esc(x.nom)+', reste '+enM2(x.coupe.reste)+' sur '+enM2(x.coupe.avant)).join(' ; ')}.</p>`:''};
+ const coupes=()=>{const l=niv().logements.filter(coupe);return l.length?`<p class="alerte">${l.length>1?'Logements coupés':'Logement coupé'} ${l.every(x=>x.coupe.etage)?'par le nouveau contour de l’étage':'par la séparation'} : ${l.map(x=>esc(x.nom)+', reste '+enM2(x.coupe.reste)+' sur '+enM2(x.coupe.avant)).join(' ; ')}.</p>`:''};
  function niveau(){
   const nom=nomNiveau(),plein=T.enParking()?L.occupe(niv()):L.dessine(niv());if(T.sousTerre()&&page==='logements')page='composer';montrerOnglet(page);
   $('onglets2').querySelector('[data-tab=logements]').hidden=T.sousTerre();

@@ -124,19 +124,20 @@
    return{long,min,max,cotes};
   }
   /* Où se pose un bâtiment, ce qui en dépasse, son niveau bas et sa terre. fond : le plancher du niveau le plus bas, sous-sols compris. */
+  /* pose0 : le contour du niveau posé au sol, qui peut avoir le sien (road book 9). */
   function batiment(o){
-   const g=V.groupe(o),r=regle(),sous=C.sousSols(o).length*C.hautSous(o),colles=V.voisines(o).filter(v=>!v.o.z0).map(v=>v.o.pts),gele=!g&&o.coupe&&o.coupe.cle===cleCoupe(o)?o.coupe:null;return garder('b'+JSON.stringify([...(colles.length||gele?[colles,gele]:[]),...(g?[g.pts]:[]),o.pts,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
-    const tour=pourtour(o.pts).map(c=>{const l=colles.flatMap(p=>V.contre(c.a,c.b,p));return l.length?{...c,commun:l}:c}),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),tout=g&&batiment(g),auto=tout?tout.auto:dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
+   const g=V.groupe(o),pose0=C.auSol(o),r=regle(),sous=C.sousSols(o).length*C.hautSous(o),colles=V.voisines(o).filter(v=>!v.o.z0).map(v=>C.auSol(v.o)),gele=!g&&o.coupe&&o.coupe.cle===cleCoupe(o)?o.coupe:null;return garder('b'+JSON.stringify([...(colles.length||gele?[colles,gele]:[]),...(g?[C.auSol(g)]:[]),pose0,o.n,o.h1,o.h,o.hj,C.cleToit(o),o.pente,o.alt,o.sansRdj,o.z0,sous,r]),()=>{
+    const tour=pourtour(pose0).map(c=>{const l=colles.flatMap(p=>V.contre(c.a,c.b,p));return l.length?{...c,commun:l}:c}),z=tour.flatMap(c=>c.z),haut=Math.max(...z),bas=Math.min(...z),tout=g&&batiment(g),auto=tout?tout.auto:dessus(haut),rdc=o.alt??auto,hj=o.hj??o.h;
     const ok=(d,h)=>d.long>=r.long-.01&&d.min<h/2; // assez dégagé d'un côté, enterré au moins à moitié d'un autre
     const duTout=(d,k)=>tout?{...d,long:tout[k].long,min:tout[k].min,max:tout[k].max}:d,sousLui=duTout(degage(tour,rdc-hj,hj,r.h),'dessous'),premier=duTout(degage(tour,rdc,o.h1,r.h),'premier'),pose=!o.z0; // « Le même bâtiment » : le RDJ se décide sur l'ensemble des façades
     const possible=pose&&(gele?gele.ajoute:ok(sousLui,hj)),ajoute=possible&&!o.sansRdj,enterre=pose&&(gele?gele.lui||gele.sousSol:premier.min<o.h1/2),lui=enterre&&(gele?gele.lui:ok(premier,o.h1));
-    const plancher=ajoute?rdc-hj:rdc,fond=plancher-sous,sommet=rdc+o.z0+C.hautTout(o),l=semis(o.pts);
+    const plancher=ajoute?rdc-hj:rdc,fond=plancher-sous,sommet=rdc+o.z0+C.hautTout(o),l=semis(pose0);
     return{tour,haut,bas,auto,milieu:l.reduce((a,q)=>a+q[2],0)/(l.length||1),rdc,hj,dessous:sousLui,premier,possible,ajoute,lui,sousSol:enterre&&!lui,plancher,fond,sommet,
-     depuisHaut:sommet-haut,depuisBas:sommet-bas,vide:pose?Math.max(0,fond-bas):0,...(pose?terrasser(o.pts,()=>fond):{deblai:0,remblai:0})};
+     depuisHaut:sommet-haut,depuisBas:sommet-bas,vide:pose?Math.max(0,fond-bas):0,...(pose?terrasser(pose0,()=>fond):{deblai:0,remblai:0})};
    });
   }
   /* À la coupe, rien ne bouge : chaque partie garde le RDJ et les noms de niveaux du bâtiment d'origine, o.coupe, tant que sa place, son altitude et ses hauteurs ne changent pas. */
-  const cleCoupe=o=>JSON.stringify([o.pts.map(p=>p.map(x=>Math.round(x*100))),o.alt??null,o.z0,o.h1,o.hj??o.h,regle()]);
+  const cleCoupe=o=>JSON.stringify([C.auSol(o).map(p=>p.map(x=>Math.round(x*100))),o.alt??null,o.z0,o.h1,o.hj??o.h,regle()]);
   /* L'altitude du rez-de-chaussée d'un bâtiment, sans rien calculer d'autre. 0 en terrain plat. */
   const base=o=>{if(!actif())return 0;if(o.alt!==undefined)return o.alt;const {pts}=V.unite(o);return garder('a'+JSON.stringify(pts),()=>dessus(Math.max(...pourtour(pts).flatMap(c=>c.z))))};
   /* Ce que dit une hauteur dégagée : façade dégagée, en partie enterrée ou enterrée. */
@@ -168,7 +169,8 @@
   const altParking=o=>o.alt??niveau(o).milieu;
   /* Ce qui change la forme de la terre autour d'un parking. Un volume posé en hauteur ne touche pas le sol. */
   const poses=()=>objets('bat').filter(o=>!o.z0);
-  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(o=>o.pts),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places])});
+  const emprise=x=>x.kind==='bat'?C.auSol(x):x.pts;
+  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places])});
   /* Le temps d'une image ou d'un calcul, rien ne bouge : l'entourage n'est lu qu'une fois. */
   const entourage=()=>(fige??lire()).cle,figer=(f,lu=fige)=>{const avant=fige;fige=lu??lire();try{return f()}finally{fige=avant}};
   /* Voie qui touche un parking : à son niveau devant l'allée, puis en rampe droite jusqu'au vrai sol. null si elle n'en touche aucun.
@@ -192,18 +194,18 @@
    return garder('o'+o.id+entourage(),()=>{
     const z=finie(o);if(!z)return null;
     const sens=q=>aire(q)>0?q:q.slice().reverse(),p=sens(o.pts),sols=objets('terrain').map(t=>t.pts);
-    const autres=[...poses(),...ouvrages()].filter(x=>x.id!==o.id),contours=autres.map(x=>x.pts);
+    const autres=[...poses(),...ouvrages()].filter(x=>x.id!==o.id),contours=autres.map(emprise);
     const chezSoi=!sols.length||p.every(a=>sols.some(t=>dans(a,t)||bord(t,a).d<.3)),permis=q=>!contours.some(x=>dans(q,x))&&(!chezSoi||!sols.length||sols.some(t=>dans(q,t)));
     /* Des rayons partent du bord, vers l'extérieur : le talus s'arrête au vrai sol, ou contre une limite, un bâtiment, un parking ou une voie, avec alors un mur. */
     const rayons=[],lancer=(a,w,part)=>{const h=z(a);let d=0,mur=0;const q=x=>add(a,w,x);
      if(h>alt(a)+.02){if(o.mur)mur=h-alt(a);else for(;;){const x=d+.1,r=q(x);if(!permis(r)){mur=Math.max(0,h-d/TALUS-alt(q(d)));break}d=x;if(h-d/TALUS<=alt(r))break;if(d>30)break}}
      else if(h<alt(a)-.02)mur=alt(a)-h;
      // contre : hauteur du parking ou de la voie qui touche ce bord.
-     const x=autres.find(x=>dans(add(a,w,.3),x.pts)),colle=!!x,contre=x&&x.kind!=='bat'?finie(x)(a):null;rayons.push({a,w,h,d,pied:q(d),zp:h-d/TALUS,mur,part,colle,contre,creuse:h<alt(a)-.02})};
+     const x=autres.find(x=>dans(add(a,w,.3),emprise(x))),colle=!!x,contre=x&&x.kind!=='bat'?finie(x)(a):null;rayons.push({a,w,h,d,pied:q(d),zp:h-d/TALUS,mur,part,colle,contre,creuse:h<alt(a)-.02})};
     p.forEach((a,i)=>{const b=p[(i+1)%p.length],c=p[(i+2)%p.length],L=lg(sub(b,a)),u=uni(sub(b,a)),w=[u[1],-u[0]],n=Math.max(1,Math.ceil(L/.5));
      for(let k=0;k<=n;k++)lancer(add(a,u,L*k/n),w,k<n?L/n:0);
      const v=uni(sub(c,b)),t=Math.atan2(cro(u,v),dot(u,v));if(t>.05)for(let k=1;k<6;k++){const r=t*k/6,x=Math.cos(r),y=Math.sin(r);lancer(b,[w[0]*x-w[1]*y,w[0]*y+w[1]*x],0)}});
-    const dessusDeLui=autres.filter(x=>avant(x,o)<0).map(x=>x.pts),v=terrasser(p,z,q=>!dessusDeLui.some(x=>dans(q,x)));let talus=0;
+    const dessusDeLui=autres.filter(x=>avant(x,o)<0).map(emprise),v=terrasser(p,z,q=>!dessusDeLui.some(x=>dans(q,x)));let talus=0;
     if(!o.mur){const m=Math.max(0,...rayons.map(r=>r.d))+.5,e=.25;
      if(m>.5){const [x0,y0,x1,y1]=boite(p,m);
       // Entre deux ouvrages proches, la terre appartient à celui dont le talus est le plus haut.

@@ -7,7 +7,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,HAUTS_MAX,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,V=node?require('./separer'):root.MaquetteSeparer,L=node?require('./plans'):root.PlanProjet;
- const styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',VUES='atlas-maquette-3d-v-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
  const FORMAT='atlas-maquette-3d',VERSION=1;
@@ -45,10 +45,16 @@
  function laPartie(o){
   if(o.kind!=='bat'||!Number.isInteger(o.souche)&&!o.moule)return{};const r={};
   if(Number.isInteger(o.souche)&&o.souche>=0){r.souche=o.souche;if(typeof o.branche==='string'&&/^[12]{1,40}$/.test(o.branche))r.branche=o.branche;for(const k of ['corps','vp'])if(Number.isInteger(o[k])&&o[k]>=0)r[k]=o[k];
-   if(unPeu(o.enPlus?.cle,200)&&Array.isArray(o.enPlus.m2)&&o.enPlus.m2.length<=HAUTS_MAX&&o.enPlus.m2.every(x=>nombre(x,0,1e6)))r.enPlus={cle:o.enPlus.cle,m2:o.enPlus.m2.slice()};
+   if(unPeu(o.enPlus?.cle,200)&&Array.isArray(o.enPlus.m2)&&o.enPlus.m2.length<=HAUTS_MAX&&o.enPlus.m2.every(x=>nombre(x,-1e6,1e6)))r.enPlus={cle:o.enPlus.cle,m2:o.enPlus.m2.slice()};
    if(unPeu(o.coupe?.cle,1e5))r.coupe={cle:o.coupe.cle,...Object.fromEntries(['ajoute','lui','sousSol'].map(k=>[k,o.coupe[k]===true]))}}
-  if(contour(o.moule?.de)&&contour(o.moule.tout)&&o.moule.de.length===o.pts.length)r.moule={de:o.moule.de.map(p=>p.slice()),tout:o.moule.tout.map(p=>p.slice())};
+  if(contour(o.moule?.de)&&contour(o.moule.tout)&&(o.propres||o.moule.de.length===o.pts.length))r.moule={de:o.moule.de.map(p=>p.slice()),tout:o.moule.tout.map(p=>p.slice())};
   return r;
+ }
+ /* Les étages qui ont leur propre contour (road book 9) : mêmes contrôles qu'un bâtiment. Abîmé, l'étage reprend le contour commun. */
+ const unNiveau=c=>{const l=Array.isArray(c?.[0]?.[0])?c:[c];return l.length>0&&l.length<=50&&l.every(p=>contour(p)&&G.valide(p))};
+ function lesPropres(o){
+  if(o.kind!=='bat'||!o.propres||typeof o.propres!=='object')return{};
+  const l=Object.entries(o.propres).filter(([k,e])=>/^(\d{1,3}|haut[23]?)$/.test(k)&&e&&unNiveau(e.base)&&unNiveau(e.pts)).map(([k,e])=>[k,{base:JSON.parse(JSON.stringify(e.base)),pts:JSON.parse(JSON.stringify(e.pts)),...(e.fixe===true?{fixe:true}:{})}]);return l.length?{propres:Object.fromEntries(l)}:{};
  }
  const estRef=v=>typeof v==='string'&&/^\d[\dAB]\d{6}[\dA-Z]{2}\d{4}$/.test(v);
  function objet(o){
@@ -60,7 +66,7 @@
   const style=o.kind==='bat'?styles().controler(o.style):undefined; // un style abîmé redevient une maquette blanche
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
-   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laPente(o),...laPartie(o)};
+   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laPente(o),...laPartie(o),...lesPropres(o)};
  }
  /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
  const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];

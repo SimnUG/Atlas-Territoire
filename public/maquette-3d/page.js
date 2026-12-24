@@ -31,6 +31,7 @@
   const t=e.target;if(!choisi())return;
   if(t.id==='p_chaque'){M.projet.retraitAttique(choisi(),t.checked);return}
   if(t.dataset.avec){M.choisirMeme(choisi(),M.projet.obj(+t.dataset.avec),t.value==='oui');return}
+  if(t.dataset.cote!==undefined||t.closest('.aussi'))return; // la fiche d'un étage s'en occupe
   if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
   if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
@@ -100,6 +101,7 @@
   else if(k==='escape')prendre('choisir');
   else if(k==='enter'&&E.trace&&!e.target.closest('button'))M.finirTrace();
   else if(k==='backspace'&&E.trace){e.preventDefault();E.trace.pts.pop();M.bandeau();A.sale=true}
+  else if(M.projet.etage()&&(k==='delete'||k==='backspace'||k.startsWith('arrow')))dire('Choisir « Tout le bâtiment » pour le déplacer ou le supprimer.');
   else if((k==='delete'||k==='backspace')&&!E.trace){e.preventDefault();supprimer()}
   else if(k.startsWith('arrow')&&choisi()&&choisi().kind!=='terrain'&&!e.target.closest('button')){
    e.preventDefault();

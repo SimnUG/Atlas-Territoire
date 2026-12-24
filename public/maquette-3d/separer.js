@@ -65,6 +65,8 @@
  }
  /* Ce qui est à la fois dans les contours a et dans les contours b. mini : surface du plus petit morceau gardé, en m². */
  function commun(a,b,mini=1){return clip(L.ClipType.ctIntersection,a,b).map(met).filter(p=>aire(p)>=Math.max(1e-6,mini)).map(p=>U.lisser(p,.003)).filter(p=>p.length>2).sort((x,y)=>aire(y)-aire(x))}
+ /* Ce qui est dans les contours a sans être dans les contours b. */
+ const moins=(a,b)=>clip(L.ClipType.ctDifference,a,b).map(met).filter(p=>Math.abs(aire(p))>1e-4).map(p=>U.lisser(p,.003)).filter(p=>p.length>2);
  /* Le contour dont chaque côté est repoussé de k(i) mètres vers l'extérieur. */
  function ecarter(p,k){
   const n=p.length;return p.map((b,i)=>{const j=(i-1+n)%n,u=uni(sub(b,p[j])),v=uni(sub(suivant(p,i),b)),x=cro(u,v),A=add(b,[u[1],-u[0]],k(j)),B=add(b,[v[1],-v[0]],k(i));return Math.abs(x)<.02?B:add(A,u,cro(sub(B,A),v)/x)});
@@ -131,6 +133,6 @@
   const libres=b.filter(q=>!a0.some((a,i)=>{const e=suivant(a0,i),f=pied(q,a,e);return lg(sub(q,add(a,sub(e,a),borne(f.t))))<COLLE})),c=depuis(remettre(U.lisser(r,.003).map(q=>[...b,...a1].find(x=>lg(sub(x,q))<.001)?.slice()||q),libres),b[0]);
   return aire(c)>=MINI&&valide(c)?c:null;
  }
- const api={cle,membres,proches,premiere,rangees,assembler,COMMUNS,former,groupe,unite,unites,suivreMur,depuis,REFUS,COLLE,MINI,couper,cotesDe,surContour,enFace,contre,touche,reunir,commun,ecarter,relier,voisines};
+ const api={cle,membres,proches,premiere,rangees,assembler,COMMUNS,former,groupe,unite,unites,suivreMur,depuis,remettre,moins,REFUS,COLLE,MINI,couper,cotesDe,surContour,enFace,contre,touche,reunir,commun,ecarter,relier,voisines};
  if(node)module.exports=api;else root.MaquetteSeparer=api;
 })(typeof window==='undefined'?globalThis:window);
