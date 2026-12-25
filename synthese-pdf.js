@@ -95,14 +95,14 @@ function generate(input,omissions=[]){
     const h=Math.max(19,...heights.map(x=>x+2*pad));
     room(h);
     const y=doc.y;
-    if(isHeader){doc.rect(M,y,INNER,h).fill('#f8edda')}
+    if(isHeader){doc.rect(M,y,INNER,h).fill('#f9f6f1')}
     doc.font(isHeader?'Helvetica-Bold':'Helvetica').fontSize(fontSize).fillColor(TEXT);
     for(let i=0;i<cols;i++){
-     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#f1e3cd').lineWidth(.5).stroke();
+     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#f2eee8').lineWidth(.5).stroke();
      doc.text(normalized[i],M+i*width+pad,y+pad,
       {width:width-2*pad,height:h-2*pad,lineGap:1,ellipsis:true});
     }
-    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#f1e3cd').lineWidth(.5).stroke();
+    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#f2eee8').lineWidth(.5).stroke();
     doc.y=y+h;
    }
    items.forEach((row,i)=>line(row,i,i===0));

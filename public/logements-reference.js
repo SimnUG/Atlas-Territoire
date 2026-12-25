@@ -42,7 +42,7 @@ function lineChart(root,points,color){
  const chart=svg('svg',{viewBox:'0 0 '+width+' '+height,'aria-label':'Courbe historique des logements','role':'img',class:'lg-linechart'});
  for(let i=0;i<=4;i++){
   const t=top*i/4,yy=y(t);
-  chart.append(svg('line',{x1:pad.l,y1:yy,x2:width-pad.r,y2:yy,stroke:'#f3e5d0','stroke-width':1,'stroke-dasharray':i===0?'':'2 3'}));
+  chart.append(svg('line',{x1:pad.l,y1:yy,x2:width-pad.r,y2:yy,stroke:'#f4f0eb','stroke-width':1,'stroke-dasharray':i===0?'':'2 3'}));
   const lab=svg('text',{x:pad.l-8,y:yy+4,'text-anchor':'end','font-size':10,fill:'#82665b'});
   lab.textContent=fmt(Math.round(t));chart.append(lab);
  }
@@ -70,7 +70,7 @@ function lineChart(root,points,color){
   const date=svg('text',{x:xx,y:height-12,'text-anchor':'middle','font-size':10,fill:'#7f6359'});
   date.textContent=p.annee;chart.append(date);
   if(yy===null)return;
-  const circle=svg('circle',{cx:xx,cy:yy,r:3.3,fill:color,stroke:'#fffcf5','stroke-width':1.2,tabindex:0});
+  const circle=svg('circle',{cx:xx,cy:yy,r:3.3,fill:color,stroke:'#ffffff','stroke-width':1.2,tabindex:0});
   const tooltip=svg('title');tooltip.textContent=p.annee+' : '+fmt(p.valeur)+' logements';circle.append(tooltip);
   chart.append(circle);
   const number=svg('text',{x:xx,y:Math.max(12,yy-9),'text-anchor':'middle','font-size':9.5,fill:'#7b5f55'});

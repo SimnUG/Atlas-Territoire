@@ -73,7 +73,7 @@
   const left=36,top=14,bottom=137,height=bottom-top,step=73;
   for(let j=0;j<=3;j++){
    const v=j*high/3,y=bottom-v/high*height;
-   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#f5e9d4','stroke-dasharray':'2 2'});
+   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#f6f3ed','stroke-dasharray':'2 2'});
    svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#876b60','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
   }
   const nodes=[];
@@ -90,7 +90,7 @@
   if(nodes.length>=2){
    const path=nodes.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
    svgNode('path',{d:path,fill:'none',stroke:'#f2a12c','stroke-width':1.7,'stroke-dasharray':'4 4'});
-   nodes.forEach(([x,y])=>svgNode('circle',{cx:x,cy:y,r:2.4,fill:'#f4a236',stroke:'#fffcf5','stroke-width':1}));
+   nodes.forEach(([x,y])=>svgNode('circle',{cx:x,cy:y,r:2.4,fill:'#f4a236',stroke:'#ffffff','stroke-width':1}));
   }
   return svg;
  }

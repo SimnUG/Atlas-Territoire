@@ -60,7 +60,7 @@
   const scale=ceiling>0?ceiling*1.14:1;
   for(let i=0;i<5;i++){
    const y=top+(bottom-top)*i/4;
-   view.append(svg('line',{x1:left,y1:y,x2:right,y2:y,stroke:'#f2e4ce','stroke-dasharray':'2 3','stroke-width':1}));
+   view.append(svg('line',{x1:left,y1:y,x2:right,y2:y,stroke:'#f3efe9','stroke-dasharray':'2 3','stroke-width':1}));
    view.append(svg('text',{x:31,y:y+3,'text-anchor':'end',class:'atlas-pop-axis-tick'},
     known.length?format.format(scale*(4-i)/4):'—'));
   }

@@ -3,9 +3,9 @@
  * Aucun score ni prix de sortie inventé : observations et réserves sont explicites.
  */
 const PDFDocument=require('pdfkit');
-const P={navy:'#4e2328',navyDark:'#3b1a1e',blue:'#6c5147',sky:'#f6ebd7',
- pink:'#ad5942',text:'#52272c',muted:'#73584d',line:'#eedfc7',white:'#fffcf5',
- teal:'#586e3b',pale:'#fcf2e1',amber:'#a36a32'};
+const P={navy:'#4e2328',navyDark:'#3b1a1e',blue:'#6c5147',sky:'#f7f4ef',
+ pink:'#ad5942',text:'#52272c',muted:'#73584d',line:'#efebe4',white:'#ffffff',
+ teal:'#586e3b',pale:'#fdfaf6',amber:'#a36a32'};
 const W=595.28,H=841.89,M=44,INNER=W-M*2;
 const safe=(v,length=140)=>String(v??'').replace(/[\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,length);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
@@ -134,7 +134,7 @@ function generate(input){
   function sourceFoot(textValue,y){text('SOURCE  '+textValue,M,y,INNER,{size:7,color:P.muted,height:17})}
   function lineChart(curves,y,h){
    const series=curves.filter(c=>c.values&&c.values.length>1);
-   if(!series.length){box(M,y,INNER,h,'#fcf2e1');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
+   if(!series.length){box(M,y,INNER,h,'#fdfaf6');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
    const x0=M+24,x1=W-M-14,top=y+18,bottom=y+h-37;
    const years=[...new Set(series.flatMap(c=>c.values.map(p=>p.year)))].sort((a,b)=>a-b);
    if(years.length<2)return;
@@ -144,7 +144,7 @@ function generate(input){
     return {...c,points:c.values.filter(p=>p.year>=first&&p.year<=last).map(p=>({year:p.year,value:p.value/ref.value*100}))};
    });
    const vals=pairs.flatMap(c=>c.points.map(p=>p.value)),vmin=Math.min(90,...vals),vmax=Math.max(110,...vals);
-   for(let t=0;t<=3;t++){const yy=top+(bottom-top)*t/3;line(x0,yy,x1,'#f2e4ce');
+   for(let t=0;t<=3;t++){const yy=top+(bottom-top)*t/3;line(x0,yy,x1,'#f3efe9');
     text(decimal(vmax-(vmax-vmin)*t/3),M,yy-5,25,{size:6.5,color:P.muted})}
    pairs.forEach(c=>{const points=c.points;doc.strokeColor(c.color).lineWidth(2.5);
     points.forEach((p,i)=>{const xx=x0+(p.year-first)/(last-first)*(x1-x0);
@@ -265,7 +265,7 @@ function generate(input){
     const y=243+i*41;
     const labelText=safe(d.label||'Domaine '+d.id,80);
     text(labelText,M,y,176,{size:9.1,color:P.navy});
-    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#f5e8d4');
+    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#f6f2ed');
     if(d.count>0)doc.roundedRect(M+184,y+1,Math.max(3,258*d.count/domainMax),9,4.5)
       .fill(domainColors[d.id]||P.blue);
     text(number(d.count),W-M-55,y-1,55,{size:9.1,bold:true,align:'right'});

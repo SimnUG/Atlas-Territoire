@@ -1,7 +1,7 @@
 'use strict';
 // Le navigateur et l'export PDF dessinent les mêmes planches à partir du même modèle.
 (function(root) {
-  const C={ink:'#412023',muted:'#6c5147',pink:'#a13617',blue:'#88590b',pale:'#dfc8b0',line:'#ecddc4',bg:'#fdf3e3',green:'#415426',red:'#8c402b'};
+  const C={ink:'#412023',muted:'#6c5147',pink:'#a13617',blue:'#88590b',pale:'#dfc8b0',line:'#e6e1da',bg:'#f8f6f3',green:'#415426',red:'#8c402b'};
   const palette=['#714905','#e2cbb2','#be7485','#90485a'];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
   const tag=(name,attrs,children='')=>'<'+name+' '+Object.entries(attrs).map(([k,v])=>k+'="'+esc(v)+'"').join(' ')+'>'+children+'</'+name+'>';
@@ -35,7 +35,7 @@
     let out='';
     if(b.type==='text')return paragraph(b.value,0,0,w);
     if(b.type==='note'){
-      const [bg,ink]=b.tone==='pink'?['#f6ead6',C.pink]:b.tone==='amber'?['#f9eedc','#825112']:['#f7ebd8','#6e4500'];
+      const [bg,ink]=b.tone==='pink'?['#f7f4ee',C.pink]:b.tone==='amber'?['#faf7f2','#825112']:['#f8f5f0','#6e4500'];
       const body=paragraph(b.value,12,25,w-24,12,false,C.ink),h=body.h+37;
       return {svg:rounded(0,0,w,h,bg,'none',12)+label(b.label.toLocaleUpperCase('fr-FR'),12,17,10,true,ink)+body.svg,h};
     }
@@ -79,7 +79,7 @@
         const txt=paragraph(i.label,0,y+3,labelW-3,11,false,C.ink),h=Math.max(23,txt.h+8),mid=y+h/2;
         out+=txt.svg;
         if(b.type==='bars'){
-          out+=rounded(labelW+3,mid-3,barW,6,'#f5e8d4','none',3);
+          out+=rounded(labelW+3,mid-3,barW,6,'#f6f2ed','none',3);
           if(Number.isFinite(i.value))out+=rounded(labelW+3,mid-3,barW*i.value/max,6,C.ink,'none',3);
           out+=label(pct(i.value),changes?w-51:w,mid+4,11,true,C.ink,'end');
           if(changes)out+=label(i.change||'—',w,mid+4,10,true,String(i.change).startsWith('-')?C.red:C.green,'end');
@@ -102,8 +102,8 @@
       const stack=b.type==='stack',rad=Math.min(35,w*.11),cx=rad+3,cy=rad+5;
       const left=stack?0:rad*2+16,top=stack?24:0;
       let turn=0,y=top;
-      if(stack)out+=rounded(0,1,w,13,'#f5e8d4','none',4);
-      else out+=tag('circle',{cx,cy,r:rad*.73,fill:'none',stroke:'#f5e8d4','stroke-width':rad*.49});
+      if(stack)out+=rounded(0,1,w,13,'#f6f2ed','none',4);
+      else out+=tag('circle',{cx,cy,r:rad*.73,fill:'none',stroke:'#f6f2ed','stroke-width':rad*.49});
       for(const [index,i] of b.items.entries()){
         const color=palette[index%palette.length],f=Number.isFinite(i.value)?i.value/100:0;
         if(stack&&f>0)out+=rounded(w*turn,1,w*f,13,color,'none',0);
@@ -130,7 +130,7 @@
     if(p.title){const h=paragraph(p.title,pad+8,y,w-pad*2-8,15,true,C.ink);out+=rounded(pad,y+4,3,12,C.pink,'none',1)+h.svg;y+=h.h+9;}
     for(const b of p.blocks){const r=renderBlock(b,w-2*pad);out+=group(pad,y,r.svg);y+=r.h+8;}
     const h=y+pad-8;
-    return {svg:rounded(.5,.5,w-1,h-1,'#fffcf5',C.line,12)+out,h};
+    return {svg:rounded(.5,.5,w-1,h-1,'#ffffff',C.line,12)+out,h};
   }
   function board(data,width=1100){
     const gap=10,mobile=width<690;let y=1,body='';

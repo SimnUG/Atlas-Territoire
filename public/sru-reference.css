@@ -1,4 +1,4 @@
-.app.atlas-sru-active,.app.atlas-sru-active .main{background:#fffcf5}
+.app.atlas-sru-active,.app.atlas-sru-active .main{background:#ffffff}
 .app.atlas-sru-active .content{max-width:none;padding:0 15px 50px}
 .app.atlas-sru-active .headline,.app.atlas-sru-active .demo-banner,.app.atlas-sru-active .tabs-top,.app.atlas-sru-active .footnote{display:none!important}
 .sru-root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#38171b;font-size:12px;padding-bottom:30px}
@@ -8,28 +8,28 @@
 .sru-root h1{font-size:23px;line-height:1.2;font-weight:850;letter-spacing:-.5px;margin:0 0 2px;color:#38171b}
 .sru-root .sru-intro{color:#806459;font-size:11px;margin:0 0 26px}
 .sru-root .sru-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,405px));gap:10px;margin-bottom:14px}
-.sru-root .sru-kpi{background:#fffcf5;border:1px solid #f0e2cb;border-radius:11px;min-height:83px;box-shadow:0 2px 0 #421d2224;padding:14px 13px 11px;display:flex;flex-direction:column;align-items:flex-start}
+.sru-root .sru-kpi{background:#ffffff;border:1px solid #ede9e2;border-radius:11px;min-height:83px;box-shadow:0 2px 0 #421d2224;padding:14px 13px 11px;display:flex;flex-direction:column;align-items:flex-start}
 .sru-root .sru-kpi-label{font-size:9px;font-weight:850;letter-spacing:1px;color:#7d6157;margin-bottom:5px}
 .sru-root .sru-kpi-value{font-size:21px;line-height:1.18;font-weight:850;letter-spacing:-.5px}
 .sru-root .sru-kpi-value.pink{color:#c2401b}
 .sru-root .sru-kpi-value.orange{color:#f07800}
 .sru-root .sru-kpi-sub{font-size:10px;color:#81655a;margin-top:5px}
-.sru-root .sru-panel{border:1px solid #f0e1ca;border-radius:11px;box-shadow:0 2px 0 #421d2225;padding:15px 14px;background:#fffcf5;margin-bottom:14px}
+.sru-root .sru-panel{border:1px solid #ede9e2;border-radius:11px;box-shadow:0 2px 0 #421d2225;padding:15px 14px;background:#ffffff;margin-bottom:14px}
 .sru-root .sru-panel h2{font-size:13px;font-weight:850;color:#38171b;margin:0 0 4px}
 .sru-root .sru-muted{font-size:11px;color:#806459;margin:0}
 .sru-root .sru-progress-line{display:flex;align-items:center;gap:13px;margin-top:16px}
-.sru-root .sru-progress-track{flex:1;background:#f7ebd7;border-radius:50px;height:11px;overflow:hidden}
+.sru-root .sru-progress-track{flex:1;background:#f8f5ef;border-radius:50px;height:11px;overflow:hidden}
 .sru-root .sru-progress-fill{height:100%;background:#c1411c;border-radius:50px;transition:width .3s}
 .sru-root .sru-progress-value{font-size:10px;color:#886c61;white-space:nowrap}
 .sru-root .sru-situation-top{display:flex;align-items:start;justify-content:space-between;gap:12px}
-.sru-root .sru-source-tag{border-radius:50px;color:#b33b18;background:#f4e7d3;font-size:9px;padding:5px 9px;font-weight:750;white-space:nowrap}
+.sru-root .sru-source-tag{border-radius:50px;color:#b33b18;background:#f5f1ec;font-size:9px;padding:5px 9px;font-weight:750;white-space:nowrap}
 .sru-root .sru-status-row{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:20px;font-size:11px}
 .sru-root .sru-status{border-radius:50px;padding:5px 9px;font-size:10px;font-weight:750;text-align:right}
-.sru-root .sru-status.deficit{color:#bf3134;background:#f2e5cf}
+.sru-root .sru-status.deficit{color:#bf3134;background:#f3efea}
 .sru-root .sru-status.success{color:#526d29;background:#eef2e3}
-.sru-root .sru-status.neutral{color:#73574d;background:#f6ead7}
+.sru-root .sru-status.neutral{color:#73574d;background:#f7f4ef}
 .sru-root .sru-explanation{margin:14px 0 0;color:#7a5e54;font-size:11px}
-.sru-root .sru-footnote{border:1px solid #efe1c9;border-radius:10px;padding:11px 12px;display:flex;gap:8px;align-items:flex-start;font-size:9.5px;color:#806459;line-height:1.55}
+.sru-root .sru-footnote{border:1px solid #ede9e2;border-radius:10px;padding:11px 12px;display:flex;gap:8px;align-items:flex-start;font-size:9.5px;color:#806459;line-height:1.55}
 .sru-root .sru-footnote p{margin:0}
 .sru-root .sru-info{font-size:14px;color:#806459;line-height:1.1}
 @media(max-width:740px){.sru-root .sru-kpis{grid-template-columns:1fr}.sru-root .sru-progress-line{align-items:start;flex-direction:column}.sru-root .sru-progress-track{width:100%}.sru-root .sru-status-row{align-items:start;flex-direction:column}.sru-root .sru-license{margin-top:14px}}

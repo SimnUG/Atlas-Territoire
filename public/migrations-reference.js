@@ -106,7 +106,7 @@ function arrowChart(parent,city,items){
  list.forEach((o,i)=>{
   const [x,y]=positions[i];
   const group=s('g');
-  group.append(s('rect',{x:x-72,y:y-22,width:144,height:44,rx:9,fill:'#fffcf5',stroke:'#f0e1ca'}));
+  group.append(s('rect',{x:x-72,y:y-22,width:144,height:44,rx:9,fill:'#ffffff',stroke:'#f1ede7'}));
   group.append(s('text',{x,y:y-5,'text-anchor':'middle',fill:'#5f3237','font-size':11,'font-weight':700},real?(o.nom.length>23?o.nom.slice(0,21)+'…':o.nom):'—'));
   group.append(s('text',{x,y:y+13,'text-anchor':'middle',fill:'#bc401d','font-size':16,'font-weight':800},num(o.valeur)));
   svg.append(group);
