@@ -113,7 +113,7 @@
   defs.append(gradient);chart.append(defs);
   for(let i=0;i<=4;i++){
    const v=low+(high-low)*i/4,yy=y(v);
-   chart.append(svg('line',{x1:margin.l,x2:width-margin.r,y1:yy,y2:yy,stroke:'#f4e7d3','stroke-dasharray':'2 3'}));
+   chart.append(svg('line',{x1:margin.l,x2:width-margin.r,y1:yy,y2:yy,stroke:'#f5f1ec','stroke-dasharray':'2 3'}));
    const lbl=svg('text',{x:margin.l-7,y:yy+3,'text-anchor':'end','font-size':10,fill:'#7f6358'});
    lbl.textContent=format==='nombre'?number(Math.round(v)):format==='euros'?dec(v)+' €':dec(v)+' %';
    chart.append(lbl);

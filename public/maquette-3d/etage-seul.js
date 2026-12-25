@@ -34,7 +34,7 @@
 
  /* ---------- en couleur dans la scène ---------- */
  /* L'étage choisi s'éclaire en rose ; les matières du reste du bâtiment pâlissent. */
- const pales=new Map(),clair=T&&new T.Color(0xe4cdb4);
+ const pales=new Map(),clair=T&&new T.Color(0xdcd9d5);
  M.palir=m=>{if(!pales.has(m)){const c=m.clone();c.color.lerp(clair,.6);if(c.emissive)c.emissive.lerp(clair,.12);pales.set(m,c)}return pales.get(m)};
  M.etageDe=o=>{const e=etage();return e&&e.o===o?e:null};
  M.eclairer=o=>{

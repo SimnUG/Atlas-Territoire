@@ -180,7 +180,7 @@
   };
   for(let i=0;i<=4;i++){
    const y=pad.top+inner*(1-i/4),t=display==='part'?25*i:max*i/4;
-   node('line',{x1:pad.left,y1:y,x2:width-pad.right,y2:y,stroke:'#f4e8d3','stroke-dasharray':'2 3'});
+   node('line',{x1:pad.left,y1:y,x2:width-pad.right,y2:y,stroke:'#f5f2ec','stroke-dasharray':'2 3'});
    node('text',{x:pad.left-5,y:y+4,'text-anchor':'end',fill:'#81655a','font-size':'9'},Math.round(t));
   }
   const grand=series.reduce((sum,r)=>sum+r.total,0);

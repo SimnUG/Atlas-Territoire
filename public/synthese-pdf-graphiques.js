@@ -204,7 +204,7 @@
   const width=960,height=spec.kind==='persona'?285:Math.max(210,108+rows.length*44);
   const svg=make('svg',{xmlns:NS,viewBox:'0 0 '+width+' '+height,width,height,role:'img',
    'aria-label':'Graphique Atlas : '+spec.title});
-  svg.append(make('rect',{x:0,y:0,width,height,rx:14,fill:'#fffcf5',stroke:'#f0e2ca'}));
+  svg.append(make('rect',{x:0,y:0,width,height,rx:14,fill:'#ffffff',stroke:'#f1ede7'}));
   svg.append(make('rect',{x:0,y:0,width:7,height,fill:'#b93d19'}));
   drawText(svg,25,36,trimmed(spec.title,83),{'font-size':22,'font-weight':700});
   if(spec.subtitle)drawText(svg,25,64,trimmed(spec.subtitle,100),{'font-size':12,fill:'#7f6358'});
@@ -215,7 +215,7 @@
    ];
    tiles.forEach((tile,i)=>{
     const x=24+i*458,y=84;
-    svg.append(make('rect',{x,y,width:445,height:164,rx:13,fill:'#fdf4e4',stroke:'#efe0c8'}));
+    svg.append(make('rect',{x,y,width:445,height:164,rx:13,fill:'#ffffff',stroke:'#f0ece5'}));
     drawText(svg,x+18,y+28,tile.label,{'font-size':12,'font-weight':700,fill:tile.color});
     if(!tile.item){drawText(svg,x+18,y+88,'Évolution non disponible',{'font-size':15});return}
     drawText(svg,x+18,y+67,trimmed(tile.item.label,38),{'font-size':17,'font-weight':700});
@@ -234,7 +234,7 @@
   for(let i=0;i<rows.length;i++){
    const r=rows[i],y=93+i*44;
    drawText(svg,24,y+17,trimmed(r.label,40),{'font-size':14});
-   svg.append(make('rect',{x:355,y:y+4,width:446,height:18,rx:9,fill:'#f7ebd8'}));
+   svg.append(make('rect',{x:355,y:y+4,width:446,height:18,rx:9,fill:'#f8f5f0'}));
    svg.append(make('rect',{x:355,y:y+4,width:Math.max(r.value===0?0:3,446*r.value/max),height:18,rx:9,
     fill:spec.color||'#b93d19'}));
    const label=spec.unit.startsWith('%')||spec.unit.startsWith('points')?pct(r.value):num(r.value);

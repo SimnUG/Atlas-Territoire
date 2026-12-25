@@ -188,7 +188,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   const cle=JSON.stringify([s.id,s.voisins.length,nuit,choix,face&&f,A.fond>0,E.S.parc,terrains().map(o=>o.pts)]);
   if(decor.cle===cle&&decor.trame===t){for(const m of decor.objets)A.groupe.add(m);return}
   decor.propres.forEach(g=>g.dispose());const propres=[],objets=[],mettre=(m,propre=true)=>{m.isFacade=true;objets.push(m);if(propre)propres.push(m.geometry);return m};
-  const cadre=[[t.cadre[0],t.cadre[1]],[t.cadre[2],t.cadre[1]],[t.cadre[2],t.cadre[3]],[t.cadre[0],t.cadre[3]]],socle=()=>t.mini-2,terre=nuit?0x5c3035:0xeedfc7,fond=plein(etaler([cadre],-.02),matiere(nuit?0x52272c:0xdcc5ad),{sol:true},false);mettre(fond);
+  const cadre=[[t.cadre[0],t.cadre[1]],[t.cadre[2],t.cadre[1]],[t.cadre[2],t.cadre[3]],[t.cadre[0],t.cadre[3]]],socle=()=>t.mini-2,terre=nuit?0x5c3035:0xf4f3f1,fond=plein(etaler([cadre],-.02),matiere(nuit?0x52272c:0xd9d6d1),{sol:true},false);mettre(fond);
   s.parcelles.forEach((p,i)=>{const pris=choix&&E.S.parc.includes(i);for(const q of p.ps){const m=mettre(plein(parcelle(q),matiere(pris?0xe6b4a7:C.sol),{parc:i,sol:true},false),false);m.position.y=pris?.05:.01}});
   mettre(segments(s.parcelles.flatMap(p=>p.ps.flatMap(q=>q.flatMap(c=>contour(c,a=>sol(a)+.1,2)))),trait(C.lim)));
   if(!A.fond)mettre(plein(mur(cadre,socle,sol),libre(terre)));

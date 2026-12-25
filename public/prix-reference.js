@@ -211,7 +211,7 @@
   };
   for(let i=0;i<5;i++){
    const y=243-i*51;
-   svgEl('line',{x1:30,y1:y,x2:748,y2:y,stroke:'#f4e7d2','stroke-dasharray':'3 4'});
+   svgEl('line',{x1:30,y1:y,x2:748,y2:y,stroke:'#f5f1ec','stroke-dasharray':'3 4'});
    svgEl('text',{x:25,y:y+4,'text-anchor':'end',fill:'#876b60','font-size':'11'},Math.round(max*i/4));
   }
   series.forEach((v,i)=>{

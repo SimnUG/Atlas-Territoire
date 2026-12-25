@@ -1,5 +1,5 @@
 /* Les menus de la maquette : bandeau, barre d'outils posée sur la scène, fiche en onglets. Chargé après style.css, par la maquette seulement. */
-.app{height:100%;display:grid;position:relative;background:var(--creux);grid-template:58px minmax(0,1fr)/minmax(0,1fr) 340px;grid-template-areas:"haut haut" "scene fiche"}
+.app{height:100%;display:grid;position:relative;background:var(--papier);grid-template:58px minmax(0,1fr)/minmax(0,1fr) 340px;grid-template-areas:"haut haut" "scene fiche"}
 /* Le filet est une ombre : une vraie bordure décalerait d'un point la souris et le dessin. */
 .app>:is(.scene,.scene2d){margin:0 0 12px 12px;box-shadow:0 0 0 1px var(--trait);border-radius:14px;background:var(--fond)}.app>.scene2d{background:var(--papier)}
 .bt svg,.seg svg,.plier svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}

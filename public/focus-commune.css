@@ -1,4 +1,4 @@
-.fc-report{color:#412023;background:#fffcf5;border:1px solid #edddc5;border-radius:16px;min-width:0}
+.fc-report{color:#412023;background:#ffffff;border:1px solid #ede8e1;border-radius:16px;min-width:0}
 .fc-report .fc-head{padding:21px clamp(14px,2.4vw,27px);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .fc-report .fc-head h2{color:#412023;font-size:clamp(25px,3vw,36px);line-height:1.13;margin:5px 0}
 .fc-report .fc-head p,.fc-report .fc-foot p{font-size:13px;margin:0;color:#6e5349}
@@ -6,17 +6,17 @@
 .fc-report .fc-action{display:inline-block;text-decoration:none;background:#963115;color:white;border:0;border-radius:8px;padding:12px 15px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .fc-report .fc-tabs{display:flex;flex-wrap:wrap;gap:5px;padding:8px clamp(12px,2.4vw,25px);border-block:1px solid #edddc5}
 .fc-report .fc-tabs a{color:#693b40;padding:5px 9px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:650}
-.fc-report .fc-tabs a:hover{background:#f7ebd9}
+.fc-report .fc-tabs a:hover{background:#f8f5f0}
 .fc-report :is(a,button):focus-visible{outline:2px solid #8c5900;outline-offset:3px}
 .fc-report .fc-flow{padding:0 clamp(8px,2.2vw,24px)}
 .fc-report .fc-view{padding:24px 0 16px;scroll-margin-top:16px}
-.fc-report .fc-view+.fc-view{border-top:1px solid #eddec6}
+.fc-report .fc-view+.fc-view{border-top:1px solid #ede9e1}
 .fc-report .fc-view h3,.fc-report .fc-foot h3{display:flex;align-items:center;gap:8px;color:#412023;margin:0;font:700 clamp(20px,2.15vw,29px)/1.2 system-ui,sans-serif}
-.fc-report .fc-number{background:#f7ecd9;color:#885700;border-radius:20px;padding:4px 9px;font-size:.62em;letter-spacing:.01em}
+.fc-report .fc-number{background:#f8f5f0;color:#885700;border-radius:20px;padding:4px 9px;font-size:.62em;letter-spacing:.01em}
 .fc-report .fc-intro{font-size:13px;color:#6e5349;margin:7px 0 13px}
 .fc-report .fc-drawing{width:100%;min-width:0}
 .fc-report .fc-drawing svg{display:block;width:100%;height:auto;max-width:1150px}
-.fc-report .fc-foot{border-top:1px solid #edddc5;padding:17px clamp(14px,2.4vw,27px);display:grid;gap:7px}
+.fc-report .fc-foot{border-top:1px solid #ede8e1;padding:17px clamp(14px,2.4vw,27px);display:grid;gap:7px}
 .fc-report .fc-foot h3{font-size:16px}
 .fc-report .fc-foot a{color:#774f14;text-decoration:underline;font-size:12px;width:fit-content}
 .fc-report .fc-export{display:grid;gap:4px;justify-items:start}

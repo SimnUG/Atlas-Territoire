@@ -46,7 +46,7 @@
   cadre:s=>matiere(s.cadreC),vitre:s=>matiere(s.vitreC,'lisse',{emissive:'#1b242b'}),porte:s=>matiere(s.volets==='oui'?s.voletC:s.traits?s.cadreC:melange(s.cadreC,'#7a5a3c',.35)),volet:s=>matiere(s.voletC),encadre:s=>matiere(s.encadreC),
   garde:s=>matiere(s.gardeC),plein:s=>matiere(s.pleinC,s.plein),verre:()=>matiere('#a9c3cf','lisse',voile(.38)),tole:s=>matiere(s.gardeC,'lisse',voile(.72)),grille:s=>matiere(s.gardeC,'lisse',voile(.42)),
   deco:s=>matiere(s.decoC),colombage:s=>matiere(s.boisC),claustra:s=>matiere(s.boisC),sousToit:s=>matiere(s.boisC),rive:s=>matiere(s.colombages==='oui'?s.boisC:s.toitC),
-  toit:s=>matiere(s.toitC,s.toit),terrasse:s=>matiere(s.traits?'#faf0df':'#c9c7c1'),couvertine:s=>matiere(s.traits?'#fffcf5':s.corniche==='oui'||s.bandeaux!=='non'?s.decoC:s.haut!=='non'?s.hautC:s.cadreC),
+  toit:s=>matiere(s.toitC,s.toit),terrasse:s=>matiere(s.traits?'#f6f5f2':'#c9c7c1'),couvertine:s=>matiere(s.traits?'#ffffff':s.corniche==='oui'||s.bandeaux!=='non'?s.decoC:s.haut!=='non'?s.hautC:s.cadreC),
   creux:()=>matiere('#23262b'),indicatif:s=>matiere(melange(s.murC,s.vitreC,.38))
  };
  const SANS_OMBRE=new Set(['indicatif','verre','tole','grille']);
@@ -124,9 +124,9 @@
    const cam=new T.PerspectiveCamera(24,l/h,1,200);cam.position.set(-11,10.5,25);cam.lookAt(8.3,3.5,-3.5);
    const soleil=new T.DirectionalLight(0xffffff,.52);soleil.position.set(-16,19,20);soleil.target.position.set(9,0,-4);soleil.castShadow=true;soleil.shadow.mapSize.set(1024,1024);Object.assign(soleil.shadow.camera,{left:-20,right:20,top:20,bottom:-20});soleil.shadow.normalBias=.04;
    const sol=new T.Mesh(new T.PlaneGeometry(300,300),new T.MeshLambertMaterial());sol.rotation.x=-Math.PI/2;sol.receiveShadow=true;
-   const scene=new T.Scene();scene.background=new T.Color('#e8d2b9');scene.add(new T.HemisphereLight(0xffffff,0xd6d7d8,.74),soleil,soleil.target,sol);
+   const scene=new T.Scene();scene.background=new T.Color('#f1f0ed');scene.add(new T.HemisphereLight(0xffffff,0xd6d7d8,.74),soleil,soleil.target,sol);
    for(const id of ids){
-    await pause();sol.material.color.set(id==='blanche'?0xf2e4cf:0xd5bfa6);
+    await pause();sol.material.color.set(id==='blanche'?0xeceae5:0xc9c7c1);
     const objets=maisons.flatMap(([o,p])=>{const l=dresser(o,p,S.complet({style:{id}})).objets;placer(o,l);return l});
     scene.add(...objets);rendu.render(scene,cam);recevoir(id,rendu.domElement.toDataURL('image/jpeg',.88));scene.remove(...objets);objets.forEach(m=>m.geometry.dispose());
    }

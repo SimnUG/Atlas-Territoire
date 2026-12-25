@@ -7,7 +7,7 @@
 .r-trois button{flex:1 1 0!important;padding:0 4px}
 #props h3{margin-top:8px}
 .r-facades{display:block;width:100%;height:auto;margin-top:2px}.r-facades text{font-size:11px;text-anchor:middle;fill:var(--doux)}
-.c-bat.sous{fill:light-dark(#e9d9be,#5d3136)}
+.c-bat.sous{fill:light-dark(#eae6de,#5d3136)}
 .f-degage{fill:#67863b;background:#67863b}.f-partie{fill:#e0952b;background:#e0952b}.f-enterre{fill:#8a5a3a;background:#8a5a3a}
 .f-sol{fill:#6c3f43;fill-opacity:.55}.f-coin{stroke:var(--papier);stroke-width:2}.f-cadre{fill:none;stroke:var(--encre);stroke-width:1}
 .r-legende{margin:-2px 0 0;display:flex;flex-wrap:wrap;gap:4px 13px;font-size:12.5px;color:var(--doux)}.r-legende span{display:flex;align-items:center;gap:5px}.r-legende i{width:11px;height:11px;border-radius:3px}
@@ -23,7 +23,7 @@
 .c-niv{stroke:var(--trait);stroke-width:1;stroke-dasharray:2 4}.c-alt{font-size:11px;fill:var(--doux);text-anchor:end}
 .c-terre{fill:light-dark(#dac3ab,#603438)}.c-sol{fill:none;stroke:light-dark(#6d5236,#c9a27a);stroke-width:2.2}
 .c-vois{fill:light-dark(#d9c3aa,#6a4f45)}.c-air{fill:var(--papier)}
-.c-bat{fill:light-dark(#f7ecd9,#491f24);stroke:var(--encre);stroke-width:1}.c-bat.rdj{fill:light-dark(#ebdbc1,#522a20)}.c-bat.on{stroke-width:1.7}
+.c-bat{fill:light-dark(#f8f5f0,#491f24);stroke:var(--encre);stroke-width:1}.c-bat.rdj{fill:light-dark(#ece8e1,#522a20)}.c-bat.on{stroke-width:1.7}
 .r-cles{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--doux)}.r-cles i{width:16px;height:12px;border:1px solid var(--trait);border-radius:3px;margin-left:8px}.k-enl{background:repeating-linear-gradient(45deg,#c0392b 0 2px,transparent 2px 5px)}.k-ajo{background:repeating-linear-gradient(-45deg,#91672e 0 2px,transparent 2px 5px)}
 .c-nom{paint-order:stroke;stroke:var(--papier);stroke-width:3.5px;stroke-linejoin:round;font-size:12.5px;font-weight:600;text-anchor:middle;fill:var(--encre)}.c-petit{font-size:12px;text-anchor:middle;fill:var(--encre)}
 .c-park{stroke:var(--encre);stroke-width:3.5}.c-lim{stroke:var(--rose);stroke-width:1.3;stroke-dasharray:6 4}
@@ -37,7 +37,7 @@
 /* Le plan 2D : la terre devant les façades, et les ouvertures qu'elle cache. */
 .terre2{stroke:none;fill-opacity:.13;pointer-events:none}.terre2.t-enterre{fill:#8a5a3a}.terre2.t-partie{fill:#e0952b}
 .hachures{fill:none;stroke-width:1.2;pointer-events:none}.hachures.t-enterre{stroke:#8a5a3a}.hachures.t-partie{stroke:#e0952b}
-.enterree{cursor:pointer}.enterree path{stroke:#8a5a3a;stroke-width:5;fill:none}.enterree rect{fill:#8a5a3a}.enterree text{fill:#fffcf5;font-size:11px;font-weight:600;text-anchor:middle}
+.enterree{cursor:pointer}.enterree path{stroke:#8a5a3a;stroke-width:5;fill:none}.enterree rect{fill:#8a5a3a}.enterree text{fill:#ffffff;font-size:11px;font-weight:600;text-anchor:middle}
 /* Écrans moins larges : la phrase passe sous les boutons, la coupe garde l'essentiel. */
 @media(max-width:1000px){.r-coupe header{gap:8px;flex-wrap:wrap}.r-coupe header b{display:none}}
 @media(max-width:860px){.r-barre{left:8px;top:8px;gap:6px;max-width:calc(100% - 72px)}.r-barre p{white-space:normal;line-height:1.35;padding:7px 11px;font-size:13.5px}.r-coupe{left:8px;right:8px;bottom:8px;height:min(56%,340px)}}

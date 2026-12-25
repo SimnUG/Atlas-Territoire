@@ -41,3 +41,9 @@ test('Maquette 3D : les matériaux des façades et la lumière de la scène ne c
 test('Impression : Ctrl + P depuis un outil ouvert dans l’accueil imprime l’outil en entier',()=>{
  assert.match(lire('public/atlas-cadre.js'),/e\.key\.toLowerCase\(\)==='p'\)\{e\.preventDefault\(\);print\(\)\}/);
 });
+test('Fond blanc : aucune page ne reprend le fond beige (demande de Simon du 25 décembre 2026)',()=>{
+ assert.match(lire('public/atlas-theme.css'),/--a-fond:#fff;/);
+ const css=['atlas-theme.css','mockup.css','maquette-3d/style.css','maquette-3d/menus.css'].map(f=>lire('public/'+f));
+ for(const t of [...PAGES,'public/index.html','public/atlas-accueil.js'].map(lire).concat(css))assert.doesNotMatch(t,/#(?:ecd9bd|fcf2e4|f7e8d2|fdf5e9|e4cdb4|fdf3e3)/i);
+ assert.match(lire('public/maquette-3d/scene.js'),/fond:0xffffff,/);
+});

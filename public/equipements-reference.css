@@ -8,66 +8,66 @@
 .eq-intro p{color:#7b5f54;font-size:12px;margin:0 0 5px}
 .eq-intro .eq-tip{font-size:11px;color:#73584e}
 .eq-link{color:var(--eq-pink);font-weight:750;border:0;background:transparent;cursor:pointer}
-.eq-card{background:#fffcf5;border:1px solid #eee0c8;border-radius:13px;
+.eq-card{background:#ffffff;border:1px solid #ede9e2;border-radius:13px;
  box-shadow:0 3px 7px rgba(56,24,28,.045);margin:16px 0;padding:19px 21px}
 .eq-card h3{margin:0 0 5px;font-size:15px;letter-spacing:-.2px;font-weight:750}
 .eq-subtitle{color:#7f6358;font-size:11px;margin:0 0 20px;line-height:1.5}
 .eq-map-shell{display:grid;grid-template-columns:230px minmax(0,1fr);height:420px;min-height:360px;
- border:1px solid #f1e3cc;border-radius:12px;overflow:hidden}
-.eq-map-controls{padding:15px 14px;min-width:0;background:#fff9f1;
- border-right:1px solid #efe1c9;overflow-y:auto;scrollbar-width:thin}
+ border:1px solid #ede9e2;border-radius:12px;overflow:hidden}
+.eq-map-controls{padding:15px 14px;min-width:0;background:#ffffff;
+ border-right:1px solid #ede9e2;overflow-y:auto;scrollbar-width:thin}
 .eq-smallhead{font-size:10px;letter-spacing:.5px;color:#7b6055;text-transform:uppercase;
  font-weight:800;margin:3px 0 9px}
 .eq-location{border-left:3px solid var(--eq-pink);padding-left:9px;margin:0 0 15px;line-height:1.45}
 .eq-location strong{font-size:11px;color:var(--eq-navy);display:block}
 .eq-location span{font-size:10px;color:#765a50;overflow-wrap:anywhere;display:block}
-.eq-segments{display:flex;background:#f9eddb;border:1px solid #f1e3cc;border-radius:10px;
+.eq-segments{display:flex;background:#faf7f2;border:1px solid #ede9e2;border-radius:10px;
  overflow:hidden;margin-bottom:12px}
 .eq-segments button{flex:1;background:transparent;border:0;padding:9px 5px;
  color:#775c51;font-size:10px;font-weight:650;cursor:pointer}
-.eq-segments button.selected{background:#fffcf5;color:var(--eq-navy);box-shadow:0 1px 5px #3c1b1e18}
+.eq-segments button.selected{background:#f6f4f1;color:var(--eq-navy);box-shadow:0 1px 5px #3c1b1e18}
 .eq-time button{padding:9px 2px}
 .eq-checkrow{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:11px;color:#6d5248;cursor:pointer}
 .eq-checkrow input{accent-color:#9d5366}
 .eq-checkrow span{flex:1}
 .eq-checkrow em{font-size:9px;font-style:normal;color:#bfa991}
-.eq-map-stage{position:relative;min-width:0;background:#f6ead7}
+.eq-map-stage{position:relative;min-width:0;background:#f7f4ef}
 .eq-map{position:absolute;inset:0;z-index:1}
-.eq-map-count{position:absolute;top:10px;right:47px;z-index:550;background:#fffcf5;
- color:var(--eq-navy);padding:7px 10px;border:1px solid #efe1c9;border-radius:12px;
+.eq-map-count{position:absolute;top:10px;right:47px;z-index:550;background:#ffffff;
+ color:var(--eq-navy);padding:7px 10px;border:1px solid #ede9e2;border-radius:12px;
  box-shadow:0 2px 6px #51262b1a;font-size:10px;font-weight:750}
 .eq-map-warning{position:absolute;left:11px;bottom:11px;z-index:550;background:#fffffff0;
  max-width:min(460px,calc(100% - 22px));border-radius:8px;padding:8px 10px;
  box-shadow:0 1px 8px #4a202516;color:#6c5147;font-size:10px;line-height:1.45}
 .eq-map-stage .leaflet-container{font-family:inherit}
-.eq-legend{display:flex;flex-wrap:wrap;gap:16px;border-top:1px solid #f2e4ce;margin:13px 0 0;
+.eq-legend{display:flex;flex-wrap:wrap;gap:16px;border-top:1px solid #ede9e3;margin:13px 0 0;
  padding-top:11px;color:#6d5248;font-size:10px;align-items:center}
 .eq-key{display:inline-block;width:17px;border-top:2px solid var(--eq-navy);vertical-align:middle;margin-right:4px}
 .eq-key.iso{border-color:#9d5366}.eq-key.bus{border-color:#ad6174;border-top-style:dashed}
 .eq-source-note{font-size:10px;color:#7e6358;padding:13px 5px 0;line-height:1.6}
 .eq-status{font-size:11px;color:#73584d;line-height:1.55}.eq-status.error{color:#ad5656}
-.eq-retry{border:1px solid #e7d0b7;background:#fffcf5;border-radius:8px;padding:8px 11px;
+.eq-retry{border:1px solid #e7e0d9;background:#ffffff;border-radius:8px;padding:8px 11px;
  cursor:pointer;font-size:10px;font-weight:700;color:#6a5045}
 .eq-eyebrow{font-size:10px;font-weight:850;letter-spacing:.35px;color:#806459;margin:0 0 8px}
 .eq-domain-list,.eq-type-list{display:flex;flex-direction:column;gap:12px}
 .eq-domain-row,.eq-type-row{display:grid;grid-template-columns:210px minmax(0,1fr) 44px;gap:14px;align-items:center;
  min-height:16px}
 .eq-row-label{font-size:11px;line-height:1.35;color:#5d3136;overflow-wrap:anywhere}
-.eq-bar-track{height:8px;background:#f7ecd9;border-radius:12px;overflow:hidden;position:relative}
+.eq-bar-track{height:8px;background:#f8f5f0;border-radius:12px;overflow:hidden;position:relative}
 .eq-bar-fill{height:100%;border-radius:12px;min-width:0;transition:width .25s ease}
 .eq-row-number{text-align:right;font-size:11px;color:#714347;font-variant-numeric:tabular-nums;font-weight:680}
 .eq-group-title{font-size:10px;letter-spacing:.2px;text-transform:uppercase;color:#7b6055;
  font-weight:850;margin:27px 0 14px;display:flex;align-items:center;gap:7px}
 .eq-group-title span{width:7px;height:7px;border-radius:100%}
 .eq-empty{color:#7f6359;font-size:12px;font-style:italic;padding:15px 0}
-.eq-pill{background:#faefde;color:#bb3e1a;border-radius:30px;font-weight:800;
+.eq-pill{background:#fbf8f3;color:#bb3e1a;border-radius:30px;font-weight:800;
  font-size:9px;padding:5px 9px}
 .eq-card-head{display:flex;justify-content:space-between;align-items:start;gap:12px}
 .eq-scope-note{font-size:11px;color:#7e6358;margin-top:12px}
 @media(max-width:950px){.eq-map-shell{grid-template-columns:185px minmax(0,1fr)}
  .eq-map-controls{padding:13px 10px}.eq-domain-row,.eq-type-row{grid-template-columns:160px minmax(0,1fr) 38px;gap:9px}}
 @media(max-width:650px){.eq-map-shell{grid-template-columns:1fr;height:auto}
- .eq-map-controls{border-right:0;border-bottom:1px solid #efe1c9;max-height:300px}
+ .eq-map-controls{border-right:0;border-bottom:1px solid #ede9e2;max-height:300px}
  .eq-map-stage{height:330px}.eq-card{padding:15px 12px}.eq-map-count{right:12px}
  .eq-domain-row,.eq-type-row{grid-template-columns:125px minmax(0,1fr) 30px;gap:7px}
  .eq-row-label{font-size:10px}}

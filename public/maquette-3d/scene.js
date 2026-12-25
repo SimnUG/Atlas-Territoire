@@ -71,7 +71,7 @@
  function construire(essai){
   const vus=new Set(),garde=new Set(decor.objets);A.groupe.children.forEach(m=>{if(!garde.has(m)&&!m.isFacade)jeter(m)}); // les façades se gèrent elles-mêmes
   A.groupe.clear();A.fond=essai?0:M.profondeur();
-  const nuit=sombre(),C=nuit?{fond:0x3a191d,sol:0x4c2227,ter:0x6e4044,lim:0x765b50,vois:0x6a4f45,vert:0x566b3a,voi:0x5b2f34,park:0x6b3e42}:{fond:0xe4cdb4,sol:0xeedfc7,ter:0xfdf4e5,lim:0x83675c,vois:0xd9c3aa,vert:0xa6c98c,voi:0xbea991,park:0xd1baa2};
+  const nuit=sombre(),C=nuit?{fond:0x3a191d,sol:0x4c2227,ter:0x6e4044,lim:0x765b50,vois:0x6a4f45,vert:0x566b3a,voi:0x5b2f34,park:0x6b3e42}:{fond:0xffffff,sol:0xf4f3f1,ter:0xffffff,lim:0x83675c,vois:0xd9d6d1,vert:0xa6c98c,voi:0xc2beb8,park:0xd0ccc6};
   A.monde.background=new T.Color(C.fond);
   const rampes=dehors(M.projet),trous=rampes.flatMap(r=>r.sol),relief=Z.actif();if(relief)M.reliefScene.commencer(C,nuit,trous);else decorer(C,nuit,trous);
   const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};

@@ -1,5 +1,5 @@
 /* L'outil Perspective. Chargé au premier clic, après style.css et menus.css. */
-.persp{position:absolute;inset:58px 0 0;z-index:11;display:grid;grid-template-columns:minmax(0,1fr) 340px;background:var(--creux)}.persp[hidden]{display:none}.persp.entre{animation:pentre .45s ease-out}@keyframes pentre{from{opacity:0}}
+.persp{position:absolute;inset:58px 0 0;z-index:11;display:grid;grid-template-columns:minmax(0,1fr) 340px;background:var(--papier)}.persp[hidden]{display:none}.persp.entre{animation:pentre .45s ease-out}@keyframes pentre{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.persp.entre{animation:none}}
 .en-persp>:is(.scene,.scene2d,.outils,.fiche){visibility:hidden}.en-persp #v3d[aria-pressed=true],.en-persp .seg [aria-pressed=true]{background:none;color:inherit}
 .p-scene{position:relative;margin:0 0 12px 12px;border-radius:14px;background:#38171b;overflow:hidden;display:grid;place-items:center;padding-bottom:74px}.p-aide[hidden]{display:none}
