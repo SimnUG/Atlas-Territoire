@@ -46,5 +46,11 @@
   et appliquer.js ne se relance pas.
   Les matériaux des façades, la lumière de la scène 3D et les styles de bâtiments gardent leurs couleurs.
 - Fond blanc partout : demande de Simon du 25 décembre 2026, elle remplace le beige du road book 10.
-  Fond de page #fff ; survol et en-têtes de tableau en gris très clair. L’atelier de l’accueil est détouré sur blanc.
+  Fond de page #fff ; survol et en-têtes de tableau en gris très clair.
+- Version téléphone : abandonnée à la demande de Simon (28 décembre 2026). Ne plus la travailler, l’essayer ni en
+  parler, pour aucune tâche. Atlas se juge sur ordinateur. Cette règle passe avant les road books. Laisser l’existant.
+- Accueil : demande de Simon du 28 décembre 2026. Une fenêtre façon navigateur Apple remplace l’atelier et son
+  personnage. Survoler un onglet ouvre sa fenêtre, avec un petit film de l’outil en train de servir (public/accueil/ :
+  .mp4, .webm, -debut.webp pour la première image, .webp si les animations sont réduites). Un clic l’agrandit.
+  Les fiches de contacts du film sont des exemples : ne jamais y mettre de vrai contact.
 - Une nouvelle page d’outil charge /atlas-theme.css et /atlas-cadre.js, et son logo mène à « / ».

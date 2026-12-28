@@ -812,7 +812,7 @@ http.createServer(async(req,res)=>{
   const file=path.resolve(PUBLIC,'.'+pathnameDecoded);
   if(!file.startsWith(PUBLIC+path.sep) && file!==path.join(PUBLIC,'index.html'))return send(res,403,{erreur:'Accès interdit'});
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
-  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
+  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':file.endsWith('.webp')?'image/webp':file.endsWith('.webm')?'video/webm':file.endsWith('.mp4')?'video/mp4':'application/octet-stream';
   // Validation conditionnelle : si le fichier n'a pas changé, aucune
   // retransmission du JS/CSS/HTML. Les nouvelles versions sont toujours
   // vérifiées, sans conserver une version périmée plusieurs semaines.
@@ -822,6 +822,18 @@ http.createServer(async(req,res)=>{
    'ETag':etag,'Cache-Control':file.endsWith('.html')?'no-cache, must-revalidate':(privateAccess.reserve(url.pathname)?'private':'public')+', max-age=60, must-revalidate'};
   if(req.headers['if-none-match']===etag){
    res.writeHead(304,headers);return res.end();
+  }
+  // Safari ne lit un film que si le serveur sait en envoyer un morceau.
+  if(type.startsWith('video/')){
+   headers['Accept-Ranges']='bytes';
+   const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
+   if(m&&(m[1]||m[2])){
+    const debut=m[1]?Number(m[1]):Math.max(0,info.size-Number(m[2])),fin=m[1]&&m[2]?Math.min(Number(m[2]),info.size-1):info.size-1;
+    if(debut>fin){res.writeHead(416,{...headers,'Content-Range':'bytes */'+info.size});return res.end()}
+    res.writeHead(206,{...headers,'Content-Range':`bytes ${debut}-${fin}/${info.size}`,'Content-Length':fin-debut+1});
+    return fs.createReadStream(file,{start:debut,end:fin}).pipe(res);
+   }
+   headers['Content-Length']=info.size;
   }
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
 }).listen(PORT,'0.0.0.0',()=>{
