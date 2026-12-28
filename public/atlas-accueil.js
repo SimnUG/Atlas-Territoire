@@ -82,11 +82,11 @@ class AtlasAccueil extends HTMLElement{
   this.place=ombre.querySelector('.place');this.layout=ombre.querySelector('.layout');this.wanted='';
   for(const t of this.tabs){
    const n=t.dataset.action;
-   t.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')this.designer(n)});
-   t.addEventListener('focus',()=>{if(t.matches(':focus-visible'))this.designer(n)});
+   t.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')this.select(n)});
+   t.addEventListener('focus',()=>{if(t.matches(':focus-visible'))this.select(n)});
    t.addEventListener('click',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
-    this.designer(n);
+    this.select(n);
     if(!this.dispatchEvent(new CustomEvent('atlas:ouvrir',{detail:{outil:OUTILS.find(o=>o.objet===n).nom,url:t.href},bubbles:true,composed:true,cancelable:true})))e.preventDefault();
    });
   }
@@ -102,14 +102,10 @@ class AtlasAccueil extends HTMLElement{
   // La première fenêtre s'ouvre d'elle-même, dès que son image est prête.
   const premier=()=>{if(!this.wanted&&this.isConnected)this.select(OUTILS[0].objet)};
   pretes[0].then(premier,premier);
-  // Sans souris, rien ne peut survoler : les trois fenêtres passent l'une après l'autre.
-  if(matchMedia('(hover:none)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
-   this.ronde=setInterval(()=>{if(!document.hidden)this.select(OUTILS[(OUTILS.findIndex(o=>o.objet===this.wanted)+1)%OUTILS.length].objet)},4200);
  }
- disconnectedCallback(){removeEventListener('resize',this.proportions);clearInterval(this.ronde)}
+ disconnectedCallback(){removeEventListener('resize',this.proportions)}
  attributeChangedCallback(){this.liens()}
  liens(){OUTILS.forEach((o,i)=>{const u=destination(this.getAttribute(o.nom+'-url'));u?this.tabs[i].setAttribute('href',u):this.tabs[i].removeAttribute('href')})}
- designer(n){clearInterval(this.ronde);this.select(n)}
  select(n){
   if(this.wanted===n)return;this.wanted=n;
   for(const t of this.tabs)t.classList.toggle('active',t.dataset.action===n);
