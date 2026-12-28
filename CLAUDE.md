@@ -46,5 +46,8 @@
   et appliquer.js ne se relance pas.
   Les matériaux des façades, la lumière de la scène 3D et les styles de bâtiments gardent leurs couleurs.
 - Fond blanc partout : demande de Simon du 25 décembre 2026, elle remplace le beige du road book 10.
-  Fond de page #fff ; survol et en-têtes de tableau en gris très clair. L’atelier de l’accueil est détouré sur blanc.
+  Fond de page #fff ; survol et en-têtes de tableau en gris très clair.
+- Accueil : demande de Simon du 28 décembre 2026. Une fenêtre façon navigateur Apple remplace l’atelier et son
+  personnage. Survoler un onglet ouvre sa fenêtre, avec une capture de l’outil (public/accueil/). Un clic l’agrandit.
+  Les fiches de contacts de la capture sont des exemples : ne jamais y mettre de vrai contact.
 - Une nouvelle page d’outil charge /atlas-theme.css et /atlas-cadre.js, et son logo mène à « / ».

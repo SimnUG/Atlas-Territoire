@@ -812,7 +812,7 @@ http.createServer(async(req,res)=>{
   const file=path.resolve(PUBLIC,'.'+pathnameDecoded);
   if(!file.startsWith(PUBLIC+path.sep) && file!==path.join(PUBLIC,'index.html'))return send(res,403,{erreur:'Accès interdit'});
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
-  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
+  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':file.endsWith('.webp')?'image/webp':'application/octet-stream';
   // Validation conditionnelle : si le fichier n'a pas changé, aucune
   // retransmission du JS/CSS/HTML. Les nouvelles versions sont toujours
   // vérifiées, sans conserver une version périmée plusieurs semaines.

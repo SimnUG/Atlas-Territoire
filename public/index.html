@@ -7,7 +7,12 @@
 <meta name="theme-color" content="#ffffff">
 <title>Atlas · Accueil</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="/fonts/atlas-titre.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/accueil/etude.webp" as="image">
 <style>
+@font-face{font-family:AtlasTitre;src:url(/fonts/atlas-titre.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dm-sans-latin.woff2) format("woff2");font-weight:100 1000;font-display:swap}
 html{color-scheme:light}
 html,body{margin:0;height:100%;overflow:hidden;background:#fdfaf7;color:#421d22}
 #accueil,.outil{position:fixed;inset:0;width:100%;height:100%}
@@ -16,7 +21,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#fdfaf7;color:#421d22}
 atlas-accueil{display:block}
 /* Les pages restent peintes sous l'accueil : elles s'ouvrent sans délai ni éclair. */
 .outil{z-index:1;border:0;background:#fdfaf7;color-scheme:light;transform-origin:0 0;will-change:transform,opacity;backface-visibility:hidden}
-.outil.monte{z-index:3;box-shadow:0 40px 120px -20px #421d2266;pointer-events:none}
+.outil.monte{z-index:3;pointer-events:none}
 .outil.ouvert{z-index:4}
 .vol{position:fixed;z-index:5;left:0;top:0;margin:0;white-space:nowrap;transform-origin:0 0;pointer-events:none;will-change:transform;color:#421d22}
 .vol svg{position:absolute;color:#892e24;right:-.43em;top:.045em;width:.35em;height:.35em}
@@ -27,7 +32,7 @@ atlas-accueil{display:block}
 <body>
 <div id="accueil"><div id="camera">
 <atlas-accueil etude-url="/recherche-adresse.html" contacts-url="/contacts.html" maquette-url="/maquette-3d/terrain.html">
-<!-- Sans JavaScript, ces liens s'affichent à la place de l'illustration. -->
+<!-- Sans JavaScript, ces liens s'affichent à la place de la fenêtre. -->
 <h1>Atlas</h1>
 <p>Une plateforme, trois outils.</p>
 <nav class="tools" aria-label="Outils d’Atlas">
