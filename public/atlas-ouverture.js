@@ -130,7 +130,7 @@ async function ouvrir(nom,nouvelle){
  if(ouvert)await fermer(true);
  await jouer(nom,false);
  $(nom).removeAttribute('tabindex');
- accueil.style.visibility='hidden';
+ accueil.style.visibility='hidden';atlas.arreter();
  ouvert=nom;occupe=false;
  if(nouvelle)history.pushState({outil:nom},'',adresse(nom));
  $(nom).focus();afficherAdresse(nom);suivre();
@@ -139,6 +139,7 @@ async function fermer(suite){
  if(!ouvert||occupe&&!suite)return;occupe=true;
  const nom=ouvert;atlas.select(OUTILS[nom].objet);
  $(nom).classList.remove('ouvert');$(nom).setAttribute('tabindex','-1');
+ if(!suite)atlas.jouer(); // le film reprend du début dans la fenêtre qui revient
  await jouer(nom,true);
  ouvert='';if(!suite)occupe=false;document.title=TITRE;
  if(!suite){atlas.tabs.find(t=>t.dataset.action===OUTILS[nom].objet).focus({preventScroll:true,focusVisible:false});suivre()}

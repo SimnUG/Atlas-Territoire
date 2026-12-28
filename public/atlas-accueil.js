@@ -1,16 +1,16 @@
 /* Atlas · page d'accueil : le nom, les trois onglets, et une fenêtre de navigateur qui montre l'outil désigné.
  * Demande de Simon du 28 décembre 2026 : elle remplace l'atelier illustré et son personnage.
- * Les images de /accueil/ sont de vraies captures d'Atlas (projet et fiches d'exemple). */
+ * Dans chaque fenêtre, un petit film de l'outil en train de servir (/accueil/, projet et fiches d'exemple). */
 (()=>{
 'use strict';
 if(customElements.get('atlas-accueil'))return;
 /* Dans l'ordre de l'écran. objet : le nom que atlas-ouverture.js utilise. */
 const OUTILS=[
- {objet:'chart',nom:'etude',titre:'Étude de marché',image:'/accueil/etude.webp',
+ {objet:'chart',nom:'etude',titre:'Étude de marché',
   icone:'<path d="M3 4v17h18M7 17v-4m6 4v-7m6 7V8M6 9l5-4 4 1 5-4"/>'},
- {objet:'phone',nom:'contacts',titre:'Contacts',image:'/accueil/contacts.webp',
+ {objet:'phone',nom:'contacts',titre:'Contacts',
   icone:'<path d="M7.5 3c-.9-1.6-4.9.4-5 2.4C2 12.5 11 21.6 18 21.5c2.3-.1 4.3-4.1 2.6-5l-4.3-2.2c-.9-.4-1.8.9-2.8 1.8C11.1 15 9 13 7.8 10.4c1-1 2.3-2 1.9-2.8Z"/>'},
- {objet:'model',nom:'maquette',titre:'Maquette 3D',image:'/accueil/maquette.webp',
+ {objet:'model',nom:'maquette',titre:'Maquette 3D',
   icone:'<path d="M12 1.5 22 7v10l-10 5.5L2 17V7L12 1.5ZM2 7l10 5.4L22 7M12 12.4v10.1"/>'}
 ];
 const trait='fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
@@ -21,7 +21,7 @@ const fenetre=o=>`<div class="fenetre" data-action="${o.objet}">
   <span class="gauche">${picto('<rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M9 4.500v15"/>')}${picto('<path d="m15 5-7 7 7 7"/>')}${picto('<path d="m9 5 7 7-7 7"/>')}</span>
   <span class="adresse">${picto('<rect x="5" y="10.500" width="14" height="9.500" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>')}<b>Atlas · ${o.titre}</b></span>
   <span class="droite">${picto('<path d="M12 15V3M8 6.500 12 3l4 3.500M7 10H5v11h14V10h-2"/>')}${picto('<path d="M12 4v16M4 12h16"/>')}${picto('<rect x="8" y="8" width="12" height="12" rx="2.500"/><path d="M16 4.500H6.500a2 2 0 0 0-2 2V16"/>')}</span></div>
- <div class="page"><img alt="" decoding="sync"></div></div>`;
+ <div class="page"><img alt="" decoding="sync"><video muted loop playsinline disablepictureinpicture preload="auto" tabindex="-1"></video></div></div>`;
 const STYLE=`
 :host{display:block;width:100%;color:#421d22;font:400 16px/1.3 "DM Sans",Arial,sans-serif;text-align:left;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 :host([hidden]){display:none}
@@ -53,7 +53,7 @@ nav{border-top:1px solid var(--line)}
 .gauche,.droite{gap:calc(var(--barre)*.34)}.barre svg{width:calc(var(--barre)*.4);height:calc(var(--barre)*.4);stroke-width:1.7}.gauche svg:last-child{opacity:.45}
 .adresse{flex:0 1 46%;min-width:0;margin:0 auto;justify-content:center;gap:.4em;height:64%;padding:0 .8em;border-radius:7px;background:#e8e8ea;color:#3c3c40;font-size:calc(var(--barre)*.31)}
 .adresse b{font-weight:500;letter-spacing:-.01em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.adresse svg{flex:none;width:1em;height:1em;stroke-width:2}
-.page{flex:1;min-height:0;background:#faf9f8}.page img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.page img:not([src]){visibility:hidden}
+.page{position:relative;flex:1;min-height:0;background:#fff}.page img,.page video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:top}.page img:not([src]),.page video:not(.joue){visibility:hidden}
 @container (max-width:970px){aside{width:77%}.tab{font-size:clamp(13px,1.96cqw,17px)}.tab::before{inset:4px -7px}}
 @container (max-width:620px){aside{width:92%}.tab{gap:5px;font-size:clamp(12px,2.5cqw,14px)}}
 @container (max-aspect-ratio:1/1){
@@ -69,6 +69,8 @@ nav{border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}.tab.active .symbol,.tab.active .next{transform:none}}`;
 const BOUSSOLE='<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(13 24 24)" stroke="currentColor" fill="none"><circle cx="24" cy="24" r="15" stroke-width="1.5"/><path d="M24 1L28 21 45 24 28 27 24 47 20 27 3 24 20 21Z" fill="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.55" fill="#fff" stroke="none"/></g></svg>';
 
+const calme=matchMedia('(prefers-reduced-motion:reduce)');
+
 /* Seules les adresses web sont acceptées. */
 function destination(v){try{const u=new URL(v,document.baseURI);return v&&/^https?:$/.test(u.protocol)?u.href:''}catch{return''}}
 
@@ -80,6 +82,9 @@ class AtlasAccueil extends HTMLElement{
   ombre.innerHTML=`<style>${STYLE}</style><div class="cadre"><div class="layout"><aside><h1>Atlas${BOUSSOLE}</h1><nav aria-label="Outils d’Atlas">${OUTILS.map(onglet).join('')}</nav></aside><div class="place" aria-hidden="true">${OUTILS.map(fenetre).join('')}</div></div></div>`;
   this.tabs=[...ombre.querySelectorAll('.tab')];this.fenetres=[...ombre.querySelectorAll('.fenetre')];
   this.place=ombre.querySelector('.place');this.layout=ombre.querySelector('.layout');this.wanted='';
+  this.films=this.fenetres.map(f=>f.querySelector('video'));
+  // Le film ne recouvre son image qu'une fois lancé : la fenêtre n'est jamais vide, même sans film.
+  for(const v of this.films){v.muted=true;v.addEventListener('playing',()=>v.classList.add('joue'))}
   for(const t of this.tabs){
    const n=t.dataset.action;
    t.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')this.select(n)});
@@ -97,11 +102,13 @@ class AtlasAccueil extends HTMLElement{
  connectedCallback(){
   this.proportions();addEventListener('resize',this.proportions);this.liens();
   // Les trois images sont préparées d'avance : une fenêtre ne s'ouvre jamais vide.
-  const pretes=this.fenetres.map((f,i)=>{const m=f.querySelector('img');m.src=OUTILS[i].image;return m.decode()});
+  const pretes=this.fenetres.map((f,i)=>{const m=f.querySelector('img');m.src=`/accueil/${OUTILS[i].nom}${calme.matches?'':'-debut'}.webp`;return m.decode()});
   pretes.forEach(p=>p.catch(()=>{}));
   // La première fenêtre s'ouvre d'elle-même, dès que son image est prête.
   const premier=()=>{if(!this.wanted&&this.isConnected)this.select(OUTILS[0].objet)};
   pretes[0].then(premier,premier);
+  // Les deux autres films attendent que le premier soit chargé.
+  this.films[0].addEventListener('canplaythrough',()=>this.films.forEach(v=>this.charger(v)),{once:true});
  }
  disconnectedCallback(){removeEventListener('resize',this.proportions)}
  attributeChangedCallback(){this.liens()}
@@ -115,7 +122,21 @@ class AtlasAccueil extends HTMLElement{
    if(oui&&innerWidth>innerHeight)f.style.setProperty('--depart',a.top+a.height/2-b.top+'px');
    f.classList.toggle('ouverte',oui);
   }
+  this.jouer();
  }
+ charger(v){
+  if(calme.matches||v.firstChild)return;
+  for(const type of ['mp4','webm']){const s=document.createElement('source');s.src=`/accueil/${OUTILS[this.films.indexOf(v)].nom}.${type}`;s.type='video/'+type;v.append(s)}
+  v.load();
+ }
+ /* Le film de la fenêtre ouverte reprend du début, les autres s'arrêtent. */
+ jouer(){
+  this.films.forEach((v,i)=>{
+   if(OUTILS[i].objet!==this.wanted||calme.matches)return v.pause();
+   this.charger(v);if(v.currentTime)v.currentTime=0;v.play().catch(()=>{}); // refusé par le navigateur : l'image reste
+  });
+ }
+ arreter(){this.films.forEach(v=>v.pause())}
  /* La page montrée dans la fenêtre, à l'écran et au repos : c'est de là qu'un outil s'ouvre. */
  cadrePage(){const r=this.place.getBoundingClientRect(),h=this.fenetres[0].firstElementChild.offsetHeight;return{x:r.left,y:r.top+h,l:r.width,h:r.height-h}}
 }

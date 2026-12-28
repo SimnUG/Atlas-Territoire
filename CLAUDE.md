@@ -50,6 +50,7 @@
 - Version téléphone : abandonnée à la demande de Simon (28 décembre 2026). Ne plus la travailler, l’essayer ni en
   parler, pour aucune tâche. Atlas se juge sur ordinateur. Cette règle passe avant les road books. Laisser l’existant.
 - Accueil : demande de Simon du 28 décembre 2026. Une fenêtre façon navigateur Apple remplace l’atelier et son
-  personnage. Survoler un onglet ouvre sa fenêtre, avec une capture de l’outil (public/accueil/). Un clic l’agrandit.
-  Les fiches de contacts de la capture sont des exemples : ne jamais y mettre de vrai contact.
+  personnage. Survoler un onglet ouvre sa fenêtre, avec un petit film de l’outil en train de servir (public/accueil/ :
+  .mp4, .webm, -debut.webp pour la première image, .webp si les animations sont réduites). Un clic l’agrandit.
+  Les fiches de contacts du film sont des exemples : ne jamais y mettre de vrai contact.
 - Une nouvelle page d’outil charge /atlas-theme.css et /atlas-cadre.js, et son logo mène à « / ».
