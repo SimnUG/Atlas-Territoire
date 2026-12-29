@@ -14,11 +14,16 @@
   cache.set(url,p);if(cache.size>40)cache.delete(cache.keys().next().value);return p;
  }
  function fetchPanel(host,url,draw){
-  function load(){host.replaceChildren(n('p','Chargement des données…'));request(url).then(d=>{
+  function load(){host.replaceChildren(global.AtlasOssature?.('Chargement des données…')||n('p','Chargement des données…'));request(url).then(d=>{
    if(!host.isConnected)return;host.replaceChildren();draw(d);
   }).catch(()=>{if(!host.isConnected)return;const b=n('button','Réessayer');b.type='button';b.onclick=load;host.replaceChildren(n('p','Source temporairement indisponible.'),b)})}
   load();
  }
+ const localisee=s=>Number.isFinite(s.loc?.longitude)&&Number.isFinite(s.loc?.latitude)&&!['municipality','commune'].includes(s.loc.type);
+ const adresseEnaf=s=>'/api/consommation-enaf?code_insee='+encodeURIComponent(s.loc.code_insee);
+ const adresseQuartier=s=>'/api/quartier-marche?'+new URLSearchParams({code_insee:s.loc.code_insee,lon:s.loc.longitude,lat:s.loc.latitude});
+ // Ce que Quartier et Artificialisation demanderont, pour le préparer pendant la lecture.
+ const adresses=s=>[...(localisee(s)?[adresseQuartier(s)]:[]),adresseEnaf(s)];
  // Géorisques numérote les familles sur deux chiffres (11 Inondation) et leurs
  // précisions sur trois (112 Par une crue à débordement lent).
  function grouper(lignes){
@@ -38,7 +43,7 @@
   if(id==='artificialisation'){
    section.append(n('h2','Consommation d’espaces naturels, agricoles et forestiers'));
    const box=n('div');section.append(box);
-   fetchPanel(box,'/api/consommation-enaf?code_insee='+encodeURIComponent(code),d=>{
+   fetchPanel(box,adresseEnaf(s),d=>{
     const v=d.valeurs;if(!v){box.append(n('p','Commune absente du millésime Cerema 2011–2025.'));return}
     const ha=k=>fmt(v[k],2);
     box.append(n('p','Consommation communale du 1ᵉʳ janvier 2011 au 1ᵉʳ janvier 2025 : '+ha('naf11art25')+' ha.'),
@@ -66,9 +71,9 @@
     link('Consulter Géorisques','https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi'));return true;
   }
   section.append(n('h2','Adresse et périmètre de comparaison'),n('p',[s.loc.adresse,s.admin?.epci?.nom].filter(Boolean).join(' · ')));
-  if(!Number.isFinite(s.loc.longitude)||!Number.isFinite(s.loc.latitude)||['municipality','commune'].includes(s.loc.type)){section.append(n('p','Une adresse localisée est nécessaire pour identifier le quartier.'));return true}
+  if(!localisee(s)){section.append(n('p','Une adresse localisée est nécessaire pour identifier le quartier.'));return true}
   const box=n('div');section.append(box);
-  const url='/api/quartier-marche?'+new URLSearchParams({code_insee:code,lon:s.loc.longitude,lat:s.loc.latitude});
+  const url=adresseQuartier(s);
   fetchPanel(box,url,d=>{
    box.append(n('h3',d.iris?d.iris.nom+' · IRIS '+d.iris.code:'Quartier IRIS indisponible'));
    if(!d.iris){cache.delete(url);const b=n('button','Réessayer la localisation');b.onclick=()=>global.dispatchEvent(new Event('atlas-market-saved'));box.append(b)}
@@ -82,5 +87,5 @@
    box.append(n('p','Sources : IGN, contours IRIS au jour de la consultation et DGFiP, DVF 2025.'),link('Consulter la source des contours IRIS',d.sources.iris));
   });return true;
  }
- global.AtlasContexteMarche={render,grouper};
+ global.AtlasContexteMarche={render,grouper,request,adresses};
 })(window);

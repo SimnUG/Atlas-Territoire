@@ -7,7 +7,7 @@
 (function(global){
  const DB='atlas-territoires-historique';
  const VER=2,STORE='recherches',RESP='reponses';
- const skip=new Set(['/api/recherche','/api/analyse','/api/google-maps-config',
+ const skip=new Set(['/api/etude-prete','/api/recherche','/api/analyse','/api/google-maps-config',
   '/api/health','/api/catalogue','/api/jeux-de-donnees','/api/batiments-import-status']);
  let opened=null,active=null,pending=new Set();
  const canUse=()=>typeof indexedDB!=='undefined';
@@ -206,6 +206,23 @@
    key,entryId,url:urlKey,data,saved:Date.now()
   }));
  }
+ // Réponses déjà enregistrées pour l'étude ouverte : elle garde ses chiffres.
+ async function propres(){
+  if(!active)return [];
+  const id=active,rows=await transaction('readonly',RESP,s=>s.index('by_entry').getAll(IDBKeyRange.only(id)));
+  return (rows||[]).filter(r=>usableResponse(r.url,r.data)).map(r=>[r.url,r.data]);
+ }
+ // Garder en une fois les réponses reçues ensemble, sans remplacer celles de l'étude.
+ async function garder(entrees){
+  const id=active;if(!id)return;
+  const lignes=entrees.map(([url,data])=>[normalizeUrl(url),data]).filter(([url,data])=>url&&usableResponse(url,data)&&JSON.stringify(data).length<=1024*1024);
+  const db=await openDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(RESP,'readwrite'),magasin=tx.objectStore(RESP);
+   for(const [url,data] of lignes)magasin.put({key:id+'|'+url,entryId:id,url,data,saved:Date.now()});
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+ }
  async function remove(id){
   const db=await openDB();
   return new Promise((resolve,reject)=>{
@@ -324,7 +341,7 @@
   return response;
  };
  global.AtlasHistorique={
-  list,find,remember,markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
+  list,find,remember,propres,garder:e=>track(garder(e)),markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
   keyOf,openable,normalizeUrl,shareable,usableResponse

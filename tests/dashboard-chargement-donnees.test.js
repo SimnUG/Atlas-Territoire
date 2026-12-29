@@ -25,7 +25,7 @@ test('Statistiques initiales : relancer les API légères, sans relancer MIGCOM 
  assert.match(js,/const maxAttempts=retryable\?2:1/);
  assert.match(js,/\[429,502,503,504\]/);
  assert.match(js,/atlasMark\(url,'indisponible'\)/);
- assert.match(js,/while\(atlasInFlight<3/);
+ assert.match(js,/while\(atlasInFlight<6/);
 });
 test('Synthèse : lancer la sélection seulement après disponibilité du profil administratif',()=>{
  const js=source('public/mockup-live.js');
