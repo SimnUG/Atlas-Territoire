@@ -68,6 +68,11 @@
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
    ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laPente(o),...laPartie(o),...lesPropres(o)};
  }
+ /* Les séparations que « Réinitialiser » peut défaire (road book 11) : le bâtiment d'avant, ses deux parties et leur empreinte juste après la coupe. */
+ function lesCoupes(l,objs){
+  if(!Array.isArray(l))return{};const r=l.slice(0,500).map(c=>{const de=c&&objet(c.de);return de?.kind==='bat'&&[c.ids,c.apres].every(x=>Array.isArray(x)&&x.length===2)&&c.ids.every(Number.isInteger)&&c.ids[0]!==c.ids[1]&&c.apres.every(x=>typeof x==='string'&&/^[a-z0-9-]{3,20}$/.test(x))?{de,ids:c.ids.slice(),apres:c.apres.slice()}:null}).filter(Boolean);
+  const bat=i=>objs.some(o=>o.id===i&&o.kind==='bat'),connu=(i,n=0)=>n<60&&(bat(i)||r.some(c=>c.de.id===i&&c.ids.some(x=>connu(x,n+1)))),b=r.filter((c,k)=>!objs.some(o=>o.id===c.de.id)&&r.findIndex(x=>x.de.id===c.de.id)===k&&c.ids.every(i=>connu(i)));return b.length?{coupes:b}:{};
+ }
  /* Les vues de la perspective : point de vue, réglages, nom et petite image. Une vue abîmée est laissée de côté, le reste est gardé. */
  const REGLAGES={focale:[20,28,40,60],nu:['degage','nuages','couvert'],format:['16:9','3:2','1:1','4:5'],taille:[1920,3200]},DECOR=['arbres','haies','personnes','voitures','voisins'];
  const VUES_MAX=12,IMAGE_MAX=90000; // une petite image de 320 px pèse de 10 000 à 40 000 caractères
@@ -92,7 +97,7 @@
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
+   nid:Math.max(10,...objs.map(o=>o.id+1),...(lesCoupes(S.coupes,objs).coupes||[]).map(c=>c.de.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S),...lesCoupes(S.coupes,objs)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */
@@ -207,7 +212,7 @@
   return{heure,neuve,lire,lirePlans,lireVues,ecrireVues,complete,bilan,terrain,ecrire,ecrirePlans,ecrireTerrain,marquer,derniere,toutes,renommer,variante,supprimer,importer};
  }
 
- const api={creer,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,VUES,VUES_MAX,ANCIEN};
+ const api={creer,objet,parcelles,perimetre,references,lieu,nom,vierge,controler,exporter,fichier,telecharger,PROJET,TERRAIN,PLANS,VUES,VUES_MAX,ANCIEN};
  if(node)module.exports=api;
  else root.MaquetteBibliotheque=api;
 })(typeof window==='undefined'?globalThis:window);

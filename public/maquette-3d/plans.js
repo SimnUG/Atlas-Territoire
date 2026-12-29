@@ -169,6 +169,9 @@
  /* Vrai si quelque chose est dessiné, ou mis de côté, dans ce plan. */
  const rempli=p=>p.niv.some(n=>dessine(n)||n.autre)||Object.keys(p.reserve).length>0||!!p.ss?.some(occupe)||!!p.rdj&&utile({...p.rdj,gran:null,essai:null});
 
+ /* Vrai s'il contient la moindre chose, même sans mur : des fenêtres seules, un meuble. */
+ const garni=p=>rempli(p)||p.niv.some(n=>LISTES.some(k=>n[k].length>0));
+
  /* batiments : fonction qui rend les bâtiments du terrain ; surChange : à appeler pour enregistrer.
   * pente(o) : ce que le relief dit d'un bâtiment, {rdj : {h, compte} ou null, sol(q) : hauteur du vrai sol au point q, vue du rez-de-chaussée}, ou null en terrain plat.
   * compter(o, v) : compter ou non le rez-de-jardin du bâtiment dans les surfaces. */
@@ -296,9 +299,37 @@
    const r={escaliers:0,ouvertures:0,balcons:0,meubles:0,places:0,autres:false},moi=String(cleDe(o)),num=k=>parseInt(k,10);
    for(const v of V){
     const p=vue(v,u)?.p;
-    for(const [k,q] of [...v.plans]){const s=String(k).split('+');if(!s.includes(moi))continue;const x=k===cleDe(u)?p:q,{hist,futur,change,dits,...reste}=x;if(rempli(x))poserPlan(v,[...s.filter(z=>z!==moi),...parts.map(q=>String(cleDe(q)))].sort((a,b)=>num(a)-num(b)).join('+'),copie(reste))}
+    for(const [k,q] of [...v.plans]){const s=String(k).split('+');if(!s.includes(moi))continue;const x=k===cleDe(u)?p:q,{hist,futur,change,dits,...reste}=x;if(garni(x))poserPlan(v,[...s.filter(z=>z!==moi),...parts.map(q=>String(cleDe(q)))].sort((a,b)=>num(a)-num(b)).join('+'),copie(reste))}
     if(!p)continue;const c=l.map(q=>decouper(p,q)),t=perdus(p,c);l.forEach((q,i)=>poserPlan(v,cleDe(q),c[i]));
     if(v===active)Object.assign(r,t);else if(Object.values(t).some(Boolean))r.autres=true;
+   }
+   return r;
+  }
+  /* Deux plans ont le même contenu, au millimètre près : l'enregistrement arrondit les nombres. */
+  const egaux=(a,b)=>typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<1e-3:Array.isArray(a)?Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>egaux(x,b[i])):a&&b&&typeof a==='object'&&typeof b==='object'?[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>egaux(a[k],b[k])):a===b;
+  const contenu=p=>[p.niv,p.ss?.some(occupe)?p.ss:null,utile(p.rdj)?p.rdj:null],memePlan=(a,b)=>egaux(contenu(a),contenu(b));
+  /* L'inverse de « Séparer » (road book 11) : les plans des parties p et q reviennent au bâtiment entier x, dans chaque variante.
+   * Quand ils n'ont pas changé depuis la coupe, le plan d'avant revient à l'identique. Sinon, ils sont réunis.
+   * version : appelée si x a déjà un autre plan, gardé pour « Annuler ». Elle donne à x un nouveau nom de plan.
+   * Rend ce qui n'a pas trouvé place dans la variante active : {logements : [noms], escaliers, ouvertures, balcons, meubles, places}, et autres. */
+  function reunir(p,q,x,version){
+   const cp=String(cleDe(p)),cq=String(cleDe(q)),num=k=>parseInt(k,10),joindre=l=>l.sort((a,b)=>num(a)-num(b)).join('+'),u=groupe(p),ensemble=u?.parts.some(o=>o.id===q.id)?u:null,r={logements:[],escaliers:0,ouvertures:0,balcons:0,meubles:0,places:0,autres:false};
+   const l=V.map(v=>{
+    if(ensemble){const e=vue(v,ensemble)?.p,g=v.plans.get(cleDe(ensemble));if(!e)return{v,n:null,de:[]};return{v,n:ensemble.parts.length===2?suivre(g,x).p:decouper(e,x),de:[]}}
+    const a=vue(v,p)?.p,b=vue(v,q)?.p,entier=v.plans.get(joindre([cp,cq]))||v.plans.get(cleDe(x));
+    if(entier){const e=suivre(entier,former([p,q])).p;if((a?memePlan(decouper(e,p),a):!garni(e))&&(b?memePlan(decouper(e,q),b):!garni(e)))return{v,n:suivre(entier,x).p,de:[]}}
+    const de=[[a,p],[b,q]].filter(([p])=>p&&garni(p)).map(([p,o])=>({p,o}));return{v,n:de.length?fusionner(de,x):null,de:de.map(e=>e.p)};
+   });
+   const vide0=e=>!e||!garni(e);
+   if(version&&l.some(({v,n})=>{const e=v.plans.get(cleDe(x));return e&&!(vide0(e)&&vide0(n))&&!(n&&memePlan(e,n))}))version();
+   for(const {v,n,de} of l){
+    const e=v.plans.get(cleDe(x));if(n&&!(e&&memePlan(e,n)))poserPlan(v,cleDe(x),copie(n));else if(!n&&e&&garni(e))v.plans.delete(cleDe(x));
+    for(const [k,g] of [...v.plans]){const s=String(k).split('+');if(!s.includes(cp)||!s.includes(cq)||s.length<3)continue;const autre=joindre([...s.filter(z=>z!==cp&&z!==cq),String(cleDe(x))]),{hist,futur,change,dits,...reste}=g;if(!v.plans.has(autre))poserPlan(v,autre,copie(reste))}
+    if(!n||!de.length)continue;
+    // Ce que les parties avaient, moins ce que le bâtiment réuni a gardé.
+    const tout=p=>[...p.niv,...(p.ss||[]),...(p.rdj?[p.rdj]:[])],nb=(ps,f)=>ps.flatMap(tout).reduce((s,x)=>s+f(x),0),manque=f=>Math.max(0,nb(de,f)-nb([n],f));
+    const t={logements:de.flatMap(p=>p.niv.slice(n.niv.length).flatMap(x=>x.logements.map(l=>l.nom))),escaliers:manque(x=>x.meubles.filter(m=>ESCALIERS.includes(m.type)).length),meubles:manque(x=>x.meubles.filter(m=>!ESCALIERS.includes(m.type)).length),ouvertures:manque(x=>x.ouvertures.length),balcons:manque(x=>x.balcons.length),places:manque(x=>x.places?.length||0)};
+    if(v===active)Object.assign(r,t);else if(t.logements.length||Object.values(t).some(x=>x>0))r.autres=true;
    }
    return r;
   }
@@ -359,14 +390,14 @@
    return{format:FORMAT,active:active.id,nid,variantes:V.map(v=>({id:v.id,nom:v.nom,plans:[...v.plans].filter(([k])=>reste(k)).map(([k,{hist,futur,change,dits,rdj,...p}])=>({bat:k,...net(p),haut:p.haut>1?p.haut:!!p.haut,...(utile(rdj)?{rdj:net(rdj)}:{}),...(change?{change}:{})}))}))};
   }
   /* Rien à garder : une seule variante, au nom d'origine, sans aucun plan ni réglage. */
-  const rien=()=>!commence()&&V[0].nom==='Variante A'&&[...V[0].plans.values()].every(p=>[...p.niv,...(p.rdj?[p.rdj]:[])].every(n=>!n.gran&&!n.essai));
+  const rien=()=>!commence()&&V[0].nom==='Variante A'&&[...V[0].plans.values()].every(p=>!garni(p)&&[...p.niv,...(p.rdj?[p.rdj]:[])].every(n=>!n.gran&&!n.essai));
   /* Reprendre des plans enregistrés. Sans plans, une seule variante vide. */
   function charger(d){
    debuter();const l=d&&d.variantes?.length?d.variantes:null;if(!l)return;
    V=l.map(v=>({id:v.id,nom:v.nom,plans:new Map(v.plans.map(({bat,...p})=>[bat,Object.assign(copie(p),{haut:+p.haut,hist:[],futur:[]})]))}));
    active=trouver(d.active)||V[0];nid=Math.max(d.nid||1,1);
   }
-  return{garde,relayer,partager,numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,separer,empreinte,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
+  return{garde,relayer,partager,numeros,dessous,dessus,fond,monter,rampes,mesurer,etats,info,rdcParking,separer,reunir,empreinte,get variantes(){return V},get active(){return active},id,vue,brancher,lire,retenir,total,commence,photo,noter,changerReglage,aller,remettre,numero,copier,creerVariante,trouver,activer,renommer,supprimer,donnees,rien,charger,enregistrer:()=>surChange()};
  }
 
  /* ---------- relire des plans venus d'un fichier ---------- */
