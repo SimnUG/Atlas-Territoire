@@ -34,6 +34,7 @@
  /* Dimensions des places du projet, si elles ont été changées. Une valeur illisible reprend celle de départ. */
  const lesPlaces=v=>{const p=Object.fromEntries(Object.entries(LIMITES).filter(([k,[a,b]])=>nombre(v?.[k],a,b)&&v[k]!==PLACE[k]).map(([k])=>[k,v[k]]));return Object.keys(p).length?{places:p}:{}};
  /* Le relief : montré ou non, et la règle du RDJ si elle a été changée. */
+ const leTerrain=S=>S.horsTerrain===true?{horsTerrain:true}:{}; // « Rester dans le terrain » décoché
  const leRelief=S=>{const r=Object.fromEntries(Object.keys(Z.REGLE).filter(k=>nombre(S.rdj?.[k],...Z.LIMITES[k])&&S.rdj[k]!==Z.REGLE[k]).map(k=>[k,S.rdj[k]]));return{...(S.relief===true?{relief:true}:{}),...(Object.keys(r).length?{rdj:r}:{})}};
  /* Ce qu'un objet garde de la pente : altitude choisie, hauteur du RDJ, RDJ retiré ou compté, mur au lieu du talus. */
  const PENTE={bat:['alt','hj','sansRdj','rdjCompte'],parking:['alt','mur'],voirie:['mur']};
@@ -101,7 +102,7 @@
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),...(lesCoupes(S.coupes,objs).coupes||[]).map(c=>c.de.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S),...lesCoupes(S.coupes,objs)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
+   nid:Math.max(10,...objs.map(o=>o.id+1),...(lesCoupes(S.coupes,objs).coupes||[]).map(c=>c.de.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S),...leTerrain(S),...lesCoupes(S.coupes,objs)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */

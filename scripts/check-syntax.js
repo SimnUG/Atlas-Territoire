@@ -125,6 +125,7 @@ const files=[
   "public/maquette-3d/separer.js",
   "public/maquette-3d/etages.js",
   "public/maquette-3d/voies.js",
+  "public/maquette-3d/limites.js",
   "public/maquette-3d/bandes.js",
   "public/maquette-3d/bandes-outil.js",
   "public/maquette-3d/voie-outil.js",

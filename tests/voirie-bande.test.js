@@ -5,7 +5,7 @@ const D='../public/maquette-3d/',G=require(D+'geometrie'),VO=require(D+'voies'),
 const {aire,valide,add,sub,lg,dans,pied}=G,copie=x=>JSON.parse(JSON.stringify(x));
 const memoire=()=>{const m=new Map();return()=>({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),key:i=>[...m.keys()][i]??null,get length(){return m.size}})};
 const voies=p=>p.etat.S.objs.filter(o=>o.kind==='voirie');
-function depart(stockage=memoire()){const p=P.creer({stockage});p.etat.S.objs=p.etat.S.objs.filter(o=>o.kind==='terrain');p.etat.sel=null;p.valider();return{p,stockage}}
+function depart(stockage=memoire()){const p=P.creer({stockage});p.etat.S.objs=p.etat.S.objs.filter(o=>o.kind==='terrain');p.etat.sel=null;p.etat.S.horsTerrain=true;p.valider();return{p,stockage}}
 function tracer(p,l){p.prendre('tracer','voirie');for(const a of l){const r=p.cliquerVoie(a);if(r)return r}assert.equal(p.finirTrace(),true);return voies(p).at(-1)}
 const virage=(w,L=25,l=25)=>{const r=w*Math.PI/180;return[[0,0],[L,0],[L+l*Math.cos(r),l*Math.sin(r)]]};
 
@@ -48,7 +48,7 @@ test('La distance le long de la voie est continue d’un bord à l’autre des v
   assert.ok(Math.abs(s(VO.au(m,40)).s-40)<1e-6)}
 });
 test('En pente, la voie qui touche un parking est à son niveau, puis descend le long de ses virages jusqu’au sol',()=>{
- const X=require('./exemples/relief-exemple'),p=P.creer({stockage:()=>null});p.ouvrirTerrain(structuredClone(X.terrain));p.etat.S.objs.push(...X.projet());p.etat.nid=200;p.poserRelief(p.etat.S.site,X.relief);p.montrerRelief(true);
+ const X=require('./exemples/relief-exemple'),p=P.creer({stockage:()=>null});p.ouvrirTerrain(structuredClone(X.terrain));p.etat.S.objs.push(...X.projet());p.etat.nid=200;p.etat.S.horsTerrain=true;p.poserRelief(p.etat.S.site,X.relief);p.montrerRelief(true);
  const r=p.relief,park=p.etat.S.objs.find(o=>o.kind==='parking'),droite=voies(p)[0],av=r.raccord(droite),c=G.centre(droite.pts),w=G.angle(droite.pts),u=[Math.cos(w),Math.sin(w)],L=Math.max(...droite.pts.map(a=>G.dot(sub(a,c),u))),l=2*Math.max(...droite.pts.map(a=>Math.abs(G.dot(sub(a,c),[-u[1],u[0]]))));
  // La même voie droite, tracée par son milieu, a la même rampe.
  p.etat.S.objs=p.etat.S.objs.filter(o=>o!==droite);const m=[add(c,u,-L),add(c,u,L)],o=tracer(p,m);if(l>=3)p.regler('largeur',String(l));const ap=r.raccord(o);assert.ok(Math.abs(ap.L-av.L)<.3,ap.L+' '+av.L);assert.ok(Math.abs(ap.pente-av.pente)<.6,ap.pente+' '+av.pente);

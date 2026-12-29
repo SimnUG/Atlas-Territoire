@@ -16,7 +16,7 @@ function ecran(){
  M.finirTrace=()=>projet.finirTrace();
  const w={Maquette3D:M,MaquetteGeometrie:G,MaquetteCalculs:C,MaquetteEtages:H,MaquetteProjet:PR,THREE:{Vector3:V3}},ctx=vm.createContext({window:w,document:{createElement:()=>({})},Math,Date,JSON,Object,Map});
  for(const f of ['cotes.js','gestes.js'])vm.runInContext(lire(f),ctx,{filename:f});
- const libre={closest:()=>null},E=projet.etat;
+ const libre={closest:()=>null},E=projet.etat;E.S.horsTerrain=true; // ces points débordent du terrain d'exemple
  const envoyer=(t,q,o={})=>suites[t].forEach(f=>f({type:t,pointerId:1,pointerType:'mouse',button:0,clientX:q[0],clientY:q[1],target:libre,...o}));
  const etiquettes=()=>[...ici.etiq.innerHTML.matchAll(/<button type="button" class="([^"]*)" data-l="(\d+)" style="left:([\d.-]+)px;top:([\d.-]+)px">([^<]*)</g)].map(m=>({classe:m[1],l:+m[2],q:[+m[3],+m[4]],t:m[5],cible:{dataset:{l:m[2]},style:{left:m[3]+'px',top:m[4]+'px'},closest(s){return s.startsWith('[data-l]')&&!(s.includes(':not(.passe)')&&/\bpasse\b/.test(m[1]))?this:null}}}));
  return{M,E,projet,el,bouger:(q,o)=>{envoyer('pointermove',q,o);M.dessiner()},cliquer(q,o){this.bouger(q,o);envoyer('pointerdown',q,o);envoyer('pointerup',q,o);M.dessiner()},envoyer,etiquettes,px:a=>[L/2+a[0]*K,L/2-a[1]*K]};
@@ -85,5 +85,5 @@ test('Déplacer un coin ou un « + » : au centimètre sur une forme tracée lib
 });
 test('Une ancienne maquette garde ses points au même endroit',()=>{
  const m=new Map(),s={get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
- const a=PR.creer({stockage:()=>s});a.prendre('tracer','bat');a.etat.trace.pts=[[0,0],[17.123456,.004],[16.5,9.777],[.333,8]];a.finirTrace();const avant=JSON.stringify(a.etat.S),b=PR.creer({stockage:()=>s});assert.ok(b.reprendre(a.etat.fiche.id));assert.equal(JSON.stringify(b.etat.S),avant);
+ const a=PR.creer({stockage:()=>s});a.etat.S.horsTerrain=true;a.prendre('tracer','bat');a.etat.trace.pts=[[0,0],[17.123456,.004],[16.5,9.777],[.333,8]];a.finirTrace();const avant=JSON.stringify(a.etat.S),b=PR.creer({stockage:()=>s});assert.ok(b.reprendre(a.etat.fiche.id));assert.equal(JSON.stringify(b.etat.S),avant);
 });

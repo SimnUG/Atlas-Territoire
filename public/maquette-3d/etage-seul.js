@@ -3,7 +3,7 @@
  'use strict';
  const M=window.Maquette3D,T=window.THREE,K=window.MaquetteCalculs,H=window.MaquetteEtages,{$,fr,A,V,oeil}=M,R=M.relief;
  const G=window.MaquetteGeometrie,{add,sub,lg,mil,pied,dans,surface,morceaux}=G,{lettre,lire}=window.MaquetteProjet;
- const {etat:E,plans:P,etage,choisirEtage,contourNiveau,contourCommun,modifiables,tirerEtage,memeSorte,valider}=M.projet;
+ const {etat:E,plans:P,etage,choisirEtage,contourNiveau,contourCommun,modifiables,tirerEtage,memeSorte}=M.projet;
  const nom=(o,i)=>R.nomNiveau(o,i),SEUL=' Double-cliquer sur un étage pour le modifier seul.';
  M.aideEtage=()=>{const e=etage();return e?'Tirer ou pousser une façade, un coin ou un « + » : seul cet étage bouge. Échap ou « Tout le bâtiment » pour finir.':SEUL};
  /* Hauteurs du plancher et du plafond de l'étage i, à l'écran. */
@@ -81,7 +81,7 @@
   return`<p class="note" id="propres">Contour propre : ${l.map(i=>nom(o,i)).join(', ')}</p>`+(fixes.length?`<p class="alerte">${fixes.join(', ')} : contour gardé, la forme du bâtiment a trop changé.</p>`:'');
  };
  const dire=r=>{if(typeof r==='string')$('aide').textContent=r;else if(r===false)$('aide').textContent='Cette valeur n\'est pas possible ici. L\'ancienne est conservée.'};
- $('props').addEventListener('change',e=>{const k=e.target.dataset.cote;if(k===undefined)return;e.stopImmediatePropagation();const r=M.longueurEtage(+k,lire(e.target.value));valider();dire(r)},true);
+ $('props').addEventListener('change',e=>{const k=e.target.dataset.cote;if(k===undefined)return;e.stopImmediatePropagation();const r=M.longueurEtage(+k,lire(e.target.value));if(M.projet.conclure())dire(r)},true);
  $('props').addEventListener('click',e=>{
   const id=e.target.closest('button')?.id,s=etage();if(!s||!id?.startsWith('e_'))return;
   if(id==='e_tout'){M.sortirEtage();return}

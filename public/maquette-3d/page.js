@@ -20,9 +20,10 @@
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
   $('droits').hidden=!E.trace&&E.outil!=='separer';$('droits').setAttribute('aria-pressed',E.droits);
-  M.suivreQuestion();M.bandeau();M.placer();M.dessiner();
+  const sans=!M.projet.terrains().length;$('rester').disabled=sans;$('rester').title=sans?'Choisir d’abord les parcelles.':'Rien de ce que l’on dessine ne dépasse des limites';$('rester').setAttribute('aria-checked',!E.S.horsTerrain);$('resterNote').hidden=!sans;
+  M.suivreQuestion();M.bandeau();if(E.dit){$('aide').textContent=E.dit;E.dit=null}M.placer();M.dessiner();
  }
- M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
+ M.finirTrace=()=>{const r=M.projet.finirTrace();if(typeof r==='string')$('aide').textContent=r;else if(!r)$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */
  const CHAMPS={nom:'nom',p_largeur:'largeur',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio',p_hs:'hs'},PLACES={p_large:'large',p_long:'long',p_allee:'allee'};
@@ -71,6 +72,7 @@
  document.querySelector('.outils').addEventListener('click',e=>{
   const b=e.target.closest('button:not(.bt)');if(!b||!A.monde)return;
   if(b.id==='droits'){E.droits=!E.droits;M.maj();return}
+  if(b.id==='rester'){M.projet.resterDedans(!!E.S.horsTerrain);M.maj();return}
   if(b.dataset.forme)M.projet.poser(b.dataset.forme,oeil.c);
   else if(b.dataset.trace)prendre('tracer',b.dataset.trace);
   else prendre(b.dataset.outil);
@@ -108,7 +110,7 @@
   else if(k.startsWith('arrow')&&choisi()&&choisi().kind!=='terrain'&&!e.target.closest('button')){
    e.preventDefault();
    const o=choisi(),w=axe(),p=e.shiftKey?1:.1,d={arrowleft:[-p,0],arrowright:[p,0],arrowup:[0,p],arrowdown:[0,-p]}[k];
-   M.projet.bouger(o,a=>add(a,tour(d,w)));valider();
+   const g=o.pts,l=M.projet.suite(o);M.projet.limiter(o,x=>M.projet.bouger(o,a=>add(a,x),g,l),[0,0],tour(d,w),true,true);valider();
   }
  });
 

@@ -13,7 +13,8 @@ function ecran(K=10,pts=RECT,o={}){
   hautEtage:()=>9,contourEtage:()=>{const e=projet.etage();return e&&G.morceaux(projet.contourNiveau(e.o,e.i))[e.m]},tirerEtage:p=>{const e=projet.etage();return projet.tirerEtage(e.o,e.i,e.m,p)}};
  const ctx=vm.createContext({window:{Maquette3D:M,MaquetteGeometrie:G,MaquetteCalculs:C,MaquetteEtages:H,MaquetteProjet:PR,THREE:{Vector3:V3}},document:{getElementById:el,createElement:()=>({})},Math,Date,JSON,Object,Map});
  for(const f of ['cotes.js','gestes.js'])vm.runInContext(fs.readFileSync('public/maquette-3d/'+f,'utf8'),ctx,{filename:f});
- const E=projet.etat,b=projet.bats()[0];Object.assign(b,{pts:copie(pts),n:3,toit:'plat',...o});E.S.objs=E.S.objs.filter(x=>x.kind!=='bat'||x===b);E.sel=b.id;projet.valider();
+ const E=projet.etat,b=projet.bats()[0];E.S.horsTerrain=true; // ces formes débordent du terrain d'exemple
+ Object.assign(b,{pts:copie(pts),n:3,toit:'plat',...o});E.S.objs=E.S.objs.filter(x=>x.kind!=='bat'||x===b);E.sel=b.id;projet.valider();
  const envoyer=(t,q,cible)=>suites[t].forEach(f=>f({type:t,pointerId:1,pointerType:'mouse',button:0,timeStamp:0,clientX:q[0],clientY:q[1],target:cible||{closest:()=>null}}));
  const px=a=>[L/2+a[0]*K,L/2-a[1]*K],poignee=(h,i=0)=>{const c={dataset:{h,i:String(i)}};return{closest:s=>s==='[data-h]'?c:null}};
  /* Prendre une poignée en a et l'amener en z, par étapes. */

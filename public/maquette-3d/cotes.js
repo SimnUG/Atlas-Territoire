@@ -116,7 +116,7 @@
  function ouvrir(a,x){if(!a)return;if(a.suppr!==undefined){E.S.mes.splice(a.suppr,1);valider();return}
   const i=document.createElement('input');i.id='saisie';i.inputMode='decimal';i.autocomplete='off';i.setAttribute('aria-label','Nouvelle cote en mètres');i.value=fr(a.v);i.style.left=Math.max(50,Math.min(A.larg-50,x[0]))+'px';i.style.top=x[1]+'px';saisie={i,a};scene.append(i);i.focus();i.select();
   i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')fermerSaisie(true);if(e.key==='Escape')fermerSaisie(false)};i.onblur=()=>fermerSaisie(true)}
- function fermerSaisie(ok){if(!saisie)return;const {i,a}=saisie;saisie=null;const v=lire(i.value);i.onblur=null;i.remove();if(ok&&v!==null&&Math.abs(v-a.v)>.004){const r=a.f(v);if(r===false||typeof r==='string'){M.maj();$('aide').textContent=r||'Cette valeur n\'est pas possible avec cette forme.';return}valider();M.direRepris?.()}}
+ function fermerSaisie(ok){if(!saisie)return;const {i,a}=saisie;saisie=null;const v=lire(i.value);i.onblur=null;i.remove();if(ok&&v!==null&&Math.abs(v-a.v)>.004){const r=a.f(v);if(r===false||typeof r==='string'){M.maj();$('aide').textContent=r||'Cette valeur n\'est pas possible avec cette forme.';return}if(M.projet.conclure())M.direRepris?.()}}
  $('etiq').addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('[data-l]');if(b)ouvrir(M.actions[+b.dataset.l],[parseFloat(b.style.left),parseFloat(b.style.top)])}});
 
  Object.assign(M,{P,dessiner,poigneeSous,ouvrir,fermerSaisie});
