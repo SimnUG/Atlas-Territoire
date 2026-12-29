@@ -807,15 +807,19 @@ function ensureSocialGeo(){
  if(state.socialData.statut!=='disponible'||state.socialData.geo?.statut==='disponible')return;
  state.socialGeoDone=true;
  state.socialGeoRequest=get('/api/parc-social-rpls-points?code_insee='+encodeURIComponent(state.loc.code_insee),90000)
-  .then(d=>{if(d){state.socialData.geo=d;if(state.tab==='social')redraw()}})
+  .then(d=>{
+    if(state.socialData)state.socialData.geo=d&&['disponible','absent'].includes(d.statut)?d:{statut:'panne',points:[]};
+    if(state.tab==='social')redraw();
+  })
   .finally(()=>{state.socialGeoRequest=null});
 }
+window.atlasReloadParcSocial=()=>{state.socialGeoDone=false;state.socialGeoRequest=null;ensureSocialGeo();redraw()};
 function ensureSocialRpls(){
  if(!state.loc?.code_insee||state.socialData||state.socialRequest)return;
  state.socialRequest=get('/api/parc-social-rpls?code_insee='+encodeURIComponent(state.loc.code_insee),32000)
   .then(d=>{state.socialData=d||{statut:'indisponible'};
-    if(state.tab==='social')redraw();
     ensureSocialGeo();
+    if(state.tab==='social')redraw();
   })
   .finally(()=>{state.socialRequest=null});
 }
@@ -1033,7 +1037,7 @@ function atlasMemoire(url){
 // Étude préparée : le serveur envoie ensemble les réponses de la commune. Une étude
 // déjà enregistrée garde les siennes ; le reste est rangé où les onglets le cherchent.
 const ENVOIS=[/^\/api\/(?:focus-commune|profil-administratif|(?:population|familles|emploi|salaires|revenus|migrations|elections-persona)-insee|migrations-melodi|equipements-bpe|loi-sru|zonage-abc|parc-social-rpls|elections-officielles|logements-insee-complet|loyers(?:-epci|-rendement)?|prix-dvf(?:-epci)?)\?/,
- /^\/api\/(?:migrations-detail-insee|elections-bureaux)\?/];
+ /^\/api\/(?:migrations-detail-insee|elections-bureaux|parc-social-rpls-points)\?/];
 const envoisAttendus=[null,null];
 let etudeGardee=null;
 function recevoir(rang,envoi){

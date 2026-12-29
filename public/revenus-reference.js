@@ -16,8 +16,8 @@ const PROF=[
  {key:'retraites',label:'Retraités',long:'Retraités',uc:null}
 ];
 const DEC=['D3','D4','Médiane','D6','D7','D8','D9'];
-const assumptions=s=>window.AtlasProjet?.finance(s)||{years:25,rate:3.5,debt:33,deposit:0,charges:0};
-const description=f=>f.years+' ans · taux '+f.rate+' % · endettement '+f.debt+' % · apport '+f.deposit+' € · autres mensualités '+f.charges+' €';
+const assumptions=s=>window.AtlasProjet.finance(s);
+const description=f=>window.AtlasProjet.conditions(f);
 const EUR=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const ONE=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1});
 const E=(tag,cls,v)=>{
@@ -45,7 +45,7 @@ function info(state){
   E('p',null,"Chaque ligne relie un niveau de revenu à la mensualité maximale et au capital empruntable correspondants. Les niveaux de vie proviennent de l’INSEE ; les revenus mensuels et la capacité d’emprunt sont des simulations selon les hypothèses affichées."));
  const right=E('div','atlas-rev-context-right');
  right.append(E('p',null,'Commune : '+(state?.loc?.commune||state?.admin?.commune?.nom||'—')),
-  E('p',null,'Source : FiLoSoFi INSEE 2021'),
+  E('p',null,'Source : FiLoSoFi INSEE · revenus par ménage et par décile 2021'+(state?.revenusData?.median?.annee?' · revenu médian '+state.revenusData.median.annee:'')),
   E('p',null,'Hypothèses de financement : '+description(assumptions(state))));
  box.append(left,right);
  return box;
@@ -96,8 +96,9 @@ function financeBox(state){
  const grid=E('div','atlas-rev-finance-grid');
  const items=[
   ['DURÉE',f.years,'ans',(12*f.years)+' mensualités'],
-  ['TAUX ASS. COMPRISE',f.rate,'%','taux annuel, mensualisé'],
-  ['ENDETTEMENT MAX',f.debt,'%','capacité maximale de remboursement'],
+  [f.comprise?'TAUX ASS. COMPRISE':'TAUX HORS ASSURANCE',window.AtlasProjet.taux(f.rate).slice(0,-2),'%','taux annuel, mensualisé'],
+  ...(f.comprise?[]:[['ASSURANCE',window.AtlasProjet.taux(f.insurance).slice(0,-2),'%','par an, hypothèse à ajuster']]),
+  ['ENDETTEMENT MAX',f.debt,'%',f.comprise?'capacité maximale de remboursement':'assurance comprise'],
   ['APPORT',f.deposit,'€','fonds propres hors emprunt']
  ];
  for(const [key,num,unit,subtitle] of items){
@@ -107,14 +108,14 @@ function financeBox(state){
   value.append(E('strong',null,num),E('span',null,unit));
   c.append(value,E('span','atlas-rev-tile-sub',subtitle));grid.append(c);
  }
- card.append(grid);
+ card.append(grid,E('p','atlas-rev-fineprint',window.AtlasProjet.origineTaux(f)));
  return card;
 }
 function mainTable(state){
  const card=E('section','atlas-rev-main-card');
  const header=E('div','atlas-rev-panel-head');
  const a=E('div');
- a.append(E('h3',null,'Revenus disponibles et capacité d’emprunt'));
+ a.append(E('h3',null,'Revenus disponibles et capacité d’emprunt · FiLoSoFi 2021'));
  a.append(E('p',null,mode==='profil'?
   'Chaque ligne est un décile du profil sélectionné : revenu disponible mensuel du ménage, mensualité maximale et capital empruntable.':
   'Décile sélectionné : chaque ligne compare un profil de ménage, son coefficient d’unités de consommation, sa population et ce qu’il permet d’emprunter.'));
@@ -219,20 +220,21 @@ function median(state,redraw){
  }
  control.append(options);wrapper.append(control);
  const box=E('section','atlas-rev-median-card'),head=E('div','atlas-rev-panel-head');
+ const v=state?.revenusData?.median||{},annee=v.annee;
  const left=E('div');
  left.append(E('h3',null,'Revenu disponible médian des ménages'),
-  E('p',null,'Tous ménages confondus — niveau de vie médian, € par an et par mois'));
- head.append(left,E('small',null,'Source : INSEE — FiLoSoFi 2021'));
+  E('p',null,'Tous ménages confondus — niveau de vie médian '+(annee||'')+', € par an et par mois'));
+ head.append(left,E('small',null,'Source : INSEE — FiLoSoFi '+(annee||'')));
  box.append(head);
  const city=E('div','atlas-rev-median-city');
  city.append(E('strong',null,'▥  COMMUNE'),E('small',null,state?.loc?.commune||'—'));
  box.append(city);
- const v=state?.revenusData?.median||{};
+ if(v.annual!=null&&annee!==2023)box.append(E('p','atlas-rev-fineprint','Le revenu médian 2023 n’est pas publié pour cette commune : celui de 2021 est affiché.'));
  if(chartMode==='matrice'){
   for(const [label,value] of [['Revenu disponible médian mensuel',v.monthly],
    ['Revenu disponible médian annuel',v.annual]]){
    const r=E('div','atlas-rev-median-row');
-   r.append(E('span',null,label),E('strong',null,finite(value)?EUR.format(value):'—'));
+   r.append(E('span',null,label),E('strong',null,formatEuro(value)));
    box.append(r);
   }
  }else{
@@ -253,9 +255,9 @@ function footnote(state){
  node.append(E('span','atlas-pop-info-icon','ⓘ'));
  const content=E('div');
  content.append(E('p',null,
-  'Source : INSEE – DGFiP – Cnaf – Cnav – CCMSA, FiLoSoFi 2021. Fichiers localisés : structure et distribution des revenus disponibles par taille et type de ménage (déciles exprimés en niveau de vie / UC), et fichier principal de revenu médian. Secret statistique respecté.'));
+  'Source : INSEE – DGFiP – Cnaf – Cnav – CCMSA, FiLoSoFi. Revenus par taille de ménage et par décile : 2021, dernière année publiée par commune. Fichiers localisés : structure et distribution des revenus disponibles par taille et type de ménage (déciles exprimés en niveau de vie / UC), et fichier principal de revenu médian. Secret statistique respecté.'));
  content.append(E('p',null,
-  'Capacité d’emprunt : '+description(assumptions(state))+'. Les coefficients d’UC sont conventionnels ; les compositions et revenus réellement publiés prévalent. FiLoSoFi 2 (2023) ne se compare pas directement à FiLoSoFi 2021.'));
+  'Capacité d’emprunt : '+description(assumptions(state))+'. Les coefficients d’UC sont conventionnels ; les compositions et revenus réellement publiés prévalent. Le revenu médian 2023 (FiLoSoFi 2) ne se compare pas à celui de 2021 : l’INSEE a changé de méthode, aucune évolution n’est calculée.'));
  content.append(E('p',null,'Licence : INSEE — Licence Ouverte 2.0.'));
  node.append(content);return node;
 }

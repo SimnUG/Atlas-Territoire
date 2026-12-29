@@ -4,13 +4,29 @@
  const segments=['Libre','BRS','LLI','Social'],statuts=['Affiché','Signé'],taxes=['TTC','HT'];
  const parkings=['Hors parking','Inclus ventilé','Inclus non ventilé'];
  const headers=['programme','lot','adresse','type','surface','prix','taxe','parking','montantParking','segment','statut','date','source','promoteur','phase','livraison','latitude','longitude'];
- const defaults={years:25,rate:3.5,debt:33,deposit:0,charges:0,parking:0,size:60,price:'',income:'',level:'Central',type:'T3',segment:'Libre',statut:'Affiché'};
+ const defaults={years:25,rate:3.72,insurance:0.3,debt:35,deposit:0,charges:0,parking:0,size:60,price:'',income:'',level:'Central',type:'T3',segment:'Libre',statut:'Affiché'};
  const projectKey=(s,kind)=>'atlas-marche-v1/'+kind+'/'+s.loc.code_insee+'/'+encodeURIComponent(s.loc.ban_id||s.loc.adresse);
  const refPrefix=s=>'atlas-marche-v1/ref/'+s.loc.code_insee+'/';
  const norm=x=>String(x??'').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('fr');
  function read(key){try{return JSON.parse(localStorage.getItem(key))}catch(_){return null}}
  function readPlan(s){const v=global.AtlasVariantes?.selected(s);if(v)return global.AtlasVariantesCalcul.resume(v);return s?.loc?.code_insee?read(projectKey(s,'plan')):null}
- function finance(s){return {...defaults,...(s?.loc?.code_insee?read(projectKey(s,'finance')):null)}}
+ const SOURCE_TAUX='Observatoire Crédit Logement/CSA, novembre 2026';
+ // Une hypothèse enregistrée avant le champ « assurance » garde ses chiffres : son taux la comprenait.
+ function finance(s){
+  const garde=s?.loc?.code_insee?read(projectKey(s,'finance')):null;
+  return {...defaults,...garde,...(garde&&garde.insurance==null?{insurance:0,comprise:true}:{})};
+ }
+ const taux=x=>Number(x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+ function conditions(f){
+  return f.years+' ans · taux '+taux(f.rate)+(f.comprise?' assurance comprise':' hors assurance · assurance '+taux(f.insurance)+' par an')+
+   ' · endettement '+f.debt+' %'+(f.comprise?'':' assurance comprise')+' · apport '+fmt(f.deposit)+' € · autres mensualités '+fmt(f.charges)+' €';
+ }
+ const origineTaux=f=>!f.comprise&&f.rate===defaults.rate?'Taux moyen : '+SOURCE_TAUX+'. Assurance : hypothèse à ajuster.':'Taux et assurance saisis pour cette adresse.';
+ // Part du capital remboursée chaque mois, assurance calculée sur le capital de départ.
+ function annuite(f){
+  const r=f.rate/1200,n=f.years*12;
+  return (r?r/(1-Math.pow(1+r,-n)):1/n)+(f.insurance||0)/1200;
+ }
  function references(s){
   const prefix=refPrefix(s),rows=[];
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix)){const r=read(k);if(r)rows.push(r)}}
@@ -48,14 +64,12 @@
  function quantile(arr,p){if(!arr.length)return null;const idx=(arr.length-1)*p,i=Math.floor(idx);return arr[i]+(arr[Math.ceil(idx)]-arr[i])*(idx-i)}
  function borrowing(income,f){
   if(!Number.isFinite(income)||income<0)return null;
-  const monthly=Math.max(0,income*f.debt/100-f.charges),r=f.rate/1200,n=f.years*12;
-  return {monthly:Math.round(monthly),capital:Math.round(r?monthly*(1-Math.pow(1+r,-n))/r:monthly*n)};
+  const monthly=Math.max(0,income*f.debt/100-f.charges);
+  return {monthly:Math.round(monthly),capital:Math.round(monthly/annuite(f))};
  }
  function calculate(f){
   const price=number(f.price),income=number(f.income),ticket=price*number(f.size)+number(f.parking);
-  const principal=Math.max(0,ticket-f.deposit),r=f.rate/1200,n=f.years*12;
-  const monthly=r?principal*r/(1-Math.pow(1+r,-n)):principal/n;
-  return {ticket,monthly,budget:income*f.debt/100-f.charges};
+  return {ticket,monthly:Math.max(0,ticket-f.deposit)*annuite(f),budget:income*f.debt/100-f.charges};
  }
  function csvParse(text){
   text=text.replace(/^\uFEFF/,'').trim();const first=text.split(/\r?\n/,1)[0],sep=first.includes(';')?';':',';
@@ -162,18 +176,19 @@
   form.onsubmit=e=>{e.preventDefault();if(!totals())return;try{save(projectKey(s,'plan'),values());feedback.textContent+=' · Enregistré.';global.dispatchEvent(new Event('atlas-market-saved'))}catch(err){feedback.textContent=err.message}};
   host.append(form);
  }
- function financing(host,s){
+ // `lots` : avec les lots de l'ancien onglet Commercialisation. Sans eux, ses réglages restent enregistrés mais cachés.
+ function financing(host,s,lots){
   const current=finance(s),form=el('form'),grid=el('div'),out=el('p'),sampleInfo=el('p'),controls={};grid.className='mp-grid';
-  host.append(el('h2','Prix de sortie et solvabilité'),el('p','Scénario de l’étude, prix TTC hors parking. Les références retenues doivent appartenir au même segment et au même statut.'),form);
+  host.append(el('h2','Prix de sortie et solvabilité'),el('p','Scénario de l’étude, prix TTC hors parking.'+(lots?' Les références retenues doivent appartenir au même segment et au même statut.':'')),form);
   form.append(grid);
   for(const [key,label,options] of [['level','Hypothèse',['Prudent','Central','Haut']],['type','Typologie',types],['segment','Segment',segments],['statut','Prix de référence',statuts]])
-   controls[key]=field(grid,key,label,options,current[key]);
-  for(const [key,label,min,max] of [['price','Prix hors parking (€/m²)',1,1e6],['size','Surface (m²)',0.01,1e5],['parking','Stationnement (€)',0,1e8],['deposit','Apport (€)',0,1e9],['years','Durée (années)',1,50],['rate','Taux annuel assurance comprise (%)',0,30],['debt','Endettement maximal (%)',1,100],['income','Revenu mensuel du ménage (€)',0,1e8],['charges','Autres mensualités (€)',0,1e7]])
+   controls[key]=field(lots?grid:el('div'),key,label,options,current[key]);
+  for(const [key,label,min,max] of [['price','Prix hors parking (€/m²)',1,1e6],['size','Surface (m²)',0.01,1e5],['parking','Stationnement (€)',0,1e8],['deposit','Apport (€)',0,1e9],['years','Durée (années)',1,50],['rate','Taux annuel '+(current.comprise?'assurance comprise':'hors assurance')+' (%)',0,30],['insurance','Assurance par an (%), hypothèse à ajuster',0,5],['debt','Endettement maximal, assurance comprise (%)',1,100],['income','Revenu mensuel du ménage (€)',0,1e8],['charges','Autres mensualités (€)',0,1e7]])
    controls[key]=field(grid,key,label,'number',current[key],{step:key==='years'?'1':'any',min:String(min),max:String(max),required:!['income','price'].includes(key)});
   const profile=field(grid,'profile','Profil INSEE',['Saisie manuelle','1 personne','2 personnes','3 personnes','4 personnes','5 personnes ou plus'],current.profile||'Saisie manuelle');
   let priceSource=current.priceSource||'Hypothèse saisie';
   controls.price.oninput=()=>{priceSource='Hypothèse saisie'};
-  function values(){const f={profile:profile.value,priceSource};for(const [k,c] of Object.entries(controls))f[k]=c.type==='number'&&c.value!==''?Number(c.value):c.value;return f}
+  function values(){const f={profile:profile.value,priceSource};for(const [k,c] of Object.entries(controls))f[k]=c.type==='number'&&c.value!==''?Number(c.value):c.value;if(current.comprise&&!f.insurance)f.comprise=true;return f}
   const msg=el('p');msg.setAttribute('role','status');
   function render(){const f=values(),prices=sample(references(s),f),v=calculate(f);
    sampleInfo.textContent=prices.length+' lot(s) distinct(s) · derniers relevés TTC, hors parking. '+(prices.length<5?'Échantillon insuffisant pour proposer un prix.':'Quartiles et médiane calculés sur la sélection.');
@@ -188,7 +203,8 @@
   };
   controls.income.oninput=()=>{profile.selectedIndex=0};
   form.oninput=render;form.onchange=render;
-  form.append(sampleInfo,btn('Reprendre le prix des comparables',apply),out,el('button','Enregistrer les hypothèses'),msg);
+  if(lots)form.append(sampleInfo,btn('Reprendre le prix des comparables',apply));
+  form.append(el('p',origineTaux(current)),out,el('button','Enregistrer les hypothèses'),msg);
   form.onsubmit=e=>{e.preventDefault();try{save(projectKey(s,'finance'),values());msg.textContent='Hypothèses enregistrées pour cette adresse.';global.dispatchEvent(new Event('atlas-market-saved'))}catch(err){msg.textContent=err.message}};
   render();return render;
  }
@@ -201,7 +217,7 @@
   const f=finance(s),v=calculate(f);
   return ['Hypothèse '+f.level+' · '+f.type+' · '+f.segment+' · '+f.statut+' · '+sample(references(s),f).length+' comparables TTC ventilés.',
    (f.priceSource||'Hypothèse saisie')+' · prix hors parking : '+fmt(number(f.price))+' €/m² · '+fmt(f.size,2)+' m² · parking '+fmt(f.parking)+' € · ticket '+fmt(v.ticket)+' €.',
-   'Durée '+f.years+' ans · taux '+fmt(f.rate,2)+' % · apport '+fmt(f.deposit)+' € · mensualité '+fmt(v.monthly)+' €.',
+   'Durée '+f.years+' ans · taux '+taux(f.rate)+(f.comprise?' assurance comprise':' hors assurance · assurance '+taux(f.insurance))+' · apport '+fmt(f.deposit)+' € · mensualité '+fmt(v.monthly)+' €.',
    'Revenu mensuel '+fmt(number(f.income))+' € · '+(f.profile||'Saisie manuelle')+' · endettement '+f.debt+' % · autres mensualités '+fmt(f.charges)+' € · budget '+fmt(v.budget)+' €.'];
  }
  function report(s,sub){if(['scenario','financement'].includes(sub)){const variant=global.AtlasVariantes?.report(s,sub);if(variant)return variant}const box=el('div');if(sub==='comparables'){const rows=references(s);box.append(el('p',rows.length+' relevé(s) dans la commune.'));if(rows.length)box.append(refTable(s,rows))}
@@ -218,8 +234,8 @@
     for(const r of refs)if(!lots.has(JSON.stringify(identity(r))))lots.set(JSON.stringify(identity(r)),r);
     host.append(el('h3','Lots concurrents relevés dans la commune'),table([['Typologie','Lots distincts'],...types.map(t=>[t,refs.length?[...lots.values()].filter(r=>r.type===t).length:'—'])]));
    }
-   else{const panel=el('section');if(id==='commercialisation'){global.AtlasVariantes?.mount(host,s,id);register(host,s,()=>refresh?.())}host.append(panel);refresh=financing(panel,s)}
+   else{const panel=el('section');if(id==='commercialisation'){global.AtlasVariantes?.mount(host,s,id);register(host,s,()=>refresh?.())}host.append(panel);refresh=financing(panel,s,id==='commercialisation')}
   }catch(e){host.append(el('p','Stockage local inaccessible : '+e.message))}
  }
- global.AtlasProjet={show,readPlan,prixComparable,finance,report,borrowing,normalizeRef,net,sample,quantile,calculate,csvParse};
+ global.AtlasProjet={show,readPlan,prixComparable,finance,defaults,conditions,taux,origineTaux,report,borrowing,normalizeRef,net,sample,quantile,calculate,csvParse};
 })(typeof window==='undefined'?globalThis:window);
