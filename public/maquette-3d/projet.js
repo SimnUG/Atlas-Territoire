@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages,BA=node?require('./bandes'):root.MaquetteBandes;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages,BA=node?require('./bandes'):root.MaquetteBandes,VO=node?require('./voies'):root.MaquetteVoies;
  const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
@@ -251,7 +251,7 @@
    const o=choisi();if(!o||o.kind==='terrain')return;
    const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3;
    const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};for(const k of ['souche','branche','enPlus','coupe','corps','vp'])delete c[k]; // une copie ne fait plus partie du bâtiment séparé
-   c.pts=c.pts.map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
+   for(const k of ['pts','milieu'])if(c[k])c[k]=c[k].map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
   }
   /* Séparer le bâtiment o par un trait droit de a à b, deux points de ses façades. Le plus grand morceau garde son nom ; l'autre reçoit le premier nom libre.
    * Rien d'autre ne bouge : altitude, niveaux, toit, style, sous-sols et surfaces. Rend {refus}, ou {ids, perdus} : le plus grand d'abord, et ce qui était sur le trait des plans. */
@@ -371,13 +371,15 @@
   const suite=o=>o.kind!=='bat'?[]:V.membres(o).filter(p=>p!==o).map(p=>({o:p,pts:p.pts}));
   /* Une bande de parking garde le côté de ses places quand elle gagne ou perd un coin. Pendant un geste, le numéro part toujours du contour de départ. */
   const ranges=new WeakMap();
-  function suivreRange(o,avant,p){if(o.range===undefined)return;if(!ranges.has(avant))ranges.set(avant,o.range);o.range=BA.suivreCote(avant,ranges.get(avant),p)}
+  /* Une voie modifiée côté par côté garde sa forme, mais n'a plus de milieu ni de largeur. */
+  function suivreRange(o,avant,p){delete o.milieu;delete o.largeur;if(o.range===undefined)return;if(!ranges.has(avant))ranges.set(avant,o.range);o.range=BA.suivreCote(avant,ranges.get(avant),p)}
   /* Donner un nouveau contour à o : le mur commun reste collé. avant et l : les contours d'où part le geste. Rend false si une autre partie n'y survit pas ; rien n'est alors changé. */
   function etirer(o,p,avant=o.pts,l=suite(o)){
    const r=l.map(s=>V.suivreMur(avant,p,s.pts));if(r.includes(null))return false;suivreRange(o,avant,p);o.pts=p;l.forEach((s,i)=>{s.o.pts=r[i]});return true;
   }
   /* Déplacer ou tourner : tout le bâtiment ensemble. f : ce que devient un point. */
-  function bouger(o,f,avant=o.pts,l=suite(o)){o.pts=avant.map(f);for(const s of l)s.o.pts=s.pts.map(f)}
+  const milieux=new WeakMap();
+  function bouger(o,f,avant=o.pts,l=suite(o)){if(o.milieu){if(!milieux.has(avant))milieux.set(avant,o.milieu);o.milieu=milieux.get(avant).map(f)}o.pts=avant.map(f);for(const s of l)s.o.pts=s.pts.map(f)}
   /* Le point autour duquel un bâtiment tourne. */
   const pivot=o=>centre(V.unite(o).pts);
   /* Ce que l'écran dit d'un bâtiment : son nom, et sa place s'il est une partie. {nom, rang, sur} */
@@ -409,9 +411,15 @@
    const o=neuf('parking',b.pts,{nom:D.NOMS.parking,src:'libre',range:b.range,...(b.envers?{envers:true}:{})});
    E.S.objs.push(o);E.sel=o.id;E.trace={kind:'parking',pts:[],cur:null};valider();return null;
   }
+  /* Un clic de l'outil « Voirie » : le départ, puis chaque virage. Rend la raison d'un refus, ou null. */
+  function cliquerVoie(s){const m=[...E.trace.pts,s],v=m.length>1&&VO.voie(m);if(v?.refus)return v.refus;E.trace.pts.push(s);return null}
   /* Fermer le tracé en cours. Rend false si la forme est impossible. */
   function finirTrace(){
    if(!E.trace||E.trace.kind==='parking')return true;
+   if(E.trace.kind==='voirie'){
+    const milieu=E.trace.pts,v=milieu.length>1&&VO.voie(milieu);if(!v)return true;if(v.refus)return false;
+    const o=neuf('voirie',v.pts,{nom:D.NOMS.voirie,src:'libre',milieu,largeur:VO.LARGEUR});E.S.objs.push(o);E.sel=o.id;E.trace=null;E.outil='choisir';valider();return true;
+   }
    let p=propre(E.trace.pts);if(aire(p)<0)p=p.reverse();
    if(!valide(p))return false;
    const k=E.trace.kind;
@@ -515,6 +523,7 @@
    const entre=(k,a,b)=>{if(v>=a&&v<=b)o[k]=v;else bon=false};
    if(bon){
     if(typeof champ==='number'){const dit=fixerLongueur(o,champ,v);if(typeof dit==='string'){valider();return dit}bon=dit===null}
+    else if(champ==='largeur'){const [a,b]=VO.LARGEURS;if(!o.milieu||v<a||v>b)bon=false;else{const r=VO.voie(o.milieu,v);if(r.refus){valider();return r.refus+' L’ancienne largeur est conservée.'}o.pts=r.pts;o.largeur=v}}
     else if(champ==='h1')entre('h1',2,12);
     else if(champ==='h')entre('h',2,o.kind==='arbre'?30:8);
     else if(champ==='ret')entre('ret',.2,12);
@@ -552,7 +561,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,derniereCoupe,reinitialiser,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,bande,retournerBande,attacherBande,cliquerBande,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,derniereCoupe,reinitialiser,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,cliquerVoie,bande,retournerBande,attacherBande,cliquerBande,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

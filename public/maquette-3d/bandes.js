@@ -27,7 +27,8 @@
   for(const o of objets){
    if(o.kind==='parking'&&o.pts[o.range]){ // le long de ses places, où que soit la souris autour d'elle
     const [a,b]=cotes(o.pts)[o.range],u=uni(sub(b,a)),d=G.dans(c,o.pts)?0:Math.min(...cotes(o.pts).map(([a,b])=>lg(sub(pres(c,a,b),c))));if(d<m.d)m={d,u,v:gauche(u)};continue}
-   for(const [a,b] of cotes(o.pts)){if(lg(sub(b,a))<.5)continue;const p=pres(c,a,b),d=lg(sub(p,c));if(d>=m.d)continue;const u=uni(sub(b,a)),g=gauche(u),vers=dot(sub(c,p),g)>=0?1:-1;m={d,u,v:g.map(x=>x*vers*(o.kind==='voirie'?-1:1))}}
+   const voie=o.kind==='voirie'&&o.milieu; // une voie : ses tronçons, pas ses deux bouts
+   for(const [a,b] of voie?o.milieu.slice(1).map((b,i)=>[o.milieu[i],b]):cotes(o.pts)){if(lg(sub(b,a))<.5)continue;const p=pres(c,a,b),d=Math.max(0,lg(sub(p,c))-(voie?o.largeur/2:0));if(d>=m.d)continue;const u=uni(sub(b,a)),g=gauche(u),vers=dot(sub(c,p),g)>=0?1:-1;m={d,u,v:g.map(x=>x*vers*(o.kind==='voirie'?-1:1))}}
   }
   const v=m.v.map(x=>retour?-x:x),u=[v[1],-v[0]],l=n*dim.large/2,h=dim.long/2,coin=(x,y)=>add(add(c,u,x),v,y);
   return{pts:[coin(-l,-h),coin(l,-h),coin(l,h),coin(-l,h)],range:0};

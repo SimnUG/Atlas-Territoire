@@ -25,7 +25,7 @@
  M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */
- const CHAMPS={nom:'nom',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio',p_hs:'hs'},PLACES={p_large:'large',p_long:'long',p_allee:'allee'};
+ const CHAMPS={nom:'nom',p_largeur:'largeur',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio',p_hs:'hs'},PLACES={p_large:'large',p_long:'long',p_allee:'allee'};
  const REFUS='Le ratio va de 0,50 à 1,00. L’ancien est conservé.';
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
@@ -35,7 +35,7 @@
   if(t.dataset.cote!==undefined||t.closest('.aussi'))return; // la fiche d'un étage s'en occupe
   if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
   const bon=M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value);
-  if(typeof bon==='string')$('aide').textContent=bon;else if(!bon)$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
+  if(typeof bon==='string')$('aide').textContent=bon;else if(!bon)$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_largeur'?'La largeur d’une voie va de 3 à 12 m. L’ancienne est conservée.':t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
  $('props').addEventListener('click',e=>{
   const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;

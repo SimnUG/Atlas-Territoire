@@ -40,6 +40,8 @@
  const laPente=o=>Object.fromEntries((PENTE[o.kind]||[]).filter(k=>Z.LIMITES[k]?nombre(o[k],...Z.LIMITES[k]):o[k]===true).map(k=>[k,o[k]]));
  /* Le côté le long duquel les places d'un parking se rangent (road book 11). Sans lui, le calcul d'avant. */
  const laBande=o=>o.kind==='parking'&&Number.isInteger(o.range)&&nombre(o.range,0,o.pts.length-1)?{range:o.range,...(o.envers===true?{envers:true}:{})}:{};
+ /* Le milieu d'une voie et sa largeur (road book 11). Illisibles, ils sont retirés : le contour reste. */
+ const laVoie=o=>o.kind==='voirie'&&nombre(o.largeur,3,12)&&Array.isArray(o.milieu)&&o.milieu.length>1&&o.milieu.length<=500&&o.milieu.every(p=>point(p,2))?{milieu:o.milieu.map(p=>p.slice()),largeur:o.largeur}:{};
  /* Le nombre d'attiques ou de combles, s'il n'est pas celui de départ, et le même contour pour tous les attiques. */
  const lesHauts=o=>o.kind!=='bat'?{}:{...(o.toit!=='plat'&&Number.isInteger(o.hauts)&&nombre(o.hauts,0,HAUTS_MAX)&&o.hauts!==1&&!(o.toit==='attique'&&!o.hauts)?{hauts:o.hauts}:{}),...(o.memeAttique===true?{memeAttique:true}:{})};
  /* Ce qu'une partie d'un bâtiment séparé garde de lui : sa famille, sa place, le toit d'origine, la part d'attique de l'autre, et le RDJ d'avant la coupe (road book 9). Un champ illisible est laissé de côté. */
@@ -68,7 +70,7 @@
   const style=o.kind==='bat'?styles().controler(o.style):undefined; // un style abîmé redevient une maquette blanche
   return{id:o.id,kind:o.kind,pts:o.pts.map(p=>p.slice()),n:o.n,h1:o.h1,h:o.h,z0:o.z0,toit:o.toit,ret:o.ret,pente:o.pente,nom:texte(o.nom,60)||'',
    ...(['parc','libre'].includes(o.src)?{src:o.src}:{}),...(o.de?{de:o.de.slice()}:{}),...(nombre(o.enclave,0,1e7)?{enclave:o.enclave}:{}),...leRatio(o.ratio),...(style?{style}:{}),
-   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laBande(o),...laPente(o),...laPartie(o),...lesPropres(o)};
+   ...(o.kind==='bat'&&Number.isInteger(o.sous)&&nombre(o.sous,1,SOUS_SOL.max)?{sous:o.sous}:{}),...(o.kind==='bat'&&nombre(o.hs,SOUS_SOL.mini,SOUS_SOL.maxi)?{hs:o.hs}:{}),...lesHauts(o),...laBande(o),...laVoie(o),...laPente(o),...laPartie(o),...lesPropres(o)};
  }
  /* Les séparations que « Réinitialiser » peut défaire (road book 11) : le bâtiment d'avant, ses deux parties et leur empreinte juste après la coupe. */
  function lesCoupes(l,objs){
