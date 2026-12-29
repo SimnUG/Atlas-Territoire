@@ -154,11 +154,10 @@
   if(selected.has('loyers.rendement'))names.add('rentYield');
   if(['synthese','evolution','details'].some(part=>selected.has('prix.'+part)))names.add('prixEpci');
   const work=[window.AtlasSummaryEnsure(ids,{wait:true,items})];
-  if(format!=='pdf')work.push(window.AtlasLoadPdfAssets?.());
-  else{
+  if(format==='pdf'){
    const capture=items.some(g=>g.items.some(part=>captureNeeded(g,part)));
    work.push(window.AtlasLoadPdfAssets?.({capture}));
-  }
+  }else work.push(window.AtlasLoadPdfAssets?.()); // le Word n'en prend que les tableaux
   await Promise.all(work);
   // Les requêtes d'adresse et de rubrique ont chacune leur propre délai.
   // Une deuxième passe attend les appels enchaînés, par exemple la carte
