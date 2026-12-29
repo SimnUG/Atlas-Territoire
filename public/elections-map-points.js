@@ -12,7 +12,7 @@
   LSOC:['Parti socialiste','#d3737a'],LVEC:['Les Écologistes','#7ba05b'],LECO:['Écologiste','#93b56f'],
   LUG:['Union à gauche','#c96a55'],LDVG:['Divers gauche','#dc9987'],LREG:['Régionaliste','#6f9a94'],LDIV:['Divers','#8fa3ad'],
   LREN:['Renaissance','#e0b84a'],LMDM:['Modem','#e8a33a'],LHOR:['Horizons','#c9b35a'],LUDI:['Union des démocrates et indépendants','#f2d27a'],
-  LUC:['Union au centre','#d9a520'],LDVC:['Divers centre','#e5ac15'],LLR:['Les Républicains','#6d5230'],LUD:['Union à droite','#5f4420'],
+  LUC:['Union au centre','#d9a520'],LDVC:['Divers centre','#e5ac15'],LLR:['Les Républicains','#465b69'],LUD:['Union à droite','#2f4859'],
   LDVD:['Divers droite','#8f6326'],LDSV:['Droite souverainiste','#5b5578'],LUDR:['Union des droites pour la République','#4f4a72'],
   LRN:['Rassemblement national','#46506f'],LREC:['Reconquête','#39415c'],LUXD:['Union de l’extrême droite','#3c4560'],LEXD:['Extrême droite','#2f3449']};
  const nuanceDe=code=>NUANCES[String(code||'').trim().toUpperCase()];
@@ -87,7 +87,7 @@
   const renderer=L.canvas({padding:.5});
   const layer=L.layerGroup();
   for(const p of points){
-   const dot=L.circleMarker([p.lat,p.lng],{renderer,radius:2,color:'#fffcf5',
+   const dot=L.circleMarker([p.lat,p.lng],{renderer,radius:2,color:'#f9fdff',
     weight:.4,opacity:.9,fillColor:color,fillOpacity:.72});
    // Never insert an untrusted BAN address using an HTML parser.
    const text=document.createElement('span');
@@ -116,7 +116,7 @@
   const features=points.map((p,i)=>({type:'Feature',id:String(i),geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{adresse:p.adresse||'Adresse BAN'}}));
   map.data.addGeoJson({type:'FeatureCollection',features});
   const pin={path:maps.SymbolPath.CIRCLE,scale:2.4,fillColor:color,fillOpacity:.85,
-   strokeColor:'#fffcf5',strokeOpacity:.55,strokeWeight:.6};
+   strokeColor:'#f9fdff',strokeOpacity:.55,strokeWeight:.6};
   map.data.setStyle({icon:pin,clickable:true});
   const info=new maps.InfoWindow();
   map.data.addListener('click',e=>{
@@ -209,7 +209,7 @@
     const data=featureCollection.features.filter(f=>f.geometry&&f.properties);
     map.data.addGeoJson({type:'FeatureCollection',features:data});
     map.data.setStyle(f=>({fillColor:polygonColor({properties:{code:f.getProperty('code')}}),
-     fillOpacity:.55,strokeColor:f.getProperty('code')===code?'#562b30':'#fffcf5',
+     fillOpacity:.55,strokeColor:f.getProperty('code')===code?'#1f3848':'#f9fdff',
      strokeWeight:f.getProperty('code')===code?3:1.3}));
     const popup=new google.maps.InfoWindow();
     map.data.addListener('click',ev=>{
@@ -244,7 +244,7 @@
     const map=L.map(div,{preferCanvas:true,scrollWheelZoom:false}).setView([options.lat||46.73,options.lng||-1.4],11);
     addReadableBaseMap(L,map);
     const polygons=L.geoJSON(featureCollection,{style:f=>({
-     color:f.properties?.code===code?'#592d32':'#6c5146',weight:f.properties?.code===code?2.7:1.1,
+     color:f.properties?.code===code?'#213a4a':'#465b69',weight:f.properties?.code===code?2.7:1.1,
      fillColor:polygonColor(f),fillOpacity:.5
     }),onEachFeature:(f,l)=>l.bindPopup(districtInfo(f))}).addTo(map);
     map.fitBounds(polygons.getBounds().pad(.03));

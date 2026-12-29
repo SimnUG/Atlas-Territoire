@@ -212,7 +212,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  function objet(o,C,choisi,nuit){
   if(o.kind==='bat'||o.kind==='arbre')return false;
   const g=R.ouvrage(o);if(g){ouvrage(o,g,C,choisi,nuit);return true}
-  const id={id:o.id},sous=o.kind==='terrain',dz=sous?.05:.12,v=sous?{pieces:[[o.pts]],dessus:[]}:M.projet.visible(o),ligne=choisi||o.kind==='terrain'?0xb83e1c:C.lim;
+  const id={id:o.id},sous=o.kind==='terrain',dz=sous?.05:.12,v=sous?{pieces:[[o.pts]],dessus:[]}:M.projet.visible(o),ligne=choisi||o.kind==='terrain'?0x17784a:C.lim;
   for(const q of v.pieces)drape(q,dz,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
   passer(segments(CO.tour(o.pts,v.dessus).flatMap(([a,b])=>suivre(a,b,a=>sol(a)+dz+.06)),trait(ligne)));
   return true;
@@ -221,7 +221,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   * un mur gris ferme ce que le talus n'a pas la place de couvrir, et le côté où le terrain est creusé. */
  function ouvrage(o,g,C,choisi,nuit){
   const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,gris=nuit?0x71564b:0x886b61,v=M.projet.visible(o);
-  for(const q of v.pieces)passer(plein(etaler(q,0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(CO.tour(g.p,v.dessus).flatMap(([a,b])=>suivre(a,b,a=>z(a)+.05)),filet(choisi?0xb83e1c:C.lim)));
+  for(const q of v.pieces)passer(plein(etaler(q,0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(CO.tour(g.p,v.dessus).flatMap(([a,b])=>suivre(a,b,a=>z(a)+.05)),filet(choisi?0x17784a:C.lim)));
   if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id,z,v.dessus);
   const {talus,murs,pied}=bords(g,dz),forme=l=>{const b=new T.BufferGeometry().setFromPoints(l);b.computeVertexNormals();return b};
   if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));murs.push(...marches(o));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));

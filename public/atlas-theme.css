@@ -5,14 +5,18 @@
 @font-face{font-family:"DM Sans";src:url(/fonts/dm-sans-latin-ext.woff2) format("woff2");font-weight:100 1000;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
 :root{
  color-scheme:light;
- --a-encre:#421d22;--a-doux:#7a5a52;--a-brique:#b9472a;--a-brique-fonce:#892e24;--a-miel:#d99a2b;--a-olive:#6f7f2c;
- --a-creme:#fff;--a-sable:#f3f1ed;--a-ivoire:#fff;--a-survol:#f6f4f1;--a-trait:#5c233526;
+ /* « Grand large », demande de Simon du 29 décembre 2026. --f est la couleur de la page ouverte :
+  * celle de l'outil, et dans l'étude celle de la famille d'onglets. */
+ --c-territoire:#00608f;--c-habitants:#c03f2b;--c-immo:#17784a;--c-quartier:#925600;
+ --f:var(--c-territoire);
+ --a-encre:#0f2837;--a-doux:#516674;--a-brique:var(--f);--a-brique-fonce:color-mix(in srgb,var(--f) 82%,#000);--a-miel:#d99a2b;--a-olive:#318a58;
+ --a-creme:#fff;--a-sable:#eff2f4;--a-ivoire:#fff;--a-survol:#f2f5f6;--a-trait:#1e374726;
  --a-fond:#fff; /* demande de Simon du 25 décembre 2026 : fond blanc partout */
 }
 html,body,html body button,html body input,html body select,html body textarea{font-family:"DM Sans",Arial,sans-serif}
 html{color:var(--a-encre);min-height:100%;background:var(--a-fond)}
 html body{color:var(--a-encre);background:none;-webkit-font-smoothing:antialiased}
-::selection{background:#e9b98f88}
+::selection{background:#b3c7d588}
 /* Passer d'une page à l'autre dans un outil : fondu enchaîné, sans éclair blanc. */
 @view-transition{navigation:auto}
 ::view-transition-old(root){animation:atlas-sort .22s ease both}
@@ -26,7 +30,7 @@ a.atlas-logo{position:relative;display:inline-block;font:400 38px/1 AtlasTitre,G
 a.atlas-logo svg{position:absolute;right:0;top:-.02em;width:.35em;height:.35em;color:var(--a-brique-fonce);transition:transform .5s cubic-bezier(.3,.7,.2,1)}
 a.atlas-logo:hover svg{transform:rotate(90deg)}
 a.atlas-logo:focus-visible,.atlas-retour:focus-visible{outline:2px solid var(--a-encre);outline-offset:4px}
-.atlas-outil{margin-left:22px;padding-left:22px;border-left:1px solid #5c233540;font-size:18px;line-height:30px;letter-spacing:-.03em;color:var(--a-encre)}
+.atlas-outil{margin-left:22px;padding-left:22px;border-left:1px solid #1e374740;font-size:18px;line-height:30px;letter-spacing:-.03em;color:var(--a-encre)}
 .atlas-droite{margin-left:auto}
 .atlas-retour{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:14px;color:var(--a-encre);text-decoration:none;font-size:15px;letter-spacing:-.02em;transition:background .2s}
 .atlas-retour:hover{background:var(--a-survol)}
@@ -37,14 +41,14 @@ a.atlas-logo:focus-visible,.atlas-retour:focus-visible{outline:2px solid var(--a
 /* Recherche et chargement */
 .p-recherche .hero{background:none}
 .p-recherche h1{font-size:56px!important;margin-bottom:34px}
-.p-recherche .search,.p-contacts .search-box{background:var(--a-ivoire)!important;border:1px solid #5c233533!important;box-shadow:0 18px 44px -18px #6b2f1a40!important}
+.p-recherche .search,.p-contacts .search-box{background:var(--a-ivoire)!important;border:1px solid #1e374733!important;box-shadow:0 18px 44px -18px #28415240!important}
 .p-recherche .search input{background:transparent;color:var(--a-encre)}
-.p-recherche .round,.p-contacts .search-action,.p-contacts .primary{background:var(--a-encre)!important;border-color:var(--a-encre)!important;color:#fff6e8!important}
+.p-recherche .round,.p-contacts .search-action,.p-contacts .primary{background:var(--a-encre)!important;border-color:var(--a-encre)!important;color:#f0f9ff!important}
 .p-recherche .round:hover,.p-contacts .search-action:hover,.p-contacts .primary:hover{background:var(--a-brique-fonce)!important;border-color:var(--a-brique-fonce)!important}
 .p-recherche .suggestions,.p-contacts .suggestions{background:var(--a-ivoire)!important}
 .p-recherche .suggestions button:hover,.p-contacts .suggestions button:hover{background:var(--a-survol)!important}
-.p-recherche .history-card{border:1px solid #5c233530;background:#fff}
-.p-recherche .history-card:hover{background:var(--a-survol);border-color:#5c233560}
+.p-recherche .history-card{border:1px solid #1e374730;background:#fff}
+.p-recherche .history-card:hover{background:var(--a-survol);border-color:#1e374760}
 .p-recherche .footer,.p-chargement footer{background:none;color:var(--a-doux)}
 .p-chargement h1{font-size:46px}
 .p-chargement .progress-track{background:var(--a-sable);border-color:var(--a-trait)}
@@ -55,24 +59,24 @@ a.atlas-logo:focus-visible,.atlas-retour:focus-visible{outline:2px solid var(--a
 .p-contacts .hero h1{font-size:50px}
 .p-contacts .eyebrow{letter-spacing:.02em;text-transform:none;font-size:14px;font-weight:500;color:var(--a-doux)}
 .p-contacts .card{background:#fff;border-color:var(--a-trait);box-shadow:none}
-.p-contacts .card:hover,.p-contacts .card:focus-visible{background:var(--a-ivoire);border-color:#5c233550;box-shadow:0 16px 34px -18px #6b2f1a55}
-.p-contacts .avatar{background:#f3e0c4;border-color:#e0c49c;color:var(--a-brique-fonce)}
+.p-contacts .card:hover,.p-contacts .card:focus-visible{background:var(--a-ivoire);border-color:#1e374750;box-shadow:0 16px 34px -18px #28415255}
+.p-contacts .avatar{background:#d1e6f5;border-color:#b7ccda;color:var(--a-brique-fonce)}
 .p-contacts .avatar-icon{filter:none}
 .p-contacts .detail-drawer{background:#fff}
 html .p-contacts .detail-drawer:not(.open){box-shadow:none;visibility:hidden;transition:transform .24s,visibility 0s .24s}
-.p-contacts .detail-overlay{background:#421d2255}
-.p-contacts .export-button{background:#fff!important;border-color:#5c233530;color:var(--a-encre);box-shadow:none}
+.p-contacts .detail-overlay{background:#0f283755}
+.p-contacts .export-button{background:#fff!important;border-color:#1e374730;color:var(--a-encre);box-shadow:none}
 .p-contacts .export-button:hover{background:var(--a-survol)!important}
 
 /* Étude de marché : le menu de gauche reprend les onglets de l'accueil */
 .p-etude .app{background:none}
-.p-etude .sidebar{background:#fff;color:var(--a-encre);border-right:1px solid var(--a-trait);scrollbar-color:#cfae85 transparent}
+.p-etude .sidebar{background:#fff;color:var(--a-encre);border-right:1px solid var(--a-trait);scrollbar-color:#a1b8c8 transparent}
 .p-etude .sidebar .brand{height:84px;border-bottom:1px solid var(--a-trait);padding:0 24px}
 .p-etude .address{background:none;border-bottom:1px solid var(--a-trait);padding:18px 24px}
 .p-etude .address .tiny{color:var(--a-doux);text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
 .p-etude .address .line1{color:var(--a-encre);font-size:14px;font-weight:600;line-height:1.35}
 .p-etude .address .line2{color:var(--a-doux);font-size:12px}
-.p-etude .nav-heading{color:#8a5f50;text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;padding:20px 24px 6px}
+.p-etude .nav-heading{color:#596e7d;text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;padding:20px 24px 6px}
 .p-etude .nav-button{color:var(--a-encre);font-size:13.5px;letter-spacing:-.015em;padding:9px 12px;border-radius:12px;margin:1px 12px;width:calc(100% - 24px)}
 .p-etude .nav-button:hover{background:var(--a-survol);color:var(--a-encre)}
 .p-etude .nav-button.active{background:var(--a-sable);color:var(--a-encre);font-weight:600;box-shadow:none}
@@ -81,7 +85,7 @@ html .p-contacts .detail-drawer:not(.open){box-shadow:none;visibility:hidden;tra
 .p-etude .topbar{height:84px;background:#ffffffe6;border-bottom:1px solid var(--a-trait)}
 .p-etude .headline h1{font-size:40px}
 .p-etude .eyebrow{letter-spacing:0;text-transform:none;font-size:13px;font-weight:600}
-.p-etude .demo-banner{background:#fbe9c8;border-color:#eccf98;color:#6d4313}
+.p-etude .demo-banner{background:#e4edf2;border-color:#c2d6e5;color:#125379}
 
 /* Maquette 3D */
 .p-terrain .adresse{padding:0}
@@ -100,10 +104,10 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1) brightness(
 .p-etude .app .main .dv-root h1.dv-title{font-size:26px!important}
 .p-etude .main,.p-etude .main :is(div,section,p,span,strong,small,h2,h3,h4,td,th,label,button,select,input,a,li,text){font-family:"DM Sans",Arial,sans-serif}
 .p-etude .main a:not([class]){color:var(--a-brique)}
-.p-etude .main button:not([class]){background:var(--a-ivoire);border:1px solid #5c233540;border-radius:9px;color:var(--a-encre);min-height:36px;padding:7px 14px}
-.leaflet-container{background:#eadac1!important}
+.p-etude .main button:not([class]){background:var(--a-ivoire);border:1px solid #1e374740;border-radius:9px;color:var(--a-encre);min-height:36px;padding:7px 14px}
+.leaflet-container{background:#cbe0ee!important}
 .p-etude .app[class]{background:none!important}
-html,body{scrollbar-width:thin;scrollbar-color:#cfae85 transparent}
+html,body{scrollbar-width:thin;scrollbar-color:#a1b8c8 transparent}
 .p-recherche .hero{min-height:calc(100svh - 160px);padding-top:clamp(56px,11vh,140px);padding-bottom:30px}
 /* Pas de flou de fond sur des calques fermés : ils ralentissent l'ouverture de la page */
 .p-contacts .detail-overlay:not(.open),.p-contacts .modal:not(.open){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -114,3 +118,24 @@ html,body{scrollbar-width:thin;scrollbar-color:#cfae85 transparent}
 }
 /* À l'impression, pas de fond beige. */
 @media print{html,html body{background:#fff!important}.atlas-retour{display:none}}
+
+/* Une couleur par outil et par famille d'onglets */
+html:has(body.p-contacts){--f:var(--c-habitants)}
+html:has(body.p-terrain),html:has(body.p-maquette){--f:var(--c-immo)}
+html[data-fam=habitants]{--f:var(--c-habitants)}html[data-fam=immo]{--f:var(--c-immo)}html[data-fam=quartier]{--f:var(--c-quartier)}
+.p-etude [data-fam=territoire]{--o:var(--c-territoire)}.p-etude [data-fam=habitants]{--o:var(--c-habitants)}
+.p-etude [data-fam=immo]{--o:var(--c-immo)}.p-etude [data-fam=quartier]{--o:var(--c-quartier)}
+.p-etude .nav-heading{color:var(--o);font-size:13px;font-weight:700}
+.p-etude .nav-button .symbol{color:var(--o);opacity:1;display:grid;place-items:center}
+.p-etude .nav-button:hover{background:color-mix(in srgb,var(--o) 8%,#fff)}
+.p-etude .nav-button.active,.p-etude .nav-button.active:hover{background:var(--o);color:#fff;font-weight:700}
+.p-etude .nav-button.active .symbol{color:#fff}
+.p-etude .nav-button:focus-visible{outline:2px solid var(--a-encre);outline-offset:2px}
+.p-etude .symbol svg,.page-icone svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.page-icone{width:38px;height:38px;flex:none;border-radius:11px;display:grid;place-items:center;background:var(--f);color:#fff}
+.page-icone svg{width:20px;height:20px}
+.p-etude .breadcrumbs strong{color:var(--f)}
+.p-recherche .round,.p-contacts .search-action,.p-contacts .primary{background:var(--f)!important;border-color:var(--f)!important;color:#fff!important}
+.p-recherche .round:hover,.p-contacts .search-action:hover,.p-contacts .primary:hover{background:color-mix(in srgb,var(--f) 82%,#000)!important}
+.p-contacts .avatar{background:color-mix(in srgb,var(--f) 11%,#fff);border-color:color-mix(in srgb,var(--f) 26%,#fff);color:var(--f)}
+@media print{.page-icone{display:none}}

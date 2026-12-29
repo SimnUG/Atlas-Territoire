@@ -3,7 +3,7 @@
  * Pas de marqueurs inventés : les dénombrements BPE sont communaux.
  */
 (function(){
- const COLORS={A:'#52272c',B:'#ba3d19',C:'#a0690d',D:'#4f6c1f',E:'#974e60',F:'#be781e',G:'#788c5f'};
+ const COLORS={A:'#1b3444',B:'#ba3d19',C:'#1c7eb5',D:'#137343',E:'#974e60',F:'#3793cb',G:'#788c5f'};
  const DOMAINS=[
   ['A','Services pour les particuliers'],['B','Commerces'],['C','Enseignement'],
   ['D','Santé et action sociale'],['E','Transports et déplacements'],
@@ -151,8 +151,8 @@
       (modeUnknown&&(SETTINGS.train||SETTINGS.bus));
     if(!selected)continue;
     const type=stop.train?'Train':stop.bus?'Bus':'Transport en commun (mode non précisé)';
-    const color=stop.train?'#4d2227':stop.bus?'#964d60':'#7e6257';
-    L.circleMarker([stop.lat,stop.lon],{radius:5,weight:1,color:'#fffcf5',fillColor:color,fillOpacity:.9})
+    const color=stop.train?'#162f3f':stop.bus?'#964d60':'#576c7b';
+    L.circleMarker([stop.lat,stop.lon],{radius:5,weight:1,color:'#f9fdff',fillColor:color,fillOpacity:.9})
      .bindPopup('<strong>'+escapeHtml(stop.name)+'</strong><br>'+type+
       (stop.routes?.length?'<br>Lignes : '+stop.routes.map(escapeHtml).join(', '):''))
      .addTo(stopsLayer);visible++;
@@ -242,7 +242,7 @@
    const r=await fetch('/api/commune-contour?code_insee='+encodeURIComponent(state.loc?.code_insee||''));
    if(r.ok){const f=await r.json();
     if(map&&stage.isConnected&&generation===mapGeneration){
-     boundary=L.geoJSON(f,{style:{color:'#52272c',weight:2,fillOpacity:0,interactive:false}}).addTo(map);
+     boundary=L.geoJSON(f,{style:{color:'#1b3444',weight:2,fillOpacity:0,interactive:false}}).addTo(map);
      const bounds=boundary.getBounds();
      if(bounds.isValid())map.fitBounds(bounds.pad(.08),{maxZoom:13});
     }

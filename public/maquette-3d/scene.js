@@ -82,11 +82,11 @@
     // Une couche ne dessine que ce qui se voit d'elle : rien ne se superpose, donc rien ne scintille.
     const sol=o.kind==='terrain',v=sol?{pieces:[[o.pts]],dessus:[]}:M.projet.visible(o),haut=sol?.04:.1;
     for(const [c,...t] of v.pieces.flatMap(q=>percer(q,trous)))plat(c,haut,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id,t);
-    traits(CO.tour(o.pts,v.dessus).flat().map(a=>V(a[0],a[1],haut+(s?.06:.05))),s?0xb83e1c:o.kind==='terrain'?0xb83e1c:C.lim);
+    traits(CO.tour(o.pts,v.dessus).flat().map(a=>V(a[0],a[1],haut+(s?.06:.05))),s?0x17784a:o.kind==='terrain'?0x17784a:C.lim);
     if(o.kind==='parking')marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id,null,v.dessus);
     continue}
    // Vu de dessus, le bâtiment cacherait ses sous-sols : il n'en reste que le contour.
-   vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xb83e1c:nuit?0xf1e3cd:0x38171b);else for(const m of M.habiller(o,s,essai)){m.position.y=pied-o.z0;A.groupe.add(m)}
+   vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0x17784a:nuit?0xf1e3cd:0x38171b);else for(const m of M.habiller(o,s,essai)){m.position.y=pied-o.z0;A.groupe.add(m)}
    if(s)M.eclairer?.(o);
    if(relief)M.reliefScene.bas(o,s);
    if(A.fond)for(const m of M.enterrer(o,s,nuit,M.enGeste?.()))A.groupe.add(m);

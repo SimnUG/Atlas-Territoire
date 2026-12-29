@@ -50,8 +50,8 @@ function placeholderLegend(parent){
  ['Dans la même commune','#b93f1d'],
  ['Même département (hors commune)','#d14f2c'],
  ['Autre département de la région','#d5826c'],
- ['Autre région (métropole)','#e8baad'],
- ['Étranger','#edddc4']
+ ['Autre région (métropole)','#b5c9d8'],
+ ['Étranger','#cee3f1']
  ];
  for(const [label,color] of categories){const x=mk('span');const dot=mk('i');dot.style.background=color;x.append(dot,mk('span',null,label));leg.append(x)}
  parent.append(leg);
@@ -99,15 +99,15 @@ function arrowChart(parent,city,items){
  list.forEach((o,i)=>{
   const p=positions[i],dx=center[0]-p[0],dy=center[1]-p[1],dist=Math.hypot(dx,dy),ux=dx/dist,uy=dy/dist;
   svg.append(s('line',{x1:p[0]+ux*53,y1:p[1]+uy*25,x2:center[0]-ux*38,y2:center[1]-uy*38,
-   stroke:real?'#c34521':'#ebc6bc','stroke-width':real?Math.max(2,7*(o.valeur||0)/mx):2,'stroke-linecap':'round','marker-end':'url(#mr-end)'}));
+   stroke:real?'#c34521':'#bed3e1','stroke-width':real?Math.max(2,7*(o.valeur||0)/mx):2,'stroke-linecap':'round','marker-end':'url(#mr-end)'}));
  });
  svg.append(s('circle',{cx:center[0],cy:center[1],r:43,fill:'#c0421d'}));
- svg.append(s('text',{x:center[0],y:center[1],fill:'#fffcf5','font-size':13,'font-weight':800,'text-anchor':'middle','dominant-baseline':'middle'},city.length>19?city.slice(0,18)+'…':city));
+ svg.append(s('text',{x:center[0],y:center[1],fill:'#f9fdff','font-size':13,'font-weight':800,'text-anchor':'middle','dominant-baseline':'middle'},city.length>19?city.slice(0,18)+'…':city));
  list.forEach((o,i)=>{
   const [x,y]=positions[i];
   const group=s('g');
-  group.append(s('rect',{x:x-72,y:y-22,width:144,height:44,rx:9,fill:'#ffffff',stroke:'#f1ede7'}));
-  group.append(s('text',{x,y:y-5,'text-anchor':'middle',fill:'#5f3237','font-size':11,'font-weight':700},real?(o.nom.length>23?o.nom.slice(0,21)+'…':o.nom):'—'));
+  group.append(s('rect',{x:x-72,y:y-22,width:144,height:44,rx:9,fill:'#ffffff',stroke:'#eaeef2'}));
+  group.append(s('text',{x,y:y-5,'text-anchor':'middle',fill:'#263f50','font-size':11,'font-weight':700},real?(o.nom.length>23?o.nom.slice(0,21)+'…':o.nom):'—'));
   group.append(s('text',{x,y:y+13,'text-anchor':'middle',fill:'#bc401d','font-size':16,'font-weight':800},num(o.valeur)));
   svg.append(group);
  });
@@ -148,7 +148,7 @@ function render(root,state){
  left.append(kpis);
  left.append(mk('h3','mr-section-label','Répartition des mobilités résidentielles identifiables'));
  const band=mk('div','mr-band');
- const color=['#b73d1b','#ca4e2c','#d47f67','#e6b7a9','#ecdcc3'];
+ const color=['#b73d1b','#ca4e2c','#d47f67','#b2c7d5','#cde2f0'];
  if(detail&&valid(moved)&&moved>0){
   const values=['2','3','4','5','6','7','8','9'].map(k=>detail.repartition[k]||0);
   for(let n=0;n<values.length;n++){const v=values[n];if(!v)continue;const seg=mk('span');

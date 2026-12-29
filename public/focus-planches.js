@@ -1,8 +1,8 @@
 'use strict';
 // Le navigateur et l'export PDF dessinent les mêmes planches à partir du même modèle.
 (function(root) {
-  const C={ink:'#412023',muted:'#6c5147',pink:'#a13617',blue:'#88590b',pale:'#dfc8b0',line:'#e6e1da',bg:'#f8f6f3',green:'#415426',red:'#8c402b'};
-  const palette=['#714905','#e2cbb2','#be7485','#90485a'];
+  const C={ink:'#102938',muted:'#475b69',pink:'#064d73',blue:'#126b9c',pale:'#bbd0de',line:'#dbe3e9',bg:'#f4f7f8',green:'#24593a',red:'#174866'};
+  const palette=['#0b5882','#bed3e1','#be7485','#90485a'];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
   const tag=(name,attrs,children='')=>'<'+name+' '+Object.entries(attrs).map(([k,v])=>k+'="'+esc(v)+'"').join(' ')+'>'+children+'</'+name+'>';
   const rounded=(x,y,w,h,fill,stroke='none',r=8)=>tag('rect',{x,y,width:Math.max(w,0),height:Math.max(h,0),rx:r,fill,stroke,'stroke-width':0.9});
@@ -35,7 +35,7 @@
     let out='';
     if(b.type==='text')return paragraph(b.value,0,0,w);
     if(b.type==='note'){
-      const [bg,ink]=b.tone==='pink'?['#f7f4ee',C.pink]:b.tone==='amber'?['#faf7f2','#825112']:['#f8f5f0','#6e4500'];
+      const [bg,ink]=b.tone==='pink'?['#f1f5f8',C.pink]:b.tone==='amber'?['#f4f8fb','#126491']:['#f2f6f9','#03557e'];
       const body=paragraph(b.value,12,25,w-24,12,false,C.ink),h=body.h+37;
       return {svg:rounded(0,0,w,h,bg,'none',12)+label(b.label.toLocaleUpperCase('fr-FR'),12,17,10,true,ink)+body.svg,h};
     }
@@ -79,7 +79,7 @@
         const txt=paragraph(i.label,0,y+3,labelW-3,11,false,C.ink),h=Math.max(23,txt.h+8),mid=y+h/2;
         out+=txt.svg;
         if(b.type==='bars'){
-          out+=rounded(labelW+3,mid-3,barW,6,'#f6f2ed','none',3);
+          out+=rounded(labelW+3,mid-3,barW,6,'#eff3f6','none',3);
           if(Number.isFinite(i.value))out+=rounded(labelW+3,mid-3,barW*i.value/max,6,C.ink,'none',3);
           out+=label(pct(i.value),changes?w-51:w,mid+4,11,true,C.ink,'end');
           if(changes)out+=label(i.change||'—',w,mid+4,10,true,String(i.change).startsWith('-')?C.red:String(i.change).startsWith('+')?C.green:C.ink,'end');
@@ -102,8 +102,8 @@
       const stack=b.type==='stack',rad=Math.min(35,w*.11),cx=rad+3,cy=rad+5;
       const left=stack?0:rad*2+16,top=stack?24:0;
       let turn=0,y=top;
-      if(stack)out+=rounded(0,1,w,13,'#f6f2ed','none',4);
-      else out+=tag('circle',{cx,cy,r:rad*.73,fill:'none',stroke:'#f6f2ed','stroke-width':rad*.49});
+      if(stack)out+=rounded(0,1,w,13,'#eff3f6','none',4);
+      else out+=tag('circle',{cx,cy,r:rad*.73,fill:'none',stroke:'#eff3f6','stroke-width':rad*.49});
       for(const [index,i] of b.items.entries()){
         const color=palette[index%palette.length],f=Number.isFinite(i.value)?i.value/100:0;
         if(stack&&f>0)out+=rounded(w*turn,1,w*f,13,color,'none',0);

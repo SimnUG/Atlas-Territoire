@@ -50,7 +50,7 @@
   creux:()=>matiere('#23262b'),indicatif:s=>matiere(melange(s.murC,s.vitreC,.38))
  };
  const SANS_OMBRE=new Set(['indicatif','verre','tole','grille']);
- const LIGNES={choisi:new T.LineBasicMaterial({color:0xb83e1c}),nette:new T.LineBasicMaterial({color:0x6e4044}),douce:new T.LineBasicMaterial({color:0x6e4044,transparent:true,opacity:.35})};
+ const LIGNES={choisi:new T.LineBasicMaterial({color:0x17784a}),nette:new T.LineBasicMaterial({color:0x6e4044}),douce:new T.LineBasicMaterial({color:0x6e4044,transparent:true,opacity:.35})};
  const ligne=(s,choisi)=>choisi?LIGNES.choisi:s.traits?LIGNES.nette:LIGNES.douce;
 
  /* ---------- un bâtiment ---------- */

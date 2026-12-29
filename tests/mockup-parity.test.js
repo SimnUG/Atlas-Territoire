@@ -28,13 +28,14 @@ test('Maquette : classes de navigation identiques et structure de page réelle',
  assert.match(html,/src="\/mockup-live.js"/);
  assert.match(html,/href="\/mockup.css"/);
 });
+// Empreinte refaite pour les couleurs « Grand large », choisies par Simon le 29 décembre 2026.
 test('Styles du menu identiques à la maquette approuvée',()=>{
  const original=css.slice(0,9776);
  let hash=2166136261;
  for(let i=0;i<original.length;i++){
   hash^=original.charCodeAt(i);hash=Math.imul(hash,16777619);
  }
- assert.equal(hash>>>0,344103567);
+ assert.equal(hash>>>0,3829351760);
  assert.match(original,/\.nav-button\.active/);
 });
 test('Les données de démonstration ne sont pas dans le site',()=>{
@@ -52,3 +53,10 @@ test('La recherche d’adresse reste disponible dans un outil distinct du nouvea
  assert.match(search,/id="address"/);
 });
 
+test('Chaque onglet a sa propre icône et la couleur de sa famille',()=>{
+ const window={};new Function('window',fs.readFileSync('public/atlas-icones.js','utf8'))(window);
+ assert.deepEqual(Object.keys(window.AtlasIcones).sort(),expected.map(x=>x[0]).sort());
+ assert.equal(new Set(Object.values(window.AtlasIcones)).size,expected.length);
+ const theme=fs.readFileSync('public/atlas-theme.css','utf8');
+ for(const f of ['territoire','habitants','immo','quartier']){assert.ok(js.includes(`'${f}'`));assert.match(theme,new RegExp('--c-'+f+':#[0-9a-f]{6}'))}
+});

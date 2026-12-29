@@ -68,22 +68,22 @@ function lineChart(points){
  for(let i=0;i<4;i++){
   const line=document.createElementNS(svgNS,'line');
   [['x1',m],['x2',w-m],['y1',m+(h-2*m)*i/3],['y2',m+(h-2*m)*i/3],
-   ['stroke','#f5f1ec'],['stroke-width','1']].forEach(([k,v])=>line.setAttribute(k,v));
+   ['stroke','#eef2f5'],['stroke-width','1']].forEach(([k,v])=>line.setAttribute(k,v));
   svg.append(line);
  }
  const p=vals.map((v,i)=>[m+i*dx,h-m-(v-mn)/(mx-mn)*(h-2*m)]);
  const poly=document.createElementNS(svgNS,'path');
  const area='M '+p[0][0]+' '+(h-m)+' L '+p.map(a=>a.join(' ')).join(' L ')
   +' L '+p[p.length-1][0]+' '+(h-m)+' Z';
- poly.setAttribute('d',area);poly.setAttribute('fill','#f2eee8');poly.setAttribute('opacity','.65');svg.append(poly);
+ poly.setAttribute('d',area);poly.setAttribute('fill','#ebeff3');poly.setAttribute('opacity','.65');svg.append(poly);
  const path=document.createElementNS(svgNS,'path');
  path.setAttribute('d','M '+p.map(a=>a.join(' ')).join(' L '));
- path.setAttribute('fill','none');path.setAttribute('stroke','#b63e1b');
+ path.setAttribute('fill','none');path.setAttribute('stroke','#025a86');
  path.setAttribute('stroke-width','3.5');path.setAttribute('stroke-linecap','round');svg.append(path);
  p.forEach(([x,y],i)=>{
   const c=document.createElementNS(svgNS,'circle');
-  [['cx',x],['cy',y],['r',i===p.length-1?'6':'4'],['fill','#fffcf5'],
-   ['stroke','#b63e1b'],['stroke-width','3']].forEach(([k,v])=>c.setAttribute(k,v));
+  [['cx',x],['cy',y],['r',i===p.length-1?'6':'4'],['fill','#f9fdff'],
+   ['stroke','#025a86'],['stroke-width','3']].forEach(([k,v])=>c.setAttribute(k,v));
   svg.append(c);
   const caption=document.createElementNS(svgNS,'text');
   caption.setAttribute('x',x);caption.setAttribute('y',h-6);
@@ -725,7 +725,7 @@ function blankSeriesSvg(count){
  for(let i=0;i<4;i++){
   const line=document.createElementNS(ns,'line');
   [['x1',24],['x2',506],['y1',24+167*i/3],['y2',24+167*i/3],
-   ['stroke','#f5f1ec']].forEach(([k,v])=>line.setAttribute(k,v));
+   ['stroke','#eef2f5']].forEach(([k,v])=>line.setAttribute(k,v));
   svg.append(line);
  }
  const n=Math.max(2,count||5);

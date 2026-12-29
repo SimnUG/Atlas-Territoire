@@ -33,7 +33,7 @@
   const mat=(color,plus)=>new T.MeshLambertMaterial({color,side:T.DoubleSide,...plus});
   if(dalles.length)r.push(forme(dalles,mat(t.dalle),id));if(murs.length)r.push(forme(murs,mat(t.mur),id));if(rampes.length)r.push(forme(rampes,mat(t.rampe),id));
   r.push(forme(parois,mat(t.paroi,{transparent:true,opacity:.2,depthWrite:false}),id));
-  for(const [k,l] of [[choisi?0xb83e1c:t.trait,traits],...Object.entries(lignes).map(([k,l])=>[+k,l])])if(l.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(l,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:k}));m.userData=id;r.push(m)}
+  for(const [k,l] of [[choisi?0x17784a:t.trait,traits],...Object.entries(lignes).map(([k,l])=>[+k,l])])if(l.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(l,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:k}));m.userData=id;r.push(m)}
   for(const m of r)m.position.y=base;return r;
  };
  /* La descente d'une rampe qui sort du bâtiment : la pente, ses murs, l'entrée sous la façade et le muret. */

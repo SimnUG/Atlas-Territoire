@@ -1,10 +1,10 @@
 'use strict';
 (function(){
  const kinds=[
-  {id:'appartements',label:'Ensemble des appartements',short:'APPARTEMENTS',color:'#552a2f'},
-  {id:'petits',label:'Appartements de 1 à 2 pièces',short:'APPARTEMENTS T1/T2',color:'#74594e'},
+  {id:'appartements',label:'Ensemble des appartements',short:'APPARTEMENTS',color:'#1e3747'},
+  {id:'petits',label:'Appartements de 1 à 2 pièces',short:'APPARTEMENTS T1/T2',color:'#4e6371'},
   {id:'grands',label:'Appartements de 3 pièces ou plus',short:'APPARTEMENTS T3 ET PLUS',color:'#8f475a'},
-  {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#be3f1a'}
+  {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#147749'}
  ];
  const sourceURL='https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025';
  const dvfURL='https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees';
@@ -75,18 +75,18 @@
   const left=36,top=14,bottom=137,height=bottom-top,step=73;
   for(let j=0;j<=3;j++){
    const v=j*high/3,y=bottom-v/high*height;
-   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#f6f3ed','stroke-dasharray':'2 2'});
-   svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#876b60','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
+   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#f0f4f7','stroke-dasharray':'2 2'});
+   svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#607584','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
   }
   const nodes=[];
   for(let i=0;i<4;i++){
    const x=left+19+i*step,point=points[i];
    if(any(point)){
     const bh=Math.max(2,point/high*height);
-    svgNode('rect',{x,y:bottom-bh,width:35,height:bh,rx:1,fill:i===3?color:'#8a6e63',opacity:i===3?1:.86});
-    svgNode('text',{x:x+17.5,y:bottom-bh-7,'text-anchor':'middle',fill:'#54292e','font-size':10,'font-weight':'700'},decimal(point,1));
+    svgNode('rect',{x,y:bottom-bh,width:35,height:bh,rx:1,fill:i===3?color:'#637887',opacity:i===3?1:.86});
+    svgNode('text',{x:x+17.5,y:bottom-bh-7,'text-anchor':'middle',fill:'#1d3646','font-size':10,'font-weight':'700'},decimal(point,1));
    }
-   svgNode('text',{x:x+17.5,y:bottom+17,'text-anchor':'middle',fill:'#806459','font-size':10},2022+i);
+   svgNode('text',{x:x+17.5,y:bottom+17,'text-anchor':'middle',fill:'#596e7d','font-size':10},2022+i);
    const ref=comps?.[i];if(any(ref))nodes.push([x+17.5,bottom-ref/high*height]);
   }
   if(nodes.length>=2){

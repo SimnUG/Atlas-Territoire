@@ -665,19 +665,19 @@
    canvas.width=1600;canvas.height=800;
    const c=canvas.getContext('2d');
    c.fillStyle='#ffffff';c.fillRect(0,0,1600,800);
-   c.strokeStyle='#f0ece6';c.lineWidth=3;c.strokeRect(4,4,1592,792);
+   c.strokeStyle='#e9edf1';c.lineWidth=3;c.strokeRect(4,4,1592,792);
    const name=card.querySelector('.atlas-pop-charttitle')?.textContent?.trim()||'Territoire';
    const label=card.querySelector('.atlas-pop-chartsub')?.textContent?.trim()||'';
    const change=card.querySelector('.atlas-pop-neutral-pill')?.textContent?.trim()||'';
-   c.fillStyle='#38171b';c.font='bold 34px Arial, sans-serif';
+   c.fillStyle='#07212f';c.font='bold 34px Arial, sans-serif';
    let title=name;
    while(c.measureText(title).width>1480&&title.length>10)title=title.slice(0,-2);
    if(title!==name)title+='…';
    c.fillText(title,36,64);
-   c.fillStyle='#81655a';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
-   c.fillStyle=change.startsWith('-')?'#f4f0eb':'#eff3e3';
+   c.fillStyle='#5a6f7e';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
+   c.fillStyle=change.startsWith('-')?'#edf1f4':'#eff3e3';
    c.fillRect(36,121,140,45);
-   c.fillStyle=change.startsWith('-')?'#a44040':'#4f6d20';
+   c.fillStyle=change.startsWith('-')?'#a44040':'#137443';
    c.font='bold 24px Arial, sans-serif';c.fillText(change||'—',53,153);
    // Conserver le rapport largeur/hauteur du SVG original :
    // aucune déformation des axes ni des courbes à l'export.

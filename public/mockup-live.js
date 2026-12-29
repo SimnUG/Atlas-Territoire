@@ -196,7 +196,7 @@ function logements(root){
 }
 function loyers(root){
  const columns=elem('div','rent-grid');
- const palette=['#572c30','#73584d','#884053','#b53d1a'];
+ const palette=['#203949','#4d6270','#884053','#005986'];
  rents().forEach((o,j)=>{
   const x=elem('article','card rent-card');
   append(x,elem('div','rent-head',o.nom),elem('div','rent-value',num(o.dernier,'€/m²/mois')));
@@ -378,14 +378,21 @@ const available=()=>tabs.filter(t=>{
  }
 });
 let compact=false;
+// Chaque famille d'onglets a sa couleur, reprise par la page ouverte (public/atlas-theme.css, « Grand large »).
+const FAMILLES={'Territoire':'territoire','Socio / Démo':'habitants','Immo':'immo','Terrain et quartier':'quartier'};
+function dessiner(node,id){
+ const d=window.AtlasIcones?.[id];
+ if(d)node.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
+}
 function buildNav(){
  const nav=$('nav');
  if(nav.children.length)return;
  for(const group of groups){
-  nav.append(elem('div','nav-heading',group.name));
+  const titre=elem('div','nav-heading',group.name);titre.dataset.fam=FAMILLES[group.name];nav.append(titre);
   for(const [id,icon,label] of group.items){
    const btn=elem('button','nav-button');btn.type='button';btn.dataset.id=id;
-   btn.append(elem('span','symbol',icon),elem('span','name',label));
+   btn.dataset.fam=FAMILLES[group.name];
+   btn.append(elem('span','symbol',icon),elem('span','name',label));dessiner(btn.firstChild,id);
    btn.onclick=()=>pick(id);nav.append(btn);
   }
  }
@@ -524,6 +531,7 @@ function paintDashboard(){
  const selected=tabs.find(t=>t.id===state.tab)||tabs[0];state.tab=selected.id;
  $('title').textContent=selected.label;
  $('breadcrumb').textContent=selected.label;
+ document.documentElement.dataset.fam=FAMILLES[selected.group];dessiner($('icone'),selected.id);
  $('category').textContent=selected.group;
  $('subtitle').textContent=selected.id==='population'?'Population par échelle de territoire — recensement INSEE':selected.id==='familles'?'Composition des ménages et des familles — recensement INSEE':selected.id==='emploi'?'Activité, chômage et inactivité de la population — recensement INSEE':selected.id==='salaires'?'Salaire net mensuel moyen en équivalent temps plein — INSEE Base Tous salariés 2022':selected.id==='revenus'?'FiLoSoFi 2021 — lecture par profil de ménage et par décile, du revenu disponible mensuel à la capacité d’emprunt':(tabDescriptions[selected.id]||'Données territoriales vérifiées.');
  document.querySelector('.app')?.classList.toggle('atlas-population-active',['population','familles','emploi','salaires','revenus'].includes(selected.id));
