@@ -2,7 +2,7 @@
 /* Road book 9, étape 1 : le point se pose exactement où l'on clique, et les étiquettes laissent passer le clic.
  * Les vrais gestes et le vrai dessin des cotes tournent ici dans une page imitée : vue de dessus, 10 pixels par mètre. */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const G=require('../public/maquette-3d/geometrie'),C=require('../public/maquette-3d/calculs'),D=require('../public/maquette-3d/donnees'),PR=require('../public/maquette-3d/projet');
+const G=require('../public/maquette-3d/geometrie'),H=require('../public/maquette-3d/etages'),C=require('../public/maquette-3d/calculs'),D=require('../public/maquette-3d/donnees'),PR=require('../public/maquette-3d/projet');
 const lire=f=>fs.readFileSync('public/maquette-3d/'+f,'utf8'),page=fs.readFileSync('public/maquette-3d.html','utf8');
 const K=10,L=1000;
 
@@ -14,7 +14,7 @@ function ecran(){
  const projet=PR.creer(),M={$:el,fr:(v,n=2)=>v.toFixed(n).replace('.',','),esc:s=>s,scene,A:{monde:true,larg:L,haut:L,sale:false},oeil:{mode:'plan',ortho:true,az:0,pol:.0001,d:100,c:[0,0]},
   V:(x,y,z=0)=>({x,y:z,z:-y}),vue:()=>null,projet,relief:projet.relief,auSol:q=>[(q[0]-L/2)/K,(L/2-q[1])/K],touche:()=>null,parcelleSous:()=>undefined,zoomer(){},decaler(){},maj(){},bandeau(){},boutonsVue(){}};
  M.finirTrace=()=>projet.finirTrace();
- const w={Maquette3D:M,MaquetteGeometrie:G,MaquetteCalculs:C,MaquetteProjet:PR,THREE:{Vector3:V3}},ctx=vm.createContext({window:w,document:{createElement:()=>({})},Math,Date,JSON,Object,Map});
+ const w={Maquette3D:M,MaquetteGeometrie:G,MaquetteCalculs:C,MaquetteEtages:H,MaquetteProjet:PR,THREE:{Vector3:V3}},ctx=vm.createContext({window:w,document:{createElement:()=>({})},Math,Date,JSON,Object,Map});
  for(const f of ['cotes.js','gestes.js'])vm.runInContext(lire(f),ctx,{filename:f});
  const libre={closest:()=>null},E=projet.etat;
  const envoyer=(t,q,o={})=>suites[t].forEach(f=>f({type:t,pointerId:1,pointerType:'mouse',button:0,clientX:q[0],clientY:q[1],target:libre,...o}));

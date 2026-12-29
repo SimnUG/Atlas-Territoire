@@ -26,7 +26,7 @@ input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:var(--plein)}
 .scene>svg [data-h]{pointer-events:auto;cursor:grab}
 .cote{stroke:var(--encre);stroke-width:1.300;fill:none}.cote.r{stroke:var(--rose);stroke-dasharray:5 4;stroke-width:1.700}
 .cote.t{stroke:var(--doux)}
-.rappel{fill:none;stroke:var(--encre);stroke-width:1;opacity:.55}.rappel.r{stroke:var(--rose)}.equerre{fill:none;stroke:var(--rose);stroke-width:1;opacity:.75}
+.rappel{fill:none;stroke:var(--encre);stroke-width:1;opacity:.55}.rappel.r{stroke:var(--rose)}.equerre,.aligne{fill:none;stroke:var(--rose);stroke-width:1;opacity:.75}.aligne{opacity:1}
 .pt{fill:var(--papier);stroke:var(--plein);stroke-width:2.500}
 .plus{fill:none;stroke:var(--encre);stroke-width:1.800;stroke-linecap:round}
 .zone{fill:transparent;stroke:none}
