@@ -118,7 +118,7 @@
   mesurer:()=>E.mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
   separer:()=>M.aideSeparer(),
   couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
- function bandeau(){$('aide').textContent=AIDES[E.outil]();$('finir').hidden=!(E.trace&&E.trace.pts.length>2);$('stop').hidden=E.outil==='choisir'}
+ function bandeau(){$('aide').textContent=AIDES[E.outil]();$('finir').hidden=!(E.trace&&E.trace.pts.length>2);$('stop').hidden=E.outil==='choisir';$('reinit').hidden=!M.aReinitialiser?.()}
 
  const nb=(n,un,plusieurs)=>n+' '+(n>1?plusieurs:un);
  /* Bâtiments voisins : source, hauteurs manquantes et bâtiments retirés, dits à l'écran. */
