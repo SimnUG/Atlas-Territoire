@@ -47,7 +47,7 @@ test('envoi groupé : Focus, Prix, Loyers, Élections et Parc social de la bonne
   assert.ok(pack.reponses[u],u);
  assert.ok(!Object.keys(pack.reponses).some(u=>/bureaux|migrations-detail/.test(u)),'les gros tableaux partent ensuite');
  const suite=await etudes.pack('85191',2);
- assert.deepEqual(Object.keys(suite.reponses).sort(),['/api/elections-bureaux?code_insee=85191','/api/migrations-detail-insee?code_insee=85191']);
+ assert.deepEqual(Object.keys(suite.reponses).sort(),['/api/elections-bureaux?code_insee=85191','/api/migrations-detail-insee?code_insee=85191','/api/parc-social-rpls-points?code_insee=85191']);
  await assert.rejects(etudes.pack('75056'));
 });
 test('chaque fichier préparé porte sa date, ses millésimes et sa commune',()=>{
