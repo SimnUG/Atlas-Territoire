@@ -124,6 +124,8 @@
    if(!valide(p)||aire(p)<H.MINI)return false;const c=G.morceaux(contourNiveau(o,i)).map((x,k)=>k===m?p:x);
    if(c.length>1&&V.reunir(c).length<c.length)return false;return poserEtages(o,{[i]:G.unContour(c)});
   }
+  /* Un étage remis à la souris dans l'alignement du bâtiment redevient ordinaire, même s'il lui reste des points le long de ses façades. */
+  function simplifierEtage(o,i){if(o.propres?.[C.cleNiveau(o,i)]&&H.memes(contourNiveau(o,i),commun(o,i)))poserEtages(o,{[i]:null})}
   const memeSorte=(o,i)=>modifiables(o).filter(k=>k!==i&&k<o.n===i<o.n); // les niveaux auxquels « Appliquer aussi à… » peut donner ce contour
   function reprendreContour(o,i){const r=poserEtages(o,{[i]:null});if(!r)valider();return r}
   function appliquerAussi(o,i,l){const c=contourNiveau(o,i),r=poserEtages(o,Object.fromEntries(l.map(k=>[k,c])));if(!r)valider();return r}
@@ -475,7 +477,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

@@ -4,11 +4,13 @@
  const M=window.Maquette3D;
  const {$,fr,esc,scene,A,oeil,V,vue}=M,T=window.THREE;
  const {add,sub,dot,cro,lg,uni,mil,centre,aire,angle,dans,pied,COTE_MIN,reperes}=window.MaquetteGeometrie;
- const {hautMur,hautTout,distances,fixerHauteur,fixerDistance}=window.MaquetteCalculs;
+ const {hautMur,hautTout,distances,fixerHauteur,fixerDistance,orientation}=window.MaquetteCalculs;
  const {lire}=window.MaquetteProjet;
  const {etat:E,choisi,terrains,bats,valider}=M.projet;
  /* M.nouvelAngle : côté dont on est en train de tirer le point ; ses deux moitiés n'en montrent pas encore. */
  M.nouvelAngle=null;
+ /* M.tourne : vrai pendant une rotation, l'angle s'affiche. M.aligne : l'alignement trouvé en tirant un étage seul : {sur, moi : deux bouts de façade, z, nom}. */
+ M.tourne=false;M.aligne=null;
  /* M.actions : ce que fait un clic sur chaque étiquette dessinée. */
  M.actions=[];
 
@@ -68,7 +70,7 @@
    barres.forEach((m,i)=>{if(!m)return;const pa=coins[i],pb=coins[(i+1)%coins.length],t=Math.atan2(pb[1]-pa[1],pb[0]-pa[0])*57.3;s+=`<g data-h="cote" data-i="${i}" transform="translate(${m[0]} ${m[1]}) rotate(${t})"><circle class="zone" r="16"/><rect class="pt" x="-11" y="-4.500" width="22" height="9" rx="4.500"/></g>`});
    points.forEach((m,i)=>{if(m)s+=`<g data-h="milieu" data-i="${i}" transform="translate(${m[0]} ${m[1]})"><circle class="zone" r="16"/><circle class="pt" r="7.500"/><path class="plus" d="M-3.500 0H3.500M0-3.500V3.500"/></g>`});
    coins.forEach((p,i)=>{s+=`<g data-h="coin" data-i="${i}" transform="translate(${p[0]} ${p[1]})"><circle class="zone" r="15"/><rect class="pt" x="-5.500" y="-5.500" width="11" height="11"/></g>`});
-   if(tourner){const a=P(centre(o.pts),zt),b=tourner;s+=`<path class="cote" stroke-dasharray="2 4" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><g data-h="tourner" transform="translate(${b[0]} ${b[1]})"><circle class="pt" r="13"/><path d="M-5 2A5.500 5.500 0 1 1 1 5.500M-8 0l3 3 3-3" fill="none" stroke="var(--encre)" stroke-width="1.800"/></g>`}
+   if(tourner){const a=P(centre(o.pts),zt),b=tourner;s+=`<path class="cote" stroke-dasharray="2 4" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><g data-h="tourner" transform="translate(${b[0]} ${b[1]})"><circle class="pt" r="13"/><path d="M-5 2A5.500 5.500 0 1 1 1 5.500M-8 0l3 3 3-3" fill="none" stroke="var(--encre)" stroke-width="1.800"/></g>`;if(M.tourne)lab(b[0],b[1]-30,fr(orientation(vrai),1)+'°','r',null)}
    if(monter){const b=monter;s+=`<g data-h="monter" transform="translate(${b[0]} ${b[1]})" style="cursor:ns-resize"><circle class="pt" r="14"/><path d="M0-8V8M-4-4l4-4 4 4M-4 4l4 4 4-4" fill="none" stroke="var(--encre)" stroke-width="1.800"/></g>`}
   }
   E.S.mes.forEach((m,i)=>{const [x,y]=[m.a,m.b].map(p=>[p[0],p[1],hauteurMesure(m,p)]),a=P(x,x[2]),b=P(y,y[2]),d=Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2]);s+=`<path class="cote" style="stroke-width:2" d="M${a.slice(0,2)}L${b.slice(0,2)}"/><circle cx="${a[0]}" cy="${a[1]}" r="4" fill="var(--encre)"/><circle cx="${b[0]}" cy="${b[1]}" r="4" fill="var(--encre)"/>`;const c=mil(a,b);lab(c[0],c[1],fr(d)+' m','',{suppr:i})});
@@ -76,6 +78,10 @@
   if(E.trace){const h=a=>P(a,R.hauteur(a)+.2),q=E.trace.pts.map(h),c=E.trace.cur&&h(E.trace.cur);if(q.length){if(c&&E.droits&&q.length>1)s+=guide(E.trace.pts.at(-1),E.trace.cur,h);s+=`<path d="M${[...q,...(c?[c]:[])].map(a=>a.slice(0,2)).join('L')}" fill="${q.length>1?'#b83e1c22':'none'}" stroke="var(--plein)" stroke-width="2.500"/>`;q.forEach((a,i)=>s+=`<circle class="pt" cx="${a[0]}" cy="${a[1]}" r="${i?5:8}"/>`);
     const t=[...E.trace.pts,...(E.trace.cur?[E.trace.cur]:[])];t.slice(1).forEach((b,i)=>{const m=h(mil(t[i],b)),L=lg(sub(b,t[i]));if(L>.3)lab(m[0],m[1]-16,fr(L)+' m','r',null,i===E.trace.pts.length-1)})}}
   s+=M.dessinSeparer?.(souris,lab)||'';
+  if(M.aligne){ // une seule ligne fine, le long des deux façades
+   const {sur,moi,z,nom}=M.aligne,u=uni(sub(...(lg(sub(sur[1],sur[0]))>.02?[sur[1],sur[0]]:[[1,0],[0,0]]))),l=[...sur,...moi].sort((a,b)=>dot(a,u)-dot(b,u)),a=P(add(l[0],u,-1.5),z),b=P(add(l.at(-1),u,1.5),z),m=P(mil(...moi),z);
+   s+=`<path class="aligne" d="M${a.slice(0,2)}L${b.slice(0,2)}"/>`;lab(m[0],m[1]-22,'Aligné sur '+nom,'r',null,true);
+  }
   // Le nom « RDJ » sur la façade dégagée la plus visible du bâtiment choisi.
   if(o?.kind==='bat'&&!o.z0&&R.actif()&&!M.perspective){
    const b=R.batiment(vrai),bas=b.ajoute?b.dessous:b.lui?b.premier:null,sens=aire(vrai.pts)<0?-1:1;let m=null;

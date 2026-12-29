@@ -13,11 +13,12 @@
  const valide=p=>p.length>2&&aire(p)>1&&simple(p);
  const pied=(q,a,b)=>{const d=sub(b,a),t=dot(sub(q,a),d)/(dot(d,d)||1);return{t,p:add(a,d,t)}};
  const angle=p=>{let m=0,r=0;for(let i=0;i<p.length;i++){const d=sub(p[(i+1)%p.length],p[i]),l=lg(d);if(l>m+.01){m=l;r=Math.atan2(d[1],d[0])}}return r};
- /* Pousser un côté : les côtés voisins gardent leur direction ; s'ils sont alignés, un décroché se crée. */
+ /* Pousser un côté : les côtés voisins gardent leur direction ; s'ils sont alignés, un décroché se crée.
+  * droite, [point, direction] : le côté se pose exactement sur elle, au lieu d'avancer de d. */
  function pousser(p,i){
   const n=p.length,A=p[i],B=p[(i+1)%n],u=uni(sub(B,A)),nr=[u[1],-u[0]],v=uni(sub(A,p[(i-1+n)%n])),w=uni(sub(p[(i+2)%n],B));
   const pa=Math.abs(cro(v,u))<.05,pb=Math.abs(cro(w,u))<.05,da=pa?nr:v,db=pb?nr:w;
-  return d=>{const a=add(A,da,d/dot(da,nr)),b=add(B,db,d/dot(db,nr)),r=[];
+  return(d,droite)=>{const sur=(q,e)=>droite?add(q,e,cro(sub(droite[0],q),droite[1])/cro(e,droite[1])):add(q,e,d/dot(e,nr)),a=sur(A,da),b=sur(B,db),r=[];
    p.forEach((q,j)=>{if(j===i){if(pa)r.push(A);r.push(a)}else if(j===(i+1)%n){r.push(b);if(pb)r.push(B)}else r.push(q)});return r};
  }
  /* Créer un angle en c sur le côté i. Rend null si la forme est impossible : côtés qui se croisent ou qui

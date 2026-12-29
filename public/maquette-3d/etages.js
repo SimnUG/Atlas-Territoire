@@ -111,6 +111,29 @@
   const pres=[...morceaux(c).flat(),...parts.flat(),a,b];
   return r.map((l,i)=>{const m=l.length?V.reunir(l).filter(p=>aire(p)>.02).map(p=>V.depuis(p.map(q=>pres.find(e=>lg(sub(e,q))<.003)?.slice()||q),parts[i][0])):[];return m.length?unContour(m):null});
  }
- const api={MINI,suivre,ecarts,lignes,memes,porteAFaux,dansContour,couper};
+ /* ---------- s'aligner sur l'étage du dessous ou du dessus ----------
+  * voisins : [{i : le niveau, c : son contour}], celui du dessous d'abord. pres(p, q) : ces deux points sont-ils assez proches, dans la maquette ou à l'écran ?
+  * Les deux rendent null si rien n'est assez proche, sinon ce qui remplace le geste, le niveau visé et les façades à montrer. */
+ const PRESQUE=Math.sin(Math.PI/180),coins=voisins=>voisins.flatMap(v=>morceaux(v.c).flatMap(p=>p.map((a,k)=>({i:v.i,a,b:suivant(p,k)})).filter(e=>lg(sub(e.b,e.a))>.02)));
+ /* Le côté k du contour p, poussé de d mètres : seulement devant une façade presque parallèle, tournée du même côté. */
+ function alignerCote(p,k,d,voisins,pres){
+  const A=p[k],B=suivant(p,k),l=lg(sub(B,A)),u=uni(sub(B,A)),nr=dehors(u),m=add(G.mil(A,B),nr,d);let r=null;
+  for(const e of coins(voisins)){
+   const w=uni(sub(e.b,e.a));if(dot(w,u)<0||Math.abs(cro(w,u))>=PRESQUE)continue;
+   const x=dot(sub(e.a,A),u),y=dot(sub(e.b,A),u);if(Math.min(y,l)-Math.max(x,0)<.02)continue;
+   const t=dot(sub(add(e.a,w,dot(sub(m,e.a),w)),m),nr),q=add(m,nr,t);if(pres(m,q)&&(!r||Math.abs(t)<r.t-1e-6))r={t:Math.abs(t),e,w};
+  }
+  return r&&{p:G.propre(G.pousser(p,k)(0,[r.e.a,r.w])),i:r.e.i,sur:[r.e.a,r.e.b]};
+ }
+ /* Un coin amené en q : sur un coin, sinon dans le prolongement d'une façade, ou là où deux prolongements se croisent. */
+ function alignerCoin(q,voisins,pres){
+  const l=coins(voisins),loin=x=>lg(sub(x,q));let r=null;
+  for(const e of l)if(pres(q,e.a)&&(!r||loin(e.a)<loin(r.q)-1e-6))r={q:e.a.slice(),i:e.i,sur:[e.a,e.a]};
+  if(r)return r;const p=l.map(e=>({e,q:pied(q,e.a,e.b).p})).filter(x=>pres(q,x.q)).sort((x,y)=>Math.abs(loin(x.q)-loin(y.q))<1e-6?0:loin(x.q)-loin(y.q));if(!p.length)return null;
+  const {e}=p[0],w=uni(sub(e.b,e.a));let c=p[0].q;
+  for(const {e:f} of p.slice(1)){const v=uni(sub(f.b,f.a)),k=cro(w,v);if(Math.abs(k)<.1)continue;const x=add(e.a,w,cro(sub(f.a,e.a),v)/k);if(pres(q,x)){c=x;break}}
+  return{q:c,i:e.i,sur:[e.a,e.b]};
+ }
+ const api={MINI,alignerCote,alignerCoin,suivre,ecarts,lignes,memes,porteAFaux,dansContour,couper};
  if(node)module.exports=api;else root.MaquetteEtages=api;
 })(typeof window==='undefined'?globalThis:window);

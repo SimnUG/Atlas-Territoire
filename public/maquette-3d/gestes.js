@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {scene,A,oeil,P,auSol,touche,parcelleSous,poigneeSous,zoomer,decaler,ouvrir,fermerSaisie}=M;
  const {add,sub,dot,lg,uni,mil,tour,centre,angle,pied,pousser,creerAngle,propre,valide,arr,auCm,equerre}=window.MaquetteGeometrie;
- const {hautMur}=window.MaquetteCalculs;
+ const {hautMur}=window.MaquetteCalculs,{alignerCote,alignerCoin}=window.MaquetteEtages;
  const {places,etat:E,obj,choisi,suite,etirer,bouger,pivot,axe,valider,planter,couper,couperAuMilieu,supprimerCoin,basculerParcelle}=M.projet,R=M.relief;
 
  const pos=e=>{const r=scene.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -32,7 +32,7 @@
   g={q0:q,q,bouge:false,bouton:e.button,t0:e.timeStamp,second};
   if(l){g.type='etiq';g.a=M.actions[+l.dataset.l];g.x=[parseFloat(l.style.left),parseFloat(l.style.top)];return}
   if(e.button===2||e.button===1||e.shiftKey&&!h){g.type='glisser';return}
-  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.suite=suite(o);const e=M.projet.etage();if(e){g.seul=e;g.pts=M.contourEtage().map(a=>a.slice());g.z=M.hautEtage(o,e.i);g.s=auSol(q,g.z)}g.annule=()=>{M.nouvelAngle=null;delete o.propres;Object.assign(o,JSON.parse(j));for(const s of g0.suite)s.o.pts=s.pts;M.maj()};const g0=g;
+  if(h&&o){const z=R.pied(o)+hautMur(o),s=auSol(q,z);g.type=h.dataset.h;g.i=+h.dataset.i;g.o=o;g.pts=o.pts.map(a=>a.slice());g.s=s;g.z=z;g.n=o.n;g.suite=suite(o);const e=M.projet.etage();if(e){g.seul=e;g.pts=M.contourEtage().map(a=>a.slice());g.z=M.hautEtage(o,e.i);g.s=auSol(q,g.z)}g.annule=()=>{M.nouvelAngle=M.aligne=null;M.tourne=false;delete o.propres;Object.assign(o,JSON.parse(j));for(const s of g0.suite)s.o.pts=s.pts;M.maj()};const g0=g;
    if(E.outil==='couper'&&(g.type==='cote'||g.type==='milieu')){g.type='fond'}return}
   if(E.outil==='choisir'){const t=touche(q),c=t&&t.object.userData.id!==undefined&&obj(t.object.userData.id);
    if(c&&c.kind!=='terrain'&&(c.kind==='bat'||c.kind==='arbre'||c.id===E.sel)){if(M.projet.etage()?.o===c){Object.assign(g,{type:'fond',c,touche:t});return}const z=t.point.y;Object.assign(g,{type:'deplacer',touche:t,o:c,z,s:auSol(q,z),pts:c.pts.map(a=>a.slice()),suite:suite(c)});const k=JSON.stringify(c),l=g.suite;g.annule=()=>{delete c.propres;Object.assign(c,JSON.parse(k));for(const s of l)s.o.pts=s.pts;M.maj()};return}
@@ -45,7 +45,7 @@
   if(!g){if(E.trace?.pts.length||E.mesure||E.outil==='separer')A.sale=true;return}
   if(g.type==='pince'){if(doigts.size<2)return;const [a,b]=[...doigts.values()],d=lg(sub(a,b)),m=mil(a,b);zoomer(g.d/(d||1));decaler(sub(m,g.m));g.d=d;g.m=m;return}
   // e.timeStamp : l'heure du clic lui-même, même si la page a pris du retard. Un double-clic rapide ou un peu tremblé ne déplace jamais le bâtiment.
-  const seuil=(g.type==='deplacer'||g.touche)&&(g.second||e.timeStamp-g.t0<250)?14:4,d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<seuil)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
+  const seuil=(g.type==='deplacer'||g.touche)&&(g.second||e.timeStamp-g.t0<250)?14:g.type==='tourner'?1:4,d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<seuil)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
   if(g.type==='glisser'||g.type==='fond'&&oeil.mode==='plan'){decaler(d);return}
   if(g.type==='fond'||g.type==='etiq'){if(oeil.mode==='face'){oeil.mode='3d';oeil.ortho=false;M.boutonsVue();M.maj()}oeil.az-=d[0]*.0065;oeil.pol=Math.max(.05,Math.min(1.5,oeil.pol-d[1]*.0055));A.sale=true;return}
   if(g.type==='monter'){const c=centre(g.pts),a=P(c,R.pied(o)),b=P(c,R.pied(o)+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));M.maj();return}
@@ -57,16 +57,20 @@
    if(p)M.nouvelAngle=g.i;
   }
   if(g.type==='cote'){const n=g.pts.length,a=g.pts[g.i],b=g.pts[(g.i+1)%n],u=uni(sub(b,a)),k=dot(v,[u[1],-u[0]]);p=propre(pousser(g.pts,g.i)(libre?k:arr(k)))}
-  if(g.type==='tourner'){g.pivot??=o.kind==='bat'?pivot(o):centre(g.pts);const c=g.pivot,w0=Math.atan2(g.s[1]-c[1],g.s[0]-c[0]),w1=Math.atan2(s[1]-c[1],s[0]-c[0]);let w=w1-w0;const base=angle(g.pts);if(!libre){const cible=base+w,x=axe(),pas=Math.PI/12,pr=x+arr(cible-x,pas);w=(Math.abs(pr-cible)<.05?pr:arr(cible,Math.PI/180))-base}bouger(o,a=>tour(a,w,c),g.pts,g.suite);M.maj();return}
+  if(g.type==='tourner'){ // sans cran ni arrondi, et toujours depuis le contour de départ : rien ne se déforme
+   g.pivot??=o.kind==='bat'?pivot(o):centre(g.pts);const c=g.pivot,w=Math.atan2(s[1]-c[1],s[0]-c[0])-Math.atan2(g.s[1]-c[1],g.s[0]-c[0]);M.tourne=true;bouger(o,a=>w?tour(a,w,c):a.slice(),g.pts,g.suite);M.maj();return}
   if(p&&valide(p)&&etirer(o,p,g.pts,g.suite))M.maj();
  });
  /* Un étage choisi seul : le côté, le coin ou le « + » suit la souris au centimètre, sans arrondi au demi-mètre. */
  function tirerSeul(v){
-  const n=g.pts.length,i=g.i,a=g.pts[i],b=g.pts[(i+1)%n],cm=x=>Math.round(x*100)/100;let p=null;
-  if(g.type==='coin'){p=g.pts.slice();p[i]=add(a,v.map(cm))}
-  else if(g.type==='milieu'){p=creerAngle(g.pts,i,add(mil(a,b),v.map(cm)));if(p)M.nouvelAngle=i}
-  else{const u=uni(sub(b,a));p=propre(pousser(g.pts,i)(cm(dot(v,[u[1],-u[0]]))))}
-  if(!p)return;const r=M.tirerEtage(p);if(r===null)M.maj();else if(r)document.getElementById('aide').textContent=r;
+  const n=g.pts.length,i=g.i,a=g.pts[i],b=g.pts[(i+1)%n],cm=x=>Math.round(x*100)/100,{o,i:e}=g.seul;let p=null,cran=null;
+  // À moins de 5 cm d'un étage voisin, ou de 2 pixels vu de loin, il se pose exactement dans l'alignement.
+  const voisins=[e-1,e+1].filter(k=>M.projet.modifiables(o).includes(k)).map(k=>({i:k,c:M.projet.contourNiveau(o,k)})),pres=(p,q)=>lg(sub(p,q))<.0499||lg(sub(P(p,g.z),P(q,g.z)).slice(0,2))<2;
+  const coin=q=>{cran=alignerCoin(q,voisins,pres);if(cran)cran.moi=[cran.q,cran.q];return cran?cran.q:q};
+  if(g.type==='coin'){p=g.pts.slice();p[i]=coin(add(a,v.map(cm)))}
+  else if(g.type==='milieu'){p=creerAngle(g.pts,i,coin(add(mil(a,b),v.map(cm))));if(p)M.nouvelAngle=i}
+  else{const u=uni(sub(b,a)),d=cm(dot(v,[u[1],-u[0]]));cran=alignerCote(g.pts,i,d,voisins,pres);p=cran?.p||propre(pousser(g.pts,i)(d));if(cran)cran.moi=[a,b].map(x=>pied(x,...cran.sur).p)}
+  if(!p)return;M.aligne=cran&&{...cran,z:g.z,nom:R.nomNiveau(o,cran.i)};const r=M.tirerEtage(p);if(r===null)M.maj();else if(r)document.getElementById('aide').textContent=r;
  }
  /* Le point du tracé visé en q : exactement là, au centimètre. Il ne s'accroche qu'au premier point, pour fermer la forme. */
  function pointTrace(q){
@@ -82,7 +86,7 @@
  };
  function lacher(e){
   doigts.delete(e.pointerId);if(!g)return;if(g.type==='pince'){if(!doigts.size)g=null;return}const f=g,q=pos(e);g=null;
-  if(f.bouge){M.nouvelAngle=null;if(f.o){valider();M.direRepris?.()}return}
+  M.aligne=null;M.tourne=false;if(f.bouge){M.nouvelAngle=null;if(f.o){if(f.seul)M.projet.simplifierEtage(f.seul.o,f.seul.i);valider();M.direRepris?.()}return}
   if(e.type==='pointercancel')return;
   if(f.type==='etiq'){ouvrir(f.a,f.x);return}
   const t=e.timeStamp,bat=f.touche?(f.o||f.c).id:null,k=bat!==null?'bat'+bat:f.type+f.i,dbl=dernier&&t-dernier.t<380&&dernier.k===k;dernier={t,k,q,bat:bat!==null};
