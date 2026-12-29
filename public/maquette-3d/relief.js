@@ -3,7 +3,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {sub,add,lg,uni,aire,centre,dans,mil,dot,cro,angle}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,V=node?require('./separer'):root.MaquetteSeparer,VO=node?require('./voies'):root.MaquetteVoies;
+ const {sub,add,lg,uni,aire,centre,dans,mil,dot,cro,angle}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,V=node?require('./separer'):root.MaquetteSeparer,VO=node?require('./voies'):root.MaquetteVoies,CO=node?require('./couches'):root.MaquetteCouches;
  const borne=(x,a,b)=>Math.max(a,Math.min(b,x)),rond=z=>Math.round(z*20)/20,dessus=z=>Math.ceil(z*20-1e-6)/20,dessous=z=>Math.floor(z*20+1e-6)/20; // aux 5 cm
 
  /* ---------- les altitudes relevées ---------- */
@@ -170,7 +170,10 @@
   /* Ce qui change la forme de la terre autour d'un parking. Un volume posé en hauteur ne touche pas le sol. */
   const poses=()=>objets('bat').filter(o=>!o.z0);
   const emprise=x=>x.kind==='bat'?C.auSol(x):x.pts;
-  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur,o.range,o.envers]),objets('voirie').map(o=>[o.id,o.pts,o.mur,o.milieu]),S().places])});
+  /* L'ordre des couches, du dessous vers le dessus. Un espace vert, ou une voie sans parking, suit le vrai sol : posé au-dessus d'un ouvrage, il le lui rend. */
+  const couches=()=>fige?fige.couches??=CO.ordre(S()):CO.ordre(S());
+  const posesDessus=()=>{const l=couches(),i=l.findIndex(o=>o.kind!=='vert');return i<0?[]:l.slice(i).filter(o=>o.kind==='vert').map(o=>[o.id,o.pts])};
+  const lire=()=>({s:lesol(),cle:JSON.stringify([CO.ordre(S()).filter(o=>o.kind!=='vert').map(o=>o.id),posesDessus(),objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur,o.range,o.envers]),objets('voirie').map(o=>[o.id,o.pts,o.mur,o.milieu]),S().places])});
   /* Le temps d'une image ou d'un calcul, rien ne bouge : l'entourage n'est lu qu'une fois. */
   const entourage=()=>(fige??lire()).cle,figer=(f,lu=fige)=>{const avant=fige;fige=lu??lire();try{return f()}finally{fige=avant}};
   /* De l'altitude P, à plat devant l'entrée e, jusqu'au vrai sol au bout le plus loin. s0 et s1 : les deux bouts ; le_long(a) : où est un point entre eux ; en(s) : l'inverse. */
@@ -195,45 +198,58 @@
   /* Surface finie d'un parking ou d'une voie raccordée, en altitude. null pour les autres objets. */
   const finie=o=>{if(!fige)return dalle(o);const m=fige.dalles??=new Map();if(!m.has(o))m.set(o,dalle(o));return m.get(o)};
   const dalle=o=>{if(o.kind==='parking'){const z=altParking(o);return()=>z}return o.kind==='voirie'?raccord(o)?.z||null:null};
-  /* Là où deux objets se recouvrent, la terre n'est comptée qu'une fois : au bâtiment, puis au parking, puis à la voie ; à égalité, au premier dessiné. */
-  const RANG={bat:0,parking:1,voirie:2},avant=(a,b)=>RANG[a.kind]-RANG[b.kind]||a.id-b.id;
+  /* Là où deux objets se recouvrent, la terre n'est comptée qu'une fois : au bâtiment, puis à la couche du dessus. */
+  const place=o=>o.kind==='bat'?Infinity:couches().findIndex(x=>x.id===o.id),avant=(a,b)=>{const x=place(a),y=place(b);return x===y?a.id-b.id:y-x};
   const ouvrages=()=>S().objs.filter(finie);
   function ouvrage(o){
    if(!actif()||o.kind!=='parking'&&o.kind!=='voirie')return null;
    return garder('o'+o.id+entourage(),()=>{
     const z=finie(o);if(!z)return null;
     const sens=q=>aire(q)>0?q:q.slice().reverse(),p=sens(o.pts),sols=objets('terrain').map(t=>t.pts);
-    const autres=[...poses(),...ouvrages()].filter(x=>x.id!==o.id),contours=autres.map(emprise);
+    const autres=[...poses(),...ouvrages()].filter(x=>x.id!==o.id).sort(avant),rendu=couches().slice(place(o)+1).filter(x=>!finie(x)).map(x=>x.pts),contours=[...autres.map(emprise),...rendu];
+    const caches=[...couches().slice(place(o)+1).map(x=>x.pts)],couvert=q=>caches.some(x=>dans(q,x)); // ce que les couches du dessus cachent
     const chezSoi=!sols.length||p.every(a=>sols.some(t=>dans(a,t)||bord(t,a).d<.3)),permis=q=>!contours.some(x=>dans(q,x))&&(!chezSoi||!sols.length||sols.some(t=>dans(q,t)));
     /* Des rayons partent du bord, vers l'extérieur : le talus s'arrête au vrai sol, ou contre une limite, un bâtiment, un parking ou une voie, avec alors un mur. */
-    const rayons=[],lancer=(a,w,part)=>{const h=z(a);let d=0,mur=0;const q=x=>add(a,w,x);
+    const rayons=[],lancer=(a,w,part,milieu=a)=>{const h=z(a);let d=0,mur=0;const q=x=>add(a,w,x);
      if(h>alt(a)+.02){if(o.mur)mur=h-alt(a);else for(;;){const x=d+.1,r=q(x);if(!permis(r)){mur=Math.max(0,h-d/TALUS-alt(q(d)));break}d=x;if(h-d/TALUS<=alt(r))break;if(d>30)break}}
      else if(h<alt(a)-.02)mur=alt(a)-h;
      // contre : hauteur du parking ou de la voie qui touche ce bord.
-     const x=autres.find(x=>dans(add(a,w,.3),emprise(x))),colle=!!x,contre=x&&x.kind!=='bat'?finie(x)(a):null;rayons.push({a,w,h,d,pied:q(d),zp:h-d/TALUS,mur,part,colle,contre,creuse:h<alt(a)-.02})};
+     const x=autres.find(x=>dans(add(a,w,.3),emprise(x))),colle=!!x,contre=x&&x.kind!=='bat'?finie(x)(a):null;rayons.push({a,w,h,d,pied:q(d),zp:h-d/TALUS,mur,part,colle,contre,creuse:h<alt(a)-.02,cache:couvert(milieu)})};
     p.forEach((a,i)=>{const b=p[(i+1)%p.length],c=p[(i+2)%p.length],L=lg(sub(b,a)),u=uni(sub(b,a)),w=[u[1],-u[0]],n=Math.max(1,Math.ceil(L/.5));
-     for(let k=0;k<=n;k++)lancer(add(a,u,L*k/n),w,k<n?L/n:0);
+     const t0=Array.from({length:n+1},(_,k)=>L*k/n),pas=caches.length?[...t0,...CO.dehors([a,b],caches).flat().map(q=>lg(sub(q,a)))].sort((x,y)=>x-y).filter((x,i,l)=>!i||x-l[i-1]>1e-4):t0; // un rayon de plus là où une couche du dessus commence
+     pas.forEach((x,k)=>{const y=pas[k+1]??x;lancer(add(a,u,x),w,y-x,add(a,u,(x+y)/2))});
      const v=uni(sub(c,b)),t=Math.atan2(cro(u,v),dot(u,v));if(t>.05)for(let k=1;k<6;k++){const r=t*k/6,x=Math.cos(r),y=Math.sin(r);lancer(b,[w[0]*x-w[1]*y,w[0]*y+w[1]*x],0)}});
-    const dessusDeLui=autres.filter(x=>avant(x,o)<0).map(emprise),v=terrasser(p,z,q=>!dessusDeLui.some(x=>dans(q,x)));let talus=0;
-    if(!o.mur){const m=Math.max(0,...rayons.map(r=>r.d))+.5,e=.25;
+    const dessusDeLui=[...autres.filter(x=>avant(x,o)<0).map(emprise),...rendu],v=terrasser(p,z,q=>!dessusDeLui.some(x=>dans(q,x)));let talus=0;
+    if(!o.mur){const m=Math.max(0,...rayons.filter(r=>!r.cache).map(r=>r.d))+.5,e=.25;
      if(m>.5){const [x0,y0,x1,y1]=boite(p,m);
       // Entre deux ouvrages proches, la terre appartient à celui dont le talus est le plus haut.
       const voisins=ouvrages().filter(x=>x.id!==o.id&&!x.mur).map(x=>({p:x.pts,z:finie(x),d:avant(x,o)<0,b:boite(x.pts,30)}));
       for(let j=y0+e/2;j<y1;j+=e)for(let i=x0+e/2;i<x1;i+=e){
-       const q=[i,j];if(dans(q,p))continue;const g=bord(p,q);if(g.d>m)continue;const f=z(g.p)-g.d/TALUS,h=f-alt(q);if(h<=0||!permis(q))continue;
+       const q=[i,j];if(dans(q,p))continue;const g=bord(p,q);if(g.d>m||caches.length&&couvert(g.p))continue;const f=z(g.p)-g.d/TALUS,h=f-alt(q);if(h<=0||!permis(q))continue;
        if(voisins.some(x=>{if(i<x.b[0]||i>x.b[2]||j<x.b[1]||j>x.b[3])return false;const b=bord(x.p,q),k=x.z(b.p)-b.d/TALUS;return k>f+1e-9||Math.abs(k-f)<=1e-9&&x.d}))continue;
        talus+=h*e*e;
       }}}
-    const murs=rayons.filter(r=>r.mur>.3&&!r.colle);
-    return{z,rayons,deblai:v.deblai,remblai:v.remblai+talus,talus,haut:Math.max(0,...rayons.map(r=>r.h-alt(r.a))),creux:Math.max(0,...rayons.map(r=>alt(r.a)-r.h)),large:Math.max(0,...rayons.map(r=>r.d)),murLong:murs.reduce((a,r)=>a+r.part,0),murHaut:Math.max(0,...murs.map(r=>r.mur)),permis,p};
+    const vus=rayons.filter(r=>!r.cache),murs=vus.filter(r=>r.mur>.3&&!r.colle);
+    return{z,rayons,deblai:v.deblai,remblai:v.remblai+talus,talus,haut:Math.max(0,...vus.map(r=>r.h-alt(r.a))),creux:Math.max(0,...vus.map(r=>alt(r.a)-r.h)),large:Math.max(0,...vus.map(r=>r.d)),murLong:murs.reduce((a,r)=>a+r.part,0),murHaut:Math.max(0,...murs.map(r=>r.mur)),permis,p,cachee:couvert};
    });
+  }
+  /* Les marches entre un ouvrage et les couches posées dessus, quand elles sont plus basses ou suivent le vrai sol : [a, b, hauteurs de l'ouvrage, hauteurs du dessus]. */
+  function marches(o){
+   const g=ouvrage(o),l=couches(),r=[];if(!g)return r;
+   l.slice(place(o)+1).forEach((x,i,t)=>{
+    const f=ouvrage(x),haut=t.slice(i+1).map(y=>y.pts);
+    x.pts.forEach((a,k)=>{const b=x.pts[(k+1)%x.pts.length];for(const [c,d] of CO.dehors([a,b],haut)){const n=Math.max(1,Math.ceil(lg(sub(d,c))/.5));
+     for(let j=0;j<n;j++){const s=[j,j+1].map(v=>add(c,sub(d,c),v/n)),m=mil(...s);if(!dans(m,g.p)||bord(g.p,m).d<.02||t.slice(0,i).some(y=>dans(m,y.pts)))continue;const zo=s.map(g.z),zx=s.map(f?f.z:alt);if(f&&zx[0]+zx[1]>=zo[0]+zo[1]||Math.max(...zo.map((v,e)=>Math.abs(v-zx[e])))<.06)continue;r.push([...s,zo,zx])}}});
+   });
+   return r;
   }
   /* Altitude finie en un point, avec les parkings, les voies raccordées et leurs talus. null là où le sol ne change pas. */
   function fini(q){
    let r=null;
+   for(const o of couches().toReversed())if(dans(q,o.pts)){const g=ouvrage(o);if(g)return g.z(q);if(couches().slice(0,couches().indexOf(o)).some(x=>dans(q,x.pts)&&ouvrage(x)))return null} // la couche du dessus décide
    for(const o of ouvrages().sort(avant)){
-    const g=ouvrage(o);if(dans(q,g.p))return g.z(q);
-    if(o.mur)continue;const b=bord(g.p,q);if(b.d>g.large+.5)continue;const h=g.z(b.p)-b.d/TALUS;if(h>alt(q)&&g.permis(q)&&(r===null||h>r))r=h;
+    const g=ouvrage(o);
+    if(o.mur)continue;const b=bord(g.p,q);if(g.cachee(b.p))continue;if(b.d>g.large+.5)continue;const h=g.z(b.p)-b.d/TALUS;if(h>alt(q)&&g.permis(q)&&(r===null||h>r))r=h;
    }
    return r;
   }
@@ -250,7 +266,7 @@
   /* Volumes de tout le projet : bâtiments, parkings et voies raccordées. */
   const total=()=>figer(()=>{const t={deblai:0,remblai:0};for(const o of S().objs){const b=o.kind==='bat'?batiment(o):ouvrage(o);if(b){t.deblai+=b.deblai;t.remblai+=b.remblai}}return t});
 
-  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,base,cleCoupe,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,fini,voisin,pied,auPied,surface,figer,total};
+  return{sol:lesol,actif,complet,alt,hauteur,REF,terrain,plusGrand,regle,pourtour,batiment,base,cleCoupe,teinte,noms,nomNiveau,rdj,pente,devant,enterree,niveau,altParking,raccord,ouvrage,marches,fini,voisin,pied,auPied,surface,figer,total};
  }
 
  const api={creer,preparer,cadres,sol,manque,serrer,ouvrir,incline,points,bord,vers,rond,REGLE,LIMITES,TALUS,RAIDE};

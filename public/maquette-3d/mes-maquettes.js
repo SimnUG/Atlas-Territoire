@@ -15,7 +15,9 @@
   const b=[0,1].map(i=>p.reduce(([a,z],q)=>[Math.min(a,q[i]),Math.max(z,q[i])],[Infinity,-Infinity])),c=Math.max(b[0][1]-b[0][0],b[1][1]-b[1][0],10)*1.08;
   svg.setAttribute('viewBox',[(b[0][0]+b[0][1]-c)/2,-(b[1][0]+b[1][1]+c)/2,c,c].join(' '));
   // La limite du terrain passe par-dessus les bâtiments : elle reste visible s'ils en dépassent.
-  for(const [k,classe] of [['terrain','terrain'],['vert','vert'],['voirie','voirie'],['parking','parking'],['bat','bat'],['arbre','arbre'],['terrain','limite']])for(const o of f.S.objs.filter(x=>x.kind===k)){
+  const par=(...k)=>f.S.objs.filter(x=>k.includes(x.kind)),couches=window.MaquetteCouches.ordre(f.S);
+  for(const [l,limite] of [[par('terrain')],[couches],[par('bat')],[par('arbre')],[par('terrain'),true]])for(const o of l){
+   const k=o.kind,classe=limite?'limite':k;
    const e=document.createElementNS(NS,k==='arbre'?'circle':'polygon');e.setAttribute('class','p-'+classe);
    if(o.kind==='arbre'){e.setAttribute('cx',o.pts[0][0]);e.setAttribute('cy',-o.pts[0][1]);e.setAttribute('r',c*.018)}
    else e.setAttribute('points',o.pts.map(([x,y])=>x+','+-y).join(' '));

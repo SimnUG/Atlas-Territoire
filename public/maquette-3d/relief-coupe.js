@@ -85,7 +85,7 @@
   // Parkings, voies d'accès et talus : la terre ajoutée ou enlevée jusqu'au sol fini.
   let q=[];const poser=()=>{if(q.length>1){const plus=q.reduce((a,c)=>a+c[2]-c[1],0)>0,fin=q.map(c=>n(X(c[0]))+' '+n(Y(c[2])));s+=`<path fill="url(#${plus?'h_ajo':'h_enl'})" d="M${q.map(c=>n(X(c[0]))+' '+n(Y(c[1]))).join('L')}L${fin.slice().reverse().join('L')}Z"/><path class="c-fini" d="M${fin.join('L')}"/>`}q=[]};
   for(let v=t.a;v<=t.b;v+=.2){const a=t.en(v),f=R.fini(a);if(f===null){poser();continue}const z=R.alt(a);if(q.length&&(q.at(-1)[2]-q.at(-1)[1])*(f-z)<0){const der=q.at(-1);poser();q=[der]}q.push([v,z,f])}poser();
-  for(const o of E.S.objs){const g=R.ouvrage(o);if(g)for(const m of morceaux(t,o.pts)){const y=v=>Y(g.z(t.en(v)));s+=`<path class="c-park" d="M${[0,.25,.5,.75,1].map(u=>{const v=m[0]+(m[1]-m[0])*u;return n(X(v))+' '+n(y(v))}).join('L')}"/>`;if((m[1]-m[0])*k>60)mot('c-petit',X((m[0]+m[1])/2),y((m[0]+m[1])/2)-7,o.kind==='parking'?'Parking':'Accès')}}
+  for(const o of E.S.objs){const g=R.ouvrage(o);if(g)for(const m of M.projet.visible(o).pieces.flatMap(q=>morceaux(t,window.MaquetteCouches.relier(q)))){const y=v=>Y(g.z(t.en(v)));s+=`<path class="c-park" d="M${[0,.25,.5,.75,1].map(u=>{const v=m[0]+(m[1]-m[0])*u;return n(X(v))+' '+n(y(v))}).join('L')}"/>`;if((m[1]-m[0])*k>60)mot('c-petit',X((m[0]+m[1])/2),y((m[0]+m[1])/2)-7,o.kind==='parking'?'Parking':'Accès')}}
   s+=`<path class="c-sol" d="M${trace(l)}"/>`;
   for(const o of terrains())for(const m of morceaux(t,o.pts))for(const v of m)s+=`<path class="c-lim" d="M${n(X(v))} ${n(Y(haut)+2)}V${n(Y(bas))}"/>`;
   // Hauteurs depuis le vrai sol, de part et d'autre de chaque bâtiment coupé.

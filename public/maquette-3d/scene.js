@@ -4,7 +4,7 @@
  const M=window.Maquette3D;
  const {$,scene,A,oeil}=M,T=window.THREE;
  const {add,sub,lg,uni,tour}=window.MaquetteGeometrie;
- const {hautTout,regard:degager}=window.MaquetteCalculs,{percer,dehors,horsTrou}=window.MaquetteRampes;
+ const {hautTout,regard:degager}=window.MaquetteCalculs,{percer,dehors,horsTrou}=window.MaquetteRampes,CO=window.MaquetteCouches;
  const {etat:E,site,voisins,terrains,bats,axe,places}=M.projet,Z=M.relief;
 
  let rendu,cam,camO,soleil,cv;
@@ -43,10 +43,10 @@
  function traits(seg,c){const g=new T.BufferGeometry().setFromPoints(seg);const l=new T.LineSegments(g,new T.LineBasicMaterial({color:c}));A.groupe.add(l);return l}
  const boucle2=(p,z)=>p.flatMap((a,i)=>[V(a[0],a[1],z),V(...p[(i+1)%p.length],z)]);
  /* Lignes des places : un trait toujours visible de loin, et la peinture, 6 cm de chaque côté dans les places. */
- function marquage({cases,lignes},c,id,z){ // z : hauteur du sol en un point, quand il n'est pas plat
+ function marquage({cases,lignes},c,id,z,dessus=[]){ // z : hauteur du sol en un point, quand il n'est pas plat ; dessus : contours des couches qui le cachent
   if(!cases.length)return;
-  traits(lignes.flatMap(l=>l.map(q=>V(q[0],q[1],z?z(q)+.06:.24))),c);
-  const bande=(a,b,d)=>{const e=uni(sub(b,a)),[p,q,r,s]=[a,add(a,e,.06),add(d,e,.06),d].map(x=>V(x[0],x[1],z?z(x)+.055:.235));return[p,q,r,p,r,s]};
+  traits(lignes.flatMap(l=>CO.dehors(l,dessus)).flatMap(l=>l.map(q=>V(q[0],q[1],z?z(q)+.06:.24))),c);
+  const bande=(a,b,d)=>CO.dehors([a,d],dessus).flatMap(([a,d])=>{const e=uni(sub(b,a)),[p,q,r,s]=[a,add(a,e,.06),add(d,e,.06),d].map(x=>V(x[0],x[1],z?z(x)+.055:.235));return[p,q,r,p,r,s]});
   const g=new T.BufferGeometry().setFromPoints(cases.flatMap(([a,b,h,d])=>[...bande(a,b,d),...bande(b,a,h)]));
   const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.userData=id;A.groupe.add(m);
  }
@@ -74,15 +74,16 @@
   const nuit=sombre(),C=nuit?{fond:0x3a191d,sol:0x4c2227,ter:0x6e4044,lim:0x765b50,vois:0x6a4f45,vert:0x566b3a,voi:0x5b2f34,park:0x6b3e42}:{fond:0xffffff,sol:0xf4f3f1,ter:0xffffff,lim:0x83675c,vois:0xd9d6d1,vert:0xa6c98c,voi:0xc2beb8,park:0xd0ccc6};
   A.monde.background=new T.Color(C.fond);
   const rampes=dehors(M.projet),trous=rampes.flatMap(r=>r.sol),relief=Z.actif();if(relief)M.reliefScene.commencer(C,nuit,trous);else decorer(C,nuit,trous);
-  const rang={terrain:.04,voirie:.1,vert:.14,parking:.18};
   for(const o of E.S.objs){const s=!essai&&o.id===E.sel,id={id:o.id},pied=Z.pied(o);
    if(relief&&!(o.kind==='terrain'&&E.outil==='parcelles')&&M.reliefScene.objet(o,C,s,nuit))continue;
    if(o.kind==='arbre'){const p=o.pts[0],r=o.h*.32,t=new T.Mesh(new T.CylinderGeometry(.16,.2,o.h*.5,8),new T.MeshLambertMaterial({color:0x6e5348}));t.position.copy(V(p[0],p[1],pied+o.h*.25));const f=new T.Mesh(new T.IcosahedronGeometry(r,2),new T.MeshLambertMaterial({color:s?0xc76146:nuit?0x536b30:0x7d9c53}));f.position.copy(V(p[0],p[1],pied+o.h-r));f.scale.y=1.1;for(const m of [t,f]){m.castShadow=true;m.userData=id;A.groupe.add(m)}continue}
    if(o.kind!=='bat'){
     if(o.kind==='terrain'&&E.outil==='parcelles')continue;
-    for(const [c,...t] of percer([o.pts],trous))plat(c,rang[o.kind],{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id,t);
-    traits(boucle2(o.pts,rang[o.kind]+.05),s?0xb83e1c:o.kind==='terrain'?0xb83e1c:C.lim);
-    if(o.kind==='parking')marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id);
+    // Une couche ne dessine que ce qui se voit d'elle : rien ne se superpose, donc rien ne scintille.
+    const sol=o.kind==='terrain',v=sol?{pieces:[[o.pts]],dessus:[]}:M.projet.visible(o),haut=sol?.04:.1;
+    for(const [c,...t] of v.pieces.flatMap(q=>percer(q,trous)))plat(c,haut,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id,t);
+    traits(CO.tour(o.pts,v.dessus).flat().map(a=>V(a[0],a[1],haut+(s?.06:.05))),s?0xb83e1c:o.kind==='terrain'?0xb83e1c:C.lim);
+    if(o.kind==='parking')marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id,null,v.dessus);
     continue}
    // Vu de dessus, le bâtiment cacherait ses sous-sols : il n'en reste que le contour.
    vus.add(o.id);if(A.fond&&o.sous&&oeil.mode==='plan')traits(boucle2(o.pts,.3),s?0xb83e1c:nuit?0xf1e3cd:0x38171b);else for(const m of M.habiller(o,s,essai)){m.position.y=pied-o.z0;A.groupe.add(m)}

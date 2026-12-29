@@ -140,7 +140,7 @@
   couvrir(zones.bordure,.02,mat('#a9a498','bitume',{pied:false}));
   const enrobe=mat('#92908d','asphalte',{force:.12,pied:false});if(Z.actif())amenager(bit,enrobe);else{nappe(zones.voirie,.02,bit);nappe(zones.parking,.03,enrobe)}
   zones.rampes.forEach(descendre);zones.places=[];
-  for(const o of E.S.objs)if(o.kind==='parking'){const c=window.MaquetteRampes.horsTrou(M.projet.places(o),zones.trous).cases;zones.places.push(...c);const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));q.push([[a,add(a,e,.05),add(d,e,.05),d]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036+(Z.actif()?Z.pied(o):0),mat('#e9e9e6','lisse',{pied:false}))}
+  for(const o of E.S.objs)if(o.kind==='parking'){const CO=window.MaquetteCouches,{dessus}=M.projet.visible(o),c=window.MaquetteRampes.horsTrou(M.projet.places(o),zones.trous).cases,caches=CO.placesCachees(c,dessus);zones.places.push(...c.filter(x=>!caches.includes(x)));const q=[],t=(a,b,d)=>{const e=uni(sub(b,a));for(const [p,s] of CO.dehors([a,d],dessus))q.push([[p,add(p,e,.05),add(s,e,.05),s]])};for(const [a,b,h,d] of c){t(a,b,d);t(b,a,h)}nappe(q.map(p=>p[0]).map(p=>[aire(p)>0?p:p.slice().reverse()]),.036+(Z.actif()?Z.pied(o):0),mat('#e9e9e6','lisse',{pied:false}))}
  }
 
  /* Le vrai sol sous tout le reste, jusqu'à l'horizon, et le soubassement des bâtiments qui le dépassent. */
@@ -152,8 +152,8 @@
  function amenager(route,enrobe){
   const beton=mat('#b3afa6','beton',{pied:false,side:T.DoubleSide}),pre=mat('#a3a869','pre',{force:.22,pied:false,side:T.DoubleSide});
   for(const o of E.S.objs){
-   if(o.kind!=='voirie'&&o.kind!=='parking')continue;const g=Z.ouvrage(o),l=percer([o.pts],zones.trous),parc=o.kind==='parking',m=parc?enrobe:route;if(!g){couvrir(l,parc?.03:.02,m);continue}
-   if(l.length)etendre(RS.dallage(l,parc?.03:.02,a=>Z.auPied(o,a),parc?60:1),m);const {talus,murs}=RS.bords(g,.02);facettes(talus,pre,true);facettes(murs,beton,true);
+   if(o.kind!=='voirie'&&o.kind!=='parking')continue;const g=Z.ouvrage(o),l=M.projet.visible(o).pieces.flatMap(q=>percer(q,zones.trous)),parc=o.kind==='parking',m=parc?enrobe:route;if(!g){couvrir(l,parc?.03:.02,m);continue}
+   if(l.length)etendre(RS.dallage(l,parc?.03:.02,a=>Z.auPied(o,a),parc?60:1),m);const {talus,murs}=RS.bords(g,.02);murs.push(...RS.marches(o));facettes(talus,pre,true);facettes(murs,beton,true);
   }
  }
 
