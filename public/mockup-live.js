@@ -858,20 +858,36 @@ function ensurePermisSitadel(force=false){
    .finally(()=>{clearTimeout(timeout);state.permisRequest=null});
  }
  window.atlasReloadPermis=()=>ensurePermisSitadel(true);
+// Adresse assez précise pour un quartier : le centre d'une commune ne l'est pas.
+const adressePrecise=l=>Number.isFinite(l?.longitude)&&Number.isFinite(l?.latitude)&&!['municipality','commune'].includes(l.type);
+// Bâtiments du carré de 500 m : un lot après l'autre, affichés au fur et à mesure.
 function ensureBatiments(force=false){
- if(!state.loc?.code_insee||state.batimentsRequest||(!force&&state.batimentsData))return;
- if(force)state.batimentsData=null;
- const code=state.loc.code_insee,controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),145000);
- state.batimentsRequest=fetch('/api/batiments-bdnb?code_insee='+encodeURIComponent(code),{
-  signal:controller.signal,headers:{Accept:'application/json'}
- }).then(async r=>{
-  const d=await r.json().catch(()=>({statut:'indisponible',erreur:'Réponse BDNB invalide'}));
-  if(!r.ok||d.statut!=='disponible')return {statut:'indisponible',erreur:d.erreur||'Service BDNB HTTP '+r.status};
-  return d;
- }).catch(e=>({statut:'indisponible',erreur:e?.name==='AbortError'?'Le chargement BDNB a dépassé le délai autorisé.':String(e?.message||e)}))
-  .then(d=>{if(state.loc?.code_insee===code)state.batimentsData=d;if(state.tab==='batiments')redraw()})
-  .finally(()=>{clearTimeout(timeout);state.batimentsRequest=null});
+ const l=state.loc;
+ if(!l?.code_insee||state.batimentsRequest||(!force&&state.batimentsData))return;
+ if(!adressePrecise(l)){state.batimentsData={statut:'adresse'};return}
+ state.batimentsData=null;
+ const memeAdresse=()=>state.loc?.longitude===l.longitude&&state.loc?.latitude===l.latitude;
+ const adresse='/api/batiments-bdnb?'+new URLSearchParams({lon:l.longitude,lat:l.latitude});
+ state.batimentsRequest=(async()=>{
+  const vus=new Set(),batiments=[],fin=Date.now()+145000;let suite=0,exhaustif=true;
+  while(suite!==null&&memeAdresse()){
+   let d=null;
+   try{
+    if(Date.now()<fin){const r=await fetch(adresse+(suite?'&debut='+suite:''),{signal:AbortSignal.timeout(45000),headers:{Accept:'application/json'}});if(r.ok)d=await r.json()}
+   }catch(_){}
+   if(!memeAdresse())return;
+   if(d?.statut!=='disponible'){
+    if(!batiments.length){state.batimentsData={statut:'indisponible'};if(state.tab==='batiments')redraw();return}
+    exhaustif=false;suite=null;
+   }else{
+    for(const b of d.batiments)if(!vus.has(b.id)){vus.add(b.id);batiments.push(b)}
+    exhaustif=exhaustif&&d.exhaustif;suite=d.suite;
+   }
+   const premier=!state.batimentsData;
+   state.batimentsData={statut:'disponible',code_insee:l.code_insee,centre:[l.latitude,l.longitude],batiments,exhaustif,enCours:suite!==null};
+   if(state.tab==='batiments'&&(premier||!window.AtlasBatimentsPage?.suite?.(state.batimentsData)))redraw();
+  }
+ })().finally(()=>{state.batimentsRequest=null;if(!memeAdresse()&&state.tab==='batiments')ensureBatiments()});
 }
 window.atlasReloadBatiments=()=>ensureBatiments(true);
 function ensurePrixDvf(force=false){
@@ -1151,9 +1167,20 @@ window.AtlasSummaryEnsure=async(ids=[],{wait=false,items=[],note=false}={})=>{
  if(chosen.has('prix')){
   ensurePrixDvf();
   if(!note&&['synthese','evolution','details'].some(part=>needs('prix',part)))ensurePrixEpci();
+  // La liste des ventes n'est lue que si une de ses deux parties est cochée.
+  if(!note&&['transactions','historique'].some(part=>selected.has('prix.'+part)))
+   Promise.all([state.prixRequest,window.AtlasAssets?.load('prix')]).then(()=>state.prixData?.statut==='disponible'&&window.AtlasPrixPage?.ensureSales?.(state)).then(refreshSummaryAfterFetch).catch(()=>{});
  }
  if(chosen.has('loyers'))ensureLoyersReference({epci:!note&&needs('loyers','epci'),rendement:!note&&needs('loyers','rendement')});
  if(chosen.has('batiments'))ensureBatiments();
+ const lieu='?code_insee='+encodeURIComponent(state.loc.code_insee);
+ if(chosen.has('focus-commune'))work.push(contextData('focusCommune','/api/focus-commune'+lieu,30000,[]));
+ if(chosen.has('artificialisation'))work.push(contextData('enaf','/api/consommation-enaf'+lieu,30000,[]));
+ if(chosen.has('risques'))work.push(...ensureContext('risques'));
+ if(chosen.has('focus')){
+  if(adressePrecise(state.loc))work.push(contextData('quartier','/api/quartier-marche'+lieu+'&lon='+state.loc.longitude+'&lat='+state.loc.latitude,60000,[]));
+  ensurePrixEpci();
+ }
  if(wait){
   if(chosen.has('elections'))work.push(Promise.allSettled([state.electionsBureauxRequest,state.electionsRequest]).then(mergeBureauxPourSynthese));
   if(chosen.has('commercialisation'))work.push(state.rentHistoryRequest,state.revenusRequest);
@@ -1241,7 +1268,7 @@ function refreshOverviewStatus(){
   const info=['Adresse identifiée · '+(state.loc.commune||state.loc.code_insee)];
   if(c){
    info.push('INSEE 2023',num(c.pop,'habitants'));
-   if(c.previous>0)info.push(num(100*(c.pop/c.previous-1),'% depuis 2017'));
+   if(c.previous>0){const v=Math.round(1000*(c.pop/c.previous-1))/10||0;info.push((v>0?'+':'')+num(v,'% depuis 2017'))}
    if(Number.isFinite(c.menages))info.push(num(c.menages,'ménages'));
    if(Number.isFinite(c.logements))info.push(num(c.logements,'logements'));
   }

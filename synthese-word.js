@@ -217,7 +217,8 @@ function docChildren(data){
     }
     hasContent=true;
    }
-   const maxImageHeight=dense?145:density.images>2?190:265;
+   // Une planche entière (Focus commune) prend sa page ; les graphiques se partagent la leur.
+   const maxImageHeight=part.images[0]?.planche?700:dense?145:density.images>2?190:265;
    for(let i=0;i<part.images.length;i+=2){
     const pair=part.images.slice(i,i+2),maxWidth=pair.length===1?600:310;
     const units=Math.max(...pair.map(img=>imageHeight(img,maxWidth,maxImageHeight)))+90;

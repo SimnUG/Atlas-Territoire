@@ -6,7 +6,7 @@ const PDFDocument=require('pdfkit');
 const {validate,imageData}=require('./synthese-word');
 const W=595.28,H=841.89,M=44,INNER=W-2*M;
 const TEXT='#4e2328',PINK='#c45e42',MUTED='#75594f';
-const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').trim().slice(0,n);
+const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').replace(/[\u202f\u2009]/g,'\u00a0').trim().slice(0,n);
 // Protection côté serveur : les parties « Familles et ménages »,
 // « Emploi et activité », « Salaires nets » et « Revenus disponibles »
 // du PDF ne doivent contenir que des tableaux et leurs sources,

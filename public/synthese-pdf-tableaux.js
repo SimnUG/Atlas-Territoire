@@ -12,8 +12,9 @@
  const count=value=>finite(value)?fmt.format(value):missing;
  const money=value=>finite(value)?fmt.format(Math.round(value))+' €':missing;
  const percent=value=>finite(value)?dec.format(value)+' %':missing;
- const plus=value=>finite(value)?(value>0?'+':'')+dec.format(value)+' %':missing;
- const points=value=>finite(value)?(value>0?'+':'')+dec.format(value)+' pt':missing;
+ const arrondi=value=>Math.round(value*10)/10||0;
+ const plus=value=>finite(value)?(arrondi(value)>0?'+':'')+dec.format(arrondi(value))+' %':missing;
+ const points=value=>finite(value)?(arrondi(value)>0?'+':'')+dec.format(arrondi(value))+' pt':missing;
  const index=value=>finite(value)?dec.format(value):missing;
  const sources={
   emploi:'Source : INSEE — Recensement de la population, activité et emplois. RP 2023 / 2017 ; indice de concentration 2012 / 2017 / 2023.',
