@@ -7,7 +7,7 @@ const G=require('../public/maquette-3d/geometrie'),C=require('../public/maquette
 const rect=(L,l)=>[[0,0],[L,0],[L,l],[0,l]],places=pts=>C.places({kind:'parking',pts}),dist=(a,b)=>G.lg(G.sub(a,b));
 /* Contrôles valables pour toute forme : places entières dans le contour, sans recouvrement, lignes de 5 m tous les 2,75 m. */
 function controler(pts,nom){
- const r=places(pts),bord=q=>Math.min(...pts.map((a,i)=>{const b=pts[(i+1)%pts.length],f=G.pied(q,a,b);return dist(q,G.add(a,G.sub(b,a),Math.max(0,Math.min(1,f.t))))})),tient=q=>G.dans(q,pts)||bord(q)<.003;
+ const r=places(pts),bord=q=>Math.min(...pts.map((a,i)=>{const b=pts[(i+1)%pts.length],f=G.pied(q,a,b);return dist(q,G.add(a,G.sub(b,a),Math.max(0,Math.min(1,f.t))))})),tient=q=>G.dans(q,pts)||bord(q)<.007; // les arrondis à l'écran, au plus
  assert.equal(r.n,r.cases.length,nom);
  r.cases.forEach((c,i)=>{
   assert.ok(Math.abs(dist(c[0],c[1])-2.75)<1e-6&&Math.abs(dist(c[1],c[2])-5)<1e-6,nom+' : 2,75 × 5 m');
@@ -58,4 +58,14 @@ test('Formes au hasard : aucune ligne ne dépasse, aucune place ne se recouvre',
   if(G.valide(pts))vues+=controler(pts,'forme '+t).n;
  }
  assert.ok(vues>400,'des places sont trouvées : '+vues);
+});
+test('Une cote affichée 5,00 m donne toujours des places, même un peu en dessous ou de travers',()=>{
+ for(const l of [4.995,4.996,4.999,5,5.001])assert.equal(controler(rect(27.5,l),'bande de '+l).n,10,l+' m');
+ for(const l of [4.95,4.99])assert.equal(places(rect(27.5,l)).n,0,l+' m : trop étroit');
+ assert.equal(places(rect(5.496,5)).n,2);assert.equal(places(rect(30,14.996)).n,20,'deux rangées à 15,00 m');
+ // Coins arrondis au centimètre, dans tous les sens.
+ for(let k=0;k<400;k++){
+  const p=rect(29,5).map(a=>G.tour(a,k*.0157).map(v=>Math.round(v*100)/100));
+  if([0,1,2,3].every(i=>dist(p[i],p[(i+1)%4])>=(i%2?4.995:28.99)))assert.equal(places(p).n,10,'tourné de '+k);
+ }
 });

@@ -1,5 +1,5 @@
 'use strict';
-/* Historique local durable d'Atlas Territoires.
+/* Historique local durable d'Atlas.
  * IndexedDB sur cet appareil, aucune date d'expiration fixée.
  * Les réponses API déjà consultées sont relues localement à la visite suivante.
  * Les cartes externes et les onglets jamais ouverts restent chargés normalement.
@@ -7,7 +7,7 @@
 (function(global){
  const DB='atlas-territoires-historique';
  const VER=2,STORE='recherches',RESP='reponses';
- const skip=new Set(['/api/recherche','/api/analyse','/api/google-maps-config',
+ const skip=new Set(['/api/etude-prete','/api/recherche','/api/analyse','/api/google-maps-config',
   '/api/health','/api/catalogue','/api/jeux-de-donnees','/api/batiments-import-status']);
  let opened=null,active=null,pending=new Set();
  const canUse=()=>typeof indexedDB!=='undefined';
@@ -47,6 +47,9 @@
    tx.onabort=()=>reject(tx.error||Error('Stockage interrompu'));
   });
  }
+ // Onglets retirés du menu : une étude qui s'était arrêtée sur eux s'ouvre sur Focus commune.
+ const RETIRES=new Set(['programmation','commercialisation']);
+ const openable=item=>item&&RETIRES.has(item.lastTab)?{...item,lastTab:'focus-commune'}:item;
  const keyOf=(code,ban,address)=>{
   const c=String(code||'').trim().toUpperCase();
   if(!/^(?:\d{5}|2[AB]\d{3})$/.test(c))return null;
@@ -88,7 +91,7 @@
    code_insee:loc.code_insee,commune:loc.commune||'',
    ban_id:loc.ban_id||'',code_postal:loc.code_postal||'',
    localisation:loc,created:old?.created||Date.now(),
-   visited:Date.now(),lastTab:old?.lastTab||'programmation',
+   visited:Date.now(),lastTab:openable(old)?.lastTab||'focus-commune',
    complete:old?.complete===true,preloadProblems:old?.preloadProblems||[]
   };
   await transaction('readwrite',STORE,s=>s.put(item));
@@ -118,7 +121,7 @@
   active=item.id;
   item.visited=Date.now();
   await transaction('readwrite',STORE,s=>s.put(item));
-  return item;
+  return openable(item);
  }
  // Les anciennes versions conservaient aussi les tableaux entièrement
  // vides. Les écarter à la lecture sans supprimer les études de cet appareil.
@@ -133,16 +136,23 @@
     Object.values(profile?.composition||{}).some(Number.isFinite));
  }
  // Une étude enregistrée garde ses chiffres, sauf s'ils portent une erreur
- // corrigée le 22 décembre 2026 : seule la réponse concernée est relue.
+ // corrigée les 22 et 29 décembre 2026 : seule la réponse concernée est relue.
  function beforeCorrection(url,data){
+  if(url.startsWith('/api/contexte-foncier?'))return !data.risques;
   if(url.startsWith('/api/parc-social-rpls?'))return !!data.occupation&&!('association' in data.occupation);
+  if(url.startsWith('/api/parc-social-rpls-points?'))return data.statut==='limite'||!data.millesime;
+  if(url.startsWith('/api/revenus-insee?'))return !!data.median&&!data.median.annee;
+  if(/^\/api\/prix-dvf(?:-epci)?\?/.test(url))return data.periodes?.[2021]==='semestre_2';
   if(url.startsWith('/api/logements-detail?')){
    const pieces=data.commune?.pieces;
    return Array.isArray(pieces)&&pieces.length>0&&!pieces.some(p=>parseInt(p?.piece,10)>=5);
   }
+  if(url.startsWith('/api/elections-officielles?'))return !data.nuances_departement_2026;
+  if(url.startsWith('/api/equipements-bpe?'))return !!data.types?.some(t=>/^Type /.test(t.label||''));
+  if(url.startsWith('/api/focus-commune?'))return JSON.stringify(data.boards||[]).includes('"label":"Suroccupation"');
   if(url.startsWith('/api/migrations-detail-insee?'))return !!data.profilsParOrigine&&!data.noms;
   if(url.startsWith('/api/permis-sitadel?'))
-   return Array.isArray(data.dossiers)&&data.dossiers.some(d=>/\u00c3\u0082\u00c2/.test((d?.adresse||'')+(d?.demandeur||'')));
+   return !('edition' in data)||Array.isArray(data.dossiers)&&data.dossiers.some(d=>/\u00c3\u0082\u00c2/.test((d?.adresse||'')+(d?.demandeur||'')));
   return false;
  }
  function usableResponse(url,data){
@@ -201,6 +211,23 @@
   await transaction('readwrite',RESP,s=>s.put({
    key,entryId,url:urlKey,data,saved:Date.now()
   }));
+ }
+ // Réponses déjà enregistrées pour l'étude ouverte : elle garde ses chiffres.
+ async function propres(){
+  if(!active)return [];
+  const id=active,rows=await transaction('readonly',RESP,s=>s.index('by_entry').getAll(IDBKeyRange.only(id)));
+  return (rows||[]).filter(r=>usableResponse(r.url,r.data)).map(r=>[r.url,r.data]);
+ }
+ // Garder en une fois les réponses reçues ensemble, sans remplacer celles de l'étude.
+ async function garder(entrees){
+  const id=active;if(!id)return;
+  const lignes=entrees.map(([url,data])=>[normalizeUrl(url),data]).filter(([url,data])=>url&&usableResponse(url,data)&&JSON.stringify(data).length<=1024*1024);
+  const db=await openDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(RESP,'readwrite'),magasin=tx.objectStore(RESP);
+   for(const [url,data] of lignes)magasin.put({key:id+'|'+url,entryId:id,url,data,saved:Date.now()});
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
  }
  async function remove(id){
   const db=await openDB();
@@ -320,9 +347,9 @@
   return response;
  };
  global.AtlasHistorique={
-  list,find,remember,markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
+  list,find,remember,propres,garder:e=>track(garder(e)),markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
-  keyOf,normalizeUrl,shareable,usableResponse
+  keyOf,openable,normalizeUrl,shareable,usableResponse
  };
 })(window);

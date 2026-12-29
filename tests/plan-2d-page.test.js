@@ -27,7 +27,8 @@ test('Les fichiers du plan sont chargés, vérifiés et protégés par le mot de
  }finally{if(p===undefined)delete process.env.ATLAS_PUBLIC_ACCESS;else process.env.ATLAS_PUBLIC_ACCESS=p;if(m===undefined)delete process.env.ATLAS_PRIVE_MOT_DE_PASSE;else process.env.ATLAS_PRIVE_MOT_DE_PASSE=m}
  // Chaque fichier vient après ceux dont il a besoin.
  for(const h of [page,terrain]){const l=scripts(h);for(const [a,b] of [['geometrie.js','plan-calculs.js'],['calculs.js','plans.js'],['plan-calculs.js','plans.js'],['plans.js','bibliotheque.js'],['bibliotheque.js','projet.js'],['plans.js','projet.js']])assert.ok(l.includes(a)&&l.indexOf(a)<l.indexOf(b),a+' avant '+b)}
- assert.equal(scripts(page).at(-1),'page.js');
+ // page.js démarre tout ; seul le bouton « Perspective » vient après, car il s'appuie sur la page démarrée.
+ assert.deepEqual(scripts(page).slice(-2),['page.js','perspective-bouton.js']);
 });
 test('L’aménagement fictif de la maquette n’est jamais servi par Atlas',()=>{
  for(const f of fs.readdirSync('public/maquette-3d'))assert.doesNotMatch(fs.readFileSync('public/maquette-3d/'+f,'utf8'),/PlanExemple|plan-exemple/,f);

@@ -25,3 +25,11 @@ test('Ne pas conserver les erreurs et profils incomplets ; conserver une répons
  assert.equal(cache.keyOf(new URL('https://atlas.test/api/batiments-fiche?code_insee=44109&id=123')),null);
  assert.ok(cache.stats().bytes>0);
 });
+test('La version compressée d’une réponse gardée est calculée une fois et comptée',()=>{
+ const key=cache.keyOf(new URL('https://atlas.test/api/loi-sru?code_insee=44109'));
+ cache.put(key,200,{statut:'disponible',texte:'x'.repeat(5000)},'application/json');
+ const hit=cache.get(key),avant=cache.stats().bytes,zip=cache.compressed(hit);
+ assert.equal(cache.compressed(hit),zip);
+ assert.equal(cache.stats().bytes,avant+zip.length);
+ assert.equal(require('node:zlib').gunzipSync(zip).toString(),hit.raw);
+});

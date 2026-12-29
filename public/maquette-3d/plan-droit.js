@@ -195,13 +195,13 @@
  }
  /* Places d'un escalier neuf dans la bande b, de la plus proche du milieu à la plus éloignée : contre un ou plusieurs logements demandés. */
  const LN=5;
- function placesNeuf(b,f,{demande,etages=[]}){
+ function placesNeuf(b,f,{demande,etages=[],permis=()=>true}){
   const w=demande.filter(d=>d.n>0).map(d=>{const m=mesure(+d.type[1]-1,b.D);return{n:d.n,w:Math.max(m.mini,(d.m-m.base)/m.pente)}}),longueurs=new Set([0]),fin=b.L-LN,milieu=Math.max(.2,b.L/2-LN/2);
   const suite=(i,x)=>{if(x>fin)return;longueurs.add(x);for(let j=i;j<w.length;j++){let y=x;for(let n=1;n<=w[j].n&&(y+=w[j].w)<=fin;n++)suite(j+1,y)}};suite(0,0);
   const l=[milieu];for(const x of [...longueurs].flatMap(x=>{const y=x?x+.35:0;return[y,fin-y]}).filter(x=>x>=0&&x<=fin).sort((p,q)=>Math.abs(p-milieu)-Math.abs(q-milieu)))if(!l.some(y=>Math.abs(x-y)<.3))l.push(x);
   // Il doit pouvoir continuer dans les autres étages.
-  const continu=x=>etages.every(e=>[[x+.1,b.D-.1],[x+LN-.1,b.D-.1],[x+.1,.1],[x+LN-.1,.1]].every(([u,v])=>dans(f.vers(add(add(b.O,b.U,u),b.V,v)),e)));
-  return l.filter((x,i)=>!i||continu(x)).slice(0,12);
+  const coins=x=>[[x+.1,b.D-.1],[x+LN-.1,b.D-.1],[x+.1,.1],[x+LN-.1,.1]].map(([u,v])=>f.vers(add(add(b.O,b.U,u),b.V,v))),continu=x=>etages.every(e=>coins(x).every(p=>dans(p,e)));
+  return l.filter((x,i)=>permis(coins(x))&&(!i||continu(x))).slice(0,12);
  }
  function essayer({contour,etage,gardes:gardees=[],demande},f,arret,ou=null){
   let gardes=gardees.map(g=>situer(g,f));

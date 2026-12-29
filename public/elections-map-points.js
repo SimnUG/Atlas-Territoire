@@ -1,11 +1,27 @@
 'use strict';
 /*
- * ATLAS Territoires — Plan et points d'adresses BAN.
+ * Atlas — Plan et points d'adresses BAN.
  * Les points ne représentent ni des électeurs, ni un vote à l'adresse.
  * Google Maps (ROADMAP) uniquement si une clé navigateur autorisée est configurée.
  * Sinon, fond Plan OpenStreetMap interactif via Leaflet.
  */
 (function(){
+ // Codes exacts du ministère de l'Intérieur, avec leur nom officiel. Aucun rapprochement par lettres.
+ const SANS='Pas de nuance publiée',GRIS='#dcdcdc',NUANCES={
+  LEXG:['Extrême gauche','#8f2f2f'],LCOM:['Parti communiste français','#b5443a'],LFI:['La France insoumise','#c4544f'],
+  LSOC:['Parti socialiste','#d3737a'],LVEC:['Les Écologistes','#7ba05b'],LECO:['Écologiste','#93b56f'],
+  LUG:['Union à gauche','#c96a55'],LDVG:['Divers gauche','#dc9987'],LREG:['Régionaliste','#6f9a94'],LDIV:['Divers','#8fa3ad'],
+  LREN:['Renaissance','#e0b84a'],LMDM:['Modem','#e8a33a'],LHOR:['Horizons','#c9b35a'],LUDI:['Union des démocrates et indépendants','#f2d27a'],
+  LUC:['Union au centre','#d9a520'],LDVC:['Divers centre','#e5ac15'],LLR:['Les Républicains','#465b69'],LUD:['Union à droite','#2f4859'],
+  LDVD:['Divers droite','#8f6326'],LDSV:['Droite souverainiste','#5b5578'],LUDR:['Union des droites pour la République','#4f4a72'],
+  LRN:['Rassemblement national','#46506f'],LREC:['Reconquête','#39415c'],LUXD:['Union de l’extrême droite','#3c4560'],LEXD:['Extrême droite','#2f3449']};
+ const nuanceDe=code=>NUANCES[String(code||'').trim().toUpperCase()];
+ window.AtlasNuances={
+  nom:code=>nuanceDe(code)?.[0]||(code?String(code):SANS),
+  couleur:code=>nuanceDe(code)?.[1]||GRIS,
+  // Un nom et une couleur par nuance présente, puis les communes sans nuance.
+  legende:codes=>[...new Set(codes.map(c=>nuanceDe(c)?String(c).trim().toUpperCase():''))]
+   .sort((a,b)=>!a-!b||Object.keys(NUANCES).indexOf(a)-Object.keys(NUANCES).indexOf(b)).map(c=>[c?NUANCES[c][0]:SANS,c?NUANCES[c][1]:GRIS])};
  const urlPoints=code=>'/api/elections-address-points?code_insee='+encodeURIComponent(code);
  let pointsCache=new Map(),configPromise=null,googlePromise=null,leafletPromise=null;
  const num=x=>typeof x==='number'&&Number.isFinite(x);
@@ -71,7 +87,7 @@
   const renderer=L.canvas({padding:.5});
   const layer=L.layerGroup();
   for(const p of points){
-   const dot=L.circleMarker([p.lat,p.lng],{renderer,radius:2,color:'#fff',
+   const dot=L.circleMarker([p.lat,p.lng],{renderer,radius:2,color:'#f9fdff',
     weight:.4,opacity:.9,fillColor:color,fillOpacity:.72});
    // Never insert an untrusted BAN address using an HTML parser.
    const text=document.createElement('span');
@@ -100,7 +116,7 @@
   const features=points.map((p,i)=>({type:'Feature',id:String(i),geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{adresse:p.adresse||'Adresse BAN'}}));
   map.data.addGeoJson({type:'FeatureCollection',features});
   const pin={path:maps.SymbolPath.CIRCLE,scale:2.4,fillColor:color,fillOpacity:.85,
-   strokeColor:'#ffffff',strokeOpacity:.55,strokeWeight:.6};
+   strokeColor:'#f9fdff',strokeOpacity:.55,strokeWeight:.6};
   map.data.setStyle({icon:pin,clickable:true});
   const info=new maps.InfoWindow();
   map.data.addListener('click',e=>{
@@ -124,7 +140,7 @@
  }
  async function render(root,options={}){
   const code=options.code,lat=num(options.lat)?options.lat:46.739,lng=num(options.lng)?options.lng:-1.385;
-  const color=options.color||'#ee86b9';
+  const color=options.color||'#d68873';
   const box=add(root,'div','atlas-point-map');
   const heading=add(box,'div','atlas-point-map-toolbar');
   add(heading,'strong',null,'Plan et points géographiques');
@@ -155,23 +171,15 @@
   add(heading,'small',null,'Plan IGN · communes et rues lisibles');
   const div=add(wrapper,'div','atlas-point-map-canvas');
   const legend=add(wrapper,'div','atlas-epci-map-legend');
-  const palette=[['Divers gauche','#ed88bd'],['Divers droite','#4e91d5'],
-   ['Centre','#e5ac15'],['Autres / non renseignées','#c6c8cc']];
-  for(const [label,color] of palette){
+  const nuanceCommune=f=>colorByNuance[f?.properties?.code]?.nuance||'';
+  const legender=features=>{for(const [label,color] of window.AtlasNuances.legende(features.map(nuanceCommune))){
    const span=add(legend,'span',null);
-   const i=add(span,'i',null);i.style.background=color;
+   add(span,'i',null).style.background=color;
    add(span,'small',null,label);
-  }
+  }};
   add(wrapper,'div','atlas-point-map-disclaimer',
    'Couleurs : nuance de la liste arrivée en tête aux municipales de 2026 (ministère de l’Intérieur). '+
    'Points : adresses BAN non nominatives, pas des électeurs. Aucun vote n’est attribué à une adresse.');
-  function nuColor(code){
-   const s=(code||'').toUpperCase();
-   if(/DVG|SOC|UG|EXG|VEC/.test(s))return '#ed88bd';
-   if(/DVR|DVD|LR|UD|EXD/.test(s))return '#4e91d5';
-   if(/MDM|ENS|CEN/.test(s))return '#e5ac15';
-   return '#c6c8cc';
-  }
   try{
    let epci=options.epci;
    if(!epci){
@@ -189,9 +197,10 @@
    if(!wrapper.isConnected)return;
    const districtInfo=feature=>{
     const id=feature?.properties?.code||'',win=colorByNuance[id]||null;
-    return (feature?.properties?.nom||'Commune')+' : '+(win?win.liste+' ('+win.nuance+')':'résultat non indexé');
+    return (feature?.properties?.nom||'Commune')+' : '+(win?win.liste+' ('+window.AtlasNuances.nom(win.nuance)+')':'résultat non publié');
    };
-   const polygonColor=feature=>nuColor(colorByNuance[feature?.properties?.code]?.nuance);
+   const polygonColor=feature=>window.AtlasNuances.couleur(nuanceCommune(feature));
+   legender(features);
    async function googleMap(){
     const google=await getGoogle(key);
     const map=new google.maps.Map(div,{center:{lat:options.lat||46.73,lng:options.lng||-1.4},
@@ -200,7 +209,7 @@
     const data=featureCollection.features.filter(f=>f.geometry&&f.properties);
     map.data.addGeoJson({type:'FeatureCollection',features:data});
     map.data.setStyle(f=>({fillColor:polygonColor({properties:{code:f.getProperty('code')}}),
-     fillOpacity:.55,strokeColor:f.getProperty('code')===code?'#26395e':'#fff',
+     fillOpacity:.55,strokeColor:f.getProperty('code')===code?'#1f3848':'#f9fdff',
      strokeWeight:f.getProperty('code')===code?3:1.3}));
     const popup=new google.maps.InfoWindow();
     map.data.addListener('click',ev=>{
@@ -220,7 +229,7 @@
      dots.addGeoJson({type:'FeatureCollection',features:addressPoints.map((p,i)=>({
       type:'Feature',id:String(i),geometry:{type:'Point',coordinates:[p.lng,p.lat]},
       properties:{adresse:p.adresse}}))});
-     dots.setStyle({icon:{path:google.maps.SymbolPath.CIRCLE,scale:1.9,fillColor:'#ec8cba',
+     dots.setStyle({icon:{path:google.maps.SymbolPath.CIRCLE,scale:1.9,fillColor:'#db9c8b',
       fillOpacity:.8,strokeOpacity:0}});
      dots.addListener('click',ev=>{
       const text=document.createElement('span');text.textContent=(ev.feature.getProperty('adresse')||'Adresse BAN')+
@@ -235,11 +244,11 @@
     const map=L.map(div,{preferCanvas:true,scrollWheelZoom:false}).setView([options.lat||46.73,options.lng||-1.4],11);
     addReadableBaseMap(L,map);
     const polygons=L.geoJSON(featureCollection,{style:f=>({
-     color:f.properties?.code===code?'#283b61':'#56627b',weight:f.properties?.code===code?2.7:1.1,
-     fillColor:polygonColor(f),fillOpacity:.22
+     color:f.properties?.code===code?'#213a4a':'#465b69',weight:f.properties?.code===code?2.7:1.1,
+     fillColor:polygonColor(f),fillOpacity:.5
     }),onEachFeature:(f,l)=>l.bindPopup(districtInfo(f))}).addTo(map);
     map.fitBounds(polygons.getBounds().pad(.03));
-    addPointLayers(L,map,addressPoints,'#e978ad',14);
+    addPointLayers(L,map,addressPoints,'#d07d67',14);
     requestAnimationFrame(()=>map.invalidateSize());
    }
    await leafletMap()

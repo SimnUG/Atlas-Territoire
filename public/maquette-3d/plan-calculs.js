@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,L=node?require('clipper-lib'):root.ClipperLib,{add,sub,dot,cro,lg,uni,mil,tour,aire,dans,pied,retrait}=G;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,L=node?require('clipper-lib'):root.ClipperLib,{add,sub,dot,cro,lg,uni,mil,tour,aire,pied,retrait,morceaux,dedans:dans}=G; // dans : dans l'un des morceaux d'un contour
  const EPAIS={cloison:.07,mur:.18,facade:.3},ECH=10000,JEU=.03;
  /* Mobilier : largeur et profondeur, en mètres. */
  const MEUBLES={lit:[1.6,2],canape:[2,.9],table:[1.4,1.7],cuisine:[2.4,.62],baignoire:[1.55,.72],douche:[.9,.9],wc:[.4,.66],lavabo:[.6,.46],placard:[1.2,.6],escalier:[2.3,4.7],escalierm:[1.9,2.5],ascenseur:[1.6,1.4]};
@@ -15,10 +15,10 @@
   c.AddPaths(sujets.map(ent),L.PolyType.ptSubject,true);if(outils&&outils.length)c.AddPaths(outils.map(ent),L.PolyType.ptClip,true);
   c.Execute(type,r,L.PolyFillType.pftNonZero,L.PolyFillType.pftNonZero);return r.map(met);
  }
- /* Murs de façade : l'axe est à 15 cm du contour du bâtiment. */
+ /* Murs de façade : l'axe est à 15 cm du contour du bâtiment. Les numéros se suivent d'un morceau à l'autre. */
+ const axes=contour=>morceaux(contour).map(m=>retrait(m,EPAIS.facade/2));
  function facades(contour){
-  const p=retrait(contour,EPAIS.facade/2);
-  return p?p.map((a,i)=>({id:'f'+i,type:'facade',a,b:p[(i+1)%p.length]})):[];
+  let k=0;return axes(contour).flatMap((p,j)=>{const de=k;k+=morceaux(contour)[j].length;return p?p.map((a,i)=>({id:'f'+(de+i),type:'facade',a,b:p[(i+1)%p.length]})):[]});
  }
  const sens=m=>uni(sub(m.b,m.a)),long=m=>lg(sub(m.b,m.a));
  const surMur=(q,m,jeu=JEU)=>{const f=pied(q,m.a,m.b),l=long(m);return Math.abs(cro(sens(m),sub(q,m.a)))<jeu&&f.t*l>-jeu&&f.t*l<l+jeu};
@@ -74,7 +74,7 @@
  function lire(niv,contour){
   const murs=[...facades(contour),...niv.murs],fs=faces(murs).sort((a,b)=>aire(a)-aire(b)),bandes=murs.map(m=>bande(m,murs));
   // Un mur en biais ne dépasse jamais du bâtiment.
-  const pleins=clip(L.ClipType.ctIntersection,clip(L.ClipType.ctUnion,bandes),[contour]),pris=new Set(),pieces=[],int=fs.map(interieur),etroits=[];let vides=0;
+  const pleins=clip(L.ClipType.ctIntersection,clip(L.ClipType.ctUnion,bandes),morceaux(contour)),pris=new Set(),pieces=[],int=fs.map(interieur),etroits=[];let vides=0;
   fs.forEach((f,i)=>{
    const dedans=fs.slice(0,i).filter((g,j)=>dans(int[j],f)&&!g.every(q=>f.some(r=>lg(sub(q,r))<JEU)));
    const net=clip(L.ClipType.ctDifference,[f],[...pleins,...dedans]),s=surf(net);
@@ -120,17 +120,18 @@
  function deplacer(niv,w,d){
   const n=JSON.parse(JSON.stringify(niv)),f=p=>add(tour(p,w),d);
   for(const m of n.murs){m.a=f(m.a);m.b=f(m.b)}
-  for(const x of n.meubles){x.p=f(x.p);x.rot=((x.rot+w*180/Math.PI)%360+360)%360}
+  for(const x of [...n.meubles,...(n.places||[]),...(n.rampes||[]),...(n.poteaux||[])]){x.p=f(x.p);x.rot=((x.rot+w*180/Math.PI)%360+360)%360}
   for(const p of n.pieces)p.p=f(p.p);
   return n;
  }
- /* Adapter un plan à un autre contour, dans le même repère : ce qui touchait la façade la suit, ce qui dépasse est coupé. */
- function adapter(niv,avant,apres){
+ /* Adapter un plan à un autre contour, dans le même repère : ce qui touchait la façade la suit, ce qui dépasse est coupé.
+  * exact : la façade n'a pas bougé, elle a été coupée ; rien n'est donc amené sur une autre façade. */
+ function adapter(niv,avant,apres,exact=false){
   const n=JSON.parse(JSON.stringify(niv)),fa=facades(avant),fb=facades(apres),memes=fa.length===fb.length;
   /* La façade d'après qui remplace la façade i, au droit du point q. */
   const suivante=(i,q)=>{
    const u=sens(fa[i]),l=fb.filter(f=>dot(sens(f),u)>.98);
-   return l.find(f=>surMur(q,f,.05))||(memes?fb[i]:l.map(f=>{const p=pied(q,f.a,f.b);return{f,d:lg(sub(p.p,q)),t:p.t}}).filter(x=>x.t>-.01&&x.t<1.01&&x.d<6).sort((a,b)=>a.d-b.d)[0]?.f);
+   return l.find(f=>surMur(q,f,.05))||(exact?undefined:memes?fb[i]:l.map(f=>{const p=pied(q,f.a,f.b);return{f,d:lg(sub(p.p,q)),t:p.t}}).filter(x=>x.t>-.01&&x.t<1.01&&x.d<6).sort((a,b)=>a.d-b.d)[0]?.f);
   };
   for(const m of n.murs){const depart=[m.a,m.b],dir=sens(m);for(const k of ['a','b']){
    const q=depart[k==='a'?0:1],i=fa.findIndex(f=>surMur(q,f)&&Math.abs(cro(sens(f),dir))>.2),f=i<0?null:suivante(i,q);if(!f)continue;
@@ -139,7 +140,7 @@
    if(k==='a')for(const o of n.ouvertures)if(o.mur===m.id)o.d-=t;
    m[k]=add(q,dir,t);
   }}
-  const bord=fb.map(f=>f.a),murs=[];
+  const bord=axes(apres).filter(Boolean),murs=[];
   // Une fenêtre ou un balcon garde sa place réelle, même quand les façades changent de numéro.
   for(const o of [...n.ouvertures,...n.balcons])if(o.mur[0]==='f'){
    const i=+o.mur.slice(1),f=fa[i],q=f&&add(f.a,sens(f),o.d),k=f&&suivante(i,q);
@@ -171,7 +172,7 @@
  }
 
  /* Contrôle interne : pièces + murs + façade = surface du contour. Rend la différence, en m². */
- const difference=(lu,contour)=>lu.pieces.reduce((s,p)=>s+p.s,0)+surf(lu.pleins)+lu.vides-aire(contour);
+ const difference=(lu,contour)=>lu.pieces.reduce((s,p)=>s+p.s,0)+surf(lu.pleins)+lu.vides-G.surface(contour);
 
  /* ---------- logements et surface habitable ---------- */
  /* Hors surface habitable, même à l'intérieur d'un logement (article R156-1 du code de la construction et de l'habitation). */

@@ -1,0 +1,106 @@
+/* Les menus de la maquette : bandeau, barre d'outils posée sur la scène, fiche en onglets. Chargé après style.css, par la maquette seulement. */
+.app{height:100%;display:grid;position:relative;background:var(--papier);grid-template:58px minmax(0,1fr)/minmax(0,1fr) 340px;grid-template-areas:"haut haut" "scene fiche"}
+/* Le filet est une ombre : une vraie bordure décalerait d'un point la souris et le dessin. */
+.app>:is(.scene,.scene2d){margin:0 0 12px 12px;box-shadow:0 0 0 1px var(--trait);border-radius:14px;background:var(--fond)}.app>.scene2d{background:var(--papier)}
+.bt svg,.seg svg,.plier svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- bandeau ---------- */
+.app>header{flex-wrap:nowrap;gap:10px;height:58px;padding:0 14px;border:0;position:relative;z-index:12}
+.cote-g,.cote-d{display:flex;align-items:center;gap:8px;flex:none}.cote-d{margin-left:auto}
+.bt{display:flex;align-items:center;gap:8px;min-height:42px;border:1px solid var(--trait);border-radius:9px;background:var(--papier);box-shadow:0 1px 4px #0f283711;padding:0 11px;font-weight:600;font-size:14px;white-space:nowrap}
+.bt:hover,.bt[aria-expanded=true]{background:var(--creux)}
+.app>header .seg{background:var(--papier);box-shadow:0 1px 4px #0f283711}.app>header .seg button{min-height:40px}
+.cote-g .seg button{display:grid;place-items:center;padding:0 9px;border:0}.seg button:not(:disabled):not([aria-pressed=true]):hover{background:var(--creux)}
+.pop{position:relative}.boite{position:absolute;z-index:30;top:calc(100% + 7px);background:var(--papier);border:1px solid var(--trait);border-radius:12px;box-shadow:0 10px 34px #0f283744;padding:8px}.boite[hidden]{display:none}
+.projet .bt{display:block;position:relative;padding:3px 32px 3px 12px;text-align:left;font-size:15px;font-weight:700;letter-spacing:-.3px;line-height:1.2}.projet .bt,.projet small{max-width:250px;overflow:hidden;text-overflow:ellipsis}.projet small{font-size:12px}
+.projet .bt::after{content:"";position:absolute;right:13px;top:15px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.projet .boite{left:0;min-width:210px;display:grid}.projet .boite[hidden]{display:none}.projet .boite button{border:0;background:none;border-radius:8px;min-height:42px;padding:0 12px;text-align:left;align-items:center;font-weight:600;font-size:14px}.projet .boite button:hover{background:var(--creux)}
+.affichage .boite{right:0;min-width:226px}.cases{display:flex;flex-direction:column;font-size:14px}.cases label{display:flex;align-items:center;gap:9px;min-height:42px;padding:0 10px;border-radius:8px;white-space:nowrap;cursor:pointer}.cases label:hover{background:var(--creux)}
+.app>header .plan2d{min-height:42px}.persp-bt{color:var(--rose);border-color:var(--rose)}.persp-bt[aria-pressed=true],.persp-bt[aria-pressed=true]:hover{background:var(--plein);border-color:var(--plein);color:#f9fdff}.app>header #var{min-height:42px;width:190px;box-shadow:0 1px 4px #0f283711}.app>header #var::after{top:15px}.app>header .variantes{left:auto;right:0}
+/* Les chiffres du projet ; un clic ouvre le bilan complet. */
+.bande{margin:0 auto}.bande .bt{padding:0 4px}.bande .bt>span{display:flex}.bande .bt>span>span{display:grid;padding:0 12px;text-align:left;line-height:1.2}.bande .bt>span>span+span{border-left:1px solid var(--trait)}
+.bande .bt small{font-size:11.5px;font-weight:500}.bande .bt b{font-size:14px}
+.bande .boite{left:50%;transform:translateX(-50%);width:330px;padding:14px}.en2d .total.si2d{display:block!important}.total h2{margin:0;font-size:17px;font-weight:700;line-height:1.25}
+.total .res{border:0;padding:8px 0 0}.total .res strong{flex:0 1 auto;white-space:normal;text-align:right}.total .res span{flex:1 0 auto}.bande select.champ{width:168px}
+
+/* ---------- barre d'outils ---------- */
+.outils{grid-area:scene;justify-self:center;align-self:end;z-index:11;display:flex;gap:4px;margin:0 0 24px 12px;padding:6px;border:1px solid var(--trait);border-radius:14px;background:var(--papier);box-shadow:0 6px 22px #0f283722}
+.outils button{flex:none;width:80px;min-height:56px;border:0;border-radius:10px;background:none;box-shadow:none;padding:6px 2px;font-size:12px;font-weight:550;line-height:1.15;white-space:normal;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.outils button:hover,.outils .bt[aria-expanded=true]{background:var(--creux)}.outils button[aria-pressed=true],.outils button[aria-pressed=true]:hover{background:var(--plein);color:#f9fdff}
+.outils button[hidden]{display:none}@media(min-width:861px){#droits{width:92px;white-space:nowrap}}
+.outils svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.groupe .bt{position:relative}.groupe .bt::after{content:"";position:absolute;right:12px;top:19px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0;opacity:.6}
+.groupe .boite{left:50%;top:auto;bottom:calc(100% + 14px);transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,82px);gap:4px}.groupe .boite[hidden]{display:none}
+.groupe .boite b{grid-column:1/-1;font-size:13px;padding:4px 8px 2px;color:var(--doux)}.groupe .boite button{width:auto;min-height:66px;font-size:12.5px}
+.app .aide{bottom:92px;justify-content:center;text-align:center}
+.en2d .scene2d{margin-bottom:96px}.en2d .scene2d .aide{bottom:12px}.en2d .outils{margin-bottom:12px}
+
+/* Le bandeau de la perspective, posé en haut de la scène. */
+.p-guide{position:absolute;z-index:14;left:50%;top:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 150px);background:var(--plein);color:#f9fdff;border-radius:12px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:14px;box-shadow:0 8px 26px #0f283744;font-size:14.5px}.p-guide[hidden]{display:none}.p-guide b{white-space:nowrap;flex:none}
+.p-guide button{flex:none;border:0;border-radius:8px;background:#ffffff2e;color:#f9fdff;min-height:36px;padding:0 13px;font-weight:600}.p-guide button:hover{background:#ffffff4a}
+
+/* La question posée après une séparation, sur la scène. */
+.question{grid-area:scene;justify-self:start;align-self:start;z-index:12;margin:72px 0 0 24px;width:310px;max-width:calc(100% - 32px);display:grid;gap:8px;padding:12px;border:1px solid var(--trait);border-radius:14px;background:var(--papier);box-shadow:0 10px 34px #0f283744}.question[hidden],.en2d .question{display:none}
+.q-tete{display:flex;align-items:center;justify-content:space-between;font-size:15px;padding-left:6px}.q-fermer{border:0;background:none;border-radius:8px;width:36px;height:36px;display:grid;place-items:center}.q-fermer svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.question [data-meme]{display:grid;gap:2px;text-align:left;border:1px solid var(--trait);border-radius:10px;background:none;padding:10px 14px;min-height:58px}.question [data-meme] small{color:var(--doux);font-size:13px}.question button:hover{background:var(--creux)}
+
+/* ---------- fiche ---------- */
+.app>.fiche{position:relative;margin:0 12px 12px;border:1px solid var(--trait);border-radius:14px;background:var(--papier);gap:14px;padding:12px 14px 16px}
+.barrefiche{display:flex;align-items:center;gap:4px;flex:none}.barrefiche:has(.onglets[hidden]){position:absolute;right:10px;top:9px;z-index:1}
+.onglets{flex:1;display:flex;gap:2px;background:var(--creux);border-radius:10px;padding:3px}.onglets[hidden]{display:none}
+.onglets button{flex:1 1 auto;border:0;border-radius:8px;background:none;min-height:40px;padding:0 6px;font-weight:600;font-size:14px;color:var(--doux)}.onglets button[aria-selected=true]{background:var(--papier);color:var(--encre);box-shadow:0 1px 3px #0f283722}
+.plier{flex:none;width:40px;height:44px;border:0;border-radius:9px;background:none;display:grid;place-items:center;margin-right:-6px}.plier:hover{background:var(--creux)}
+#props{display:flex;flex-direction:column;gap:10px}
+#nom{border-color:transparent;font-size:18px;font-weight:700;padding:0 6px;margin:0 -7px;width:calc(100% + 14px)}#nom:hover,#nom:focus{border-color:var(--trait)}
+.partie{margin:-8px 0 0!important}.champ.large{width:182px;font-size:14px;padding:0 2px 0 6px}
+.barrefiche:has(.onglets[hidden])+#props>:first-child{margin-right:36px;width:auto}
+#props>.style{border:0;padding:0}.barrefiche:not(:has(.onglets[hidden]))+#props .res,#props2d h2+.res{border:0;padding:0}.act.fin{border-top:1px solid var(--trait);padding-top:12px;margin-top:4px}
+.plusfin{position:relative;border:0;border-top:1px solid var(--trait);background:none;text-align:left;min-height:46px;padding:0 20px 0 0;font-weight:600;font-size:14px}
+.plusfin::after{content:"";position:absolute;right:5px;top:17px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.plusfin[aria-expanded=true]::after{transform:rotate(225deg);top:21px}
+.sansfiche{grid-template-columns:minmax(0,1fr) 68px}.sansfiche>.fiche{height:52px;width:46px;padding:3px;overflow:hidden;margin:0 0 0 10px}.sansfiche>.fiche>:not(.barrefiche),.sansfiche .onglets{display:none!important}
+.sansfiche .barrefiche{position:static!important}.sansfiche .plier{width:38px;margin:0}.sansfiche .plier svg{transform:rotate(180deg)}
+
+/* ---------- écrans moins larges ---------- */
+@media(max-width:1500px){.affichage .bt span{display:none}}
+@media(max-width:1360px){.bande .si3d>span:nth-child(5){display:none}}
+@media(max-width:1260px){.bande .si3d>span:nth-child(1),.bande .si2d>span:nth-child(4):not(:last-child){display:none}.bande .si3d>span:nth-child(2){border-left:0!important}.projet .bt,.projet small{max-width:170px}}
+@media(max-width:1240px){.persp-bt span{display:none}}
+@media(max-width:1000px){.outils button{width:66px}}
+@media(min-width:861px) and (max-width:1000px){.app{grid-template-rows:106px minmax(0,1fr)}.app>header{height:106px;flex-wrap:wrap;align-content:center;gap:8px 10px}.bande{order:3;flex:1 0 100%}.bande .bt{width:100%;justify-content:center}}
+/* Tablette et téléphone : tout se suit de haut en bas, comme avant. */
+@media(max-width:860px){
+.app{height:auto;min-height:100%;grid-template:auto auto 62vh auto/minmax(0,1fr);grid-template-areas:"haut" "outils" "scene" "fiche"}
+.app>header{flex-wrap:wrap;height:auto;padding:8px;gap:8px}.cote-g,.cote-d{flex:1 1 auto;margin:0}.projet{flex:1}.projet .bt{width:100%}.projet .bt,.projet small{max-width:calc(100vw - 130px)}
+.bande{order:3;flex:1 0 100%}.bande .bt{width:100%;justify-content:center}.bande .bt>span>span{padding:0 9px}
+.cote-d .seg{flex:1}.cote-d .seg button{flex:1;padding:0 6px}.cote-d .var{flex:1}.app>header #var{width:100%}.app>header .variantes{left:0;right:auto}
+.app>:is(.scene,.scene2d),.en2d .scene2d{margin:0 8px 8px}.app>.fiche{margin:0 8px 8px}
+.outils,.en2d .outils{grid-area:outils;justify-self:stretch;position:relative;margin:0 8px 8px;z-index:11;box-shadow:none}.outils>button,.outils>.groupe{flex:1 1 0}.outils button{width:100%}.groupe{position:static}
+.groupe .boite{left:0;right:0;top:calc(100% + 6px);bottom:auto;transform:none;grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}.groupe .bt::after{right:6px;top:6px;transform:rotate(180deg)}
+.app .aide,.en2d .scene2d .aide{bottom:12px}.p-guide{top:8px;width:calc(100% - 16px);max-width:none;flex-wrap:wrap;gap:6px 12px}.p-guide b{white-space:normal;flex:0 1 auto}.plier{display:none}.barrefiche:has(.onglets[hidden]){display:none}
+}
+@media(max-width:560px){.outils2d{flex-wrap:wrap}.outils2d>button,.outils2d>.groupe{flex:1 1 22%}.cote-d{gap:6px}.app>header .plan2d{min-width:0;padding:0 12px}.outils button{font-size:11.5px}.bande .si3d>span:nth-child(5),.bande .si3d>span:nth-child(1){display:none}.bande .si3d>span:nth-child(2){border-left:0!important}}
+
+/* ---------- parking dans le plan 2D ---------- */
+.outils2d[data-niveau=etage] .park,.outils2d[data-niveau=sous] [data-o=logement],.outils2d[data-niveau=sous] [data-o=fenetre],.outils2d[data-niveau=sous] [data-o=balcon],.outils2d[data-niveau=sous] [data-o=grille]{display:none}
+.etages{max-height:calc(100% - 24px);overflow-y:auto}.etages button{white-space:nowrap}
+.niveaux th small{display:block;font-size:12.5px;color:var(--doux);font-weight:400}
+.limite{fill:none;stroke:var(--doux);stroke-width:1.4;stroke-dasharray:9 5;pointer-events:none}
+.place,.rampe,.poteau{cursor:move}.place .fond{fill:var(--encre);fill-opacity:.05}.place .lignes{fill:none;stroke:var(--encre);stroke-width:1.6;stroke-linejoin:round}.place text,.rampe text{font-size:11.5px;font-weight:600;text-anchor:middle;fill:var(--encre);pointer-events:none}
+.place.pmr .fond{fill:#1274a8;fill-opacity:.2}.place.pmr .lignes{stroke:#1274a8}.place.mal .fond{fill:#d3322b;fill-opacity:.22}.place.mal .lignes{stroke:#d3322b;stroke-width:2}
+.place:hover .fond{fill-opacity:.16}.place.on .lignes{stroke:var(--rose);stroke-width:2.6}.place.on .fond{fill:var(--rose);fill-opacity:.15}
+.rampe .fond{fill:var(--doux);fill-opacity:.2;stroke:var(--encre);stroke-width:1.6}.rampe .fleche{fill:none;stroke:var(--encre);stroke-width:1.5}.rampe.haut .fond{stroke-dasharray:7 4;fill-opacity:.1}.rampe.mal .fond{fill:#d3322b;stroke:#d3322b}.rampe.on .fond{stroke:var(--rose);stroke-width:2.6}.rampe.on .fleche{stroke:var(--rose)}
+.poteau{fill:var(--encre);stroke:transparent;paint-order:stroke}.poteau:hover,.poteau.on{fill:var(--rose)}
+.cadre{fill:var(--rose);fill-opacity:.08;stroke:var(--rose);stroke-dasharray:5 4;pointer-events:none}.essai{pointer-events:none;opacity:.6}.guide{stroke:var(--rose);stroke-width:1.2;fill:none;pointer-events:none}.zone{fill:transparent}[data-k=pivot]{cursor:grab}
+.avis{list-style:none;margin:0;padding:0;display:grid;gap:8px}.avis li{display:flex;gap:10px;align-items:start;justify-content:space-between;padding:9px 11px;border-radius:9px;background:var(--creux);font-size:13.5px;line-height:1.4}.avis .lien{flex:none}
+.balc.oui{border-color:var(--rose);box-shadow:inset 0 0 0 1px var(--rose)}
+/* La fiche d'un seul étage */
+.etage-nom{font-size:17px!important;color:var(--rose)!important}.bouge{margin:0;padding:0;list-style:none;font-weight:600;display:grid;gap:4px}.aussi{border:1px solid var(--trait);border-radius:10px;padding:10px 12px;margin:0;display:grid;gap:8px}.aussi legend{font-weight:600;padding:0 4px}
+
+/* Le panneau « Couches », à gauche de la scène : la fiche et la barre d'outils restent libres. */
+.couches{position:absolute;z-index:6;left:12px;top:66px;width:276px;max-height:calc(100% - 210px);min-height:150px;display:flex;flex-direction:column;background:var(--papier);border:1px solid var(--trait);border-radius:12px;box-shadow:0 10px 34px #0f283744;cursor:default}.couches[hidden]{display:none}
+.couches header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 4px 14px;border:0;background:none}.couches h2{margin:0;font-size:16px;font-weight:700}.couches svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
+.couches button{border:0;background:none;color:inherit;border-radius:8px;min-height:36px;padding:0 6px;display:flex;align-items:center;justify-content:center;cursor:pointer}.couches button:hover:not(:disabled){background:color-mix(in srgb,var(--encre) 8%,transparent)}.couches button:disabled{opacity:.3;cursor:default}
+.couches ul{list-style:none;margin:0;padding:0 8px;overflow:auto;flex:1 1 auto;min-height:0;touch-action:none}.couches li{display:flex;align-items:center;border-radius:9px;min-height:48px}.couches li.on{background:color-mix(in srgb,var(--rose) 14%,transparent)}.couches li.tenu{box-shadow:0 0 0 2px var(--rose);cursor:grabbing}
+.couches .nomme{flex:1 1 auto;min-width:0;justify-content:flex-start;gap:10px;text-align:left;padding:6px;min-height:48px;cursor:grab}.couches li span{min-width:0;flex:1 1 auto}.couches b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.couches small{display:block;font-size:12.500px;color:var(--doux);font-weight:400}.couches em{display:block;font-style:normal;color:var(--rose)}
+.couches li.fixe{gap:10px;padding:6px;border-top:1px solid var(--trait);border-radius:0;margin-top:4px}.couches li.fixe>svg:last-child{width:17px;color:var(--doux);margin-right:8px}.couches li.vide{padding:8px 6px;color:var(--doux);font-size:14px}.couches>p{margin:0;padding:8px 14px 12px;font-size:12.500px;line-height:1.35;color:var(--doux);border-top:1px solid var(--trait)}
+.scene:has(.r-coupe:not([hidden])) .couches{max-height:calc(100% - 172px - min(41%,320px));min-height:120px}

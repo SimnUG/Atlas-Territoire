@@ -1,6 +1,6 @@
 'use strict';
 /*
- * ATLAS — Emploi et activité. Présentation des trois captures fournies.
+ * Atlas — Emploi et activité. Présentation des trois captures fournies.
  * Étape visuelle conservée, puis injection de valeurs de l'INSEE Melodi.
  * Ne touche pas aux autres composants Population / Familles.
  */
@@ -23,7 +23,9 @@
  };
  const isNumber=x=>typeof x==='number'&&Number.isFinite(x);
  const pct=x=>isNumber(x)?PR.format(x)+' %':'—';
- const signed=(x,suffix=' %')=>isNumber(x)?(x>0?'+':'')+PR.format(x)+suffix:'—';
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ const arrondi=x=>Math.round(x*10)/10||0;
+ const signed=(x,suffix=' %')=>isNumber(x)?(arrondi(x)>0?'+':'')+PR.format(arrondi(x))+suffix:'—';
  const nameOf=(s,k)=>k==='epci'?
   (s.admin?.epci?.nom||'INTERCOMMUNALITÉ'):(s.loc?.commune||s.admin?.commune?.nom||'COMMUNE');
  const values=(s,key)=>s.employmentData?.sections?.[key]||{};
@@ -136,7 +138,7 @@
     content.append(E('strong',null,pct(result?.value)));
     if(year!==2012){
      const change=isNumber(result?.change)?result.change:null;
-     content.append(E('span','atlas-pop-change'+(change===null?'':change>=0?' atlas-pop-up':' atlas-pop-down'),
+     content.append(E('span','atlas-pop-change'+(change===null||!arrondi(change)?'':change>0?' atlas-pop-up':' atlas-pop-down'),
       signed(change,' pt')));
     }
     row.append(content);

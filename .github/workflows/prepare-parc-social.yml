@@ -1,0 +1,35 @@
+name: Préparer la carte du parc social du 44 et du 85
+# Une fois par an, à la sortie d'un nouveau millésime RPLS : lancer depuis une branche, jamais depuis main.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'scripts/prepare-parc-social.js'
+      - '.github/workflows/prepare-parc-social.yml'
+permissions:
+  contents: read
+concurrency:
+  group: prepare-parc-social-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  points:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/prepare-parc-social.js
+      - name: Publier sur la branche en cours
+        run: |
+          git add -f data/parc-social-points-44-85.json.gz
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Préparer la carte du parc social du 44 et du 85"
+            git pull -q --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF"
+          fi

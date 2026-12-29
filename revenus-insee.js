@@ -152,18 +152,23 @@ function profileFromRow(raw,g){
 function resultFromRow(raw,code){
  const profiles={};
  for(const g of GROUPS)profiles[g.key]=profileFromRow(raw,g);
- const annual=number(raw?.Q221);
- return {
+ return actualiser({
   source:SOURCE,code_insee:code,profiles,
-  median:{
-   annual,monthly:annual!==null?Math.round(annual/12):null,
-   meaning:'Niveau de vie médian des ménages, par unité de consommation'
-  },
+  median:{annual:number(raw?.Q221),annee:2021},
   composition:composition(raw),
-  assumptions:{durationYears:25,annualRateWithInsurance:0.035,
-   maximumDebtRatio:0.33,deposit:0,UCmethod:'Coefficients indicatifs 1 / 1,5 / 1,8 / 2,1 / 2,4'},
+  assumptions:{durationYears:25,annualRate:0.0372,annualInsurance:0.003,
+   maximumDebtRatio:0.35,deposit:0,UCmethod:'Coefficients indicatifs 1 / 1,5 / 1,8 / 2,1 / 2,4'},
   generatedAt:new Date().toISOString()
- };
+ },code);
+}
+/* Un seul revenu médian partout dans Atlas : celui de 2023, déjà affiché par Focus commune.
+ * À défaut, celui de 2021 avec sa date. Les deux ne se comparent pas : aucune évolution. */
+function actualiser(result,code){
+ let recent=null;
+ try{recent=require('./focus-commune').revenuMedian(code)}catch(_){}
+ const annual=Number.isFinite(recent)?recent:result.median?.annual??null,annee=Number.isFinite(recent)?2023:2021;
+ return {...result,median:{annual,monthly:annual!==null?Math.round(annual/12):null,annee,
+  meaning:'Niveau de vie médian des ménages, par unité de consommation'}};
 }
 async function revenues({commune}){
  if(!/^(?:\d{5}|2[AB]\d{3})$/i.test(commune||''))throw Error('Code commune invalide');
@@ -178,4 +183,4 @@ async function revenues({commune}){
  return result;
 }
 module.exports={revenues,number,csvRecord,parseCsvBuffer,regionalReader,composition,
- profileFromRow,resultFromRow,DECILES,GROUPS,PARTS,SOURCE};
+ profileFromRow,resultFromRow,actualiser,DECILES,GROUPS,PARTS,SOURCE};

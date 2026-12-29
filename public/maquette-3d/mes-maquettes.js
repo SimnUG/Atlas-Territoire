@@ -1,7 +1,7 @@
 /* La liste « Mes maquettes » de l'écran Adresse : ouvrir, renommer, copier, télécharger, supprimer, recharger. */
 (function(){
  'use strict';
- const $=id=>document.getElementById(id),B=window.MaquetteBibliotheque,{totaux,enM2}=window.MaquetteCalculs;
+ const $=id=>document.getElementById(id),B=window.MaquetteBibliotheque,{enM2}=window.MaquetteCalculs;
  const biblio=B.creer({stockage:()=>localStorage});
  const nb=v=>Math.round(v).toLocaleString('fr-FR'),s=n=>n>1?'s':'';
  const el=(nom,texte,classe)=>{const e=document.createElement(nom);if(texte)e.textContent=texte;if(classe)e.className=classe;return e};
@@ -15,7 +15,9 @@
   const b=[0,1].map(i=>p.reduce(([a,z],q)=>[Math.min(a,q[i]),Math.max(z,q[i])],[Infinity,-Infinity])),c=Math.max(b[0][1]-b[0][0],b[1][1]-b[1][0],10)*1.08;
   svg.setAttribute('viewBox',[(b[0][0]+b[0][1]-c)/2,-(b[1][0]+b[1][1]+c)/2,c,c].join(' '));
   // La limite du terrain passe par-dessus les bâtiments : elle reste visible s'ils en dépassent.
-  for(const [k,classe] of [['terrain','terrain'],['vert','vert'],['voirie','voirie'],['parking','parking'],['bat','bat'],['arbre','arbre'],['terrain','limite']])for(const o of f.S.objs.filter(x=>x.kind===k)){
+  const par=(...k)=>f.S.objs.filter(x=>k.includes(x.kind)),couches=window.MaquetteCouches.ordre(f.S);
+  for(const [l,limite] of [[par('terrain')],[couches],[par('bat')],[par('arbre')],[par('terrain'),true]])for(const o of l){
+   const k=o.kind,classe=limite?'limite':k;
    const e=document.createElementNS(NS,k==='arbre'?'circle':'polygon');e.setAttribute('class','p-'+classe);
    if(o.kind==='arbre'){e.setAttribute('cx',o.pts[0][0]);e.setAttribute('cy',-o.pts[0][1]);e.setAttribute('r',c*.018)}
    else e.setAttribute('points',o.pts.map(([x,y])=>x+','+-y).join(' '));
@@ -25,7 +27,7 @@
   return svg;
  }
  function chiffres(f){
-  const t=totaux(f.S.objs),n=f.S.objs.filter(o=>o.kind==='bat').length;
+  const t=biblio.bilan(f),n=f.S.objs.filter(o=>o.kind==='bat').length;
   return[t.terrain?'Terrain '+nb(t.terrain)+' m²':'Sans terrain',n?n+' bâtiment'+s(n)+', surface de plancher '+enM2(t.plancher):'aucun bâtiment',t.places?t.places+' place'+s(t.places):''].filter(Boolean).join(' · ');
  }
  function quand(f){

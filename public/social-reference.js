@@ -8,7 +8,7 @@
  const dec=n=>typeof n==='number'&&Number.isFinite(n)?DF.format(n):'—';
  const pc=n=>typeof n==='number'&&Number.isFinite(n)?dec(n)+' %':'—';
  const euros=n=>typeof n==='number'&&Number.isFinite(n)?dec(n)+' €':'—';
- const color=['#0ba48d','#3b6ed3','#f5a12e','#ec533a','#9ca6b7','#7d54d9'];
+ const color=['#3d9461','#1178af','#f5a12e','#ec533a','#617685','#934a5c'];
  const btn=(text,css,fn)=>{const b=el('button',css,text);b.type='button';b.onclick=fn;return b};
  const sum=(rows)=>rows.reduce((a,r)=>a+(typeof r.nombre==='number'?r.nombre:0),0);
  function section(root,title,sub){
@@ -48,7 +48,7 @@
   section(root,'Occupation du parc',"Répartition des logements sociaux selon leur situation d'occupation.");
   kpi(root,number(d.total),'logements sociaux','100 %','du parc RPLS communal');
   const a=panel("Situation d'occupation",'Répartition des biens du parc social.');
-  tableBars(a,d.occupation.rows,d.total,['#13a48b','#4073d2','#f7a434','#e95741','#7a5cc4','#98a2b6']);
+  tableBars(a,d.occupation.rows,d.total,['#3d9461','#197cb3','#f7a434','#e95741','#92495b','#5f7483']);
   const b=panel("Synthèse d'occupation",'Logements occupés, vacants ou vides, ou confiés à une association.');
   if(d.occupation.occupied_pct===null){
    b.append(el('p','rs-muted','Détail non diffusé par la source officielle pour ce très petit parc.'));
@@ -56,9 +56,9 @@
   }
   donut(b,d.occupation.occupied_pct,d.occupation.vacants_pct);
   for(const [label,count,pctValue,c] of [
-   ['Logements occupés',d.occupation.occupied,d.occupation.occupied_pct,'#12a18b'],
+   ['Logements occupés',d.occupation.occupied,d.occupation.occupied_pct,'#3b925f'],
    ['Vacants et vides',d.occupation.vacants,d.occupation.vacants_pct,'#f4a333'],
-   ['Pris en charge par une association',d.occupation.association,d.occupation.association_pct,'#7a5cc4']
+   ['Pris en charge par une association',d.occupation.association,d.occupation.association_pct,'#92495b']
   ]){
    const row=el('div','rs-legend-row'),dot=el('i');dot.style.background=c;row.append(dot,el('span',null,label),el('b',null,number(count)),el('small',null,pc(pctValue)));b.append(row);
   }
@@ -68,9 +68,9 @@
   section(root,'Typologie des biens','Lecture de la nature du parc et de la répartition par nombre de pièces.');
   kpi(root,number(d.total),'logements sociaux','Une lecture structurelle','nature du bâti et taille des logements');
   const a=panel('Nature du parc','Collectif ou individuel.');
-  tableBars(a,d.typologie.nature,d.total,['#0fa890','#3c6fd2']);
+  tableBars(a,d.typologie.nature,d.total,['#419764','#1379af']);
   const b=panel('Typologie des logements','Répartition par nombre de pièces.');
-  tableBars(b,d.typologie.pieces,d.total,['#8caae6','#3b6ed2','#426bd0','#273769','#eb0078']);
+  tableBars(b,d.typologie.pieces,d.total,['#ca9c62','#1178af','#0e77ad','#203949','#ca441d']);
   two(root,a,b);
  }
  function age(root,d){
@@ -80,7 +80,7 @@
   kpi(root,number(important?.nombre), 'logements construits entre 20 et 40 ans',
    pc(important?.part),'du parc communal','mint','▦');
   const a=panel('Ancienneté du parc','Données en nombre et en pourcentage du parc total.');
-  tableBars(a,age.rows,d.total,['#109e86','#50bda9','#8aa6eb','#3b6fca','#263665','#8254da']);
+  tableBars(a,age.rows,d.total,['#378f5c','#5fab7c','#5dace1','#0f77ae','#1e3747','#944b5e']);
   const b=panel('Lecture immédiate','');
   const wrap=el('div','rs-age-summary');wrap.append(el('strong',null,pc(d.total?age.forty_plus/d.total*100:null)));
   wrap.append(el('p',null,'des logements ont plus de 40 ans, soit '+number(age.forty_plus)+' logements.'),
@@ -113,8 +113,8 @@
   defs.append(gradient);chart.append(defs);
   for(let i=0;i<=4;i++){
    const v=low+(high-low)*i/4,yy=y(v);
-   chart.append(svg('line',{x1:margin.l,x2:width-margin.r,y1:yy,y2:yy,stroke:'#eaedf2','stroke-dasharray':'2 3'}));
-   const lbl=svg('text',{x:margin.l-7,y:yy+3,'text-anchor':'end','font-size':10,fill:'#8290a4'});
+   chart.append(svg('line',{x1:margin.l,x2:width-margin.r,y1:yy,y2:yy,stroke:'#eef2f5','stroke-dasharray':'2 3'}));
+   const lbl=svg('text',{x:margin.l-7,y:yy+3,'text-anchor':'end','font-size':10,fill:'#586d7c'});
    lbl.textContent=format==='nombre'?number(Math.round(v)):format==='euros'?dec(v)+' €':dec(v)+' %';
    chart.append(lbl);
   }
@@ -123,9 +123,9 @@
   chart.append(svg('path',{d:area,fill:'url(#rsGradient'+colorHex.slice(1)+')'}));
   chart.append(svg('path',{d:line,stroke:colorHex,'stroke-width':2.3,fill:'none','stroke-linecap':'round'}));
   rows.forEach((r,i)=>{
-   const xx=x(i),yy=y(r.valeur),date=svg('text',{x:xx,y:height-9,'text-anchor':'middle','font-size':10,fill:'#8c97a6'});
+   const xx=x(i),yy=y(r.valeur),date=svg('text',{x:xx,y:height-9,'text-anchor':'middle','font-size':10,fill:'#5b707f'});
    date.textContent=r.annee;chart.append(date);
-   const dot=svg('circle',{cx:xx,cy:yy,r:3,stroke:colorHex,'stroke-width':1.5,fill:'#fff'});
+   const dot=svg('circle',{cx:xx,cy:yy,r:3,stroke:colorHex,'stroke-width':1.5,fill:'#f9fdff'});
    const tip=svg('title');tip.textContent=r.annee+' : '+(format==='nombre'?number(r.valeur):format==='euros'?euros(r.valeur):pc(r.valeur));
    dot.append(tip);chart.append(dot);
    const label=svg('text',{x:xx,y:Math.max(11,yy-8),'text-anchor':'middle','font-size':9.5,'font-weight':700,fill:colorHex});
@@ -143,6 +143,8 @@
    if(typeof prev==='number'&&typeof current==='number'){
     const dif=current-prev;
     gap=variant==='pct'?dif:prev?100*dif/prev:null;
+    // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+    if(gap!==null)gap=Math.round(gap*10)/10||0;
    }
    const sign=el('span','rs-year-gap '+(gap===null||gap===0?'neutral':gap>0?'positive':'negative'),
     gap===null?'—':(gap>0?'+':'')+dec(gap)+(variant==='pct'?' pt':' %'));
@@ -155,7 +157,7 @@
   const years=d.evolution.valeurs,latest=years.at(-1),prev=years.at(-2),delta=prev?.valeur>0?100*(latest.valeur/prev.valeur-1):null;
   kpi(root,number(d.total),'logements sociaux en 2025',delta!==null?(delta===0?'Stable':(delta>0?'↑ +':'↓ ')+pc(delta)):'—','par rapport à 2024','blue','⌁');
   const a=panel('Évolution du nombre de logements sociaux','Série 2013–2025.');
-  drawLine(a,years,'#27376b','nombre');
+  drawLine(a,years,'#203949','nombre');
   const b=panel('Valeur et évolution annuelle','');
   annualRows(b,years,'nombre','growth');two(root,a,b,'rs-wide-left');
  }
@@ -163,11 +165,11 @@
   section(root,'Vacance et mobilité','Évolution annuelle des taux de vacance et de mobilité au sein du parc social.');
   const a=panel('Taux de vacance','Données au 1er janvier de chaque année.');
   a.append(el('span','rs-chart-tag',pc(d.vacance.actuel)+' en 2025'));
-  drawLine(a,d.vacance.valeurs,'#e4007e','pct');
+  drawLine(a,d.vacance.valeurs,'#c6421b','pct');
   annualRows(a,d.vacance.valeurs,'pct','pct');
   const b=panel('Taux de mobilité','Données au 1er janvier de chaque année.');
   b.append(el('span','rs-chart-tag',pc(d.mobilite.actuel)+' en 2025'));
-  drawLine(b,d.mobilite.valeurs,'#00a589','pct');
+  drawLine(b,d.mobilite.valeurs,'#3d9461','pct');
   annualRows(b,d.mobilite.valeurs,'pct','pct');two(root,a,b);
  }
  function funding(root,d){
@@ -175,14 +177,14 @@
   const count=d.financements.rows.filter(r=>r.nombre>0).length;
   kpi(root,number(d.total),'logements sociaux',count+' modes de financement','volumes, parts et loyers moyens','mint','◌');
   const a=panel('Mode de financement du parc','Nombre de logements et poids dans le parc total.');
-  tableBars(a,d.financements.rows,d.total,['#12a58e','#51bdab','#e90075','#f5a52c','#7b57e3']);
+  tableBars(a,d.financements.rows,d.total,['#3e9562','#61ab7c','#c8431d','#f5a52c','#964c5f']);
   const b=panel('Loyer moyen au m² selon le financement','Valeurs mensuelles par m² de surface habitable.');
   const plot=el('div','rs-finance-chart'),max=Math.max(1,...d.financements.rows.map(r=>r.loyer||0));
   d.financements.rows.forEach((r,i)=>{
    const col=el('div','rs-finance-col');
    col.append(el('strong',null,euros(r.loyer)));
    const track=el('div','rs-finance-track'),bar=el('div','rs-finance-bar');
-   bar.style.height=Math.max(2,(r.loyer||0)/max*120)+'px';bar.style.background=['#11a58e','#51bdab','#e30075','#f4a434','#7b55df'][i];
+   bar.style.height=Math.max(2,(r.loyer||0)/max*120)+'px';bar.style.background=['#3e9562','#61ab7c','#c3411c','#f4a434','#944b5d'][i];
    track.append(bar);col.append(track,el('small',null,r.label),el('span',null,number(r.nombre)+' logts'));plot.append(col);
   });b.append(plot);two(root,a,b);
  }
@@ -192,24 +194,24 @@
   kpi(root,euros(d.loyers.actuel)+'/m²','loyer moyen en 2025',
    change===null?'—':(change>0?'↑ +':'↓ ')+pc(change),'par rapport à 2024','pink','€');
   const a=panel('Évolution du loyer moyen','Série annuelle 2013–2025 et évolution N / N-1.');
-  drawLine(a,d.loyers.valeurs,'#e6007b','euros');
+  drawLine(a,d.loyers.valeurs,'#c7421c','euros');
   annualRows(a,d.loyers.valeurs,'euros','growth');
   const b=panel('Loyer moyen par ancienneté du parc','Comparaison des six tranches d’âge de construction.');
   const max=Math.max(1,...d.loyers.par_anciennete.map(r=>r.loyer||0));
   d.loyers.par_anciennete.forEach((r,i)=>{
    const line=el('div','rs-age-rent-row');line.append(el('span',null,r.label));
    const track=el('div','rs-bar-track'),fill=el('div','rs-bar-fill');fill.style.width=((r.loyer||0)/max*100)+'%';
-   fill.style.background=['#10a48e','#50bbaa','#89a8ed','#3c6ed1','#27366a','#8657d9'][i];
+   fill.style.background=['#3d9461','#5fa97b','#ce9a55','#1178af','#1f3848','#974d60'][i];
    track.append(fill);line.append(track,el('strong',null,euros(r.loyer)+'/m²'));b.append(line);
   });two(root,a,b,'rs-wide-left');
  }
  const BINS=[
-  {id:'u5',label:'Moins de 5 logements',color:'#173e67',test:x=>x<5},
-  {id:'5to14',label:'De 5 à 14 logements',color:'#3a91b7',test:x=>x>=5&&x<=14},
-  {id:'15to24',label:'De 15 à 24 logements',color:'#18b49e',test:x=>x>=15&&x<=24},
+  {id:'u5',label:'Moins de 5 logements',color:'#223b4b',test:x=>x<5},
+  {id:'5to14',label:'De 5 à 14 logements',color:'#3f8abb',test:x=>x>=5&&x<=14},
+  {id:'15to24',label:'De 15 à 24 logements',color:'#4ba26e',test:x=>x>=15&&x<=24},
   {id:'25to49',label:'De 25 à 49 logements',color:'#f3c042',test:x=>x>=25&&x<=49},
   {id:'50to99',label:'De 50 à 99 logements',color:'#f38930',test:x=>x>=50&&x<=99},
-  {id:'100plus',label:'Plus de 100 logements',color:'#df0076',test:x=>x>=100}
+  {id:'100plus',label:'Plus de 100 logements',color:'#c0401b',test:x=>x>=100}
  ];
  const PERIODS=[
   {id:'pre1940',label:'Avant 1940',test:x=>x<1940},
@@ -250,6 +252,7 @@
   const a=document.createElement('a');a.href=u;a.download='RPLS-2025-points-'+code+'.csv';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),1200);
  }
+ const pluriels=n=>number(n)+' logement'+(n>1?'s':'');
  function map(root,d,state){
   section(root,'Carte géolocalisée','Localisation des logements sociaux par point RPLS, filtrable selon le nombre de logements et la période de construction.');
   const wrapper=el('div','rs-map-layout'),filter=el('div','rs-map-filters'),body=el('div','rs-map-body');
@@ -264,7 +267,7 @@
   filter.append(el('div','rs-filters-title','PÉRIODE DE CONSTRUCTION'));
   for(const cat of PERIODS){
    const row=el('label','rs-checkbox'),input=el('input');input.type='checkbox';input.checked=true;
-   const dot=el('i');dot.style.background='#23366e';row.append(input,dot,el('span',null,cat.label));filter.append(row);
+   const dot=el('i');dot.style.background='#1f3848';row.append(input,dot,el('span',null,cat.label));filter.append(row);
    inputs.push({input,set:years,id:cat.id});
   }
   const reset=btn('Réinitialiser','rs-reset',()=>{
@@ -274,21 +277,26 @@
   const info=el('div','rs-map-bottom');body.append(info);
   const exportButton=btn('↓ Export CSV','rs-export',()=>exportGeo(current,d.code_insee));filter.append(exportButton);
   wrapper.append(filter,body);root.append(wrapper);
-  const all=d.geo?.points||[];
+  const geo=d.geo||{},all=geo.points||[];
+  const places=all.reduce((a,p)=>a+p.nombre,0),sans=geo.non_geolocalises||0;
   let current=all.slice(),markers=null, leafletMap=null,Llib=null;
-  const markerColor=p=>BINS.find(b=>b.test(p.nombre))?.color||'#253c62';
+  const markerColor=p=>BINS.find(b=>b.test(p.nombre))?.color||'#213a4a';
   const selected=p=>BINS.some(cat=>size.has(cat.id)&&cat.test(p.nombre))&&PERIODS.some(cat=>years.has(cat.id)&&cat.test(p.annee));
   const apply=()=>{
    current=all.filter(selected);
-   info.textContent=d.code_insee+' — '+number(current.length)+' positions, '+number(current.reduce((a,p)=>a+p.nombre,0))+' logements représentés. '+
-    'Source : RPLS 2025 — positions indicatives, certaines localisations pouvant être imprécises.';
+   if(!all.length){info.textContent='Source : RPLS 2025.';return}
+   const visibles=current.reduce((a,p)=>a+p.nombre,0),pluriel=(n,mot)=>number(n)+' '+mot+(n>1?'s':'');
+   info.replaceChildren(el('strong',null,pluriel(places,'logement')+' placé'+(places>1?'s':'')+', '+number(sans)+' sans position connue.'),
+    ' '+(current.length<all.length?'Filtre en cours : '+pluriel(visibles,'logement')+' sur '+pluriel(current.length,'position')+'. ':'')+
+    (d.total&&d.total!==places+sans?'Le tableau communal compte '+pluriel(d.total,'logement')+' : ce sont deux fichiers distincts du ministère, leurs totaux peuvent différer un peu. ':'')+
+    'Source : RPLS 2025, '+number(all.length)+' positions indicatives.');
    if(!leafletMap||!Llib)return;
    if(markers)markers.clearLayers();
    else{markers=Llib.layerGroup().addTo(leafletMap)}
    const canvas=Llib.canvas({padding:.4});
    for(const p of current){
     const dot=Llib.circleMarker([p.lat,p.lng],{renderer:canvas,radius:Math.max(4,Math.min(9,3+Math.sqrt(p.nombre))),
-     color:'#fff',weight:1,fillColor:markerColor(p),fillOpacity:.88});
+     color:'#f9fdff',weight:1,fillColor:markerColor(p),fillOpacity:.88});
     const text=el('div');text.append(el('strong',null,number(p.nombre)+' logements sociaux'));
     text.append(el('div',null,'Construction moyenne : '+(p.annee||'non renseignée')));
     if(p.precision_m!==null)text.append(el('small',null,'Précision indicative : '+number(p.precision_m)+' m'));
@@ -298,7 +306,12 @@
   inputs.forEach(({input,set,id})=>input.onchange=()=>{if(input.checked)set.add(id);else set.delete(id);apply()});
   apply();
   if(!all.length){
-   mapDiv.append(el('p','rs-no-geo','Aucun point RPLS géolocalisé publié pour ce territoire. Les indicateurs communaux restent disponibles.'));
+   const vide=el('p','rs-no-geo',geo.statut==='panne'?'Les positions des logements n’ont pas pu être chargées : la source ne répond pas. Les chiffres de la commune restent disponibles.':
+    geo.statut==='absent'?'Aucun logement social recensé dans cette commune au 1er janvier 2025.':
+    geo.statut==='disponible'?pluriels(geo.nombre_logements)+' sans position connue dans le fichier du ministère : aucun point à afficher.':
+    'Chargement des positions…');
+   vide.setAttribute('role','status');mapDiv.append(vide);
+   if(geo.statut==='panne')vide.append(el('br'),btn('Réessayer','rs-reset',()=>window.atlasReloadParcSocial?.()));
    return;
   }
   getLeaflet().then(async L=>{
@@ -311,14 +324,14 @@
     const res=await fetch('https://geo.api.gouv.fr/communes/'+encodeURIComponent(d.code_insee)+'?geometry=contour&format=geojson');
     if(res.ok&&mapDiv.isConnected){
      const feature=await res.json();
-     L.geoJSON(feature,{style:{color:'#233b6e',weight:2,fillOpacity:0,opacity:.85}}).addTo(leafletMap);
+     L.geoJSON(feature,{style:{color:'#233c4c',weight:2,fillOpacity:0,opacity:.85}}).addTo(leafletMap);
     }
    }catch(_){}
    if(!mapDiv.isConnected)return;
    const point=state.loc;
    if(typeof point?.latitude==='number'&&typeof point?.longitude==='number'){
     const mark=L.circleMarker([point.latitude,point.longitude],{radius:9,color:'#facc15',weight:3,
-     fillColor:'#df0075',fillOpacity:1});mark.bindPopup(el('span',null,'Adresse étudiée'));mark.addTo(leafletMap);
+     fillColor:'#c0401b',fillOpacity:1});mark.bindPopup(el('span',null,'Adresse étudiée'));mark.addTo(leafletMap);
    }
    apply();requestAnimationFrame(()=>{if(mapDiv.isConnected)leafletMap.invalidateSize()});
   }).catch(e=>{mapDiv.replaceChildren();mapDiv.append(el('p','rs-no-geo','Le fond de carte ne peut pas être chargé : '+e.message))});

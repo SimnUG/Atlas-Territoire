@@ -177,6 +177,25 @@ async function town(code){
   return townData(code,files,archive,errors);
  },30*60000);
 }
+/* Les fichiers de 2021 commençaient autrefois au 1er juillet. Dès que les données du
+ * département contiennent des ventes plus anciennes, l'année est entière pour toutes ses
+ * communes, même celle qui n'a rien vendu au premier semestre. */
+const premierSemestre=serie=>[serie?.appartements,serie?.maisons].some(x=>
+ Object.values(x?.annees?.['2021']?.semestres?.['1']||{}).some(t=>t?.count>0));
+const departements2021=new Map();
+function annee2021(code,ventes=[]){
+ if(ventes.some(v=>v.annee===2021&&v.semestre===1))return 'disponible';
+ const dep=String(code||'').slice(0,2),index=snapshot('epci');
+ if(!index)return 'semestre_2';
+ if(!departements2021.has(dep))departements2021.set(dep,Object.values(index.groups||{}).some(g=>
+  g.codes?.length&&g.codes.every(c=>c.startsWith(dep))&&premierSemestre(g)));
+ return departements2021.get(dep)?'disponible':'semestre_2';
+}
+// Même règle pour les fichiers déjà préparés, sans attendre leur prochaine mise à jour.
+function corriger2021(data,code){
+ if(data?.periodes?.[2021]!=='semestre_2'||!premierSemestre(data)&&annee2021(code)!=='disponible')return data;
+ return {...data,periodes:{...data.periodes,2021:'disponible'}};
+}
 function townData(code,files,archive,errors=[]){
   const published=files.filter(x=>x.disponible);
   const old=archive.par_commune?.[code]||{};
@@ -191,7 +210,7 @@ function townData(code,files,archive,errors=[]){
    }else{
     const found=files.find(file=>file.annee===y);
     periods[y]=errors.some(err=>err.annee===y)?'erreur':found?.disponible?
-     y===2021?'semestre_2':y===2026?'semestre_1':'disponible':'non_publié';
+     y===2021?annee2021(code,sales):y===2026?'semestre_1':'disponible':'non_publié';
    }
   }
   return {statut:'disponible',code_insee:code,ventes:sales,annees:YEARS,
@@ -257,7 +276,7 @@ async function commune(code,params){
    try{
     const data=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(bytes,'base64'),{maxOutputLength:256000}));
     if(data.code_insee===code&&data.statut==='disponible'&&data.note_dvf&&data.appartements&&data.maisons)
-     return {...data,prepare_le:index.generatedAt};
+     return {...corriger2021(data,code),prepare_le:index.generatedAt};
    }catch{/* Index illisible : récupération habituelle commune par commune. */}
   }
  }
@@ -302,7 +321,7 @@ async function epci(code){
   if(!local||local.epci.code===ready.epci.code&&local.communes.length===ready.codes.length&&
     local.communes.every(c=>ready.codes.includes(c.code))){
    const {codes,...report}=ready;
-   return {...report,code_insee:code,prepare_le:index.generatedAt};
+   return {...corriger2021(report,code),code_insee:code,prepare_le:index.generatedAt};
   }
  }
  const {epci:group,communes}=await members(code);
@@ -336,9 +355,8 @@ function aggregateEpci(group,communes,rawResults,archives,years=YEARS.filter(y=>
    const matched=rawResults.filter(x=>x.annee===y);
    const covered=new Set(matched.filter(x=>x.disponible).map(x=>x.code));
    const complete=matched.length===communes.length&&communes.every(c=>covered.has(c.code));
-   periods[y]=complete?(y===2021?'semestre_2':y===2026?'semestre_1':'disponible'):'incomplet';
-   if(!complete)continue;
-   for(const file of matched)for(const sale of file.ventes)all.push(sale);
+   if(complete)for(const file of matched)for(const sale of file.ventes)all.push(sale);
+   periods[y]=complete?(y===2021?annee2021(communes[0].code,all):y===2026?'semestre_1':'disponible'):'incomplet';
   }
   if(large)for(const y of [2021,2022,2023,2024,2026])periods[y]='non_calculé';
   for(const year of [2019,2020]){

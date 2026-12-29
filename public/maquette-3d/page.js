@@ -11,31 +11,46 @@
   if(!E.fiche||E.refus||E.fiche.id===ouverte)return;
   ouverte=E.fiche.id;history.replaceState(null,'',location.pathname+'?maquette='+ouverte);
  }
- M.maj=()=>{
-  suivre();$('refus').hidden=!E.refus;
+ M.maj=()=>M.relief.figer(toutRefaire);
+ function toutRefaire(){
+  suivre();if(E.refus&&$('refus').hidden)M.montrerFiche(true); // l'alerte ne doit pas rester cachée avec la fiche
+  $('refus').hidden=!E.refus;
   if(!A.monde)return;
-  M.construire();M.panneau();M.sources();A.sale=true;
+  M.construire();M.majRelief();M.panneau();M.couches();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
-  document.querySelectorAll('.outils:not(.outils2d) button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));
-  M.bandeau();M.placer();M.dessiner();
- };
- M.finirTrace=()=>{if(!M.projet.finirTrace())$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
+  document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
+  $('droits').hidden=!E.trace&&E.outil!=='separer';$('droits').setAttribute('aria-pressed',E.droits);
+  const sans=!M.projet.terrains().length;$('rester').disabled=sans;$('rester').title=sans?'Choisir d’abord les parcelles.':'Rien de ce que l’on dessine ne dépasse des limites';$('rester').setAttribute('aria-checked',!E.S.horsTerrain);$('resterNote').hidden=!sans;
+  M.suivreQuestion();M.bandeau();if(E.dit){$('aide').textContent=E.dit;E.dit=null}M.placer();M.dessiner();
+ }
+ M.finirTrace=()=>{const r=M.projet.finirTrace();if(typeof r==='string')$('aide').textContent=r;else if(!r)$('aide').textContent='Les côtés de cette forme se croisent, ou elle est trop petite. Annuler un point avec Retour arrière.'};
 
  /* ---------- panneau ---------- */
- const CHAMPS={nom:'nom',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio'};
+ const CHAMPS={nom:'nom',p_largeur:'largeur',p_toit:'toit',p_h1:'h1',p_h:'h',p_ret:'ret',p_pente:'pente',p_z0:'z0',p_ang:'ang',p_ratio:'ratio',p_hs:'hs'},PLACES={p_large:'large',p_long:'long',p_allee:'allee'};
  const REFUS='Le ratio va de 0,50 à 1,00. L’ancien est conservé.';
  $('props').addEventListener('change',e=>{
   const t=e.target;if(!choisi())return;
-  if(!M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value))$('aide').textContent=t.id==='p_ratio'?REFUS:'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
+  if(t.classList.contains('p_angles')){E.angles=t.checked;return}
+  if(t.id==='p_chaque'){M.projet.retraitAttique(choisi(),t.checked);return}
+  if(t.dataset.avec){M.choisirMeme(choisi(),M.projet.obj(+t.dataset.avec),t.value==='oui');return}
+  if(t.dataset.cote!==undefined||t.closest('.aussi'))return; // la fiche d'un étage s'en occupe
+  if(PLACES[t.id]){if(!M.projet.reglerPlaces(PLACES[t.id],t.value)){M.panneau();$('aide').textContent=M.refusPlaces(PLACES[t.id])}return}
+  const bon=M.projet.regler(t.dataset.k!==undefined?+t.dataset.k:CHAMPS[t.id],t.value);
+  if(typeof bon==='string')$('aide').textContent=bon;else if(!bon)$('aide').textContent=t.id==='p_ratio'?REFUS:t.id==='p_largeur'?'La largeur d’une voie va de 3 à 12 m. L’ancienne est conservée.':t.id==='p_hs'?'La hauteur d’un sous-sol va de 2,20 à 5 m. L’ancienne est conservée.':'Cette valeur n\'est pas possible ici. L\'ancienne est conservée.';
  });
  $('props').addEventListener('click',e=>{
   const o=choisi(),i=e.target.closest('button')?.id;if(!o||!i)return;
   if(i==='np')M.projet.niveaux(o,1);
   if(i==='nm')M.projet.niveaux(o,-1);
+  if(i==='ap'||i==='am'){const refus=M.projet.hauts(o,i==='ap'?1:-1);if(refus)$('aide').textContent=refus}
+  if(i==='sp'){M.projet.sousSols(o,1);if(!$('c_sous').checked)$('aide').textContent='Sous-sol ajouté. Pour le voir en 3D, cocher « Sous-sols » dans « Afficher ».'}
+  if(i==='sm')M.projet.sousSols(o,-1);
   if(i==='dupli')dupliquer();
   if(i==='suppr')supprimer();
+  if(i==='separer')prendre(E.outil==='separer'?'choisir':'separer');
   if(i==='couper')prendre(E.outil==='couper'?'choisir':'couper');
   if(i==='ratioProjet')M.projet.reprendreRatio();
+  if(i==='fins')M.basculerFins();
   if(i==='niveaux'){M.tousNiveaux=!M.tousNiveaux;M.panneau()}
  });
  /* Ratio du projet : le bouton laisse la place à un champ. Entrée valide, Échap annule. */
@@ -55,14 +70,18 @@
 
  /* ---------- outils et bandeau ---------- */
  document.querySelector('.outils').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||!A.monde)return;
+  const b=e.target.closest('button:not(.bt)');if(!b||!A.monde)return;
+  if(b.id==='droits'){E.droits=!E.droits;M.maj();return}
+  if(b.id==='rester'){M.projet.resterDedans(!!E.S.horsTerrain);M.maj();return}
+  if(!b.dataset.forme&&!b.dataset.trace&&!b.dataset.outil)return;
   if(b.dataset.forme)M.projet.poser(b.dataset.forme,oeil.c);
   else if(b.dataset.trace)prendre('tracer',b.dataset.trace);
   else prendre(b.dataset.outil);
  });
  $('finir').onclick=M.finirTrace;$('stop').onclick=()=>prendre('choisir');
  $('annuler').onclick=annuler;$('retablir').onclick=retablir;
- for(const c of ['c_bat','c_rec','c_ter','c_tout'])$(c).onchange=()=>{A.sale=true};
+ for(const c of ['c_bat','c_rec','c_ter','c_tout','c_poi','c_alt'])$(c).onchange=()=>{A.sale=true};
+ $('c_sous').onchange=$('c_courbes').onchange=()=>M.maj();
  M.boutonsVue=()=>{for(const [i,m] of [['v3d','3d'],['vplan','plan'],['vface','face']])$(i).setAttribute('aria-pressed',oeil.mode===m)};
  const voir=v=>{Object.assign(oeil,v);M.boutonsVue();M.cadrer();M.maj()};
  $('v3d').onclick=()=>voir({mode:'3d',ortho:false,...M.regard()});
@@ -80,17 +99,19 @@
  addEventListener('keydown',e=>{
   if(e.target.closest('input,select,textarea'))return;
   const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(M.perspective&&!(c&&(k==='z'||k==='y')))return; // dans la perspective, le clavier sert à marcher : il ne change pas le projet
   if(c&&k==='z'){e.preventDefault();e.shiftKey?retablir():annuler()}
   else if(c&&k==='y'){e.preventDefault();retablir()}
   else if(c&&k==='d'){e.preventDefault();dupliquer()}
-  else if(k==='escape')prendre('choisir');
+  else if(k==='escape'){if(!M.lacherBande())prendre('choisir')}
   else if(k==='enter'&&E.trace&&!e.target.closest('button'))M.finirTrace();
   else if(k==='backspace'&&E.trace){e.preventDefault();E.trace.pts.pop();M.bandeau();A.sale=true}
+  else if(M.projet.etage()&&(k==='delete'||k==='backspace'||k.startsWith('arrow')))dire('Choisir « Tout le bâtiment » pour le déplacer ou le supprimer.');
   else if((k==='delete'||k==='backspace')&&!E.trace){e.preventDefault();supprimer()}
   else if(k.startsWith('arrow')&&choisi()&&choisi().kind!=='terrain'&&!e.target.closest('button')){
    e.preventDefault();
    const o=choisi(),w=axe(),p=e.shiftKey?1:.1,d={arrowleft:[-p,0],arrowright:[p,0],arrowup:[0,p],arrowdown:[0,-p]}[k];
-   o.pts=o.pts.map(a=>add(a,tour(d,w)));valider();
+   const g=o.pts,l=M.projet.suite(o);M.projet.limiter(o,x=>M.projet.bouger(o,a=>add(a,x),g,l),[0,0],tour(d,w),true,true);valider();
   }
  });
 
@@ -140,8 +161,9 @@
   }catch(e){return'Les parcelles demandées n\'ont pas pu être chargées. '+raison(e)}
  }
  /* Bâtiments voisins, chargés après l'affichage du terrain. Une panne de l'IGN ne bloque pas la maquette. */
- async function chargerBatiments(){
-  const s=M.projet.site();if(!s.id||s.perdu||s.batiments||!s.emprise)return;
+ /* encore : les relire, pour une maquette enregistrée avant que l'altitude de leur toit soit gardée. */
+ M.chargerBatiments=async encore=>{
+  const s=M.projet.site();if(!s.id||s.perdu||s.batiments&&!encore||!s.emprise)return;
   M.etatBatiments='chargement…';M.sources();
   try{
    const r=await fetch('/api/maquette-3d/batiments?'+new URLSearchParams({emprise:s.emprise.join(',')}),{signal:AbortSignal.timeout(20000)});
@@ -149,7 +171,7 @@
    M.projet.poserVoisins(s.id,window.MaquetteTerrain.voisins(d,s.centre),d.limites);
   }catch(e){M.etatBatiments='non affichés. '+(e.name==='Error'&&e.message||'Service de l’IGN indisponible.')+' Recharger la page pour réessayer.'}
   M.maj();
- }
+ };
  async function demarrer(){
   const ids=demandees();
   // Aucun terrain demandé et aucune maquette à rouvrir : commencer par l'adresse.
@@ -162,9 +184,12 @@
   // Un vrai terrain s'ouvre sous un angle dégagé, revu quand les bâtiments voisins arrivent.
   const cadrer=()=>{if(M.projet.site().id)Object.assign(oeil,M.regard());M.cadrer()};
   M.maj();cadrer();if(message)dire(message);
-  const vue=JSON.stringify(oeil);
-  await chargerBatiments();
-  if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}
+  M.preparerImages();
+  // La vue se recadre à chaque arrivée, sauf si l'on a déjà bougé.
+  for(const charger of [M.chargerBatiments,M.chargerRelief]){
+   const vue=JSON.stringify(oeil);await charger();
+   if(JSON.stringify(oeil)===vue){cadrer();if(message&&!E.hist.length)dire(message)}
+  }
  }
  /* La même maquette a pu être changée, renommée ou supprimée ailleurs entre-temps. */
  const relire=()=>{const reste=A.monde&&M.projet.synchroniser();if(A.monde)window.Plan2D.rafraichir();if(reste===false)dire('Cette maquette a été supprimée de « Mes maquettes ». La modifier l’enregistre de nouveau.')};

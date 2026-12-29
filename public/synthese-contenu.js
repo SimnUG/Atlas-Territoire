@@ -2,7 +2,7 @@
 /* Projection des graphiques et tableaux existants vers la synthèse.
  * Une rubrique sélectionnée n'est jamais remplie par des nombres simulés.
  * Les fragments sont obtenus à partir des mêmes renderers et du même state
- * que les pages normales d'Atlas Territoires.
+ * que les pages normales d'Atlas.
  */
 (function(){
  const RENDERERS={
@@ -14,7 +14,11 @@
   permis:'AtlasPermisPage',prix:'AtlasPrixPage',
   loyers:'AtlasLoyersPage',batiments:'AtlasBatimentsPage'
  };
+ const PLANCHES=['regard','attractivite','habitants','habitat','economie'];
  const GROUP_MAP={
+  'focus-commune':Object.fromEntries(PLANCHES.map(id=>[id,['svg']])),
+  focus:{ventes:['table']},risques:{communaux:['table']},
+  artificialisation:{periodes:['table'],usages:['table'],annees:['table']},
   population:{
    evolution:['.atlas-pop-overview'],ages:['[data-population-section="ages"]'],
    csp:['[data-population-section="csp"]'],origines:['[data-population-section="origines"]']},
@@ -139,6 +143,10 @@
     sub==='epci'?[state.rentEpci,state.rentEpciHistory].some(valid):
     sub?valid(state.rent):[state.rent,state.rentEpci,state.rentEpciHistory,state.rentYield].some(valid),
    batiments:valid(state.batimentsData)&&(sub!=='ademe'||!!state.analysis?.dpe?.enregistrements?.some(x=>x?.numero)),
+   'focus-commune':!!state.focusCommune?.boards?.length,
+   focus:!!state.quartier?.commune,
+   risques:!!state.risk,
+   artificialisation:!!state.enaf?.valeurs,
    programmation:!!state.analysis,
    commercialisation:!!state.analysis
   };
@@ -146,7 +154,8 @@
  }
  function fallback(id,item,state,reason){
   const box=el('div','sy-data-unavailable');
-  const message=!dataReady(id,state,item)
+  const message=id==='focus'&&['municipality','commune'].includes(state.loc?.type)?'Choisissez une adresse précise pour comparer son quartier.'
+   :!dataReady(id,state,item)
    ?'Les observations officielles de cette rubrique ne sont pas encore chargées ou sont indisponibles pour cette commune.'
    :reason||'Aucune donnée vérifiée correspondante n’est actuellement affichée dans cette partie de la plateforme.';
   box.append(el('span',null,'Données indisponibles'),el('p',null,message));
@@ -290,7 +299,7 @@
     const tbody=el('tbody');valid.forEach(x=>{
      const row=el('tr');[x.nom,x.valeur,x.unite||'',x.millesime||''].forEach(v=>row.append(el('td',null,v)));tbody.append(row);
     });table.append(tbody);wrapper.append(table);
-    wrapper.append(el('p','sy-source-line','Source : indicateurs officiels collectés par Atlas Territoires, avec leurs millésimes.'));
+    wrapper.append(el('p','sy-source-line','Source : indicateurs officiels collectés par Atlas, avec leurs millésimes.'));
    }
   }
   return wrapper.childElementCount?wrapper:null;
@@ -302,7 +311,7 @@
    const records=Array.isArray(state.batimentsData?.batiments)?state.batimentsData.batiments:[];
    columns=[['adresse','Adresse'],['dpe','Classe DPE'],['surface','Emprise (m²)'],
     ['annee_construction','Année de construction'],['usage','Usage'],['logements','Logements']];
-   rows=records;title='Inventaire BDNB des groupes de bâtiments de la commune';
+   rows=records;title='Bâtiments autour de l’adresse, environ 250 mètres'+(state.batimentsData.exhaustif?'':' (lecture incomplète)');
   }else if(id==='permis'&&['carte','details'].includes(sub)){
    rows=Array.isArray(state.permisData?.dossiers)?state.permisData.dossiers:[];
    columns=[['id','Référence permis'],['adresse','Adresse'],['date','Date'],
@@ -317,7 +326,7 @@
   }
   if(!rows.length)return null;
   n.append(el('h3','sy-geographic-title',title),
-   el('p','sy-source-line','Source : données officielles déjà récupérées par Atlas Territoires. Les emplacements cartographiques interactifs sont représentés par leur inventaire dans le document Word.'));
+   el('p','sy-source-line','Source : données officielles déjà récupérées par Atlas. Les emplacements cartographiques interactifs sont représentés par leur inventaire dans le document Word.'));
   const table=el('table','sy-real-table'),thead=el('thead'),header=el('tr');
   columns.forEach(([,label])=>header.append(el('th',null,label)));
   thead.append(header);table.append(thead);
@@ -329,7 +338,7 @@
    const line=el('tr');
    for(const [key] of columns){
     const value=record?.[key];
-    line.append(el('td',null,value===null||value===undefined||value===''?'—':String(value)));
+    line.append(el('td',null,value===null||value===undefined||value===''?'—':typeof value==='number'&&key!=='annee_construction'?value.toLocaleString('fr-FR',{maximumFractionDigits:0}):String(value)));
    }
    tbody.append(line);
   }
@@ -340,10 +349,24 @@
    'Aperçu de '+visible.length+' éléments sur '+total+'. Consultez le détail dans l’onglet d’origine.'));
   return n;
  }
+ // La planche de l'onglet Focus commune, dessinée avec les mêmes chiffres.
+ function planche(sub,state,width){
+  const board=state.focusCommune.boards[PLANCHES.indexOf(sub)];
+  const {svg}=window.AtlasFocusPlanches.board(board,width);
+  return {intro:board.intro,svg:document.importNode(new DOMParser().parseFromString(svg,'image/svg+xml').documentElement,true)};
+ }
  function extract(id,sub,state){
   if(!state?.loc)return fallback(id,sub,state);
   if(['scenario','comparables','financement'].includes(sub)&&window.AtlasProjet)return window.AtlasProjet.report(state,sub);
   if(!dataReady(id,state,sub))return fallback(id,sub,state);
+  if(id==='focus-commune'){
+   const {intro,svg}=planche(sub,state,820),box=el('div','sy-real-content sy-planche');
+   box.append(el('p',null,intro),svg);return box;
+  }
+  if(['focus','risques','artificialisation'].includes(id)){
+   const box=el('div','sy-real-content');
+   box.append(...window.AtlasContexteMarche.contenu(id,sub,state));return box;
+  }
   if(id==='programmation'||id==='commercialisation')return basicData(id,sub,state)||fallback(id,sub,state);
   // Les histogrammes BPE sont récupérés depuis le même rendu que l'onglet.
   // Une carte interactive Leaflet ne peut pas toujours être copiée
@@ -371,5 +394,5 @@
   if(!text&&!content.querySelector('svg,img,table'))return fallback(id,sub,state);
   return content;
  }
- window.AtlasSyntheseContenu={extract,renderHost,groupBlocks,dataReady,mapping:GROUP_MAP};
+ window.AtlasSyntheseContenu={extract,planche,renderHost,groupBlocks,dataReady,mapping:GROUP_MAP};
 })();

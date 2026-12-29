@@ -88,7 +88,7 @@
    b.piece(k?(x0+s)/2:x0+.8,-DEG/2,k?'Dégagement':'Séjour-cuisine');
    if(k){b.piece(s+.7,-DEG/2,'Séjour-cuisine');P.ouvrir('porte',B.vers(s,-DEG/2),.83,B.vers(s+1,-DEG/2))}
    if(!etage){ // la porte d'entrée, au bout du dégagement
-    const p=B.vers(x0-.0,-DEG/2),m=C.facades(contour).map(w=>{const u=C.sens(w),q=dot(sub(p,w.a),u);return{p:add(w.a,u,q),d:Math.abs(dot(sub(p,w.a),[-u[1],u[0]])),q,l:C.long(w)}}).filter(w=>w.q>.6&&w.q<w.l-.6).sort((x,y)=>x.d-y.d)[0];if(m)P.ouvrir('porte',m.p,.93,add(m.p,B.U));
+    const p=B.vers(x0-.0,-DEG/2),m=C.facades(contour).map(w=>{const u=C.sens(w),q=dot(sub(p,w.a),u);return{p:add(w.a,u,q),d:Math.abs(dot(sub(p,w.a),[-u[1],u[0]])),q,l:C.long(w)}}).filter(w=>w.q>.6&&w.q<w.l-.6&&!K.cachee(w.p,.6)).sort((x,y)=>x.d-y.d)[0];if(m)P.ouvrir('porte',m.p,.93,add(m.p,B.U));
    }
    // Le séjour, d'une façade à l'autre : balcon devant, fenêtre derrière.
    const g=k?sA:A.u0,q=Lo.lecteur(A,g,f,1),d=P.repere(q.O,q.U,q.V,c.log);d.k=k;
@@ -139,7 +139,7 @@
     else{a.piece(m,1,'Rangement');if(p.b-p.a>.95)a.porte(m,0,m,1,0,.73)}
    }
    if(k){a.piece((u0+s)/2,v,'Dégagement');a.piece(s+.7,.8,'Séjour-cuisine');P.ouvrir('porte',A.vers(s,v),.83,A.vers(s+1,v))}else a.piece(u0+.8,v,'Séjour-cuisine');
-   if(!etage){const p=A.vers(u0,v),m=C.facades(contour).map(w=>{const u=C.sens(w),q=dot(sub(p,w.a),u);return{p:add(w.a,u,q),d:Math.abs(dot(sub(p,w.a),[-u[1],u[0]])),q,l:C.long(w)}}).filter(w=>w.q>.55&&w.q<w.l-.55).sort((x,y)=>x.d-y.d)[0];if(m)P.ouvrir('porte',m.p,.93,add(m.p,U))}
+   if(!etage){const p=A.vers(u0,v),m=C.facades(contour).map(w=>{const u=C.sens(w),q=dot(sub(p,w.a),u);return{p:add(w.a,u,q),d:Math.abs(dot(sub(p,w.a),[-u[1],u[0]])),q,l:C.long(w)}}).filter(w=>w.q>.55&&w.q<w.l-.55&&!K.cachee(w.p,.55)).sort((x,y)=>x.d-y.d)[0];if(m)P.ouvrir('porte',m.p,.93,add(m.p,U))}
    const g=s,q=Lo.lecteur(T,g,f,1),d=P.repere(q.O,q.U,q.V,c.log);d.k=k;
    if(dedans){const bal=Lo.loggia(q,k,q.W,false);if(!bal)return null;Lo.exterieur(d,q,0,q.W,k,bal)}
    else{if(!q.fenetre(0,q.W,2.4,1))return null; // séjour court : le balcon peut aller aussi sur la façade du dégagement

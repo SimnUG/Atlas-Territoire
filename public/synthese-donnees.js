@@ -3,14 +3,9 @@
 (function(){
  // La cartographie de l'onglet Équipements reste masquée ; les autres rubriques conservent leurs sous-parties.
  const CATALOGUE=[
-  {id:'programmation',label:'Programmation théorique',group:'Programmation',items:[
-   ['scenario','Scénario de logements et surfaces'],['demographie','Indicateurs démographiques et évolution de population'],
-   ['logements','Composition du parc de logements existant'],
-   ['permis','Dynamique des permis de construire'],
-   ['prix','Indicateurs de prix immobiliers']]},
-  {id:'commercialisation',label:'Commercialisation',group:'Programmation',items:[
-   ['comparables','Références de programmes neufs'],['financement','Hypothèses de prix et de solvabilité'],['prix-marche','Prix du marché immobilier'],['revenus','Revenus et pouvoir d’achat des ménages'],
-   ['loyers','Loyers du parc privé'],['dvf','Transactions immobilières DVF']]},
+  {id:'focus-commune',label:'Focus commune',group:'Territoire',items:[
+   ['regard','En un regard'],['attractivite','Attractivité'],['habitants','Habitants et ménages'],
+   ['habitat','Habitat'],['economie','Économie et emploi']]},
   {id:'population',label:'Population',group:'Socio / Démographie',items:[
    ['evolution','Population : évolution en séries longues'],['ages','Population par tranches d’âge'],
    ['csp','Population par catégorie socioprofessionnelle (CSP)'],['origines','Population par origines']]},
@@ -84,14 +79,21 @@
    ['evolution','Évolution historique des loyers'],
    ['rendement','Rendement locatif brut'],
    ['epci','Position de la commune dans son intercommunalité']]},
-  {id:'batiments',label:'Bâtiments et DPE',group:'Immobilier',items:[
-   ['carte','Carte géolocalisée des bâtiments et emprises'],
+  {id:'focus',label:'Quartier et ventes DVF',group:'Terrain et quartier',items:[
+   ['ventes','Ventes et prix médians : quartier, commune et intercommunalité']]},
+  {id:'batiments',label:'Bâtiments et DPE',group:'Terrain et quartier',items:[
+   ['carte','Bâtiments autour de l’adresse'],
    ['dpe','Répartition des bâtiments selon le DPE'],
    ['emprise','Emprise au sol des bâtiments'],
    ['nature','Nature et type des bâtiments'],
    ['proprietaires','Typologie des propriétaires'],
    ['fiche','Fiche détaillée des bâtiments : description, propriétaires personnes morales, copropriétés, DPE, mutations DVF et risques'],
-   ['ademe','Diagnostics ADEME associés à l’adresse']]}
+   ['ademe','Diagnostics ADEME associés à l’adresse']]},
+  {id:'risques',label:'Risques territoriaux',group:'Terrain et quartier',items:[
+   ['communaux','Risques recensés dans la commune']]},
+  {id:'artificialisation',label:'Artificialisation',group:'Terrain et quartier',items:[
+   ['periodes','Consommation d’espaces depuis 2011'],['usages','Destinations des espaces consommés'],
+   ['annees','Évolution annuelle']]}
  ];
  const expandedByStudy=new Map();
  const allKeys=new Set(CATALOGUE.flatMap(g=>g.items.map(([id])=>g.id+'.'+id)));
@@ -111,7 +113,12 @@
   }catch(_){return new Set()}
  }
  function save(key,selected){
-  try{localStorage.setItem(key,JSON.stringify({selected:[...selected],updatedAt:Date.now()}))}
+  try{
+   // Les choix faits dans une rubrique retirée du menu restent enregistrés, sans être affichés.
+   const avant=JSON.parse(localStorage.getItem(key)||'null')?.selected;
+   const retires=Array.isArray(avant)?avant.filter(k=>/^(?:programmation|commercialisation)\./.test(k)):[];
+   localStorage.setItem(key,JSON.stringify({selected:[...selected,...retires],updatedAt:Date.now()}));
+  }
   catch(e){console.warn('Sélection de synthèse non enregistrée :',e)}
  }
  function selectedGroups(selected){
@@ -124,12 +131,13 @@
  // garantit ni la fin des requêtes ni la fraîcheur des chiffres exportés.
  const requestsByGroup={
   population:['population'],familles:['families'],emploi:['employment'],salaires:['salaries'],
-  revenus:['revenus'],commercialisation:['revenus'],equipements:['equipementsBpe'],
+  revenus:['revenus'],equipements:['equipementsBpe'],
   migrations:['migrations','migrationsDetail','migrationsMelodi'],
   elections:['elections','electionsBureaux','electionsPersona','population','employment'],
   logements:['logementsReference'],social:['social'],sru:['sru'],zonage:['zonage'],
   permis:['permis'],prix:['prix'],loyers:['rentHistory','rentEpci','rentEpciHistory'],
-  batiments:['batiments']
+  batiments:['batiments'],'focus-commune':['focusCommune'],focus:['quartier','prixEpci'],
+  risques:['context'],artificialisation:['enaf']
  };
  const graphicGroups=new Set(['migrations','elections','equipements','logements',
   'social','sru','zonage','permis','prix','loyers','batiments']);
@@ -149,7 +157,7 @@
   if(format==='pdf'){
    const capture=items.some(g=>g.items.some(part=>captureNeeded(g,part)));
    work.push(window.AtlasLoadPdfAssets?.({capture}));
-  }
+  }else work.push(window.AtlasLoadPdfAssets?.()); // le Word n'en prend que les tableaux
   await Promise.all(work);
   // Les requêtes d'adresse et de rubrique ont chacune leur propre délai.
   // Une deuxième passe attend les appels enchaînés, par exemple la carte
@@ -167,7 +175,7 @@
   // suivantes restent cohérents si un appel de fond finit pendant une capture.
   const values=Object.fromEntries(Object.entries(live).filter(([k,v])=>
    !k.endsWith('Request')&&typeof v!=='function'&&typeof v?.then!=='function'));
-  if(!ids.includes('prix')){delete values.prixData;delete values.prixEpci}
+  if(!ids.includes('prix')){delete values.prixData;if(!ids.includes('focus'))delete values.prixEpci}
   if(!ids.includes('batiments'))delete values.batimentsData;
   if(!ids.includes('migrations'))delete values.migrationsDetail;
   if(!ids.includes('social'))delete values.socialData;
@@ -246,7 +254,7 @@
    if(previewTimer)clearTimeout(previewTimer);
    sheet.replaceChildren();
    const heading=node('div','sy-paper-header');
-   heading.append(node('div','sy-paper-kicker','ATLAS TERRITOIRES'),
+   heading.append(node('div','sy-paper-kicker','Atlas'),
     node('h3','sy-paper-title','SYNTHÈSE DES DONNÉES'),
     node('p','sy-paper-address',state?.loc?.adresse||state?.loc?.commune||'Étude territoriale'));
    sheet.append(heading);
@@ -345,6 +353,17 @@
         paragraphs:['Source : INSEE — Recensements de la population, millésimes précisés sur le site.']});
        continue;
       }
+      // Focus commune : la planche de l'onglet, une par page.
+      if(g.id==='focus-commune'){
+       const {intro,svg}=window.AtlasSyntheseContenu.planche(item.id,state,820);
+       stage.replaceChildren(svg);
+       const image=await pngFromSvg(svg).catch(()=>null);
+       if(!image)omissions.add(g.label+' / '+item.label);
+       const part={id:item.id,title:item.label,tables:[],images:image?[{...image,width:600,height:Math.round(600*image.height/image.width),fullWidth:true,maxHeight:600,planche:true}]:[],
+        paragraphs:[intro,'Source : Insee, ANIL / DGALN, millésimes indiqués dans les tableaux et dans l’onglet Focus commune.']};
+       groups.push({title:g.label,parts:[part]});
+       continue;
+      }
       // Le PDF reprend les composants graphiques originaux du site.
       // Exceptions déjà validées : Personae (1 dominant + 1 dynamique),
       // équipements structurants (top 3) et rubriques explicitement en tableaux.
@@ -366,7 +385,7 @@
        }
        const images=await sectionImages(g,item,state);
        const source=window.AtlasSyntheseGraphiquesPdf?.source?.(g.id)||
-        'Source : référentiels publics indiqués dans l’onglet Atlas Territoires correspondant.';
+        'Source : référentiels publics indiqués dans l’onglet Atlas correspondant.';
        result.parts.push({id:item.id,title:item.label,images,tables:[],
         paragraphs:[source,...(!images.length?['Visuel du site indisponible : aucune image de remplacement n’a été inventée.']:[])]});
        continue;
@@ -415,7 +434,10 @@
        permis:'SDES — Sitadel, autorisations de construire.',
        prix:'DGFiP / Etalab — Demandes de valeurs foncières (DVF).',
        loyers:'ANIL / DGALN — Cartes des loyers d’annonces ; DGFiP pour les rendements.',
-       batiments:'CSTB — Base nationale des bâtiments (BDNB) ; ADEME pour les DPE.'
+       batiments:'CSTB — Base nationale des bâtiments (BDNB) ; ADEME pour les DPE.',
+       focus:'IGN — contours IRIS au jour de la consultation ; DGFiP — DVF 2025.',
+       risques:'Géorisques — risques recensés à l’échelle de la commune.',
+       artificialisation:'Cerema — consommation d’espaces naturels, agricoles et forestiers, données communales 2011–2025.'
       };
       if(sources[g.id])paragraphs.push('Source : '+sources[g.id]);
       const tables=[];
@@ -492,7 +514,7 @@
       // évolution = graphiques seulement ; âge/CSP/origines = tableaux seulement.
       // Les autres onglets conservent leur fonctionnement précédent.
       if(g.id==='population'){
-       const source='Source : INSEE — Recensement de la population (RP), millésimes indiqués sur Atlas Territoires.';
+       const source='Source : INSEE — Recensement de la population (RP), millésimes indiqués sur Atlas.';
        if(item.id==='evolution'){
         result.parts.push({id:item.id,title:item.label,paragraphs:[source],tables:[],images});
        }else if(['ages','csp','origines'].includes(item.id)){
@@ -511,10 +533,12 @@
         tables,images:[]
        });
       }else{
+       // Emploi, salaires et revenus n'ont pas de tableau à l'écran : le Word reçoit ceux du PDF.
+       if(!tables.length)tables.push(...(window.AtlasSynthesePdfTableaux?.build?.(g.id,item.id,state)||[]));
        result.parts.push({id:item.id,title:item.label,paragraphs:paragraphs.slice(0,350),tables,images});
       }
      }
-     groups.push(result);
+     if(result.parts.length)groups.push(result);
     }
     if(omissions.size&&!window.confirm('Certaines illustrations sont indisponibles : '+[...omissions].join(', ')+'. Télécharger les autres données ?'))return;
     const response=await fetch('/api/synthese-'+(format==='pdf'?'pdf':'word'),{
@@ -555,7 +579,7 @@
    // clip-path le masque totalement sans display:none/opacity:0, qui
    // produiraient une capture blanche. html2canvas le dévoile uniquement
    // dans sa copie isolée du DOM (voir onclone ci-dessous).
-   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#fff;overflow:visible;clip-path:inset(100%);';
+   stage.style.cssText='position:fixed;left:0;top:0;width:1180px;z-index:-10;pointer-events:none;background:#ffffff;overflow:visible;clip-path:inset(100%);';
    if(group==='migrations')stage.classList.add('atlas-migrations-active');
    document.body.append(stage);
    try{
@@ -640,20 +664,20 @@
    const canvas=document.createElement('canvas');
    canvas.width=1600;canvas.height=800;
    const c=canvas.getContext('2d');
-   c.fillStyle='#fff';c.fillRect(0,0,1600,800);
-   c.strokeStyle='#e3e7ed';c.lineWidth=3;c.strokeRect(4,4,1592,792);
+   c.fillStyle='#ffffff';c.fillRect(0,0,1600,800);
+   c.strokeStyle='#e9edf1';c.lineWidth=3;c.strokeRect(4,4,1592,792);
    const name=card.querySelector('.atlas-pop-charttitle')?.textContent?.trim()||'Territoire';
    const label=card.querySelector('.atlas-pop-chartsub')?.textContent?.trim()||'';
    const change=card.querySelector('.atlas-pop-neutral-pill')?.textContent?.trim()||'';
-   c.fillStyle='#13233b';c.font='bold 34px Arial, sans-serif';
+   c.fillStyle='#07212f';c.font='bold 34px Arial, sans-serif';
    let title=name;
    while(c.measureText(title).width>1480&&title.length>10)title=title.slice(0,-2);
    if(title!==name)title+='…';
    c.fillText(title,36,64);
-   c.fillStyle='#8c95a6';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
-   c.fillStyle=change.startsWith('-')?'#fce5e5':'#e5f6ea';
+   c.fillStyle='#5a6f7e';c.font='24px Arial, sans-serif';c.fillText(label,36,104);
+   c.fillStyle=change.startsWith('-')?'#edf1f4':'#eff3e3';
    c.fillRect(36,121,140,45);
-   c.fillStyle=change.startsWith('-')?'#a44040':'#238047';
+   c.fillStyle=change.startsWith('-')?'#a44040':'#137443';
    c.font='bold 24px Arial, sans-serif';c.fillText(change||'—',53,153);
    // Conserver le rapport largeur/hauteur du SVG original :
    // aucune déformation des axes ni des courbes à l'export.
@@ -666,7 +690,7 @@
    return new Promise((resolve,reject)=>{
     const original=svg.cloneNode(true),box=svg.viewBox?.baseVal;
     const width=Math.max(150,Math.min(1100,box?.width||540));
-    const height=Math.max(90,Math.min(800,box?.height||220));
+    const height=Math.max(90,Math.min(1000,box?.height||220));
     // Les graphiques peuvent dépendre de classes CSS du tableau de bord.
     // Les recopier en styles inline avant rasterisation conserve les
     // courbes, couleurs, graduations et étiquettes du rendu affiché.
@@ -693,7 +717,7 @@
       // sur une feuille A4 et lors de la conversion PDF.
       const scale=Math.min(3,1800/width,1400/height);
       canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
-      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(img,0,0,canvas.width,canvas.height);
       const png=canvas.toDataURL('image/png').split(',')[1];
       resolve({png,width:Math.min(470,width),height:Math.round(Math.min(470,width)*height/width)});

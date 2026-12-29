@@ -1,4 +1,5 @@
 'use strict';
+const zlib=require('node:zlib');
 /* Cache LRU, borné par les octets réels : statistiques publiques uniquement.
  * Pas de données d'adresse, parcelle ou diagnostic individuel en mémoire
  * inter-recherches. Le cache ne modifie aucun résultat officiel.
@@ -9,7 +10,7 @@ const CACHE=new Map();
 const LIMIT=200,MAX_BYTES=4*1024*1024,MAX_TOTAL_BYTES=24*1024*1024;
 const TTL_MS=6*60*60*1000,PARTIAL_TTL_MS=10*60*1000;
 const PATHS=new Set([
- '/api/profil-administratif','/api/population-insee','/api/familles-insee',
+ '/api/etude-prete','/api/profil-administratif','/api/population-insee','/api/familles-insee',
  '/api/emploi-insee','/api/salaires-insee','/api/revenus-insee',
  '/api/migrations-insee','/api/migrations-melodi','/api/migrations-detail-insee',
  '/api/logements-insee-complet','/api/logements-detail','/api/etude-complements',
@@ -66,5 +67,13 @@ function put(key,status,body,type){
  }
  return true;
 }
+// Version compressée d'une réponse gardée : calculée une fois, comptée dans la mémoire.
+function compressed(hit){
+ if(!hit.zip){
+  hit.zip=zlib.gzipSync(hit.raw,{level:4});
+  if([...CACHE.values()].includes(hit)){hit.bytes+=hit.zip.length;size+=hit.zip.length}
+ }
+ return hit.zip;
+}
 function stats(){return {entries:CACHE.size,bytes:size,maxBytes:MAX_TOTAL_BYTES}}
-module.exports={keyOf,get,put,stats,LIMIT,TTL_MS};
+module.exports={keyOf,get,put,compressed,stats,LIMIT,TTL_MS};

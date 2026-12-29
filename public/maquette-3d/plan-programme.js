@@ -1,10 +1,10 @@
-/* L'onglet « Granulométrie » : composer un niveau à partir d'un nombre de logements et de surfaces moyennes.
+/* L'onglet « Composer » : la granulométrie, pour composer un niveau à partir d'un nombre de logements et de surfaces moyennes.
  * Les réglages appartiennent à un niveau, d'un bâtiment, d'une variante : niveau.gran (ce qui a été appliqué)
  * et niveau.essai (ce qui est saisi, pas encore appliqué). */
 (function(){
  'use strict';
- const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,li,onglet,niv}=T,G=window.PlanGranulometrie,L=window.PlanProjet;
- const {enM2}=window.MaquetteCalculs,{TYPES}=G,MOYENNES={T1:28,T2:42,T3:62,T4:84,T5:100},MAXI=40;
+ const M=window.Maquette3D,T=window.Plan2D,{$,fr}=M,{P,li,niv}=T,G=window.PlanGranulometrie,L=window.PlanProjet;
+ const {enM2}=window.MaquetteCalculs,{morceaux}=window.MaquetteGeometrie,{TYPES}=G,MOYENNES={T1:28,T2:42,T3:62,T4:84,T5:100},MAXI=40;
  const pluriel=n=>n+(n>1?' logements':' logement');
  let bilan=null; // résultat ou refus du dernier « Appliquer » : {niv, cle, html, conseil}
  const cle=n=>JSON.stringify([n.murs,n.pieces,n.logements,n.balcons.length]);
@@ -31,25 +31,33 @@
  function formulaire(){
   const r=reglages(),n=niv(),pas=(c,v,nom)=>`<div class="pas"><button data-g="${c}" data-d="-1" aria-label="${nom} : un de moins">−</button><output>${v}</output><button data-g="${c}" data-d="1" aria-label="${nom} : un de plus">+</button></div>`;
   const vu=bilan&&bilan.niv===n&&bilan.cle===cle(n);
-  return onglet('gran','Granulométrie',r.total?pluriel(r.total):'À définir',()=>`<div class="lig"><span>Nombre de logements</span>${pas('total',r.total,'Nombre de logements')}</div>
+  return`<div class="lig"><span>Nombre de logements</span>${pas('total',r.total,'Nombre de logements')}</div>
    <div class="gran"><span></span><small>Nombre</small><small>Surface moyenne</small>${TYPES.map(t=>{const c=r.l[t];return`<b>${t}</b>${pas(t,c.n,t)}<label class="moyenne${c.n?'':' eteint'}"><input class="champ" id="g_${t}" inputmode="decimal" autocomplete="off" value="${String(c.m).replace('.',',')}" aria-label="Surface moyenne des ${t}, en mètres carrés"${c.n?'':' disabled'}>m²</label>`}).join('')}</div>
    <label class="balc"><input type="checkbox" id="g_balcon"${r.balcon?' checked':''}><span><b>Balcon</b><small>${texteBalcon(r.balcon)}</small></span></label>
    <div id="g_resume">${resume(r)}</div><div id="g_bilan" role="status">${vu?bilan.html:''}</div>
    <div class="act"><button class="rose" id="g_ok"${pret(r)?'':' disabled'}>Appliquer</button></div>
-   <p class="note">Appliquer redessine les logements de ce niveau. L’escalier, l’ascenseur et les locaux communs restent en place. « Annuler » rend l’ancien plan.</p>`);
+   <p class="note">Appliquer redessine les logements de ce niveau. L’escalier, l’ascenseur et les locaux communs restent en place. « Annuler » rend l’ancien plan.</p>`;
  }
 
  /* ---------- appliquer ---------- */
  function annoncer(html,conseil=null){bilan={niv:niv(),cle:cle(niv()),html,conseil};T.panneau();$('g_bilan')?.scrollIntoView({block:'nearest'})}
+ /* Des parties réunies : le contour des plus hautes, si toutes ne montent pas aussi haut. */
+ function haute(){
+  const o=T.objet();if(!o.parts)return{};const l=window.MaquetteCalculs.reunis(o),haut=l.at(-1).l;if(haut.length===o.parts.length)return{};
+  const r=L.repere(o),{tour,sub}=window.MaquetteGeometrie;return{haute:haut.map(j=>o.parts[j].pts.map(a=>tour(sub(a,r.o),-r.w)))};
+ }
  function composer(){
   const r=reglages(),n=niv(),i=T.iv,demande=TYPES.map(t=>({type:t,n:r.l[t].n,m:r.l[t].m})).filter(d=>d.n),plan=T.plan;
-  const autres=plan.niv.map((x,k)=>({niveau:x,contour:plan.contours[k],k})).filter(x=>x.k!==i&&L.dessine(x.niveau)).sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i));
-  const x=G.composer({contour:T.contour(),etage:i,niveau:n,autres,etages:plan.contours.filter((_,k)=>k!==i),balconDedans:r.balcon,demande});
+  const autres=T.numeros().filter(k=>!T.sousTerre(k)&&k!==i).map(k=>({niveau:L.lireNiv(plan,k),contour:L.contourDe(plan,k),k})).filter(x=>L.dessine(x.niveau)).sort((a,b)=>Math.abs(a.k-i)-Math.abs(b.k-i));
+  const rdj=i<0,etage=rdj?0:i; // au rez-de-jardin, les logements se composent comme au rez-de-chaussée, puis prennent leurs numéros J01, J02…
+  // Un attique en plusieurs morceaux : le plus grand, qui est le premier, reçoit les logements et l'escalier.
+  const x=G.composer({contour:morceaux(T.contour())[0],murs:T.murees().filter(x=>+x.mur.slice(1)<morceaux(T.contour())[0].length).map(x=>[x.a,x.b]),etage,niveau:n,autres,...haute(),etages:plan.contours.filter((_,k)=>k!==i).map(c=>morceaux(c)[0]),balconDedans:r.balcon,demande});
   if(!x.niveau)return annoncer(`<p class="alerte">${x.refus}</p>`+(x.conseil?`<p class="note">Ce qui tiendrait, avec les mêmes nombres : ${x.conseil.map(d=>d.n+' '+d.type+' de '+enM2(d.m)).join(', ')}.</p><div class="act"><button id="g_conseil">Reprendre ces surfaces</button></div>`:''),x.conseil);
-  T.debut();x.niveau.gran={demande,balcon:r.balcon};plan.niv[i]=x.niveau;T.sel=T.actif=null;T.relire();T.fin();
+  T.debut();if(rdj)L.renumeroter(x.niveau,0,i);x.niveau.gran={demande,balcon:r.balcon};if(n.autre)x.niveau.autre=n.autre; // le parking mis de côté au rez-de-chaussée reste
+  L.mettreNiv(plan,i,x.niveau);T.sel=T.actif=null;T.relire();T.fin();
   const o=x.resultat;
   annoncer(`<table class="niveaux obtenu"><thead><tr><th scope="col">Obtenu</th><th scope="col">Total</th><th scope="col">De … à …</th></tr></thead><tbody>${o.lignes.map(l=>`<tr><th scope="row">${l.n} ${l.type}</th><td>${enM2(l.total)}</td><td>${fr(l.mini,1)} à ${fr(l.maxi,1)}</td></tr>`).join('')}</tbody></table>`
-   +(o.reste>1?`<p class="note">Surface restante, à attribuer à la main : ${enM2(o.reste)}.</p>`:'')+(x.avis?`<p class="alerte">${x.avis}</p>`:''));
+   +(o.reste>1?`<p class="note">Surface restante, à attribuer à la main : ${enM2(o.reste)}.</p>`:'')+(x.avis?`<p class="alerte">${x.avis}</p>`:'')+(morceaux(T.contour()).length>1?'<p class="note">Ce niveau est en plusieurs morceaux : seul le plus grand est composé.</p>':''));
   T.dire(T.nomNiveau()+' composé : '+o.lignes.map(l=>l.n+' '+l.type).join(', ')+', SHAB '+enM2(o.shab)+'. « Annuler » rend l’ancien plan.');
  }
  /* Le calcul peut prendre une ou deux secondes : le dire avant de commencer. */

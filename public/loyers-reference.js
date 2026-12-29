@@ -1,10 +1,10 @@
 'use strict';
 (function(){
  const kinds=[
-  {id:'appartements',label:'Ensemble des appartements',short:'APPARTEMENTS',color:'#263566'},
-  {id:'petits',label:'Appartements de 1 à 2 pièces',short:'APPARTEMENTS T1/T2',color:'#487d9f'},
-  {id:'grands',label:'Appartements de 3 pièces ou plus',short:'APPARTEMENTS T3 ET PLUS',color:'#7863a5'},
-  {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#db0079'}
+  {id:'appartements',label:'Ensemble des appartements',short:'APPARTEMENTS',color:'#1e3747'},
+  {id:'petits',label:'Appartements de 1 à 2 pièces',short:'APPARTEMENTS T1/T2',color:'#4e6371'},
+  {id:'grands',label:'Appartements de 3 pièces ou plus',short:'APPARTEMENTS T3 ET PLUS',color:'#8f475a'},
+  {id:'maisons',label:'Ensemble des maisons',short:'MAISONS',color:'#147749'}
  ];
  const sourceURL='https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025';
  const dvfURL='https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees';
@@ -14,6 +14,8 @@
  const add=(node,...children)=>(node.append(...children.filter(Boolean)),node);
  const link=(label,href)=>{const a=el('a',null,label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a};
  const decimal=(v,fraction=1)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('fr-FR',{minimumFractionDigits:fraction,maximumFractionDigits:fraction}):'—';
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ const signe=v=>{v=Math.round(v*10)/10||0;return (v>0?'+':'')+decimal(v)};
  const euro=(v)=>typeof v==='number'&&Number.isFinite(v)?decimal(v,1)+' €/m²':'—';
  const pc=(v)=>typeof v==='number'&&Number.isFinite(v)?decimal(v,1)+' %':'—';
  const any=v=>typeof v==='number'&&Number.isFinite(v);
@@ -51,7 +53,7 @@
    if(r?.niveau_prediction&& !/^(com|commune|communale)$/i.test(r.niveau_prediction))
     detail+=(detail?' · ':'')+'estimation sur un groupe de communes';
    if(median!==null&&r?.loyer!==null&&r?.loyer!==undefined)
-    detail+=(detail?' · ':'')+(r.loyer-median>=0?'+':'')+decimal(r.loyer-median)+' € vs médiane EPCI';
+    detail+=(detail?' · ':'')+signe(r.loyer-median)+' € vs médiane EPCI';
    card.append(el('p','rp-small',detail||'Aucune estimation communale confirmée pour 2025'));
    grid.append(card);
   }
@@ -73,24 +75,24 @@
   const left=36,top=14,bottom=137,height=bottom-top,step=73;
   for(let j=0;j<=3;j++){
    const v=j*high/3,y=bottom-v/high*height;
-   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#eceef3','stroke-dasharray':'2 2'});
-   svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#9aa4b4','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
+   svgNode('line',{x1:left,y1:y,x2:345,y2:y,stroke:'#f0f4f7','stroke-dasharray':'2 2'});
+   svgNode('text',{x:left-7,y:y+3,'text-anchor':'end',fill:'#607584','font-size':9},isYield?decimal(v,0)+' %':decimal(v,0)+' €');
   }
   const nodes=[];
   for(let i=0;i<4;i++){
    const x=left+19+i*step,point=points[i];
    if(any(point)){
     const bh=Math.max(2,point/high*height);
-    svgNode('rect',{x,y:bottom-bh,width:35,height:bh,rx:1,fill:i===3?color:'#a3abc2',opacity:i===3?1:.86});
-    svgNode('text',{x:x+17.5,y:bottom-bh-7,'text-anchor':'middle',fill:'#243565','font-size':10,'font-weight':'700'},decimal(point,1));
+    svgNode('rect',{x,y:bottom-bh,width:35,height:bh,rx:1,fill:i===3?color:'#637887',opacity:i===3?1:.86});
+    svgNode('text',{x:x+17.5,y:bottom-bh-7,'text-anchor':'middle',fill:'#1d3646','font-size':10,'font-weight':'700'},decimal(point,1));
    }
-   svgNode('text',{x:x+17.5,y:bottom+17,'text-anchor':'middle',fill:'#8792a2','font-size':10},2022+i);
+   svgNode('text',{x:x+17.5,y:bottom+17,'text-anchor':'middle',fill:'#596e7d','font-size':10},2022+i);
    const ref=comps?.[i];if(any(ref))nodes.push([x+17.5,bottom-ref/high*height]);
   }
   if(nodes.length>=2){
    const path=nodes.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
    svgNode('path',{d:path,fill:'none',stroke:'#f2a12c','stroke-width':1.7,'stroke-dasharray':'4 4'});
-   nodes.forEach(([x,y])=>svgNode('circle',{cx:x,cy:y,r:2.4,fill:'#f4a236',stroke:'#fff','stroke-width':1}));
+   nodes.forEach(([x,y])=>svgNode('circle',{cx:x,cy:y,r:2.4,fill:'#f4a236',stroke:'#ffffff','stroke-width':1}));
   }
   return svg;
  }
@@ -111,7 +113,7 @@
   p.append(title);
   const early=valueFor(kind.id,2024)?.loyer;
   if(any(last)&&any(early)&&early>0&&valueFor(kind.id,2024)?.comparaison_autorisee&&valueFor(kind.id,2025)?.comparaison_autorisee){
-   p.append(el('span','rp-delta',((last/early-1)*100>=0?'+':'')+decimal((last/early-1)*100)+' % vs 2024'));
+   p.append(el('span','rp-delta',signe((last/early-1)*100)+' % vs 2024'));
   }
   const refs=[2022,2023,2024,2025].map(y=>comparison(kind.id,y));
   p.append(chartSvg(values.map(v=>v.value),kind.color,refs));
@@ -201,7 +203,7 @@
   }
   const target=current?.loc?.code_insee,rank=rows.findIndex(x=>x.code===target)+1;
   const med=comparison(state.ranking,2025);
-  p.insertBefore(el('p','rp-rank-note',(rank?current.loc.commune+' se classe '+rank+'e sur '+rows.length+' communes. ':'')+
+  p.insertBefore(el('p','rp-rank-note',(rank?current.loc.commune+' se classe '+rank+(rank===1?'re':'e')+' sur '+rows.length+' communes. ':'')+
     (med?'Médiane : '+decimal(med)+' €/m².':'Médiane non disponible.')),tabs);
   const max=Math.max(1,...rows.map(x=>x.value));
   const chosen=rows.find(x=>x.code===target);
@@ -237,7 +239,7 @@
   }
   text.append(document.createTextNode(' · Rendement : données DVF géolocalisées DGFiP / Etalab. '));
   text.append(link('Jeu de données DVF géolocalisées',dvfURL));
-  text.append(document.createTextNode(' · Licence Ouverte 2.0. Traitement : Atlas Territoires.'));
+  text.append(document.createTextNode(' · Licence Ouverte 2.0. Traitement : Atlas.'));
   foot.append(text);root.append(foot);
  }
  function draw(){

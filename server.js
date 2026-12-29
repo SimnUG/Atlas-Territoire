@@ -1,4 +1,5 @@
 const http = require('node:http');
+const zlib = require('node:zlib');
 const privateAccess = require('./site-auth');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -38,10 +39,12 @@ const electionsBureaux = require('./elections-bureaux-2026');
 const communesGeo = require('./communes-geo');
 const communesContour = require('./communes-contour');
 const parcelleCarto = require('./cadastre-parcelle-ign');
+const {retiree}=require('./pages-retirees');
 const parcelleRadar=require('./parcelle-radar-search');
 const annonceRadar=require('./parcelle-radar-annonce');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
+const etudes = require('./etudes-preparees');
 const dashboardAssets = require('./dashboard-assets');
 const syntheseWord = require('./synthese-word');
 const synthesePdf = require('./synthese-pdf');
@@ -51,15 +54,18 @@ const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
 const allowed = 'https://data.geopf.fr/geocodage/search';
 
-function finish(res,status,raw,type,cacheStatus){
+function finish(res,status,raw,type,cacheStatus,kept){
  if(res.destroyed||res.writableEnded)return;
  const elapsed=Math.max(0,Date.now()-(res._atlasStarted||Date.now()));
+ const zip=raw.length>1024&&/\bgzip\b/.test(res.req?.headers['accept-encoding']||'');
+ const body=!zip?raw:kept?apiCache.compressed(kept):zlib.gzipSync(raw,{level:4});
  res.writeHead(status,{
+  'Vary':'Accept-Encoding',...(zip?{'Content-Encoding':'gzip'}:{}),
   'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
   'Server-Timing':'atlas;dur='+elapsed,
   'X-Atlas-Cache':cacheStatus||'MISS'
  });
- res.end(raw);
+ res.end(body);
  if(res._atlasRoute&&elapsed>=3000){
   // Pas d'adresse, de parcelle ni d'identifiant personnel dans les logs.
   console.info('[ATLAS-PERF]',res._atlasRoute,status,elapsed+'ms',cacheStatus||'MISS');
@@ -69,13 +75,14 @@ function send(res, status, body, type='application/json; charset=utf-8') {
  const raw=typeof body==='string'?body:JSON.stringify(body);
  const key=res._atlasCacheKey;
  if(key)apiCache.put(key,status,raw,type);
- finish(res,status,raw,type,'MISS');
+ const kept=key?apiCache.get(key):null;
+ finish(res,status,raw,type,'MISS',kept);
  if(key){
   const job=pending.get(key);
   if(job&&job.owner===res){
    pending.delete(key);
    clearTimeout(job.timer);
-   for(const waiter of job.waiters)finish(waiter,status,raw,type,'SHARED');
+   for(const waiter of job.waiters)finish(waiter,status,raw,type,'SHARED',kept);
   }
  }
 }
@@ -146,8 +153,11 @@ http.createServer(async(req,res)=>{
   if(!privateAccess.allow(req,res))return;
   const url = new URL(req.url,'http://localhost');
   if(req.method==='GET'&&url.pathname==='/prive'){
-    res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
+    res.writeHead(302,{Location:'/'});return res.end();
   }
+  const retrait=retiree(url);
+  if(retrait?.vers){res.writeHead(302,{Location:retrait.vers});return res.end()}
+  if(retrait)return send(res,410,{erreur:'Cette partie a été retirée du site.'});
   if(req.method==='POST'&&['/api/synthese-word','/api/synthese-pdf'].includes(url.pathname)){
    // Le fichier est constitué uniquement de fragments déjà affichés dans
    // le navigateur de l'utilisateur. Aucune sauvegarde serveur permanente.
@@ -208,9 +218,6 @@ http.createServer(async(req,res)=>{
       return send(res,error.status||500,{erreur:error.status?error.message:'La note PDF ne peut pas être générée actuellement.'});
     }
   }
-  if(req.method==='GET'&&url.pathname==='/parcelle-radar.html'){
-    res.writeHead(302,{Location:'/recherche-parcelles.html'});return res.end();
-  }
   if(req.method==='GET'&&url.pathname==='/api/foncier-veille'){
     const [volumes,flux]=await Promise.all([
       require('./foncier-veille-releves').releve().catch(()=>null),
@@ -256,6 +263,12 @@ http.createServer(async(req,res)=>{
     try{
       const {lire,batiments}=require('./maquette-3d-batiments');
       return send(res,200,await batiments(lire(url.searchParams.get('emprise'))));
+    }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Service de l’IGN indisponible.'})}
+  }
+  if(req.method==='GET'&&url.pathname==='/api/maquette-3d/relief'){
+    try{
+      const {lire,relief}=require('./maquette-3d-relief');
+      return send(res,200,await relief(lire(url.searchParams.get('emprise')),lire(url.searchParams.get('terrain'))));
     }catch(error){return send(res,error.status||503,{erreur:error.status?error.message:'Service de l’IGN indisponible.'})}
   }
   // Bibliothèques de la maquette 3D (three.js 0.128.0 et clipper) : servies par Atlas, jamais par un site extérieur.
@@ -321,7 +334,7 @@ http.createServer(async(req,res)=>{
   res._atlasCacheKey=apiCache.keyOf(url);
   if(res._atlasCacheKey){
     const cached=apiCache.get(res._atlasCacheKey);
-    if(cached)return finish(res,200,cached.raw,cached.type,'HIT');
+    if(cached)return finish(res,200,cached.raw,cached.type,'HIT',cached);
     // Une même commune et le même millésime ne doivent jamais déclencher
     // deux calculs longs en parallèle. Le second appel reçoit exactement
     // le résultat du premier, y compris les détails de provenance.
@@ -342,6 +355,15 @@ http.createServer(async(req,res)=>{
     },360000);
     jobNew.timer.unref?.();
     pending.set(key,jobNew);
+  }
+  // Données annuelles préparées d'avance : le service extérieur n'est appelé que si elles manquent.
+  const preparee=etudes.lire(url.pathname,url.searchParams);
+  if(preparee)return send(res,200,preparee);
+  if(url.pathname==='/api/etude-prete'){
+    const code=(url.searchParams.get('code_insee')||'').trim();
+    if(!scope4485.supported(code))return send(res,422,{statut:'invalide',erreur:'Commune hors 44/85'});
+    try{return send(res,200,await etudes.pack(code,url.searchParams.get('partie')==='2'?2:1))}
+    catch(e){return send(res,503,{statut:'indisponible',erreur:'Étude préparée indisponible'})}
   }
   if(url.pathname==='/api/google-maps-config'){
     // Restrict the browser key by HTTPS referrer (Render domain) in Google Cloud.
@@ -406,6 +428,11 @@ http.createServer(async(req,res)=>{
     catch(e){return send(res,503,{statut:'indisponible',erreur:'Transactions DVF indisponibles : '+e.message})}
   }
   if(url.pathname==='/api/batiments-bdnb'){
+    if(url.searchParams.has('lon')){
+     const q=url.searchParams;
+     try{return send(res,200,await batimentsBdnb.autour(q.get('lon'),q.get('lat'),q.get('debut')))}
+     catch(e){return send(res,e.status||503,{statut:'indisponible',erreur:e.message})}
+    }
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
      return send(res,400,{statut:'invalide',erreur:'Code INSEE communal invalide'});
@@ -438,7 +465,10 @@ http.createServer(async(req,res)=>{
     const code=(url.searchParams.get('code_insee')||'').trim();
     if(!permisSitadel.valid(code))return send(res,400,{statut:'invalide',erreur:'Code INSEE hors 44/85 ou invalide'});
     try{return send(res,200,await permisSitadel.permits(code))}
-    catch(e){return send(res,503,{statut:'indisponible',erreur:e.message})}
+    catch(e){
+      console.warn('[ATLAS] Sitadel :',e.message);
+      return send(res,503,{statut:'indisponible',erreur:'Le service des permis du ministère ne répond pas pour le moment.'});
+    }
   }
   if(url.pathname==='/api/permis-contour'){
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
@@ -766,7 +796,7 @@ http.createServer(async(req,res)=>{
       const requestedCode=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
       const requestedBan=(url.searchParams.get('ban_id')||'').trim();
       if(requestedCode&&!scope4485.supported(requestedCode))
-        return send(res,422,{erreur:'Atlas Territoires étudie actuellement uniquement les communes du 44 et du 85.'});
+        return send(res,422,{erreur:'Atlas étudie actuellement uniquement les communes du 44 et du 85.'});
       if(requestedBan.length>120)return send(res,400,{erreur:'Identifiant BAN invalide'});
       // L'analyse avec suggestion doit pouvoir retrouver un des résultats
       // proposés, pas seulement le premier nouveau résultat de géocodage.
@@ -805,7 +835,7 @@ http.createServer(async(req,res)=>{
   const file=path.resolve(PUBLIC,'.'+pathnameDecoded);
   if(!file.startsWith(PUBLIC+path.sep) && file!==path.join(PUBLIC,'index.html'))return send(res,403,{erreur:'Accès interdit'});
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Page introuvable','text/plain; charset=utf-8');
-  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'application/octet-stream';
+  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':file.endsWith('.webp')?'image/webp':file.endsWith('.webm')?'video/webm':file.endsWith('.mp4')?'video/mp4':'application/octet-stream';
   // Validation conditionnelle : si le fichier n'a pas changé, aucune
   // retransmission du JS/CSS/HTML. Les nouvelles versions sont toujours
   // vérifiées, sans conserver une version périmée plusieurs semaines.
@@ -816,10 +846,22 @@ http.createServer(async(req,res)=>{
   if(req.headers['if-none-match']===etag){
    res.writeHead(304,headers);return res.end();
   }
+  // Safari ne lit un film que si le serveur sait en envoyer un morceau.
+  if(type.startsWith('video/')){
+   headers['Accept-Ranges']='bytes';
+   const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
+   if(m&&(m[1]||m[2])){
+    const debut=m[1]?Number(m[1]):Math.max(0,info.size-Number(m[2])),fin=m[1]&&m[2]?Math.min(Number(m[2]),info.size-1):info.size-1;
+    if(debut>fin){res.writeHead(416,{...headers,'Content-Range':'bytes */'+info.size});return res.end()}
+    res.writeHead(206,{...headers,'Content-Range':`bytes ${debut}-${fin}/${info.size}`,'Content-Length':fin-debut+1});
+    return fs.createReadStream(file,{start:debut,end:fin}).pipe(res);
+   }
+   headers['Content-Length']=info.size;
+  }
   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
 }).listen(PORT,'0.0.0.0',()=>{
- console.log('ATLAS Territoires — port '+PORT);
- if(!privateAccess.configured?.())console.warn('ATLAS accès privé fermé : définir ATLAS_PRIVE_MOT_DE_PASSE (16 caractères au minimum).');
+ console.log('Atlas — port '+PORT);
+ if(!privateAccess.configured?.())console.warn('Atlas accès privé fermé : définir ATLAS_PRIVE_MOT_DE_PASSE (16 caractères au minimum).');
  if(process.env.RENDER==='true'&&process.env.ATLAS_VEILLE_LECTURE)
   require('./foncier-veille-releves').releve().then(v=>console.info('ATLAS-VEILLE',v?.dernier?.date||'différée')).catch(()=>{});
  if(process.env.RENDER==='true')require('./foncier-service').warm().catch(()=>console.warn('ATLAS-FONCIER initialisation différée'));

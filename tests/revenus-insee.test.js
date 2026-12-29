@@ -13,8 +13,11 @@ test('FiLoSoFi 2021 : les déciles de niveau de vie deviennent des revenus mensu
  const row=csvRecord(csv,'85081');
  assert.equal(row.TME2Q221,25270);
  const actual=resultFromRow(row,'85081');
- assert.equal(actual.median.annual,24310);
- assert.equal(actual.median.monthly,2026);
+ // Le revenu médian affiché est celui de 2023, le même que dans Focus commune.
+ assert.equal(actual.median.annee,2023);
+ assert.equal(actual.median.annual,require('../focus-commune').revenuMedian('85081'));
+ const ancien=resultFromRow(row,'99999').median;
+ assert.deepEqual([ancien.annee,ancien.annual,ancien.monthly],[2021,24310,2026]);
  assert.equal(actual.profiles.p2.deciles.D3.monthly,2695);
  assert.equal(actual.profiles.p2.deciles['Médiane'].monthly,3159);
  assert.equal(actual.profiles.p2.deciles.D6.monthly,3438);
@@ -33,7 +36,7 @@ test('FiLoSoFi : protection du secret statistique, pas de valeur forcée pour le
  assert.equal(row.TME2D321,null);
  const result=resultFromRow(row,'44109');
  assert.equal(result.profiles.p2.deciles.D3.monthly,null);
- assert.equal(result.median.monthly,1833);
+ assert.equal(resultFromRow(row,'99999').median.monthly,1833);
 });
 class Node{
  constructor(tag){this.tagName=tag;this.children=[];this.className='';this.textContent='';
@@ -53,7 +56,7 @@ function find(root,cls){
 function init(){
  const code=fs.readFileSync('public/revenus-reference.js','utf8');
  const context={window:{},document:{createElement:t=>new Node(t)},console,Intl};
- vm.runInNewContext(code,context,{timeout:3000});
+ vm.runInNewContext(fs.readFileSync('public/marche-projet.js','utf8')+'\n'+code,context,{timeout:3000});
  return context.window.AtlasRevenusPage;
 }
 test('Capture : 2 modes alternables sans retirer financement, composition et revenu médian',()=>{
@@ -64,7 +67,7 @@ test('Capture : 2 modes alternables sans retirer financement, composition et rev
  assert.equal(page.render(root,state),true);
  assert.equal(find(root,'atlas-rev-context').length,1);
  assert.equal(find(root,'atlas-rev-income-row').length,7);
- assert.equal(find(root,'atlas-rev-finance-tile').length,4);
+ assert.equal(find(root,'atlas-rev-finance-tile').length,5);
  assert.equal(find(root,'atlas-rev-summary-row').length,1);
  assert.equal(find(root,'atlas-rev-median-card').length,1);
  assert.equal(find(root,'atlas-rev-composition-row').length,5);
@@ -75,7 +78,7 @@ test('Capture : 2 modes alternables sans retirer financement, composition et rev
  decileMode.click();
  assert.equal(find(root,'atlas-rev-income-row').length,7);
  assert.equal(find(root,'atlas-rev-composition-row').length,5);
- assert.equal(find(root,'atlas-rev-finance-tile').length,4);
+ assert.equal(find(root,'atlas-rev-finance-tile').length,5);
  assert.equal(find(root,'atlas-rev-median-card').length,1);
  assert.equal(find(root,'atlas-rev-subselector').length,1);
  const monthly=find(root,'atlas-rev-income-row')[1];
@@ -98,6 +101,6 @@ test('Le site conserve les onglets existants et protège l’endpoint avec l’a
  assert.match(html,/href="\/revenus-reference\.css"/);
  assert.ok(server.indexOf('privateAccess.allow(req,res)')<server.indexOf("url.pathname==='/api/revenus-insee'"));
  const navGroup=nav.slice(nav.indexOf('const groups=['),nav.indexOf('\n];',nav.indexOf('const groups=[')));
- assert.equal((navGroup.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,23);
+ assert.equal((navGroup.match(/\['[^']+','[^']+','[^']+'\]/g)||[]).length,21);
 });
 

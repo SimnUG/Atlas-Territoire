@@ -64,7 +64,7 @@ test('WGS84 coordinates from Lambert-93 are correct within a few metres',()=>{
 test('Source code supports on-demand RPLS map without guessing points',()=>{
  const script=fs.readFileSync('social-rpls-geo.js','utf8');
  assert.match(script,/DEPCOM/);
- assert.match(script,/MAX_RECORDS/);
+ assert.doesNotMatch(script,/2500|limite aux communes/);
  const server=fs.readFileSync('server.js','utf8');
  assert.match(server,/\/api\/parc-social-rpls-points/);
  const front=fs.readFileSync('public/mockup-live.js','utf8');

@@ -2,7 +2,8 @@
 
 const fmt = (v, digits = 0) => Number.isFinite(v) ? v.toLocaleString('fr-FR', {minimumFractionDigits: digits, maximumFractionDigits: digits}) : '—';
 const pct = v => Number.isFinite(v) ? fmt(v,1)+' %' : '—';
-const signed = (v,digits=0,suffix='') => Number.isFinite(v) ? (v>0?'+':'')+fmt(v,digits)+suffix : '—';
+// Arrondir avant de choisir le signe : jamais de « −0,0 ».
+const signed = (v,digits=0,suffix='') => {if(!Number.isFinite(v))return '—';v=Math.round(v*10**digits)/10**digits||0;return (v>0?'+':'')+fmt(v,digits)+suffix;};
 const sum = (...values) => values.every(Number.isFinite) ? values.reduce((a,b)=>a+b,0) : null;
 const delta = (a,b) => Number.isFinite(a)&&Number.isFinite(b) ? a-b : null;
 const share = (a,b) => Number.isFinite(a)&&Number.isFinite(b)&&b>0 ? a*100/b : null;
@@ -105,7 +106,7 @@ function buildBoards(city,extra={}) {
     const f=y=>k?v(k,y):privateRent(y);
     return {label:l,value:share(f(2023),v('primary')),count:f(2023),change:deltaPct(f(2023),f(2017))};
   });
-  const occupancy=[['Sous-occupation',['MOD_UNDER','SEV_UNDER','VSEV_UNDER']],['Occupation normale',['STD']],['Suroccupation',['MOD_OVER','SEV_OVER']]].map(([label,keys])=>({label,count:sum(...keys.map(k=>v('occ'+k)))}));
+  const occupancy=[['Sous-occupation',['MOD_UNDER','SEV_UNDER','VSEV_UNDER']],['Occupation normale',['STD']],['Suroccupation, studios d’une personne compris',['MOD_OVER','SEV_OVER']]].map(([label,keys])=>({label,count:sum(...keys.map(k=>v('occ'+k)))}));
   const occTotal=sum(...occupancy.map(i=>i.count));occupancy.forEach(i=>i.value=share(i.count,occTotal));
   function typology(key,house) {
     const source=extra.rooms?.[key];
@@ -118,7 +119,7 @@ function buildBoards(city,extra={}) {
   boards.push({title:titles[3],intro:habitat,rows:[
     row(col(6,panel('Composition et usage du parc',metrics([metric('Logements en 2023',fmt(v('housing')),'',g('housing')),...[['Appartements','apartments'],['Maisons','houses'],['Résidences principales','primary'],['Résidences secondaires','secondary'],['Logements vacants','vacant']].map(([l,k])=>stat(l,k,'housing'))],3),note('Parc de logements',habitat),note('Vacance et résidences secondaires','Depuis 2017, le nombre de logements vacants évolue de '+g('vacant')+' et celui des résidences secondaires de '+g('secondary')+'.'))),
         col(6,panel('Statut d’occupation des résidences principales',metrics(tenure.map(i=>metric(i.label,pct(i.value),fmt(i.count),i.change))),note('Lecture',tenureLead?'Statut dominant en 2023 : '+tenureLead.label.toLowerCase()+' ('+pct(tenureLead.value)+').':'Répartition non diffusée.')),
-            panel('Adéquation logement / ménage',text('Recensement 2023 · occupation des résidences principales.'),ring(occupancy)))),
+            panel('Adéquation logement / ménage',text('Recensement 2023 · occupation des résidences principales.'),ring(occupancy),text('Un studio occupé par une personne seule est compté ici comme suroccupé. L’Insee le considère adapté dans ses études.')))),
     row(col(6,panel('Typologies du parc',text('Résidences principales · RP 2022'),{type:'twobars',groups:[{label:'Appartements',items:typology('apt',false)},{label:'Maisons',items:typology('house',true)}]})),
         col(6,panel('Loyers d’annonce du parc locatif privé',text('Loyer mensuel estimé, charges comprises, en 2025.'),{type:'values',items:rentKeys.map(([label,k])=>({label,value:Number.isFinite(extra.rents?.[k])?fmt(extra.rents[k],1)+' €/m²':'—'}))},text('Estimations ANIL / DGALN pour un logement type mis en location.'))))
   ]});

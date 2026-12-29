@@ -20,7 +20,9 @@ function title(root,t,subtitle){
 }
 function growth(n){
  if(typeof n!=='number'||!Number.isFinite(n))return null;
- const span=elm('span','lg-growth '+(n<0?'negative':'positive'),(n<0?'↓ ':'↑ ')+(n>=0?'+':'')+pct(n));
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ n=Math.round(n*10)/10||0;
+ const span=elm('span','lg-growth'+(n<0?' negative':n>0?' positive':''),(n<0?'↓ ':n>0?'↑ +':'')+pct(n));
  return span;
 }
 function lineChart(root,points,color){
@@ -42,12 +44,12 @@ function lineChart(root,points,color){
  const chart=svg('svg',{viewBox:'0 0 '+width+' '+height,'aria-label':'Courbe historique des logements','role':'img',class:'lg-linechart'});
  for(let i=0;i<=4;i++){
   const t=top*i/4,yy=y(t);
-  chart.append(svg('line',{x1:pad.l,y1:yy,x2:width-pad.r,y2:yy,stroke:'#e8ebf1','stroke-width':1,'stroke-dasharray':i===0?'':'2 3'}));
-  const lab=svg('text',{x:pad.l-8,y:yy+4,'text-anchor':'end','font-size':10,fill:'#8d98a7'});
+  chart.append(svg('line',{x1:pad.l,y1:yy,x2:width-pad.r,y2:yy,stroke:'#edf1f4','stroke-width':1,'stroke-dasharray':i===0?'':'2 3'}));
+  const lab=svg('text',{x:pad.l-8,y:yy+4,'text-anchor':'end','font-size':10,fill:'#5b707f'});
   lab.textContent=fmt(Math.round(t));chart.append(lab);
  }
- chart.append(svg('line',{x1:pad.l,y1:pad.t,x2:pad.l,y2:height-pad.b,stroke:'#b6bcc7','stroke-width':1}),
-              svg('line',{x1:pad.l,y1:height-pad.b,x2:width-pad.r,y2:height-pad.b,stroke:'#b6bcc7','stroke-width':1}));
+ chart.append(svg('line',{x1:pad.l,y1:pad.t,x2:pad.l,y2:height-pad.b,stroke:'#a2b9c9','stroke-width':1}),
+              svg('line',{x1:pad.l,y1:height-pad.b,x2:width-pad.r,y2:height-pad.b,stroke:'#a2b9c9','stroke-width':1}));
  const allValid=valid.length===points.length;
  const path=allValid?points.map((p,i)=>{
   if(!i)return 'M'+x(i).toFixed(2)+' '+y(p.valeur).toFixed(2);
@@ -66,14 +68,14 @@ function lineChart(root,points,color){
  chart.append(svg('path',{d:path,fill:'none',stroke:color,'stroke-width':2.1,'stroke-linecap':'round','stroke-linejoin':'round'}));
  points.forEach((p,i)=>{
   const xx=x(i),yy=(typeof p.valeur==='number'&&Number.isFinite(p.valeur))?y(p.valeur):null;
-  chart.append(svg('line',{x1:xx,x2:xx,y1:height-pad.b,y2:height-pad.b+4,stroke:'#b6bcc7'}));
-  const date=svg('text',{x:xx,y:height-12,'text-anchor':'middle','font-size':10,fill:'#8791a0'});
+  chart.append(svg('line',{x1:xx,x2:xx,y1:height-pad.b,y2:height-pad.b+4,stroke:'#a2b9c9'}));
+  const date=svg('text',{x:xx,y:height-12,'text-anchor':'middle','font-size':10,fill:'#586e7c'});
   date.textContent=p.annee;chart.append(date);
   if(yy===null)return;
-  const circle=svg('circle',{cx:xx,cy:yy,r:3.3,fill:color,stroke:'#fff','stroke-width':1.2,tabindex:0});
+  const circle=svg('circle',{cx:xx,cy:yy,r:3.3,fill:color,stroke:'#ffffff','stroke-width':1.2,tabindex:0});
   const tooltip=svg('title');tooltip.textContent=p.annee+' : '+fmt(p.valeur)+' logements';circle.append(tooltip);
   chart.append(circle);
-  const number=svg('text',{x:xx,y:Math.max(12,yy-9),'text-anchor':'middle','font-size':9.5,fill:'#7c879b'});
+  const number=svg('text',{x:xx,y:Math.max(12,yy-9),'text-anchor':'middle','font-size':9.5,fill:'#546a78'});
   number.textContent=fmt(p.valeur);chart.append(number);
  });
  root.append(chart);
@@ -238,8 +240,8 @@ function render(root,state){
   const entry=hist[key];if(!entry?.commune?.length||!entry?.epci?.length)continue;
   title(root,(entry.titre||'Logements')+' — évolution séries longues','Recensements successifs — effectif et variation d’un millésime au suivant');
   const pair=elm('div','lg-history-pair');
-  graphCard(pair,data.epci.nom,entry.epci,'#397ba5');
-  graphCard(pair,data.commune.nom,entry.commune,'#25366f');
+  graphCard(pair,data.epci.nom,entry.epci,'#3278a4');
+  graphCard(pair,data.commune.nom,entry.commune,'#203949');
   root.append(pair);
  }
  for(const t of data.tableaux||[]){

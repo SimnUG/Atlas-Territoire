@@ -1,17 +1,18 @@
 'use strict';
-/* Note de synthèse résidentielle ATLAS - A4, 5 pages, données vérifiées par les API existantes.
+/* Note de synthèse résidentielle Atlas - A4, 5 pages, données vérifiées par les API existantes.
  * Aucun score ni prix de sortie inventé : observations et réserves sont explicites.
  */
 const PDFDocument=require('pdfkit');
-const P={navy:'#233349',navyDark:'#17263B',blue:'#3C688D',sky:'#EAF1F8',
- pink:'#C94D72',text:'#2B3747',muted:'#64758B',line:'#DFE6EF',white:'#FFFFFF',
- teal:'#2D806F',pale:'#F5F7FA',amber:'#A36A32'};
+const P={navy:'#173040',navyDark:'#0a2432',blue:'#475b69',sky:'#f1f5f8',
+ pink:'#2f6284',text:'#1b3444',muted:'#4d6270',line:'#e7ecf0',white:'#ffffff',
+ teal:'#3a7350',pale:'#f8fbfd',amber:'#3180b1'};
 const W=595.28,H=841.89,M=44,INNER=W-M*2;
 const safe=(v,length=140)=>String(v??'').replace(/[\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,length);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const number=v=>finite(v)?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(v):'N/D';
 const decimal=v=>finite(v)?new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(v):'N/D';
 const percent=v=>finite(v)?decimal(v)+' %':'N/D';
+const variation=v=>{if(!finite(v))return 'N/D';v=Math.round(v*10)/10||0;return (v>0?'+':'')+percent(v)};
 const price=v=>finite(v)?number(Math.round(v))+' €':'N/D';
 const bounded=(x,min,max)=>Math.min(max,Math.max(min,x));
 const n=v=>finite(v)?v:null;
@@ -55,7 +56,7 @@ function generate(input){
  const rental=finite(rents.apartments)&&rents.apartments>0?rents.apartments:null;
  const insights=[];
  if(finite(growth))insights.push((growth>1.5?'La population progresse':growth< -1.5?'La population recule':'La population est relativement stable')+
-  ' entre '+popThen.year+' et '+popNow.year+' ('+(growth>0?'+':'')+percent(growth)+').');
+  ' entre '+popThen.year+' et '+popNow.year+' ('+variation(growth)+').');
  if(finite(one))insights.push('Les ménages d’une personne représentent '+percent(one)+' des ménages (INSEE, '+hYear+').');
  if(finite(vacancy))insights.push('La vacance représente '+percent(vacancy)+' du parc de logements (INSEE, '+housingYear+').');
  if(fullPeriod)insights.push('Le nombre de logements autorisés sur '+permitItems[0].year+'-'+permitItems[2].year+
@@ -81,8 +82,8 @@ function generate(input){
  if(!opinion.opportunities.length)opinion.opportunities.push('Aucune opportunité forte ne peut être déduite des indicateurs disponibles seuls.');
  if(!opinion.cautions.length)opinion.cautions.push('Les indicateurs communaux ne remplacent pas une étude de concurrence et de solvabilité.');
  const document=new PDFDocument({size:'A4',margin:0,compress:true,
-  info:{Title:'ATLAS Territoires - Note de synthèse - '+(v.commune||v.code),
-  Author:'ATLAS Territoires',Subject:'Marché résidentiel communal - note automatique'}});
+  info:{Title:'Atlas - Note de synthèse - '+(v.commune||v.code),
+  Author:'Atlas',Subject:'Marché résidentiel communal - note automatique'}});
  const chunks=[];
  return new Promise((resolve,reject)=>{
   document.on('data',x=>chunks.push(x));document.on('end',()=>resolve(Buffer.concat(chunks)));document.on('error',reject);
@@ -99,15 +100,15 @@ function generate(input){
   function header(page,title,subtitle){
    doc.rect(0,0,W,96).fill(P.navyDark);
    doc.rect(M,19,32,3).fill(P.pink);
-   text('ATLAS  TERRITOIRES',M,28,INNER,{size:10,color:P.white,bold:true});
-   text('NOTE DE SYNTHÈSE  /  '+String(page).padStart(2,'0'),M,52,INNER,{size:10,color:'#BBC9DA'});
+   text('Atlas',M,28,INNER,{size:10,color:P.white,bold:true});
+   text('NOTE DE SYNTHÈSE  /  '+String(page).padStart(2,'0'),M,52,INNER,{size:10,color:'#b0c4d3'});
    text(title,M,115,INNER,{size:23,color:P.navyDark,bold:true});
    text(subtitle,M,150,INNER,{size:9,color:P.muted});
    line(M,177,W-M);
   }
   function footer(page){
    line(M,791,W-M);
-   text('ATLAS TERRITOIRES  |  '+v.code+'  |  '+v.date,M,801,INNER-60,{size:7,color:P.muted});
+   text('Atlas  |  '+v.code+'  |  '+v.date,M,801,INNER-60,{size:7,color:P.muted});
    text(page+' / 5',W-M-65,801,65,{size:7,color:P.muted,align:'right'});
   }
   function box(x,y,w,h,fill=P.pale){doc.roundedRect(x,y,w,h,10).fill(fill)}
@@ -134,7 +135,7 @@ function generate(input){
   function sourceFoot(textValue,y){text('SOURCE  '+textValue,M,y,INNER,{size:7,color:P.muted,height:17})}
   function lineChart(curves,y,h){
    const series=curves.filter(c=>c.values&&c.values.length>1);
-   if(!series.length){box(M,y,INNER,h,'#F5F7FA');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
+   if(!series.length){box(M,y,INNER,h,'#f8fbfd');para('Série de comparaison non disponible.',y+20,M+15,INNER-30,30);return}
    const x0=M+24,x1=W-M-14,top=y+18,bottom=y+h-37;
    const years=[...new Set(series.flatMap(c=>c.values.map(p=>p.year)))].sort((a,b)=>a-b);
    if(years.length<2)return;
@@ -144,7 +145,7 @@ function generate(input){
     return {...c,points:c.values.filter(p=>p.year>=first&&p.year<=last).map(p=>({year:p.year,value:p.value/ref.value*100}))};
    });
    const vals=pairs.flatMap(c=>c.points.map(p=>p.value)),vmin=Math.min(90,...vals),vmax=Math.max(110,...vals);
-   for(let t=0;t<=3;t++){const yy=top+(bottom-top)*t/3;line(x0,yy,x1,'#E6EAF0');
+   for(let t=0;t<=3;t++){const yy=top+(bottom-top)*t/3;line(x0,yy,x1,'#ecf0f4');
     text(decimal(vmax-(vmax-vmin)*t/3),M,yy-5,25,{size:6.5,color:P.muted})}
    pairs.forEach(c=>{const points=c.points;doc.strokeColor(c.color).lineWidth(2.5);
     points.forEach((p,i)=>{const xx=x0+(p.year-first)/(last-first)*(x1-x0);
@@ -161,7 +162,7 @@ function generate(input){
   const gap=10,cw=(INNER-2*gap)/3;
   const cards=[
    ['Population',popNow?number(popNow.value):'N/D',popNow?'INSEE '+popNow.year:'INSEE'],
-   ['Évolution population',percent(growth),popThen&&popNow?popThen.year+'–'+popNow.year:'Période manquante'],
+   ['Évolution population',variation(growth),popThen&&popNow?popThen.year+'–'+popNow.year:'Période manquante'],
    ['Ménages',number(hTotal),'INSEE '+hYear],
    ['Niveau de vie médian',price(median),'FiLoSoFi '+incomeYear+' / UC / an'],
    ['Parc de logements',number(hCount),'INSEE '+housingYear],
@@ -193,7 +194,7 @@ function generate(input){
   const ffLine=finite(familial)?'Ménages avec famille : '+percent(familial)+' du total':'Part des ménages avec famille : indisponible';
   para(hhLine,557,M,INNER,22,{bold:true});para(ffLine,582,M,INNER,22);
   if(finite(one)&&finite(familial)&&one+familial<=100.2)stackedBar(612,[
-   {value:one,color:P.blue},{value:familial,color:P.pink},{value:Math.max(0,100-one-familial),color:'#BCC6D3'}]);
+   {value:one,color:P.blue},{value:familial,color:P.pink},{value:Math.max(0,100-one-familial),color:'#adc2d0'}]);
   section('Niveau de vie disponible',653);
   para('Médiane annuelle par unité de consommation : '+price(median)+'.',682,M,INNER,25,{bold:true});
   para('Cette médiane n’est pas un budget d’achat ni un revenu mensuel par ménage. Le financement dépend notamment des prix de sortie, des taux, de l’apport et de la composition familiale.',711,M,INNER,57,{size:8.7});
@@ -252,8 +253,8 @@ function generate(input){
   doc.addPage();
   header(5,'Équipements et accessibilité','Présence communale de services et vérification de leur accessibilité');
   section('Équipements recensés par domaine',196);
-  const domainColors={A:'#223363',B:'#D70077',C:'#4966FA',D:'#197F51',
-    E:'#8061CD',F:'#BE781E',G:'#589FA6'};
+  const domainColors={A:'#1b3444',B:'#055c88',C:'#1c7eb5',D:'#137343',
+    E:'#974e60',F:'#3793cb',G:'#788c5f'};
   const values=Array.isArray(equips.domains)?equips.domains.filter(d=>d&&
     /^[A-G]$/.test(d.id)&&finite(d.count)&&d.count>=0).slice(0,7):[];
   if(!equips.available||!values.length){
@@ -265,7 +266,7 @@ function generate(input){
     const y=243+i*41;
     const labelText=safe(d.label||'Domaine '+d.id,80);
     text(labelText,M,y,176,{size:9.1,color:P.navy});
-    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#EBEEF2');
+    doc.roundedRect(M+184,y+1,258,9,4.5).fill('#eff3f6');
     if(d.count>0)doc.roundedRect(M+184,y+1,Math.max(3,258*d.count/domainMax),9,4.5)
       .fill(domainColors[d.id]||P.blue);
     text(number(d.count),W-M-55,y-1,55,{size:9.1,bold:true,align:'right'});

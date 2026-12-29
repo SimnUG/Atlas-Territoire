@@ -1,4 +1,4 @@
-/* ATLAS — fonds cartographiques communs.
+/* Atlas — fonds cartographiques communs.
  * Fond gratuit IGN WMTS documenté, avec bascule automatique sur un secours.
  * Google Maps est proposé UNIQUEMENT si l'administrateur active explicitement
  * Maps JavaScript API avec GOOGLE_MAPS_ENABLED et GOOGLE_MAPS_BROWSER_KEY.

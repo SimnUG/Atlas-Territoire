@@ -10,7 +10,7 @@ const number = (value,digits=0) => Number.isFinite(value)
 const pct = value => Number.isFinite(value)?number(value,1)+' %':'—';
 const ratio = (a,b,scale=1) => Number.isFinite(a)&&Number.isFinite(b)&&b>0 ? a*scale/b : null;
 const difference = (a,b) => Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
-const signed = (v,unit='') => Number.isFinite(v)?(v>0?'+':'')+number(v,unit===' %'?1:0)+unit:'—';
+const signed = (v,unit='') => {if(!Number.isFinite(v))return '—';const d=unit===' %'?1:0;v=Math.round(v*10**d)/10**d||0;return (v>0?'+':'')+number(v,d)+unit;};
 const period = '2017–2023';
 function loadIndex() {
   if(!index) index=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'data','focus-commune-44-85.json.gz'))));
@@ -146,4 +146,9 @@ function get(code) {
   }];
   return {code,name:city.name,boards:buildBoards(city,extras[code]),sourceLinks,epci:inter?.name??null,sourceUrl:'https://www.insee.fr/fr/statistiques/2011101?geo=COM-'+code,sections};
 }
-module.exports={get,reperes};
+// Revenu médian 2023 par unité de consommation, seule valeur affichée dans tout Atlas.
+function revenuMedian(code){
+  loadIndex();
+  return index[code]?.values?.income?.['2023'] ?? null;
+}
+module.exports={get,reperes,revenuMedian};

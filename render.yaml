@@ -1,4 +1,4 @@
-# Copie d'Atlas Territoires à partager, sans mot de passe. Service distinct du site d'origine.
+# Copie d’Atlas à partager, sans mot de passe. Service distinct du site d'origine.
 # Aucun secret ici : l'espace /prive reste fermé, faute de mot de passe configuré.
 services:
   - type: web

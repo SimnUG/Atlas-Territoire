@@ -12,13 +12,14 @@
  const count=value=>finite(value)?fmt.format(value):missing;
  const money=value=>finite(value)?fmt.format(Math.round(value))+' €':missing;
  const percent=value=>finite(value)?dec.format(value)+' %':missing;
- const plus=value=>finite(value)?(value>0?'+':'')+dec.format(value)+' %':missing;
- const points=value=>finite(value)?(value>0?'+':'')+dec.format(value)+' pt':missing;
+ const arrondi=value=>Math.round(value*10)/10||0;
+ const plus=value=>finite(value)?(arrondi(value)>0?'+':'')+dec.format(arrondi(value))+' %':missing;
+ const points=value=>finite(value)?(arrondi(value)>0?'+':'')+dec.format(arrondi(value))+' pt':missing;
  const index=value=>finite(value)?dec.format(value):missing;
  const sources={
   emploi:'Source : INSEE — Recensement de la population, activité et emplois. RP 2023 / 2017 ; indice de concentration 2012 / 2017 / 2023.',
   salaires:'Source : INSEE — Base Tous salariés 2022. Salaire net mensuel conventionnel calculé sur 151,67 h à partir du salaire horaire moyen ; variations 2022/2016 si disponibles.',
-  revenus:'Source : INSEE — FiLoSoFi 2021. Déciles de niveau de vie par unité de consommation ; revenus des ménages et capacités d’emprunt sont des simulations conventionnelles, non des revenus observés ni des accords bancaires.'
+  revenus:'Source : INSEE — FiLoSoFi, revenu médian 2023, revenus par ménage et par décile 2021. Déciles de niveau de vie par unité de consommation ; revenus des ménages et capacités d’emprunt sont des simulations conventionnelles, non des revenus observés ni des accords bancaires.'
  };
  const employmentLabels={
   activite:['Actifs occupés','Chômeurs','Inactifs'],
@@ -76,9 +77,9 @@
  }
  function mortgage(income){
   if(!finite(income)||income<0)return null;
-  const monthly=income*.33;
-  const rate=.035/12,months=300;
-  const annuity=rate/(1-Math.pow(1+rate,-months));
+  const monthly=income*.35;
+  const rate=.0372/12,months=300;
+  const annuity=rate/(1-Math.pow(1+rate,-months))+.003/12;
   return {monthly:Math.round(monthly),capital:Math.round(monthly/annuity)};
  }
  function revenus(sub,state){
@@ -93,8 +94,8 @@
    return [table(rows)];
   }
   if(sub==='emprunt'){
-   // Mêmes hypothèses que la page Atlas : 25 ans, 3,5 % ass. incluse,
-   // 33 % de taux d'endettement, aucun apport.
+   // Mêmes hypothèses que la page Atlas : 25 ans, 3,72 % hors assurance,
+   // assurance 0,30 % par an, 35 % d'endettement assurance comprise, aucun apport.
    const rows=[['Profil','Décile','Revenu mensuel simulé',
     'Mensualité max simulée','Capital empruntable simulé']];
    for(const [key,label] of profiles){
@@ -105,7 +106,7 @@
     }
    }
    const f=window.AtlasProjet?.finance(state);
-   return f?[table(rows),table([['Durée','Taux annuel','Endettement','Apport','Autres mensualités'],[f.years+' ans',f.rate+' %',f.debt+' %',money(f.deposit),money(f.charges)]])]:[table(rows)];
+   return f?[table(rows),table([['Durée','Taux annuel','Assurance par an','Endettement','Apport','Autres mensualités'],[f.years+' ans',window.AtlasProjet.taux(f.rate),f.comprise?'Comprise dans le taux':window.AtlasProjet.taux(f.insurance),f.debt+' %',money(f.deposit),money(f.charges)]])]:[table(rows)];
   }
   const componentLabels=[
    ['activite','Activité'],['pensions','Pensions et retraites'],
@@ -135,7 +136,7 @@
   }
   if(sub==='mediane'){
    const m=data.median||{};
-   return [table([['Indicateur (niveau de vie par UC)','Commune'],
+   return [table([['Indicateur (niveau de vie par UC)','Commune'+(m.annee?' · '+m.annee:'')],
     ['Médiane mensuelle',money(m.monthly)],
     ['Médiane annuelle',money(m.annual)]])];
   }

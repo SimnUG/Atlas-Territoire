@@ -1,9 +1,9 @@
 'use strict';
 (function(){
  const sourceURL='https://www.data.gouv.fr/datasets/liste-des-permis-de-construire-et-autres-autorisations-durbanisme';
- const colors={Autorisé:'#9ba3b1',Commencé:'#4b6fe5',Terminé:'#e00078'};
+ const colors={Autorisé:'#5f7583',Commencé:'#1d7eb6',Terminé:'#18784a'};
  const rooms=['Studio / T1','T2','T3','T4','T5','T6 et plus'];
- const roomColors=['#e00078','#e6499d','#7f5cd9','#4b6fe5','#273465','#141935'];
+ const roomColors=['#18784a','#37895c','#974d60','#1d7eb6','#1d3646','#07212f'];
  const number=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  const decimal=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
  const f=n=>typeof n==='number'&&Number.isFinite(n)?number.format(n):'—';
@@ -51,6 +51,9 @@
   s.value=String(current);s.onchange=()=>{callback(s.value);draw()};
   return s;
  }
+ const enLettres=(iso,options)=>new Date(iso+'T12:00:00Z').toLocaleDateString('fr-FR',{timeZone:'UTC',...options});
+ const jourLong=iso=>enLettres(iso,{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ');
+ const moisLong=mois=>enLettres(mois+'-01',{month:'long',year:'numeric'});
  function heading(city,data){
   const top=elem('div','pc-topline');
   const left=elem('div');
@@ -58,6 +61,7 @@
   const name=elem('div','pc-commune');
   append(name,elem('h1',null,city),elem('span','pc-pink-tag','2026 partiel'));
   left.append(name,elem('p','pc-muted','Période 2013–2026 · Source : Sit@del · '+(data?.lignes_source??data?.dossiers?.length??'—')+' dossiers Sitadel (PC et DP)'));
+  if(data?.edition)left.append(elem('p','pc-muted','Permis connus jusqu’au '+jourLong(data.jusquau)+' · édition de '+moisLong(data.edition)));
   const right=elem('div','pc-top-right');
   right.append(elem('small','pc-eyebrow','QUARTIER À AFFICHER'));
   const quart=dropdown('Quartier à afficher',[['commune','Commune seule']],'commune',()=>{},'pc-quarter');
@@ -180,8 +184,8 @@
   };
   for(let i=0;i<=4;i++){
    const y=pad.top+inner*(1-i/4),t=display==='part'?25*i:max*i/4;
-   node('line',{x1:pad.left,y1:y,x2:width-pad.right,y2:y,stroke:'#ecedf2','stroke-dasharray':'2 3'});
-   node('text',{x:pad.left-5,y:y+4,'text-anchor':'end',fill:'#8c94a4','font-size':'9'},Math.round(t));
+   node('line',{x1:pad.left,y1:y,x2:width-pad.right,y2:y,stroke:'#eff3f6','stroke-dasharray':'2 3'});
+   node('text',{x:pad.left-5,y:y+4,'text-anchor':'end',fill:'#5a6f7e','font-size':'9'},Math.round(t));
   }
   const grand=series.reduce((sum,r)=>sum+r.total,0);
   let previous=null;
@@ -198,8 +202,8 @@
      const positive=visibleTotal>=0;
      const baseline=pad.top+inner/2;
      const h=Math.min(inner/2,Math.abs(visibleTotal)/Math.max(10,...series.map((v,i)=>i?Math.abs((v.total-(series[i-1].total||0))/Math.max(1,series[i-1].total)*100):0))*inner/2);
-     node('rect',{x:center-bar*.33,y:positive?baseline-h:baseline,width:bar*.66,height:Math.max(2,h),fill:positive?'#4b6fe5':'#e00078',rx:2});
-     node('text',{x:center,y:positive?baseline-h-5:baseline+h+11,'font-size':'8','text-anchor':'middle',fill:'#273465'},Math.round(visibleTotal)+' %');
+     node('rect',{x:center-bar*.33,y:positive?baseline-h:baseline,width:bar*.66,height:Math.max(2,h),fill:positive?'#1d7eb6':'#18784a',rx:2});
+     node('text',{x:center,y:positive?baseline-h-5:baseline+h+11,'font-size':'8','text-anchor':'middle',fill:'#1d3646'},Math.round(visibleTotal)+' %');
     }
    }else{
     for(const cat of cats){
@@ -209,12 +213,12 @@
      if(h<=0)continue;
      top-=h;
      node('rect',{x:center-bar*.34,y:top,width:bar*.68,height:h,fill:palette[cat],rx:1});
-     if(h>15)node('text',{x:center,y:top+h/2+3,'text-anchor':'middle',fill:'#fff','font-size':'8','font-weight':'700'},Math.round(amount));
+     if(h>15)node('text',{x:center,y:top+h/2+3,'text-anchor':'middle',fill:'#f9fdff','font-size':'8','font-weight':'700'},Math.round(amount));
      overall+=amount;
     }
-    if(r.total)node('text',{x:center,y:Math.max(12,top-6),'text-anchor':'middle','font-size':'9','font-weight':'700',fill:'#1c2d53'},display==='part'?pct(overall):f(r.total));
+    if(r.total)node('text',{x:center,y:Math.max(12,top-6),'text-anchor':'middle','font-size':'9','font-weight':'700',fill:'#142d3c'},display==='part'?pct(overall):f(r.total));
    }
-   node('text',{x:center,y:height-18,'text-anchor':'middle','font-size':'9',fill:'#7c879b'},r.year===2026?'2026 (prov.)':r.year);
+   node('text',{x:center,y:height-18,'text-anchor':'middle','font-size':'9',fill:'#546a78'},r.year===2026?'2026 (prov.)':r.year);
    previous=r.total;
   }
   container.append(svg);
@@ -337,7 +341,7 @@
     }).then(r=>r.ok?r.json():null).then(d=>{
       if(!pointBox.isConnected||!map||d?.statut!=='disponible'||!d.geometry)return;
       const contour=L.geoJSON({type:'Feature',geometry:d.geometry,properties:{}},{
-        style:{color:'#25386b',weight:2,fillColor:'#536a8d',fillOpacity:0.035}
+        style:{color:'#203949',weight:2,fillColor:'#495e6c',fillOpacity:0.035}
       }).addTo(map);
       const hasPoints=filtered.some(item=>geo.has(code+'/'+item.id));
       if(!hasPoints&&contour.getBounds().isValid())map.fitBounds(contour.getBounds(),{padding:[15,15]});
@@ -349,7 +353,7 @@
      for(const r of filtered){
       const pos=geo.get(code+'/'+r.id);
       if(!pos)continue;
-      const marker=L.circleMarker([pos.lat,pos.lon],{radius:7,weight:2,color:'#fff',fillColor:colors[r.status],fillOpacity:0.95});
+      const marker=L.circleMarker([pos.lat,pos.lon],{radius:7,weight:2,color:'#f9fdff',fillColor:colors[r.status],fillOpacity:0.95});
       marker.bindTooltip((r.adresse||r.id)+' · '+f(r.nombre)+' logements');
       marker.on('click',()=>{state.selected=r.id;showDetail(detailBody,r)});
       marker.addTo(markers);hits.push([pos.lat,pos.lon]);
@@ -429,9 +433,9 @@
   }
   if(d.statut!=='disponible'){
    const message=elem('div','pc-loading pc-loading-diagnostic');
-   message.append(elem('strong',null,'Données Sitadel momentanément indisponibles'));
-   message.append(elem('p',null,d.erreur||d.message||'Le service national n’a pas répondu. Aucune donnée fictive n’est affichée.'));
-   const retry=elem('button','pc-retry','Réessayer la connexion Sitadel');
+   message.append(elem('strong',null,'Les permis ne sont pas disponibles pour le moment'));
+   message.append(elem('p',null,'Le service du ministère n’a pas répondu. Vous pouvez réessayer maintenant ou un peu plus tard.'));
+   const retry=elem('button','pc-retry','Réessayer');
    retry.type='button';retry.onclick=()=>window.atlasReloadPermis?.();
    message.append(retry);rootRef.append(message,footnote());return;
   }

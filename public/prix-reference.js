@@ -4,9 +4,14 @@
  const LABELS=['T1','T2','T3','T4','T5+'];
  const ARCHIVE_URL='https://www.data.gouv.fr/datasets/indicateurs-immobiliers-par-commune-et-par-annee-prix-et-volumes-sur-la-periode-2014-2024';
  const periodAvailable=s=>['disponible','agrégé','semestre_1','semestre_2'].includes(s);
- const periodLabel=(y,s)=>s==='agrégé'?'Historique agrégé':s==='semestre_1'?'1er semestre':s==='semestre_2'?'2e semestre':s==='incomplet'?'Données partielles':s==='erreur'?'Source indisponible':'Non publié';
- const yearCaption=y=>y===2021||y===2026?String(y)+'*':String(y);
- const COLORS=['#aecbdf','#39799f','#273866','#8197c7','#cbd4e4'];
+ const periodLabel=(y,s)=>s==='agrégé'?'Historique agrégé':s==='semestre_1'?'1er semestre, provisoire':s==='semestre_2'?'2e semestre':s==='incomplet'?'Données partielles':s==='erreur'?'Source indisponible':'Non publié';
+ const demi2021=()=>[current?.prixData,current?.prixEpci].some(a=>a?.periodes?.[2021]==='semestre_2');
+ const yearCaption=y=>y===2026||y===2021&&demi2021()?String(y)+'*':String(y);
+ // La médiane est la mesure de la page ; la moyenne reste au choix dans le menu « Afficher ».
+ const moyenne=()=>ui.measure.endsWith('average');
+ const priceKey=()=>moyenne()?'prix_moyen':'prix_median';
+ const priceName=()=>moyenne()?'prix moyen':'prix médian';
+ const COLORS=['#afc3d1','#35759f','#203949','#5b707f','#bcd0df'];
  const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  const dec=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
  const n=v=>Number.isFinite(v)?fmt.format(v):'—';
@@ -32,7 +37,7 @@
   const btn=elt('button','dv-choice '+cls+(selected?' is-on':''),label);
   btn.type='button';btn.onclick=cb;btn.setAttribute('aria-pressed',String(selected));return btn;
  };
- const ui={kind:'appartements',mode:'dashboard',step:'synthese',measure:'volume-average',
+ const ui={kind:'appartements',mode:'dashboard',step:'synthese',measure:'volume-median',
   graphType:'T1',semestre:'full',detailArea:'epci',detailMode:'values',
   mapTypology:'Toutes',mapYear:'2025',mapSemester:'full',mapPrice:'all',mapRadius:'none',
   selectedId:null,loadingParcel:null,parcel:null,parcelId:null};
@@ -86,8 +91,8 @@
  function measureSelect(){
   const sel=elt('select','dv-select-pink');
   const list=[
-   ['volume-average','Transactions + Prix moyen'],['volume-median','Transactions + Prix médian'],
-   ['share-average','Part des ventes + Prix moyen'],['share-median','Part des ventes + Prix médian'],
+   ['volume-median','Transactions + Prix médian'],['volume-average','Transactions + Prix moyen'],
+   ['share-median','Part des ventes + Prix médian'],['share-average','Part des ventes + Prix moyen'],
    ['share-volume','Part des ventes + Transactions']
   ];
   list.forEach(([key,label])=>{const o=elt('option',null,'Afficher : '+label);o.value=key;sel.append(o)});
@@ -102,7 +107,7 @@
    return cards;
   }
   cards.append(elt('p','dv-muted','Volume observé : '+n(total.count)+' ventes (dont archives agrégées 2019–2020).'));
-  cards.append(elt('p','dv-muted','La répartition T1 à T5+ concerne uniquement les ventes individuelles détaillées disponibles depuis le second semestre 2021.'));
+  cards.append(elt('p','dv-muted','La répartition T1 à T5+ concerne uniquement les ventes individuelles détaillées, disponibles depuis '+(demi2021()?'le second semestre 2021.':'2021.')));
   const rows=elt('div');
   let maximum=0;LABELS.forEach(t=>maximum=Math.max(maximum,total.types?.[t]?.count||0));
   const denom=LABELS.reduce((a,t)=>a+(total.types?.[t]?.count||0),0);
@@ -116,12 +121,22 @@
    if(item.count&&item.count===dominant)fill.classList.add('dv-bar-dominant');
    line.append(fill);
    const name=elt('b','dv-bar-count',ui.measure.startsWith('share')?pct(share):n(item.count));
-   let price=ui.measure.endsWith('average')?item.prix_moyen:item.prix_median;
+   let price=item[priceKey()];
    if(ui.measure==='share-volume')price=null;
    const val=elt('span','dv-bar-price',ui.measure==='share-volume'?n(item.count)+' ventes':euro(price).replace(' €',' €'));
    row.append(labelEl,line,name,val);rows.append(row);
   });
   cards.append(rows);return cards;
+ }
+ /* Ventes de la dernière année complète et évolution du prix médian sur un an.
+  * Sous cinq ventes une des deux années, une évolution ne voudrait rien dire. */
+ function evolutionAnnuelle(area){
+  const pleines=years.filter(y=>area?.periodes?.[y]==='disponible'),y=pleines[pleines.length-1],a=dataType(area)?.annees||{};
+  if(!y)return [['Ventes, dernière année complète','—'],['Prix médian sur un an','—']];
+  const fin=a[y]||{},debut=a[y-1]||{},comparable=pleines.includes(y-1);
+  const e=comparable&&fin.prix_median>0&&debut.prix_median>0?(fin.prix_median/debut.prix_median-1)*100:null;
+  return [['Ventes en '+y,n(fin.count)],['Prix médian, '+(y-1)+' à '+y,!comparable?'—':
+   fin.count>=5&&debut.count>=5&&e!==null?(Math.round(e*10)>0?'+':'')+new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(Math.round(e*10)/10||0)+' %':'Trop peu de ventes']];
  }
  function recommendations(){
   const node=panel("Lecture pour l’offre future","Pistes de lecture fondées sur la structure observée des ventes. Elles ne constituent pas une programmation cible.",'dv-market-lesson');
@@ -135,8 +150,7 @@
    const good=count>=5&&best?.[1]>=2;
    for(const [label,value] of [
     ['Typologie dominante',good?best[0]:'—'],
-    ['Structure des ventes',count>=20?'Élevée':count>=5?'Limitée':'Faible'],
-    ['Évolution récente',count>=10?'À analyser':'—']
+    ...evolutionAnnuelle(area)
    ]){
     const c=elt('div','dv-metric-pill');c.append(elt('small',null,label),elt('strong',null,value));ribbons.append(c);
    }
@@ -199,7 +213,7 @@
     prix_median:typology==='Toutes'?null:part[typology]?.prix_median??null};
   });
  }
- function svgBarChart(series,priceKey='prix_moyen'){
+ function svgBarChart(series,cle=priceKey()){
   const wrap=elt('div','dv-graph-wrap'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 760 280');svg.setAttribute('role','img');
   svg.setAttribute('aria-label','Transactions et prix annuels');
@@ -211,15 +225,15 @@
   };
   for(let i=0;i<5;i++){
    const y=243-i*51;
-   svgEl('line',{x1:30,y1:y,x2:748,y2:y,stroke:'#e9edf4','stroke-dasharray':'3 4'});
-   svgEl('text',{x:25,y:y+4,'text-anchor':'end',fill:'#9aa5b5','font-size':'11'},Math.round(max*i/4));
+   svgEl('line',{x1:30,y1:y,x2:748,y2:y,stroke:'#eef2f5','stroke-dasharray':'3 4'});
+   svgEl('text',{x:25,y:y+4,'text-anchor':'end',fill:'#607584','font-size':'11'},Math.round(max*i/4));
   }
   series.forEach((v,i)=>{
    const x=45+i*88,known=Number.isFinite(v.count),level=known?v.count:0,height=level?Math.max(4,level/max*190):0;
-   if(height)svgEl('rect',{x,y:243-height,width:53,height,rx:2,fill:i===series.length-1?'#293b75':'#a9c5d8'});
-   svgEl('text',{x:x+26,y:Math.max(15,236-height),'text-anchor':'middle',fill:'#233765','font-size':11 ,'font-weight':700},known?level:'—');
-   if(height>28&&Number.isFinite(v[priceKey]))svgEl('text',{x:x+26,y:243-height/2,'text-anchor':'middle',fill:'#fff','font-size':10,'font-weight':700},n(v[priceKey])+'€');
-   svgEl('text',{x:x+26,y:265,'text-anchor':'middle',fill:'#63738f','font-size':11},yearCaption(v.year));
+   if(height)svgEl('rect',{x,y:243-height,width:53,height,rx:2,fill:i===series.length-1?'#253e4e':'#a7bece'});
+   svgEl('text',{x:x+26,y:Math.max(15,236-height),'text-anchor':'middle',fill:'#1e3747','font-size':11 ,'font-weight':700},known?level:'—');
+   if(height>28&&Number.isFinite(v[cle]))svgEl('text',{x:x+26,y:243-height/2,'text-anchor':'middle',fill:'#f9fdff','font-size':10,'font-weight':700},n(v[cle])+' €');
+   svgEl('text',{x:x+26,y:265,'text-anchor':'middle',fill:'#4d6270','font-size':11},yearCaption(v.year));
   });
   wrap.append(svg);return wrap;
  }
@@ -229,7 +243,7 @@
   head.append(elt('small','dv-overline',label));
   const cards=elt('div','dv-year-stat-row');
   const volume=elt('div','dv-year-stat');volume.append(elt('strong',null,n(latest?.count)),elt('small',null,'transactions'));
-  const price=elt('div','dv-year-stat');price.append(elt('strong',null,euro(latest?.prix_moyen)),elt('small',null,'prix moyen au m²'));
+  const price=elt('div','dv-year-stat');price.append(elt('strong',null,euro(latest?.[priceKey()])),elt('small',null,priceName()+' au m²'));
   cards.append(volume,price);
   head.append(cards);return head;
  }
@@ -253,8 +267,9 @@
    const p=panel(name,null,'dv-chart-panel');p.append(metricSummary(area,name),svgBarChart(yearSeries(area,ui.graphType)));
    cards.append(p);
   }
-  box.append(cards,elt('p','dv-muted','Au-dessus des barres : nombre de transactions. Dans les barres : prix moyen au m² si renseigné. Un tiret signifie donnée non publiée, pas zéro vente.'));
-  root.append(box,elt('p','dv-footline','2019–2020 : volumes agrégés par commune, non ventilés en T1–T5+ (archive Boris Mericskay). 2021 : 2e semestre seulement ; 2026 : 1er semestre provisoire. 2022–2025 : ventes géolocalisées détaillées DGFiP/Etalab.'));
+  box.append(cards,elt('p','dv-muted','Au-dessus des barres : nombre de transactions. Dans les barres : '+priceName()+' au m² si renseigné. Un tiret signifie donnée non publiée, pas zéro vente.'));
+  if(ui.semestre!=='full'&&ui.graphType==='Toutes'&&!moyenne())box.append(elt('p','dv-muted','Prix médian « — » : la médiane d’un semestre n’existe que par typologie dans les données. Choisir T1 à T5+, ou l’année complète.'));
+  root.append(box,elt('p','dv-footline','2019–2020 : volumes agrégés par commune, non ventilés en T1–T5+ (archive Boris Mericskay). '+(demi2021()?'2021 : 2e semestre seulement ; ':'')+'2026 : 1er semestre, provisoire. '+(demi2021()?'2022':'2021')+'–2025 : ventes géolocalisées détaillées DGFiP/Etalab.'));
  }
  function detailTable(root){
   sectionTitle(root,'données détaillées','Le tableau complet : volumes, parts et prix médians par typologie et par année.','3','details','TABLEAU DE BORD · DONNÉES DÉTAILLÉES');
@@ -282,7 +297,7 @@
    const counts=cells.map(v=>Number.isFinite(v?.count)?v.count:null),max=Math.max(1,...counts.filter(Number.isFinite));
    cells.forEach((value,i)=>{
     const td=elt('td'),year=yearsShown[i],status=data?.periodes?.[year];
-    const count=Number.isFinite(value?.count)?value.count:null,price=value?.prix_moyen;
+    const count=Number.isFinite(value?.count)?value.count:null,price=value?.[priceKey()];
     if(!periodAvailable(status)){
      td.append(elt('small',null,periodLabel(year,status)));
     }else if(status==='agrégé'&&type!=='Total'){
@@ -293,17 +308,17 @@
      const content=ui.detailMode==='dynamic'&&i>0&&Number.isFinite(counts[i-1])&&counts[i-1]>0?
       pct((count/counts[i-1]-1)*100):n(count);
      td.append(elt('strong',null,content),elt('small',null,euro(price)));
-     td.style.background='rgba(53,112,206,'+(0.05+0.65*count/max).toFixed(3)+')';
-     td.style.color=count/max>.65?'#fff':'#233765';
+     td.style.background='rgba(153,99,0,'+(0.05+0.65*count/max).toFixed(3)+')';
+     td.style.color=count/max>.65?'#f9fdff':'#1e3747';
     }
     row.append(td);
    });
    const totalType=type==='Total'?stats:stats.types?.[type]||{};
-   const last=elt('td','dv-total-cell');last.append(elt('strong',null,n(totalType.count)),elt('small',null,euro(totalType.prix_moyen)));row.append(last);
+   const last=elt('td','dv-total-cell');last.append(elt('strong',null,n(totalType.count)),elt('small',null,euro(totalType[priceKey()])));row.append(last);
    body.append(row);
   });
   table.append(body);scroll.append(table);box.append(scroll);
-  box.append(elt('p','dv-muted','2019–2020 : chiffres communaux ou EPCI agrégés, ventes par appartements/maisons seulement ; aucune ventilation par pièces ni prix par segment. * 2021 = second semestre ; 2026 = premier semestre provisoire. Les sources et méthodes diffèrent selon les millésimes.'));
+  box.append(elt('p','dv-muted','2019–2020 : chiffres communaux ou EPCI agrégés, ventes par appartements/maisons seulement ; aucune ventilation par pièces ni prix par segment. '+(demi2021()?'* 2021 = second semestre ; ':'* ')+'2026 = premier semestre, provisoire. Sous chaque volume : '+priceName()+' au m². Les sources et méthodes diffèrent selon les millésimes.'));
   root.append(box);
  }
  function exportCsv(){
@@ -315,7 +330,7 @@
     if(!periodAvailable(status)||status==='agrégé'&&type!=='Total')continue;
     const v=type==='Total'?stats.annees?.[year]:stats.annees?.[year]?.types?.[type];
     if(!Number.isFinite(v?.count))continue;
-    lines.push([type,year,v.count,v?.prix_median??'',v?.prix_moyen??'',status].join(';'));
+    lines.push([type,year,v.count,v?.prix_median??'',v?.prix_moyen??'',status==='disponible'?'année entière':periodLabel(year,status)].join(';'));
    }
   }
   const blob=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
@@ -425,21 +440,21 @@
    const group=L.featureGroup().addTo(map);
    const shown=valid.slice(0,1000);
    for(const sale of shown){
-    const fill=COLORS[Math.max(0,LABELS.indexOf(sale.typologie))]||'#e00078';
-    const mark=L.circleMarker([sale.latitude,sale.longitude],{radius:7,color:'#fff',weight:2,fillColor:fill,fillOpacity:0.9});
+    const fill=COLORS[Math.max(0,LABELS.indexOf(sale.typologie))]||'#18784a';
+    const mark=L.circleMarker([sale.latitude,sale.longitude],{radius:7,color:'#f9fdff',weight:2,fillColor:fill,fillOpacity:0.9});
     mark.addTo(group);
     mark.bindPopup('<strong>'+escapeText(sale.adresse||sale.commune||'Vente')+'</strong><p>'+escapeText(sale.typologie||kindLabel())+' · '+euro(sale.prix_m2)+'/m²</p>');
     mark.on('click',()=>selectSale(sale,true));
    }
    if(Number.isFinite(current.loc?.latitude)&&Number.isFinite(current.loc?.longitude)){
-    L.circleMarker([current.loc.latitude,current.loc.longitude],{radius:8,color:'#fbbc11',fillColor:'#e90074',fillOpacity:1,weight:3}).addTo(map).bindPopup('Adresse recherchée');
-    if(ui.mapRadius!=='none')L.circle([current.loc.latitude,current.loc.longitude],{radius:Number(ui.mapRadius),color:'#273866',weight:1,fillOpacity:.05}).addTo(map);
+    L.circleMarker([current.loc.latitude,current.loc.longitude],{radius:8,color:'#fbbc11',fillColor:'#1f7d4f',fillOpacity:1,weight:3}).addTo(map).bindPopup('Adresse recherchée');
+    if(ui.mapRadius!=='none')L.circle([current.loc.latitude,current.loc.longitude],{radius:Number(ui.mapRadius),color:'#203949',weight:1,fillOpacity:.05}).addTo(map);
    }
    if(shown.length)map.fitBounds(group.getBounds().pad(0.25),{maxZoom:15});
    else map.setView([center.latitude,center.longitude],13);
    fetch('/api/permis-contour?code_insee='+encodeURIComponent(current.loc.code_insee))
     .then(r=>r.ok?r.json():null).then(info=>{
-     if(index===drawIndex&&container.isConnected&&info?.geometry)L.geoJSON(info.geometry,{style:{color:'#233a75',weight:2,fillOpacity:0.02}}).addTo(map);
+     if(index===drawIndex&&container.isConnected&&info?.geometry)L.geoJSON(info.geometry,{style:{color:'#233c4c',weight:2,fillOpacity:0.02}}).addTo(map);
     }).catch(()=>{});
    setTimeout(()=>{if(container.isConnected)map.invalidateSize()},120);
   }).catch(e=>{if(index===drawIndex)container.textContent=e.message});

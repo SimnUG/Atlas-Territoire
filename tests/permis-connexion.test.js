@@ -13,10 +13,14 @@ function fixture(id,date){
   DENOM_DEM:'PROMOTION EXEMPLE'
  };
 }
-test('API DiDo : filtre code INSEE et PC, avance jusqu’à la fin réelle de la pagination',async()=>{
+test('API DiDo, pages de secours : filtre code INSEE et PC, avance jusqu’à la fin réelle de la pagination',async()=>{
  const original=global.fetch,requests=[];
  global.fetch=async url=>{
   const u=new URL(url);
+  if(!/\/(rows|csv)$/.test(u.pathname))return {ok:true,json:async()=>({millesime:'2026-11'})};
+  if(u.pathname.endsWith('/csv'))return {ok:false,status:503};
+  assert.equal(u.searchParams.get('pageSize'),'100');
+  assert.equal(u.searchParams.get('millesime'),'2026-11');
   assert.ok(u.pathname.endsWith('/8b35affb-55fc-4c1f-915b-7750f974446a/rows'));
   assert.equal(u.searchParams.get('COMM'),'eq:85081');
   assert.equal(u.searchParams.get('TYPE_DAU'),null); // PC vérifié côté serveur, nom officiel Type_DAU

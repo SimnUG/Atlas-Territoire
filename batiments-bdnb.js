@@ -18,7 +18,7 @@ function transform(r){
  const owner=fields(r,'type_propriete','type_proprietaire','nature_proprietaire');
  const usage=fields(r,'usage_principal_batiment_groupe','usage_principal_bdnb_open','usage_niveau_1_txt','usage_batiment','type_usage_batiment');
  return {
-  id:String(id),latitude:lat!==null&&Math.abs(lat)<=90?lat:null,
+  id:String(id),code_insee:fields(r,'code_commune_insee'),latitude:lat!==null&&Math.abs(lat)<=90?lat:null,
   longitude:lon!==null&&Math.abs(lon)<=180?lon:null,
   adresse:(()=>{const v=fields(r,'libelle_adr_principale_ban','adresse_principale','libelle_adresse','l_libelle_adr');return Array.isArray(v)?v.join(' · '):v===null?null:String(v)})(),
   surface:numeric(fields(r,'s_geom_groupe','surface_emprise_sol','surface_emprise')),
@@ -108,4 +108,53 @@ async function commune(code){
  if(cache.size>70)cache.delete(cache.keys().next().value);
  return promise.catch(e=>{cache.delete(code);throw e});
 }
-module.exports={commune,transform,SOURCE};
+// Longitude et latitude vers Lambert 93, la projection de la BDNB. Précision essayée : 3 centimètres.
+function versLambert93(lng,lat){
+ const a=6378137,e=0.08181919104281579,R=Math.PI/180;
+ const m=p=>Math.cos(p)/Math.sqrt(1-e*e*Math.sin(p)**2);
+ const t=p=>Math.tan(Math.PI/4-p/2)/Math.pow((1-e*Math.sin(p))/(1+e*Math.sin(p)),e/2);
+ const p1=44*R,p2=49*R,n=Math.log(m(p1)/m(p2))/Math.log(t(p1)/t(p2)),F=m(p1)/(n*t(p1)**n);
+ const rho=p=>a*F*t(p)**n,g=n*(lng-3)*R,r=rho(lat*R);
+ return {x:700000+r*Math.sin(g),y:6600000+rho(46.5*R)-r*Math.cos(g)};
+}
+const DEMI_COTE=250,PAGE=10,PAGES=4,MAX=4000;
+async function pageAutour(boite,offset){
+ const u=new URL(BASE+'/bbox');
+ for(const [k,v] of Object.entries(boite))u.searchParams.set(k,String(v));
+ u.searchParams.set('limit',String(PAGE));u.searchParams.set('offset',String(offset));
+ let erreur;
+ for(let essai=0;essai<2;essai++){
+  try{
+   const r=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+   if(r.ok){const d=await r.json();if(Array.isArray(d))return d}
+   erreur=r.status;if(r.status===429)break;
+  }catch(e){erreur=e}
+ }
+ console.warn('BDNB, bâtiments autour d’une adresse : page non lue ('+(erreur?.message||erreur)+')');
+ return null;
+}
+/* Un lot de quatre pages dans le carré de 500 m centré sur l'adresse. Le
+ * navigateur demande les lots l'un après l'autre et affiche les points au fur
+ * et à mesure. Aucun filtre de commune : un voisin du carré reste affiché. */
+async function lireAutour(lon,lat,debut){
+ const c=versLambert93(lon,lat);
+ const boite={xmin:Math.round(c.x-DEMI_COTE),ymin:Math.round(c.y-DEMI_COTE),xmax:Math.round(c.x+DEMI_COTE),ymax:Math.round(c.y+DEMI_COTE)};
+ const pages=await Promise.all(Array.from({length:PAGES},(_,i)=>pageAutour(boite,debut+i*PAGE)));
+ const lues=pages.filter(Boolean);
+ if(!lues.length)throw Error('La Base nationale des bâtiments ne répond pas pour le moment.');
+ const fin=lues.some(p=>p.length<PAGE),suivant=debut+PAGES*PAGE;
+ return {statut:'disponible',batiments:lues.flat().map(transform).filter(Boolean),
+  suite:fin||suivant>=MAX?null:suivant,exhaustif:lues.length===PAGES&&(fin||suivant<MAX),source:SOURCE};
+}
+function autour(lon,lat,debut=0){
+ lon=Number(lon);lat=Number(lat);debut=Number(debut)||0;
+ if(!(lon>=-6&&lon<=10&&lat>=41&&lat<=52)||!Number.isInteger(debut)||debut<0||debut>=MAX||debut%(PAGES*PAGE))
+  return Promise.reject(Object.assign(Error('Position invalide'),{status:400}));
+ const key='autour:'+lon.toFixed(5)+':'+lat.toFixed(5)+':'+debut;
+ const prev=cache.get(key);if(prev&&prev.expires>Date.now())return prev.promise;
+ const promise=lireAutour(lon,lat,debut);cache.set(key,{promise,expires:Date.now()+45*60000});
+ if(cache.size>70)cache.delete(cache.keys().next().value);
+ // Un lot incomplet ou en erreur se redemande : seul un lot entier reste en mémoire.
+ return promise.then(d=>{if(!d.exhaustif)cache.delete(key);return d},e=>{cache.delete(key);throw e});
+}
+module.exports={commune,autour,versLambert93,transform,SOURCE};
