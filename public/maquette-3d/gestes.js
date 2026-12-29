@@ -22,7 +22,7 @@
  M.enGeste=()=>!!(g?.bouge&&g.o); // un objet suit la souris ou le doigt en ce moment
  scene.addEventListener('contextmenu',e=>e.preventDefault());
  scene.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.zoom,.aide button,#saisie')||!A.monde)return;fermerSaisie(true);
+  if(e.target.closest('.zoom,.aide :is(button,input),#saisie')||!A.monde)return;fermerSaisie(true);
   const q=pos(e);souris=e.pointerType==='touch'?null:q;doigts.set(e.pointerId,q);try{scene.setPointerCapture(e.pointerId)}catch{}
   if(doigts.size===2){if(g?.annule)g.annule();const [a,b]=[...doigts.values()];g={type:'pince',d:lg(sub(a,b)),m:mil(a,b)};return}
   if(doigts.size>2)return;
@@ -42,7 +42,7 @@
  scene.addEventListener('pointermove',e=>{
   if(!A.monde)return;const q=pos(e);if(doigts.has(e.pointerId))doigts.set(e.pointerId,q);
   if(e.pointerType!=='touch')souris=q;
-  if(!g){if(E.trace?.pts.length||E.mesure||E.outil==='separer')A.sale=true;return}
+  if(!g){if(E.trace?.pts.length||E.trace?.nb||E.mesure||E.outil==='separer')A.sale=true;return}
   if(g.type==='pince'){if(doigts.size<2)return;const [a,b]=[...doigts.values()],d=lg(sub(a,b)),m=mil(a,b);zoomer(g.d/(d||1));decaler(sub(m,g.m));g.d=d;g.m=m;return}
   // e.timeStamp : l'heure du clic lui-même, même si la page a pris du retard. Un double-clic rapide ou un peu tremblé ne déplace jamais le bâtiment.
   const seuil=(g.type==='deplacer'||g.touche)&&(g.second||e.timeStamp-g.t0<250)?14:g.type==='tourner'?1:4,d=sub(q,g.q);if(!g.bouge&&lg(sub(q,g.q0))<seuil)return;g.bouge=true;g.q=q;const libre=e.altKey,o=g.o;
@@ -76,11 +76,12 @@
  function pointTrace(q){
   const s=auSol(q),t=E.trace.pts,n=t.length;if(!s)return null;
   if(n>2&&lg(sub(P(t[0],R.hauteur(t[0])+.2),q))<16)return t[0].slice();
+  if(E.droits&&n===1&&E.trace.kind==='parking')return equerre(s,t[0],[Math.cos(axe()),Math.sin(axe())]); // une bande suit l'axe du terrain dès le premier trait
   return E.droits&&n>1?equerre(s,t[n-1],uni(sub(t[1],t[0]))):auCm(s);
  }
  /* Appelé à chaque image : le trait sous la souris est toujours là où le point se posera, même après un zoom. */
  M.viserTrait=()=>{
-  if(E.trace?.pts.length)E.trace.cur=souris&&pointTrace(souris);
+  if(E.trace?.pts.length||E.trace?.nb)E.trace.cur=souris&&pointTrace(souris);
   if(E.mesure)E.mesure.b=souris&&pointMesure(souris);
   return souris;
  };
@@ -104,6 +105,7 @@
   else if(E.outil==='mesurer'){const s=pointMesure(q);if(!s)return;if(E.mesure){E.S.mes.push({a:E.mesure.a,b:s,...(R.actif()?{r:true}:{})});E.mesure=null;valider()}else{E.mesure={a:s,b:null};M.bandeau();A.sale=true}}
   else if(E.outil==='couper'){const o=choisi();if(!o)return;const z=R.pied(o)+hautMur(o),s=auSol(q,z);let m=null;o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],k=pied(s,a,b),d=lg(sub(P(k.p,z),q));if(k.t>.02&&k.t<.98&&d<30&&(!m||d<m.d))m={d,i,l:k.t*lg(sub(b,a))}});if(m)couper(o,m.i,m.l)}
   else if(E.outil==='separer')M.cliquerSeparer(q);
+  else if(E.trace?.kind==='parking'){const s=pointTrace(q),r=s&&M.projet.cliquerBande(s);M.bandeau();A.sale=true;if(r)document.getElementById('aide').textContent=r}
   else if(E.trace){const s=pointTrace(q);if(!s)return;if(E.trace.pts.length>2&&lg(sub(s,E.trace.pts[0]))<.05){M.finirTrace();return}if(E.trace.pts.length&&lg(sub(s,E.trace.pts.at(-1)))<.1)return;E.trace.pts.push(s);M.bandeau();A.sale=true}
  }
  scene.addEventListener('pointerup',lacher);scene.addEventListener('pointercancel',lacher);

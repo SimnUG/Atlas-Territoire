@@ -100,7 +100,7 @@
   if(c&&k==='z'){e.preventDefault();e.shiftKey?retablir():annuler()}
   else if(c&&k==='y'){e.preventDefault();retablir()}
   else if(c&&k==='d'){e.preventDefault();dupliquer()}
-  else if(k==='escape')prendre('choisir');
+  else if(k==='escape'){if(!M.lacherBande())prendre('choisir')}
   else if(k==='enter'&&E.trace&&!e.target.closest('button'))M.finirTrace();
   else if(k==='backspace'&&E.trace){e.preventDefault();E.trace.pts.pop();M.bandeau();A.sale=true}
   else if(M.projet.etage()&&(k==='delete'||k==='backspace'||k.startsWith('arrow')))dire('Choisir « Tout le bâtiment » pour le déplacer ou le supprimer.');

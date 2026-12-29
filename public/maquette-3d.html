@@ -81,7 +81,7 @@
 <svg id="dessin" aria-hidden="true"></svg>
 <div id="etiq"></div>
 <div class="zoom"><button id="zplus" aria-label="Zoomer">+</button><button id="zmoins" aria-label="Dézoomer">−</button><button id="cadrer" aria-label="Tout voir"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
-<div class="aide"><p id="aide" role="status">Chargement de la maquette…</p><button id="finir" hidden>Terminer la forme</button><button id="stop" hidden>Quitter l'outil</button><button id="reinit" hidden title="Revenir au bâtiment entier">Réinitialiser</button></div>
+<div class="aide"><p id="aide" role="status">Chargement de la maquette…</p><button id="finir" hidden>Terminer la forme</button><button id="stop" hidden>Quitter l'outil</button><button id="reinit" hidden title="Revenir au bâtiment entier">Réinitialiser</button><span class="nombre" id="nbPlaces" hidden><button id="nbMoins" aria-label="Une place de moins">−</button><input id="nbre" inputmode="numeric" autocomplete="off" value="2" aria-label="Nombre de places"><button id="nbPlus" aria-label="Une place de plus">+</button><span id="motPlaces">places</span></span><button id="ajouterBande" hidden>Ajouter la bande</button><button id="changerCote" class="doux" hidden>Changer de côté</button></div>
 </div>
 
 <aside class="fiche" aria-label="Propriétés">
@@ -170,6 +170,7 @@
 <script src="/maquette-3d/rampes.js"></script>
 <script src="/maquette-3d/plans.js"></script>
 <script src="/maquette-3d/bibliotheque.js"></script>
+<script src="/maquette-3d/bandes.js"></script>
 <script src="/maquette-3d/projet.js"></script>
 <script src="/maquette-3d/base.js"></script>
 <script src="/maquette-3d/menus.js"></script>
@@ -187,6 +188,7 @@
 <script src="/maquette-3d/relief-pente.js"></script>
 <script src="/maquette-3d/relief-coupe.js"></script>
 <script src="/maquette-3d/separation.js"></script>
+<script src="/maquette-3d/bandes-outil.js"></script>
 <script src="/maquette-3d/gestes.js"></script>
 <script src="/maquette-3d/parking-avis.js"></script>
 <script src="/maquette-3d/plan-etat.js"></script>

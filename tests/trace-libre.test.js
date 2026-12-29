@@ -24,7 +24,7 @@ function ecran(){
 const pres=(a,b,k=.0051)=>assert.ok(Math.abs(a[0]-b[0])<=k&&Math.abs(a[1]-b[1])<=k,a+' au lieu de '+b);
 
 test('Un clic quelconque donne exactement ce point, au centimètre, même tout près de l’axe d’un autre',()=>{
- for(const kind of ['bat','parking','voirie','vert','terrain']){
+ for(const kind of ['bat','voirie','vert','terrain']){
   const e=ecran();e.projet.prendre('tracer',kind);
   // 3 cm, 40 cm puis 69 cm à côté de l'axe d'un point déjà posé ; rien n'est au demi-mètre.
   const voulu=[[-20.31,-12.17],[8.46,-12.14],[8.86,11.73],[-3.27,12.42],[-20.7,3.08]];

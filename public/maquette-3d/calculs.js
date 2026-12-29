@@ -200,17 +200,18 @@
  const PLACE={large:2.75,long:5,allee:5},LIMITES={large:[2.2,4],long:[4.5,6],allee:[4,8]},JEU=.001; // un millimètre de jeu pour les arrondis
  /* Une cote affichée « 5,00 m » peut mesurer 4,995 m : les places s'y dessinent quand même. */
  const ARRONDI=.006;
- /* Une rangée le long du plus grand côté, une seconde en face s'il reste la circulation demandée devant elle.
+ /* Une rangée le long du plus grand côté, ou du côté que la bande a enregistré (range, road book 11), une seconde en face s'il reste la circulation demandée devant elle.
   * Rend le nombre de places, le contour de chacune et les lignes à tracer : le dessin et le nombre ne peuvent pas différer. */
  function places(o,dim=PLACE){
   // Un angle posé au milieu d'une ligne droite ne coupe pas un côté en deux.
-  const p=o.pts.filter((a,i,l)=>{const u=uni(sub(a,l[(i-1+l.length)%l.length])),v=uni(sub(l[(i+1)%l.length],a));return Math.abs(cro(u,v))>JEU||dot(u,v)<0}),cases=[],lignes=[];
+  const garde=o.pts.map((a,i,l)=>{const u=uni(sub(a,l[(i-1+l.length)%l.length])),v=uni(sub(l[(i+1)%l.length],a));return Math.abs(cro(u,v))>JEU||dot(u,v)<0}),p=o.pts.filter((_,i)=>garde[i]),cases=[],lignes=[];
   if(p.length<3)return{n:0,cases,lignes};
   let base=0,L=0;p.forEach((a,i)=>{const l=lg(sub(p[(i+1)%p.length],a));if(l>L+.01){L=l;base=i}});
+  const range=o.pts[o.range]!==undefined;if(range){base=(garde.slice(0,o.range+1).filter(Boolean).length-1+p.length)%p.length;L=lg(sub(p[(base+1)%p.length],p[base]))}
   // Repère du parking : x le long du plus grand côté, y vers l'intérieur.
   const A=p[base],u=uni(sub(p[(base+1)%p.length],A)),v=[-u[1],u[0]],q=p.map(a=>[dot(sub(a,A),u),dot(sub(a,A),v)]),enPlan=(x,y)=>add(add(A,u,x),v,y);
-  /* Débuts des places entre les abscisses g et d, là où rien ne coupe la bande de hauteur bas à haut. */
-  function debuts(bas,haut,g,d){
+  /* Débuts des places entre les abscisses g et d, là où rien ne coupe la bande de hauteur bas à haut. fin0 : serrées vers la fin. */
+  function debuts(bas,haut,g,d,fin0){
    const murs=[],r=[],b=bas+ARRONDI,h=haut-ARRONDI;
    q.forEach((a,i)=>{
     const c=q[(i+1)%q.length];if(Math.max(a[1],c[1])<=b||Math.min(a[1],c[1])>=h)return;
@@ -219,7 +220,7 @@
    });
    for(const [m,M] of [...murs.sort((a,c)=>a[0]-c[0]),[d,d]]){
     const fin=Math.min(m,d);
-    if(fin-g>=dim.large-ARRONDI&&dans([(g+fin)/2,(bas+haut)/2],q))r.push(Array.from({length:Math.floor((fin-g+ARRONDI)/dim.large)},(_,j)=>g+j*dim.large));
+    if(fin-g>=dim.large-ARRONDI&&dans([(g+fin)/2,(bas+haut)/2],q)){const n=Math.floor((fin-g+ARRONDI)/dim.large),x=fin0?Math.max(g,fin-n*dim.large):g;r.push(Array.from({length:n},(_,j)=>x+j*dim.large))}
     g=Math.max(g,M);
    }
    return r;
@@ -229,7 +230,7 @@
    for(const x of xs)cases.push([enPlan(x,y0),enPlan(x+dim.large,y0),enPlan(x+dim.large,y1),enPlan(x,y1)]);
    for(const x of [...xs,xs.at(-1)+dim.large])lignes.push([enPlan(x,y0),enPlan(x,y1)]);
   }};
-  tracer(debuts(0,dim.long,0,L),0,dim.long);
+  tracer(debuts(0,dim.long,0,L,range&&o.envers),0,dim.long);
   // En face : la rangée qui compte le plus de places, et à égalité la plus proche du bord opposé.
   const xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),deux=2*dim.long+dim.allee;let mieux={n:0};
   for(const h of [deux,...ys,...ys.map(y=>y+dim.long+dim.allee)])if(h>=deux-ARRONDI&&h<=Math.max(...ys)+ARRONDI){
