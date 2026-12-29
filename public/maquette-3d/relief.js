@@ -3,7 +3,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {sub,add,lg,uni,aire,centre,dans,mil,dot,cro,angle}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,V=node?require('./separer'):root.MaquetteSeparer;
+ const {sub,add,lg,uni,aire,centre,dans,mil,dot,cro,angle}=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,V=node?require('./separer'):root.MaquetteSeparer,VO=node?require('./voies'):root.MaquetteVoies;
  const borne=(x,a,b)=>Math.max(a,Math.min(b,x)),rond=z=>Math.round(z*20)/20,dessus=z=>Math.ceil(z*20-1e-6)/20,dessous=z=>Math.floor(z*20+1e-6)/20; // aux 5 cm
 
  /* ---------- les altitudes relevées ---------- */
@@ -170,18 +170,27 @@
   /* Ce qui change la forme de la terre autour d'un parking. Un volume posé en hauteur ne touche pas le sol. */
   const poses=()=>objets('bat').filter(o=>!o.z0);
   const emprise=x=>x.kind==='bat'?C.auSol(x):x.pts;
-  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur,o.range,o.envers]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places])});
+  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur,o.range,o.envers]),objets('voirie').map(o=>[o.id,o.pts,o.mur,o.milieu]),S().places])});
   /* Le temps d'une image ou d'un calcul, rien ne bouge : l'entourage n'est lu qu'une fois. */
   const entourage=()=>(fige??lire()).cle,figer=(f,lu=fige)=>{const avant=fige;fige=lu??lire();try{return f()}finally{fige=avant}};
+  /* De l'altitude P, à plat devant l'entrée e, jusqu'au vrai sol au bout le plus loin. s0 et s1 : les deux bouts ; le_long(a) : où est un point entre eux ; en(s) : l'inverse. */
+  function rampe(P,e,s0,s1,le_long,en){
+   e=borne(e,s0,s1);const bas=s1-e<e-s0,f=bas?s0:s1,depart=borne(e+(bas?-2.5:2.5),s0,s1),L=Math.abs(f-depart),zf=alt(en(f)),plat=L<1;
+   return{pente:plat?0:Math.abs(P-zf)/L*100,L,z:a=>{const t=plat?0:borne((le_long(a)-depart)/(f-depart),0,1);return P+(zf-P)*t}};
+  }
   /* Voie qui touche un parking : à son niveau devant l'allée, puis en rampe droite jusqu'au vrai sol. null si elle n'en touche aucun.
    * Rien à voir avec les rampes des sous-sols, dans rampes.js. */
-  const raccord=o=>garder('r'+JSON.stringify(o.pts)+entourage(),()=>{
+  const raccord=o=>garder('r'+JSON.stringify([o.pts,o.milieu])+entourage(),()=>{
    let k=null;for(const p of objets('parking')){const d=Math.min(...o.pts.map(a=>bord(p.pts,a).d),...p.pts.map(a=>bord(o.pts,a).d));if(d<.6&&(!k||d<k.d))k={d,p}}
-   if(!k)return null;const P=altParking(k.p),w=angle(o.pts),ax=[Math.cos(w),Math.sin(w)],n=[-ax[1],ax[0]],s=o.pts.map(a=>dot(a,ax)),s0=Math.min(...s),s1=Math.max(...s),c=centre(o.pts),en=v=>add(add([0,0],ax,v),n,dot(c,n));
+   if(!k)return null;if(o.milieu){ // la pente se calcule le long de la voie, virages compris
+    const m=o.milieu,ou=VO.reperer(m,o.largeur),s1=VO.longueur(m),c=centre(k.p.pts),t=ou(c),ax=uni(sub(m[t.i+1],m[t.i])),place=places(k.p).cases[0];let e=t.s;
+    if(place){const [,b,h,d]=place,v=uni(sub(h,b));if(Math.abs(dot(uni(sub(h,d)),ax))<.5)e=ou(add(mil(h,d),v,2.5)).s}
+    return{P:altParking(k.p),...rampe(altParking(k.p),e,0,s1,q=>ou(q).s,s=>VO.au(m,s))};
+   }
+   const P=altParking(k.p),w=angle(o.pts),ax=[Math.cos(w),Math.sin(w)],n=[-ax[1],ax[0]],s=o.pts.map(a=>dot(a,ax)),s0=Math.min(...s),s1=Math.max(...s),c=centre(o.pts),en=v=>add(add([0,0],ax,v),n,dot(c,n));
    const place=places(k.p).cases[0];let e=dot(centre(k.p.pts),ax);
    if(place){const [,b,h,d]=place,v=uni(sub(h,b)),u=uni(sub(h,d));if(Math.abs(dot(u,ax))<.5)e=dot(add(mil(h,d),v,2.5),ax)}
-   e=borne(e,s0,s1);const bas=s1-e<e-s0,f=bas?s0:s1,depart=borne(e+(bas?-2.5:2.5),s0,s1),L=Math.abs(f-depart),zf=alt(en(f)),plat=L<1;
-   return{P,pente:plat?0:Math.abs(P-zf)/L*100,L,z:a=>{const v=dot(a,ax),t=plat?0:borne((v-depart)/(f-depart),0,1);return P+(zf-P)*t}};
+   return{P,...rampe(P,e,s0,s1,a=>dot(a,ax),en)};
   });
   /* Surface finie d'un parking ou d'une voie raccordée, en altitude. null pour les autres objets. */
   const finie=o=>{if(!fige)return dalle(o);const m=fige.dalles??=new Map();if(!m.has(o))m.set(o,dalle(o));return m.get(o)};

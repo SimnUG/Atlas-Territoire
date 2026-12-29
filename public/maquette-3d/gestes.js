@@ -75,7 +75,7 @@
  /* Le point du tracé visé en q : exactement là, au centimètre. Il ne s'accroche qu'au premier point, pour fermer la forme. */
  function pointTrace(q){
   const s=auSol(q),t=E.trace.pts,n=t.length;if(!s)return null;
-  if(n>2&&lg(sub(P(t[0],R.hauteur(t[0])+.2),q))<16)return t[0].slice();
+  if(n>2&&E.trace.kind!=='voirie'&&lg(sub(P(t[0],R.hauteur(t[0])+.2),q))<16)return t[0].slice();
   if(E.droits&&n===1&&E.trace.kind==='parking')return equerre(s,t[0],[Math.cos(axe()),Math.sin(axe())]); // une bande suit l'axe du terrain dès le premier trait
   return E.droits&&n>1?equerre(s,t[n-1],uni(sub(t[1],t[0]))):auCm(s);
  }
@@ -106,6 +106,10 @@
   else if(E.outil==='couper'){const o=choisi();if(!o)return;const z=R.pied(o)+hautMur(o),s=auSol(q,z);let m=null;o.pts.forEach((a,i)=>{const b=o.pts[(i+1)%o.pts.length],k=pied(s,a,b),d=lg(sub(P(k.p,z),q));if(k.t>.02&&k.t<.98&&d<30&&(!m||d<m.d))m={d,i,l:k.t*lg(sub(b,a))}});if(m)couper(o,m.i,m.l)}
   else if(E.outil==='separer')M.cliquerSeparer(q);
   else if(E.trace?.kind==='parking'){const s=pointTrace(q),r=s&&M.projet.cliquerBande(s);M.bandeau();A.sale=true;if(r)document.getElementById('aide').textContent=r}
+  else if(E.trace?.kind==='voirie'){
+   // Un double-clic sur le dernier point termine la voie ; le premier clic l'a posé.
+   const fin=E.trace.pts.at(-1);if(dbl&&fin&&E.trace.pts.length>1&&lg(sub(P(fin,R.hauteur(fin)+.2).slice(0,2),q))<14){M.finirTrace();return}
+   const s=pointTrace(q);if(!s||fin&&lg(sub(s,fin))<.1)return;const r=M.projet.cliquerVoie(s);M.bandeau();A.sale=true;if(r)document.getElementById('aide').textContent=r}
   else if(E.trace){const s=pointTrace(q);if(!s)return;if(E.trace.pts.length>2&&lg(sub(s,E.trace.pts[0]))<.05){M.finirTrace();return}if(E.trace.pts.length&&lg(sub(s,E.trace.pts.at(-1)))<.1)return;E.trace.pts.push(s);M.bandeau();A.sale=true}
  }
  scene.addEventListener('pointerup',lacher);scene.addEventListener('pointercancel',lacher);

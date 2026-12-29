@@ -96,7 +96,7 @@
    if(o.enclave)h+=`<p class="alerte">Une parcelle non choisie est enclavée : ${fr(o.enclave,0)} m² sont comptés en trop.</p>`;
    if(o.kind==='bat')h+=(deborde(o,terrains())?'<p class="alerte">Ce bâtiment dépasse du terrain.</p>':'')+(M.projet.etage()?M.ficheEtage():ONGLETS[ouvert()](o));
    else if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
-   else h+=(o.kind==='parking'||o.kind==='voirie'?M.ficheParking(o):'')+(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
+   else h+=(o.kind==='parking'||o.kind==='voirie'?M.ficheParking(o):'')+(o.milieu?champ('p_largeur','Largeur, m',fr(o.largeur)):'')+(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
     +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+(o.kind==='terrain'?M.ficheTerrain(o):'')+'</div>'+(o.kind==='terrain'?M.noteTerrain():'')+(o.kind==='parking'?M.blocPlaces():'');
    if(!M.projet.etage())h+=actions(o);
   }
@@ -117,8 +117,8 @@
   parcelles:()=>'Cliquer sur les parcelles à regrouper. Terrain : '+fr(terrains().reduce((a,t)=>a+aire(t.pts),0),0)+' m²'+(terrains().length>1?', en '+terrains().length+' morceaux séparés.':'.')+officielle(),
   mesurer:()=>E.mesure?'Cliquer sur le second point.':'Cliquer sur deux points. Les coins attirent le curseur. Cliquer sur une mesure pour l\'effacer.',arbre:()=>'Cliquer à l\'endroit où planter l\'arbre.',
   separer:()=>M.aideSeparer(),
-  couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.kind==='parking'?M.aideBande():E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
- function bandeau(){$('aide').textContent=AIDES[E.outil]();$('finir').hidden=!(E.trace&&E.trace.pts.length>2);$('stop').hidden=E.outil==='choisir';$('reinit').hidden=!M.aReinitialiser?.();M.bandeauBande?.()}
+  couper:()=>'Cliquer sur un côté à l\'endroit de la coupe, puis pousser une moitié pour créer un décroché.',tracer:()=>E.trace?.kind==='parking'?M.aideBande():E.trace?.kind==='voirie'?M.aideVoie():E.trace?.pts.length>2?'Cliquer sur le premier point ou sur « Terminer la forme ».':'Cliquer pour poser les points de la forme, un par un.'};
+ function bandeau(){$('aide').textContent=AIDES[E.outil]();const voie=E.trace?.kind==='voirie';$('finir').hidden=!(E.trace&&E.trace.pts.length>(voie?1:2));$('finir').textContent=voie?'Terminer la voie':'Terminer la forme';$('stop').hidden=E.outil==='choisir';$('reinit').hidden=!M.aReinitialiser?.();M.bandeauBande?.()}
 
  const nb=(n,un,plusieurs)=>n+' '+(n>1?plusieurs:un);
  /* Bâtiments voisins : source, hauteurs manquantes et bâtiments retirés, dits à l'écran. */
