@@ -76,12 +76,14 @@
 <button id="rester" role="checkbox" aria-checked="true"><svg viewBox="0 0 24 24"><path class="cadre" d="M4 4h16v16H4z"/><path class="coche" d="M8 12l3 3 5-6"/></svg>Rester dans le terrain</button>
 <small id="resterNote" hidden>Choisir d’abord les parcelles.</small>
 </div></div>
+<button id="bCouches" aria-pressed="false" aria-expanded="false" aria-controls="couches" title="Choisir ce qui passe au-dessus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5zM3 13.500l9 5 9-5"/></svg>Couches</button>
 <button id="droits" aria-pressed="false" title="Chaque trait est parallèle ou perpendiculaire au premier" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v15h15M5 12h7v7"/></svg>Angles droits</button>
 </div>
 
 <div class="scene" id="scene">
 <svg id="dessin" aria-hidden="true"></svg>
 <div id="etiq"></div>
+<section class="couches" id="couches" aria-label="Couches" hidden><header><h2>Couches</h2><button id="fermerCouches" aria-label="Fermer les couches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><ul id="listeCouches"></ul><p>Les bâtiments et les arbres restent toujours visibles au-dessus.</p></section>
 <div class="zoom"><button id="zplus" aria-label="Zoomer">+</button><button id="zmoins" aria-label="Dézoomer">−</button><button id="cadrer" aria-label="Tout voir"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
 <div class="aide"><p id="aide" role="status">Chargement de la maquette…</p><button id="finir" hidden>Terminer la forme</button><button id="stop" hidden>Quitter l'outil</button><button id="reinit" hidden title="Revenir au bâtiment entier">Réinitialiser</button><span class="nombre" id="nbPlaces" hidden><button id="nbMoins" aria-label="Une place de moins">−</button><input id="nbre" inputmode="numeric" autocomplete="off" value="2" aria-label="Nombre de places"><button id="nbPlus" aria-label="Une place de plus">+</button><span id="motPlaces">places</span></span><button id="ajouterBande" hidden>Ajouter la bande</button><button id="changerCote" class="doux" hidden>Changer de côté</button></div>
 </div>
@@ -157,6 +159,7 @@
 <script src="/maquette-3d/toits.js"></script>
 <script src="/maquette-3d/separer.js"></script>
 <script src="/maquette-3d/limites.js"></script>
+<script src="/maquette-3d/couches.js"></script>
 <script src="/maquette-3d/etages.js"></script>
 <script src="/maquette-3d/terrain-reel.js"></script>
 <script src="/maquette-3d/calculs.js"></script>
@@ -186,6 +189,7 @@
 <script src="/maquette-3d/relief-scene.js"></script>
 <script src="/maquette-3d/cotes.js"></script>
 <script src="/maquette-3d/etage-seul.js"></script>
+<script src="/maquette-3d/couches-panneau.js"></script>
 <script src="/maquette-3d/panneau.js"></script>
 <script src="/maquette-3d/style-menu.js"></script>
 <script src="/maquette-3d/relief-panneau.js"></script>

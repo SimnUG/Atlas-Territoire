@@ -3,7 +3,7 @@
  'use strict';
  const M=window.Maquette3D,{$,A,V,oeil}=M,R=M.projet.relief,T=window.THREE,CL=window.ClipperLib;
  if(!T)return;
- const {add,sub,lg,uni,aire,dans}=window.MaquetteGeometrie,{percer:couper,horsTrou}=window.MaquetteRampes;
+ const {add,sub,lg,uni,aire,dans}=window.MaquetteGeometrie,{percer:couper,horsTrou}=window.MaquetteRampes,CO=window.MaquetteCouches;
  const {etat:E,site,voisins,terrains,places}=M.projet;
  const poser=m=>{m.isFacade=true;A.groupe.add(m);return m}; // isFacade : la scène ne les jette pas, ce fichier s'en charge
 
@@ -202,31 +202,32 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
  }
  /* Avant les objets du projet : le sol, percé là où il est creusé. rampes : les trous des rampes de sous-sol. */
  function commencer(C,nuit,creux){
-  tempo.splice(0).forEach(m=>m.geometry.dispose());creuser(creux,E.S.objs.filter(o=>R.ouvrage(o)).map(o=>o.pts));decorer(C,nuit);
+  tempo.splice(0).forEach(m=>m.geometry.dispose());creuser(creux,E.S.objs.filter(o=>R.ouvrage(o)).flatMap(o=>M.projet.visible(o).pieces.map(CO.relier)));decorer(C,nuit);
   if($('c_courbes').checked){const [f,g]=lesCourbes().l;poser(new T.LineSegments(f,trait(nuit?0x6c5147:0xc0aa92)));poser(new T.LineSegments(g,trait(nuit?0x86695e:0x7b5f54)))}
  }
  const finir=()=>{for(const [k,g] of etales)if(!servies.has(k)){g.geo.dispose();etales.delete(k)}servies=new Set()};
 
  /* ---------- les objets du projet ---------- */
- const RANG={terrain:.05,vert:.09,voirie:.13,parking:.17};
  /* Rend false si l'objet est dessiné ailleurs : un bâtiment ou un arbre. */
  function objet(o,C,choisi,nuit){
   if(o.kind==='bat'||o.kind==='arbre')return false;
   const g=R.ouvrage(o);if(g){ouvrage(o,g,C,choisi,nuit);return true}
-  const id={id:o.id},dz=RANG[o.kind],ligne=choisi||o.kind==='terrain'?0xb83e1c:C.lim;
-  drape([o.pts],dz,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
-  passer(segments(contour(o.pts,a=>sol(a)+dz+.06),trait(ligne)));
+  const id={id:o.id},sous=o.kind==='terrain',dz=sous?.05:.12,v=sous?{pieces:[[o.pts]],dessus:[]}:M.projet.visible(o),ligne=choisi||o.kind==='terrain'?0xb83e1c:C.lim;
+  for(const q of v.pieces)drape(q,dz,{terrain:C.ter,vert:C.vert,voirie:C.voi,parking:C.park}[o.kind],id);
+  passer(segments(CO.tour(o.pts,v.dessus).flatMap(([a,b])=>suivre(a,b,a=>sol(a)+dz+.06)),trait(ligne)));
   return true;
  }
  /* Un parking plat, ou la voie en rampe qui le touche. Autour : la terre ajoutée descend en talus, de la couleur du sol, avec un trait fin à son pied ;
   * un mur gris ferme ce que le talus n'a pas la place de couvrir, et le côté où le terrain est creusé. */
  function ouvrage(o,g,C,choisi,nuit){
-  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,gris=nuit?0x71564b:0x886b61;
-  passer(plein(etaler([g.p],0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(contour(g.p,a=>z(a)+.05),filet(choisi?0xb83e1c:C.lim)));
-  if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id,z);
+  const id={id:o.id},parc=o.kind==='parking',dz=parc?.05:.02,z=a=>R.auPied(o,a)+dz,gris=nuit?0x71564b:0x886b61,v=M.projet.visible(o);
+  for(const q of v.pieces)passer(plein(etaler(q,0,z),dalle(parc?C.park:C.voi),id,false));passer(segments(CO.tour(g.p,v.dessus).flatMap(([a,b])=>suivre(a,b,a=>z(a)+.05)),filet(choisi?0xb83e1c:C.lim)));
+  if(parc)M._.marquage(horsTrou(places(o),trous),nuit?0xd8c1a9:0xffffff,id,z,v.dessus);
   const {talus,murs,pied}=bords(g,dz),forme=l=>{const b=new T.BufferGeometry().setFromPoints(l);b.computeVertexNormals();return b};
-  if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));
+  if(talus.length)passer(plein(forme(talus),dalle(C.ter),id));murs.push(...marches(o));if(murs.length)passer(plein(forme(murs),libre(gris),id));if(pied.length)passer(segments(pied,filet(C.lim)));
  }
+ /* Les murs entre un ouvrage et les couches plus basses posées dessus. */
+ const marches=o=>{const REF=R.REF(),l=[];for(const [a,b,zo,zx] of R.marches(o)){const [p,q,r,s]=[[a,zo[0]],[b,zo[1]],[b,zx[1]],[a,zx[0]]].map(([c,z])=>V(c[0],c[1],z-REF+.03));l.push(p,q,r,p,r,s)}return l};
  /* Le bord d'un ouvrage : triangles du talus et des murs, et ligne au pied du talus. dz : écart de la dalle au-dessus de son niveau. */
  function bords(g,dz){
   const REF=R.REF(),pt=(a,z)=>V(a[0],a[1],z),talus=[],murs=[],pied=[],quad=(l,a,b,c,d)=>l.push(a,b,c,a,c,d),r=g.rayons.map(a=>{
@@ -234,7 +235,7 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
    return{...a,h,zp:a.mur>.05&&!a.creuse?h-a.d/1.5:Math.min(h-a.d/1.5,sol(a.pied)-.02),haut:plein?sol(a.a)+.07:h,bas:plein?h-.05:bas,plein};
   });
   r.forEach((a,i)=>{
-   const b=r[(i+1)%r.length],creuse=a.plein||b.plein;
+   if(a.cache)return;const b=r[(i+1)%r.length],creuse=a.plein||b.plein;
    if(a.d>.05||b.d>.05){quad(talus,pt(a.a,a.h),pt(a.pied,a.zp),pt(b.pied,b.zp),pt(b.a,b.h));for(const u of [0,.5]){const f=[u,u+.5].map(t=>{const q=add(a.pied,sub(b.pied,a.pied),t);return pt(q,Math.max(sol(q),a.zp+(b.zp-a.zp)*t)+.09)});pied.push(...f)}}
    if(creuse){if(lg(sub(b.a,a.a))>.01)quad(murs,pt(a.a,a.plein?a.bas:a.h),pt(b.a,b.plein?b.bas:b.h),pt(b.a,Math.max(b.h,b.haut)),pt(a.a,Math.max(a.h,a.haut)))}
    else if(a.zp-a.bas>.06||b.zp-b.bas>.06)quad(murs,pt(a.pied,Math.min(a.bas,a.zp)),pt(b.pied,Math.min(b.bas,b.zp)),pt(b.pied,b.zp),pt(a.pied,a.zp));
@@ -255,5 +256,5 @@ bool creuse(){for(int k=0;k<${TROUS};k++){if(k>=tn)break;int d=int(tt[k].x),n=in
   });
   for(const [t,v] of Object.entries(par))passer(plein(new T.BufferGeometry().setFromPoints(v),garder('bande'+t,()=>new T.MeshBasicMaterial({color:TEINTES[t],side:T.DoubleSide})),id,false));
  }
- M.reliefScene={commencer,objet,bas,finir,sol,suivre,devant,mur,bords,draper,dallage,horizon,lointain,cadre:()=>maille().cadre,percee:a=>trous.some(p=>dans(a,p))};
+ M.reliefScene={commencer,objet,bas,finir,sol,suivre,devant,mur,bords,marches,draper,dallage,horizon,lointain,cadre:()=>maille().cadre,percee:a=>trous.some(p=>dans(a,p))};
 })();

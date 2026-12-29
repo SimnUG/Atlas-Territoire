@@ -6,7 +6,7 @@
 (function(root){
  'use strict';
  const node=typeof module==='object'&&module.exports;
- const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,HAUTS_MAX,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,V=node?require('./separer'):root.MaquetteSeparer,L=node?require('./plans'):root.PlanProjet;
+ const {reference}=node?require('./terrain-reel'):root.MaquetteTerrain,D=node?require('./donnees'):root.MaquetteDonnees,{RATIO,LIMITES,PLACE,SOUS_SOL,HAUTS_MAX,totaux}=node?require('./calculs'):root.MaquetteCalculs,Z=node?require('./relief'):root.MaquetteRelief,CO=node?require('./couches'):root.MaquetteCouches,V=node?require('./separer'):root.MaquetteSeparer,L=node?require('./plans'):root.PlanProjet;
  const G=node?require('./geometrie'):root.MaquetteGeometrie,styles=()=>node?require('./styles'):root.MaquetteStyles; // chargé après ce fichier dans la page 3D
  const PROJET='atlas-maquette-3d-m-',TERRAIN='atlas-maquette-3d-t-',PLANS='atlas-maquette-3d-p-',VUES='atlas-maquette-3d-v-',DERNIERE='atlas-maquette-3d-derniere';
  const ANCIEN={projet:'atlas-maquette-3d-v1',terrain:'atlas-maquette-3d-terrain-v1'}; // l'unique maquette d'avant
@@ -35,6 +35,8 @@
  const lesPlaces=v=>{const p=Object.fromEntries(Object.entries(LIMITES).filter(([k,[a,b]])=>nombre(v?.[k],a,b)&&v[k]!==PLACE[k]).map(([k])=>[k,v[k]]));return Object.keys(p).length?{places:p}:{}};
  /* Le relief : montré ou non, et la règle du RDJ si elle a été changée. */
  const leTerrain=S=>S.horsTerrain===true?{horsTerrain:true}:{}; // « Rester dans le terrain » décoché
+ /* L'ordre des couches : réparé s'il est abîmé, absent s'il est celui de départ. */
+ const lesCouches=(l,objs)=>{const S={objs,couches:l};if(!Array.isArray(l))return{};CO.ranger(S);return S.couches?{couches:S.couches}:{}};
  const leRelief=S=>{const r=Object.fromEntries(Object.keys(Z.REGLE).filter(k=>nombre(S.rdj?.[k],...Z.LIMITES[k])&&S.rdj[k]!==Z.REGLE[k]).map(k=>[k,S.rdj[k]]));return{...(S.relief===true?{relief:true}:{}),...(Object.keys(r).length?{rdj:r}:{})}};
  /* Ce qu'un objet garde de la pente : altitude choisie, hauteur du RDJ, RDJ retiré ou compté, mur au lieu du talus. */
  const PENTE={bat:['alt','hj','sansRdj','rdjCompte'],parking:['alt','mur'],voirie:['mur']};
@@ -102,7 +104,7 @@
   return{id:/^[a-z0-9]{8,24}$/.test(f.id)?f.id:null,nom:texte(f.nom,120),commune:texte(f.commune,80),cree:date(f.cree),modifie:date(f.modifie),
    adresse:adresse&&nombre(adresse.longitude,-180,180)&&nombre(adresse.latitude,-90,90)?adresse:null,
    centre:Array.isArray(f.centre)&&f.centre.length===2&&nombre(f.centre[0],-180,180)&&nombre(f.centre[1],-90,90)?f.centre.slice():null,
-   nid:Math.max(10,...objs.map(o=>o.id+1),...(lesCoupes(S.coupes,objs).coupes||[]).map(c=>c.de.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S),...leTerrain(S),...lesCoupes(S.coupes,objs)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
+   nid:Math.max(10,...objs.map(o=>o.id+1),...(lesCoupes(S.coupes,objs).coupes||[]).map(c=>c.de.id+1),Number.isInteger(f.nid)?f.nid:0),S:{parc,mes:mes.map(m=>({a:m.a.slice(),b:m.b.slice(),...(m.r===true?{r:true}:{})})),objs,...(vrai?{site:S.site}:{}),...leRatio(S.ratio),...lesPlaces(S.places),...leRelief(S),...leTerrain(S),...lesCouches(S.couches,objs),...lesCoupes(S.coupes,objs)},...(plans?{plans}:{}),...(vues.length?{vues}:{})};
  }
  const exporter=(fiches,quand=new Date())=>JSON.stringify({format:FORMAT,version:VERSION,enregistre:quand.toISOString(),maquettes:fiches});
  /* « maquette-10-place-napoleon-85000-la-roche-sur-yon-2026-12-22.json » */

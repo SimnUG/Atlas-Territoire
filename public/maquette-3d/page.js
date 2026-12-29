@@ -16,7 +16,7 @@
   suivre();if(E.refus&&$('refus').hidden)M.montrerFiche(true); // l'alerte ne doit pas rester cachée avec la fiche
   $('refus').hidden=!E.refus;
   if(!A.monde)return;
-  M.construire();M.majRelief();M.panneau();M.sources();A.sale=true;
+  M.construire();M.majRelief();M.panneau();M.couches();M.sources();A.sale=true;
   $('annuler').disabled=!E.hist.length;$('retablir').disabled=!E.futur.length;
   document.querySelectorAll('.outils :is([data-outil],[data-trace])').forEach(b=>b.setAttribute('aria-pressed',b.dataset.outil===E.outil&&!E.trace||!!E.trace&&b.dataset.trace===E.trace.kind));M.outilEnCours();
   $('droits').hidden=!E.trace&&E.outil!=='separer';$('droits').setAttribute('aria-pressed',E.droits);
@@ -73,6 +73,7 @@
   const b=e.target.closest('button:not(.bt)');if(!b||!A.monde)return;
   if(b.id==='droits'){E.droits=!E.droits;M.maj();return}
   if(b.id==='rester'){M.projet.resterDedans(!!E.S.horsTerrain);M.maj();return}
+  if(!b.dataset.forme&&!b.dataset.trace&&!b.dataset.outil)return;
   if(b.dataset.forme)M.projet.poser(b.dataset.forme,oeil.c);
   else if(b.dataset.trace)prendre('tracer',b.dataset.trace);
   else prendre(b.dataset.outil);

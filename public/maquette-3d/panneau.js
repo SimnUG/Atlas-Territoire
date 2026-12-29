@@ -98,7 +98,7 @@
    else if(o.kind==='arbre')h+=champ('p_h','Hauteur, m',fr(o.h));
    else h+=(o.kind==='parking'||o.kind==='voirie'?M.ficheParking(o):'')+(o.milieu?champ('p_largeur','Largeur, m',fr(o.largeur)):'')+(o.kind!=='terrain'?champ('p_ang','Orientation, degrés',fr(orientation(o),1)):'')+cotes(o)
     +'<div class="res">'+li('Surface',fr(aire(o.pts),0)+' m²')+contenu(o)+(o.kind==='parking'?li('Places de stationnement',places(o).n):'')+(o.kind==='terrain'?M.ficheTerrain(o):'')+'</div>'+(o.kind==='terrain'?M.noteTerrain():'')+(o.kind==='parking'?M.blocPlaces():'');
-   if(!M.projet.etage())h+=actions(o);
+   if(!M.projet.etage())h+=M.boutonsCouche(o)+actions(o);
   }
   $('ongletPente').hidden=!R.actif();montrerOnglet(ouvert());
   const actif=document.activeElement?.id;$('props').innerHTML=h;if($('p_toit'))$('p_toit').value=o.toit;if(actif&&actif!=='nom')$(actif)?.focus({preventScroll:true});

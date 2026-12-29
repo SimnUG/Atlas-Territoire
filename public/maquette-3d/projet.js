@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages,BA=node?require('./bandes'):root.MaquetteBandes,VO=node?require('./voies'):root.MaquetteVoies,LI=node?require('./limites'):root.MaquetteLimites;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages,BA=node?require('./bandes'):root.MaquetteBandes,VO=node?require('./voies'):root.MaquetteVoies,LI=node?require('./limites'):root.MaquetteLimites,CO=node?require('./couches'):root.MaquetteCouches;
  const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
@@ -145,11 +145,19 @@
    }
   }
   function valider(){
-   lier();accorder();ranger();elaguer();
+   lier();accorder();ranger();elaguer();CO.ranger(E.S);
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
    surChange();
   }
+  /* ---------- les couches (road book 11) ---------- */
+  const couches=()=>CO.ordre(E.S),visible=o=>CO.visibles(E.S)(o.id);
+  /* Mettre un élément à la place i, comptée du dessous. fin : le geste est terminé, et s'annule en une fois. */
+  function placerCouche(id,i,fin=true){const r=CO.deplacer(E.S,id,i);if(fin)valider();return r}
+  /* Passer au-dessus (1) ou en dessous (-1) du prochain élément qui se recouvre avec lui. */
+  const sauter=(id,sens)=>{const i=CO.prochain(E.S,id,sens);if(i<0)return false;placerCouche(id,i);return true};
+  /* Ce qui est caché d'un élément : {places, aire}. */
+  const recouvert=o=>{const v=visible(o);return{aire:v.cache,places:o.kind==='parking'?CO.placesCachees(places(o).cases,v.dessus).length:0}};
   /* ---------- « Rester dans le terrain » (road book 11) ---------- */
   const DEPASSE='Cette valeur dépasse du terrain. L’ancienne est conservée.',PASPLACE='Cette forme ne tient pas dans le terrain.',SORT='Cette forme sortirait du terrain. Rien n’a changé.';
   const limites=()=>terrains().map(t=>t.pts),garde=()=>!E.S.horsTerrain&&terrains().length>0;
@@ -286,7 +294,9 @@
    if(garde()){ // la copie se place là où elle tient, au plus près
     const p=C.silhouette(c),x=LI.tient([p],limites())?p:LI.placer(p,centre(p),limites())?.pts;if(!x){E.dit=PASPLACE;surChange();return}
     const d=sub(x[0],p[0]);if(G.lg(d)>0)for(const k of ['pts','milieu'])if(c[k])c[k]=c[k].map(a=>add(a,d));
-   }E.S.objs.push(c);E.sel=c.id;conclure(PASPLACE);
+   }
+   E.S.objs.push(c);E.sel=c.id;if(CO.seRange(c))CO.deplacer(E.S,c.id,CO.ordre(E.S).filter(x=>x!==c).findIndex(x=>x.id===o.id)+1); // juste au-dessus de son original
+   conclure(PASPLACE);
   }
   /* Séparer le bâtiment o par un trait droit de a à b, deux points de ses façades. Le plus grand morceau garde son nom ; l'autre reçoit le premier nom libre.
    * Rien d'autre ne bouge : altitude, niveaux, toit, style, sous-sols et surfaces. Rend {refus}, ou {ids, perdus} : le plus grand d'abord, et ce qui était sur le trait des plans. */
@@ -620,7 +630,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,derniereCoupe,reinitialiser,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,cliquerVoie,voieVers,pointDedans,conclure,limiter,garde,resterDedans,bande,retournerBande,attacherBande,cliquerBande,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,derniereCoupe,reinitialiser,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,couches,visible,placerCouche,sauter,recouvert,cliquerVoie,voieVers,pointDedans,conclure,limiter,garde,resterDedans,bande,retournerBande,attacherBande,cliquerBande,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};
