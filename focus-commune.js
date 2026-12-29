@@ -146,4 +146,9 @@ function get(code) {
   }];
   return {code,name:city.name,boards:buildBoards(city,extras[code]),sourceLinks,epci:inter?.name??null,sourceUrl:'https://www.insee.fr/fr/statistiques/2011101?geo=COM-'+code,sections};
 }
-module.exports={get,reperes};
+// Revenu médian 2023 par unité de consommation, seule valeur affichée dans tout Atlas.
+function revenuMedian(code){
+  loadIndex();
+  return index[code]?.values?.income?.['2023'] ?? null;
+}
+module.exports={get,reperes,revenuMedian};

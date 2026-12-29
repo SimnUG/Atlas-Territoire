@@ -14,7 +14,7 @@ test('Les observations restent distinctes par segment et les relevés successifs
  assert.throws(()=>api.normalizeRef({...lot,date:'2026-02-31'}),/Date/);
 });
 test('Financement à taux zéro et mensualités existantes',()=>{
- const f={...api.finance({}),price:4700,size:60,parking:18000,deposit:60000,rate:0,years:20,income:4000,debt:33,charges:100};
+ const f={...api.finance({}),price:4700,size:60,parking:18000,deposit:60000,rate:0,insurance:0,years:20,income:4000,debt:33,charges:100};
  assert.deepEqual(api.calculate(f),{ticket:300000,monthly:1000,budget:1220});
  assert.deepEqual(api.borrowing(4000,f),{monthly:1220,capital:292800});
 });

@@ -140,6 +140,9 @@
  function beforeCorrection(url,data){
   if(url.startsWith('/api/contexte-foncier?'))return !data.risques;
   if(url.startsWith('/api/parc-social-rpls?'))return !!data.occupation&&!('association' in data.occupation);
+  if(url.startsWith('/api/parc-social-rpls-points?'))return data.statut==='limite'||!data.millesime;
+  if(url.startsWith('/api/revenus-insee?'))return !!data.median&&!data.median.annee;
+  if(/^\/api\/prix-dvf(?:-epci)?\?/.test(url))return data.periodes?.[2021]==='semestre_2';
   if(url.startsWith('/api/logements-detail?')){
    const pieces=data.commune?.pieces;
    return Array.isArray(pieces)&&pieces.length>0&&!pieces.some(p=>parseInt(p?.piece,10)>=5);

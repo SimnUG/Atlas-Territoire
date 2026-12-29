@@ -26,6 +26,7 @@ function etude(code){
  try{v=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DOSSIER,code+'.json.gz'))))}
  catch(e){if(e.code!=='ENOENT')console.warn('[ATLAS] Étude préparée illisible',code,e.message)}
  if(v&&(v.code_insee!==code||!v.reponses))v=null;
+ if(v?.reponses.revenus)v.reponses.revenus=require('./revenus-insee').actualiser(v.reponses.revenus,code);
  LUS.set(code,v);
  while(LUS.size>12)LUS.delete(LUS.keys().next().value);
  return v;
@@ -57,6 +58,7 @@ async function pack(code,partie=1){
  const ajouter=(url,corps)=>{if(corps&&typeof corps==='object')reponses[url]=corps;else absentes.push(url)};
  const locales=partie===2?[
   ['/api/migrations-detail-insee'+q,()=>require('./migrations-detail-insee').detail(code)],
+  ['/api/parc-social-rpls-points'+q,()=>require('./social-rpls-geo').get(code)],
   ['/api/elections-bureaux'+q,()=>require('./elections-bureaux-2026').get(code)]
  ]:[
   ['/api/focus-commune'+q,()=>require('./focus-commune').get(code)],

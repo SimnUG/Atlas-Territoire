@@ -250,6 +250,7 @@
   const a=document.createElement('a');a.href=u;a.download='RPLS-2025-points-'+code+'.csv';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),1200);
  }
+ const pluriels=n=>number(n)+' logement'+(n>1?'s':'');
  function map(root,d,state){
   section(root,'Carte géolocalisée','Localisation des logements sociaux par point RPLS, filtrable selon le nombre de logements et la période de construction.');
   const wrapper=el('div','rs-map-layout'),filter=el('div','rs-map-filters'),body=el('div','rs-map-body');
@@ -274,14 +275,19 @@
   const info=el('div','rs-map-bottom');body.append(info);
   const exportButton=btn('↓ Export CSV','rs-export',()=>exportGeo(current,d.code_insee));filter.append(exportButton);
   wrapper.append(filter,body);root.append(wrapper);
-  const all=d.geo?.points||[];
+  const geo=d.geo||{},all=geo.points||[];
+  const places=all.reduce((a,p)=>a+p.nombre,0),sans=geo.non_geolocalises||0;
   let current=all.slice(),markers=null, leafletMap=null,Llib=null;
   const markerColor=p=>BINS.find(b=>b.test(p.nombre))?.color||'#592d32';
   const selected=p=>BINS.some(cat=>size.has(cat.id)&&cat.test(p.nombre))&&PERIODS.some(cat=>years.has(cat.id)&&cat.test(p.annee));
   const apply=()=>{
    current=all.filter(selected);
-   info.textContent=d.code_insee+' — '+number(current.length)+' positions, '+number(current.reduce((a,p)=>a+p.nombre,0))+' logements représentés. '+
-    'Source : RPLS 2025 — positions indicatives, certaines localisations pouvant être imprécises.';
+   if(!all.length){info.textContent='Source : RPLS 2025.';return}
+   const visibles=current.reduce((a,p)=>a+p.nombre,0),pluriel=(n,mot)=>number(n)+' '+mot+(n>1?'s':'');
+   info.replaceChildren(el('strong',null,pluriel(places,'logement')+' placé'+(places>1?'s':'')+', '+number(sans)+' sans position connue.'),
+    ' '+(current.length<all.length?'Filtre en cours : '+pluriel(visibles,'logement')+' sur '+pluriel(current.length,'position')+'. ':'')+
+    (d.total&&d.total!==places+sans?'Le tableau communal compte '+pluriel(d.total,'logement')+' : ce sont deux fichiers distincts du ministère, leurs totaux peuvent différer un peu. ':'')+
+    'Source : RPLS 2025, '+number(all.length)+' positions indicatives.');
    if(!leafletMap||!Llib)return;
    if(markers)markers.clearLayers();
    else{markers=Llib.layerGroup().addTo(leafletMap)}
@@ -298,7 +304,12 @@
   inputs.forEach(({input,set,id})=>input.onchange=()=>{if(input.checked)set.add(id);else set.delete(id);apply()});
   apply();
   if(!all.length){
-   mapDiv.append(el('p','rs-no-geo','Aucun point RPLS géolocalisé publié pour ce territoire. Les indicateurs communaux restent disponibles.'));
+   const vide=el('p','rs-no-geo',geo.statut==='panne'?'Les positions des logements n’ont pas pu être chargées : la source ne répond pas. Les chiffres de la commune restent disponibles.':
+    geo.statut==='absent'?'Aucun logement social recensé dans cette commune au 1er janvier 2025.':
+    geo.statut==='disponible'?pluriels(geo.nombre_logements)+' sans position connue dans le fichier du ministère : aucun point à afficher.':
+    'Chargement des positions…');
+   vide.setAttribute('role','status');mapDiv.append(vide);
+   if(geo.statut==='panne')vide.append(el('br'),btn('Réessayer','rs-reset',()=>window.atlasReloadParcSocial?.()));
    return;
   }
   getLeaflet().then(async L=>{
