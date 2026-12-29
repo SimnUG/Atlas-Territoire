@@ -1,0 +1,33 @@
+name: Sonde fichiers Insee (temporaire)
+on:
+  push:
+    branches: [sonde-lot2]
+permissions:
+  contents: read
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Lire le catalogue et l'en-tête de chaque fichier
+        run: |
+          for d in DS_RP_POPULATION_PRINC DS_RP_POPULATION_COMP DS_RP_TD_NAT_AGESEX_PRINC DS_RP_TD_IMMI_AGESEXEMPSTA_PRINC DS_POPULATIONS_HISTORIQUES DS_RP_MENAGES_COMP DS_RP_FAMILLE_COMP DS_RP_EMPLOI_LR_PRINC DS_RP_EMPLOI_LT_PRINC DS_RP_TD_MIGRES_PRINC DS_RP_DIPLOMES_PRINC DS_RP_TD_LOGEMENT_CARACT_PRINC DS_BPE; do
+            echo "=== $d"
+            curl -s --max-time 60 "https://api.insee.fr/melodi/catalog/$d" > c.json
+            python3 - <<'P'
+          import json
+          c=json.load(open('c.json'))
+          c=c[0] if isinstance(c,list) else c
+          for p in c.get('product',[]) or []:
+              print(p.get('id'),p.get('format'),p.get('packageFormat'),p.get('byteSize'),p.get('accessURL'))
+          print({k:c.get(k) for k in ('identifier','modified','numObservations','processStep')})
+          P
+            U=$(python3 -c "
+          import json
+          c=json.load(open('c.json'));c=c[0] if isinstance(c,list) else c
+          l=[p.get('accessURL') for p in c.get('product',[]) if 'CSV' in str(p.get('accessURL','')).upper() and '_FR' in str(p.get('accessURL',''))]
+          print(l[0] if l else '')")
+            [ -n "$U" ] && curl -sL --max-time 200 -o f.zip "$U" && ls -l f.zip | awk '{print $5}' && unzip -l f.zip | tail -5 && F=$(unzip -Z1 f.zip | grep -vi metadata | head -1) && unzip -p f.zip "$F" | head -3 && unzip -p f.zip "$F" | grep -E '^"?(2026-COM-)?"?44109|;"?44109"?;' | head -4 && unzip -p f.zip "$F" | grep -i 'FRANCE' | head -2
+            curl -s --max-time 60 "https://api.insee.fr/melodi/data/$d?GEO=COM-44109&maxResult=2" | head -c 900; echo
+            sleep 5
+          done
