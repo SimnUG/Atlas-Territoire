@@ -114,3 +114,19 @@ persistant adapté n'est créé. Les fichiers DVF, DPE, INSEE et Sitadel restent
 dépendants des APIs/exports officiels : les latences externes ne peuvent pas
 être éliminées par une modification frontend. Ne pas supprimer d'indicateurs,
 de millésimes ou de rapports pour contourner ces délais.
+
+## Une étude qui s'ouvre tout de suite, 29 décembre 2026
+Cette partie remplace « Préchargement avant ouverture de l'étude ».
+
+- L'écran d'attente n'est plus dans le parcours : la recherche ouvre l'étude, qui demande ses données dès le début de
+  la page.
+- `scripts/prepare-etudes.js` prépare population, familles, emploi, salaires, revenus, migrations, logements,
+  équipements, SRU et zonage pour chaque commune, à partir des fichiers complets de l'Insee. GitHub Actions le lance
+  (`.github/workflows/prepare-etudes.yml`), `scripts/controle-etudes.js` compare dix communes aux réponses en direct,
+  puis les fichiers sont publiés dans `data/etudes-44-85/`. À relancer à chaque nouveau millésime.
+- `scripts/prepare-parc-social.js` prépare de même la carte du parc social.
+- `/api/etude-prete` envoie en une fois la première partie, puis la seconde pendant la lecture. Réponses compressées.
+- Permis, Risques, Quartier et Artificialisation se chargent en arrière-plan, six demandes au plus à la fois.
+- Bâtiments : seulement le carré de 500 mètres autour de l'adresse, affiché au fur et à mesure.
+- Hébergement gratuit : après un quart d'heure sans visite, Render endort le site. Le premier affichage attend alors
+  son réveil. Seul un hébergement payant l'évite ; c'est une décision de Simon.

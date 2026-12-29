@@ -39,7 +39,7 @@ Les connecteurs ne transforment jamais un échec, un code de réponse inattendu 
 
 ## Stratégie de collecte
 
-Les données sont récupérées à la demande et mises temporairement en cache dans la mémoire du processus Render. Cette mémoire ne persiste pas après un redémarrage. Ce projet **ne contient pas de réplication nationale** des bases DVF, BDNB, RPLS, Sitadel ou INSEE. Le téléchargement national intégral nécessiterait une infrastructure adaptée (stockage persistant, chargements planifiés, normalisation, dédoublonnage, traitements RGPD).
+Les données annuelles du 44 et du 85 sont préparées dans `data/` (voir plus bas). Les autres sont récupérées à la demande et mises temporairement en cache dans la mémoire du processus Render. Cette mémoire ne persiste pas après un redémarrage. Ce projet **ne contient pas de réplication nationale** des bases DVF, BDNB, RPLS, Sitadel ou INSEE. Le téléchargement national intégral nécessiterait une infrastructure adaptée (stockage persistant, chargements planifiés, normalisation, dédoublonnage, traitements RGPD).
 
 Les statistiques d'une commune ne doivent jamais être présentées comme les données d'un bien immobilier individuel.
 
@@ -61,7 +61,7 @@ Le mot de passe se change dans Render → Environment. Il ne doit jamais être �
 
 - La page d’accueil `public/index.html` a été volontairement **préservée**.
 - Les pages de résultats sont construites dans `public/dashboard.html`, `public/market-dashboard.css` et `public/market-dashboard.js`.
-- Navigation inspirée de la capture fournie : barre latérale sombre et sélection rose, programmation T1 à T5, rubriques socio-démographiques, immobilières, énergie et finances.
+- Navigation inspirée de la capture fournie : barre latérale, rubriques socio-démographiques, immobilières, énergie et finances.
 - Les séries / tableaux s’affichent **uniquement** si les réponses API fournissent des valeurs contrôlées, le millésime et la bonne échelle ; les graphiques vides ne contiennent aucune donnée simulée.
 - Population : source INSEE (dont répartition par âge lorsqu’une distribution disjointe est disponible).
 - Emploi : actifs résidents employés et emplois au lieu de travail, selon les filtres officiels du RP ; ne pas confondre les deux.
@@ -76,7 +76,7 @@ Le tableau de bord est une interface d'analyse en cours d'alimentation, **pas un
 
 ## Bâtiments et DPE — décembre 2026
 
-L'onglet « Bâtiments et DPE » exploite la BDNB Open (CSTB) pour afficher les groupes de bâtiments de la commune identifiée par code INSEE. Il ajoute un panneau cartographique de filtres, une couche Parcellaire Express IGN/DGFiP, un export CSV et une fiche latérale comportant cinq sous-onglets (Bâtiments, Propriétaires personnes morales, Copropriétés, DPE, DVF).
+L'onglet « Bâtiments et DPE » exploite la BDNB Open (CSTB) pour afficher les bâtiments du carré de 500 mètres centré sur l'adresse, y compris ceux d'une commune voisine. Il ajoute un panneau cartographique de filtres, une couche Parcellaire Express IGN/DGFiP, un export CSV et une fiche latérale comportant cinq sous-onglets (Bâtiments, Propriétaires personnes morales, Copropriétés, DPE, DVF).
 
 | Source | Données effectivement branchées | Restrictions |
 |---|---|---|
@@ -90,22 +90,19 @@ L'onglet « Bâtiments et DPE » exploite la BDNB Open (CSTB) pour afficher les 
 | ADEME DPE | Champs ADEME rapprochés par BDNB + diagnostics à l'adresse déjà présents dans l'analyse | Un DPE représentatif n'est pas le diagnostic de tous les logements |
 | DVF DGFiP | Ventes mono-logement de 2024–2026 sur les parcelles BDNB liées | Une mutation parcellaire n'est pas automatiquement la vente du groupe de bâtiments |
 
-Endpoints : `GET /api/batiments-bdnb?code_insee=85081`, `GET /api/batiments-fiche?code_insee=85081&id=bdnb-bg-...`, `GET /api/batiments-mutations?code_insee=85081&parcelles=...`, `GET /api/batiments-sirene?siren=...`.
+Endpoints : `GET /api/batiments-bdnb?lon=-1.43&lat=46.67` (puis `&debut=40`, `80`… tant que `suite` n'est pas vide), `GET /api/batiments-fiche?code_insee=85081&id=bdnb-bg-...`, `GET /api/batiments-mutations?code_insee=85081&parcelles=...`, `GET /api/batiments-sirene?siren=...`.
 
-Amélioration du 1er décembre 2026 : l'API BDNB Open ne retourne au maximum que **10 objets par appel**. Le connecteur utilise donc une pagination de 10 et un plafond explicite de 110 pages (1 100 groupes) pour ne pas saturer le quota gratuit. Les surfaces filtrables et leurs pourcentages ne sont **pas exhaustifs** au-delà de cette limite. La carte affiche en parallèle les vraies **emprises BDNB en tuiles vectorielles** dès le zoom 14, indépendamment de cette limite tabulaire. La surface utile indicative est calculée uniquement si l'emprise et le nombre de niveaux BDNB existent : surface estimée = emprise × niveaux × 0,90, sans prétention de valeur Carrez ou habitable.
-
-La recherche ne contient aucune liste de communes codée en dur ; une commune disposant d'un code INSEE valide peut être interrogée. Les très grandes communes peuvent fournir une extraction partielle, signalée dans l'interface : ce mode ne réplique pas une base BDNB nationale stockée localement.
+Depuis le 29 décembre 2026, l'onglet ne lit plus toute la commune : l'API BDNB Open ne renvoie que **10 objets par appel**, et la lecture restait partielle dans les villes. Il lit le carré autour de l'adresse, quatre pages à la fois, et affiche les points au fur et à mesure. Si une page manque, il l'écrit et n'affiche pas de pourcentages. Sans adresse précise, il demande d'en choisir une.
 
 Les scripts sont vérifiés par la commande `npm run prestart` et les tests unitaires par `npm test`. La réponse réelle des services externes et le déploiement Render doivent être vérifiés sur le serveur, sans se fier aux seuls tests simulés.
 
 ## Historique et préchargement des études — décembre 2026
 
-- Depuis l'accueil, une **nouvelle recherche** ouvre `/chargement.html` avant le tableau de bord.
-- Les adresses officielles BAN sont validées, puis la commune et l'EPCI sont identifiés avant de lancer les appels territoriaux.
-- La barre **0–100 % mesure les requêtes réellement terminées**, sans timer ni progression fictive. L'interface indique les sources en cours, terminées et indisponibles.
-- Les principales données des onglets Population, Familles, Emploi, Salaires, Revenus, Migrations, Élections, Logements, RPLS, SRU, Zonage ABC, Permis, DVF, Loyers et Bâtiments/DPE sont préchargées, avec au plus cinq requêtes en parallèle.
-- Les résultats sont sauvegardés par adresse dans **IndexedDB du navigateur**, sans expiration programmée, avant de rediriger automatiquement vers `/dashboard.html`. Un échec de stockage bloque la redirection à 100 % et affiche une erreur claire, avec accès manuel aux données disponibles.
+- Depuis l'accueil, une **nouvelle recherche** ouvre directement l'étude, sur Focus commune. `/chargement.html` reste en place pour les anciens liens.
+- Les données annuelles du 44 et du 85 sont **préparées d'avance** par GitHub Actions (`scripts/prepare-*.js`) et lues dans `data/`. Un fichier absent fait revenir à l'appel en direct.
+- Un seul envoi (`/api/etude-prete`) regroupe les rubriques préparées. Les autres se chargent pendant la lecture : Permis, Risques, Quartier, Artificialisation.
+- Les résultats sont sauvegardés par adresse dans **IndexedDB du navigateur**, sans expiration programmée. Une réponse qui porte une erreur corrigée depuis est relue, le reste de l'étude ne change pas (`beforeCorrection` dans `public/atlas-history.js`).
 - Les cartes de l'**Historique** sur la page d'accueil restent des liens directs vers `/dashboard.html` : **aucune barre de chargement** pour rouvrir une recherche passée.
 - La reprise d'une analyse relit les réponses sauvegardées. Les requêtes d'approfondissement dépendant d'un bâtiment, d'un filtre ou d'un élément sélectionné qui n'a **jamais** été consulté peuvent encore nécessiter un premier appel au serveur.
-- Les données non publiées ou temporairement indisponibles ne sont pas inventées ; « 100 % » signifie **toutes les vérifications planifiées terminées**, pas 100 % des données possibles dans les sources nationales.
+- Les données non publiées ou temporairement indisponibles ne sont pas inventées.
 - Les données historiques sont **locales à l'appareil et au navigateur**. Elles peuvent disparaître si les données du site sont effacées ou si le navigateur supprime son stockage. Aucun stockage Cloud durable ou service payant supplémentaire n'a été activé.

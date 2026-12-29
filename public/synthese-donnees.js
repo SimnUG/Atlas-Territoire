@@ -154,7 +154,8 @@
   if(selected.has('loyers.rendement'))names.add('rentYield');
   if(['synthese','evolution','details'].some(part=>selected.has('prix.'+part)))names.add('prixEpci');
   const work=[window.AtlasSummaryEnsure(ids,{wait:true,items})];
-  if(format==='pdf'){
+  if(format!=='pdf')work.push(window.AtlasLoadPdfAssets?.());
+  else{
    const capture=items.some(g=>g.items.some(part=>captureNeeded(g,part)));
    work.push(window.AtlasLoadPdfAssets?.({capture}));
   }
