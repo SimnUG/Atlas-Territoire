@@ -5,7 +5,7 @@
  M.aideVoie=()=>{const n=E.trace.pts.length;return n>1?'Cliquer au virage suivant. Entrée, un double-clic ou « Terminer la voie » pour finir. Retour arrière enlève le dernier point.':n?'Cliquer au premier virage, ou au bout de la voie.':'Cliquer au départ de la voie. Le trait est son milieu.'};
  M.dessinVoie=lab=>{
   const h=a=>P(a,R.hauteur(a)+.2),trait=l=>l.map(a=>h(a).slice(0,2)).join('L'),poses=E.trace.pts,c=E.trace.cur;if(!poses.length)return'';
-  const tout=c&&lg(sub(c,poses.at(-1)))>.05?[...poses,c]:poses,v=voie(tout),sure=v.refus?voie(poses):v;let s='';
+  const tout=c&&lg(sub(c,poses.at(-1)))>.05&&M.projet.voieVers(c)||poses,v=voie(tout),sure=v.refus?voie(poses):v;let s='';
   if(sure.pts)s+=`<path d="M${trait(sure.pts)}Z" fill="#b83e1c22" stroke="var(--plein)" stroke-width="2"/>`;
   s+=`<path d="M${trait(tout)}" fill="none" stroke="var(--plein)" stroke-width="1.500" stroke-dasharray="7 5"/>`;
   tout.slice(1).forEach((b,i)=>{const a=tout[i],L=lg(sub(b,a)),m=h(mil(a,b)),fin=i===tout.length-2;if(L>.3)lab(m[0],m[1]-16,fr(L)+' m'+(fin&&i?' · '+fr(longueur(tout))+' m en tout':''),'r',null,fin)});

@@ -49,17 +49,19 @@
   if(g.type==='glisser'||g.type==='fond'&&oeil.mode==='plan'){decaler(d);return}
   if(g.type==='fond'||g.type==='etiq'){if(oeil.mode==='face'){oeil.mode='3d';oeil.ortho=false;M.boutonsVue();M.maj()}oeil.az-=d[0]*.0065;oeil.pol=Math.max(.05,Math.min(1.5,oeil.pol-d[1]*.0055));A.sale=true;return}
   if(g.type==='monter'){const c=centre(g.pts),a=P(c,R.pied(o)),b=P(c,R.pied(o)+10),k=(a[1]-b[1])/10;o.n=Math.max(1,Math.min(20,g.n+Math.round((g.q0[1]-q[1])/(k||1)/o.h)));M.maj();return}
-  const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);let p=null;if(g.seul){tirerSeul(v);return}
-  if(g.type==='deplacer'){if(E.sel!==o.id)E.sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);bouger(o,a=>add(a,f),g.pts,g.suite);M.maj();return}
-  if(g.type==='coin'){const n=g.pts.length,a=g.pts[(g.i-1+n)%n],b=g.pts[(g.i+1)%n];p=g.pts.slice();p[g.i]=accroche(add(g.pts[g.i],v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre)}
+  const s=auSol(q,g.z);if(!s||!g.s)return;const v=sub(s,g.s);if(g.seul){tirerSeul(v);return}
+  g.x??=[0,0]; // jusqu'où le geste est allé : contre la limite du terrain, l'objet ne suit plus la souris
+  const aller=(faire,vers,glisse,droit)=>{g.x=M.projet.limiter(o,faire,g.x,vers,glisse,droit);M.maj()};
+  if(g.type==='deplacer'){if(E.sel!==o.id)E.sel=o.id;const w=axe(),r=tour(v,-w),f=libre?v:tour([arr(r[0]),arr(r[1])],w);aller(x=>bouger(o,a=>add(a,x),g.pts,g.suite),f,true,true);return}
+  const etire=p=>!!p&&valide(p)&&etirer(o,p,g.pts,g.suite);
+  if(g.type==='coin'){const n=g.pts.length,a=g.pts[(g.i-1+n)%n],b=g.pts[(g.i+1)%n],c=accroche(add(g.pts[g.i],v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre);aller(x=>etire(g.pts.map((a,j)=>j===g.i?add(a,x):a)),sub(c,g.pts[g.i]));return}
   if(g.type==='milieu'){ // le point suit la souris et devient un angle, entre deux nouveaux côtés
-   const a=g.pts[g.i],b=g.pts[(g.i+1)%g.pts.length];p=creerAngle(g.pts,g.i,accroche(add(mil(a,b),v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre));
-   if(p)M.nouvelAngle=g.i;
+   const a=g.pts[g.i],b=g.pts[(g.i+1)%g.pts.length],c=accroche(add(mil(a,b),v),{w:angle(g.pts),p:[a,b],trace:o.src==='libre'},libre);
+   M.nouvelAngle=g.i;aller(x=>etire(creerAngle(g.pts,g.i,add(mil(a,b),x))),sub(c,mil(a,b)));return;
   }
-  if(g.type==='cote'){const n=g.pts.length,a=g.pts[g.i],b=g.pts[(g.i+1)%n],u=uni(sub(b,a)),k=dot(v,[u[1],-u[0]]);p=propre(pousser(g.pts,g.i)(libre?k:arr(k)))}
+  if(g.type==='cote'){const n=g.pts.length,a=g.pts[g.i],b=g.pts[(g.i+1)%n],u=uni(sub(b,a)),k=dot(v,[u[1],-u[0]]);aller(x=>etire(propre(pousser(g.pts,g.i)(x[0]))),[libre?k:arr(k),0],false);return}
   if(g.type==='tourner'){ // sans cran ni arrondi, et toujours depuis le contour de départ : rien ne se déforme
-   g.pivot??=o.kind==='bat'?pivot(o):centre(g.pts);const c=g.pivot,w=Math.atan2(s[1]-c[1],s[0]-c[0])-Math.atan2(g.s[1]-c[1],g.s[0]-c[0]);M.tourne=true;bouger(o,a=>w?tour(a,w,c):a.slice(),g.pts,g.suite);M.maj();return}
-  if(p&&valide(p)&&etirer(o,p,g.pts,g.suite))M.maj();
+   g.pivot??=o.kind==='bat'?pivot(o):centre(g.pts);const c=g.pivot,w=Math.atan2(s[1]-c[1],s[0]-c[0])-Math.atan2(g.s[1]-c[1],g.s[0]-c[0]);M.tourne=true;const T=2*Math.PI,vers=g.x[0]+(((w-g.x[0])%T+T*1.5)%T-T/2);aller(([w])=>bouger(o,a=>w?tour(a,w,c):a.slice(),g.pts,g.suite),[vers,0],false);return}
  });
  /* Un étage choisi seul : le côté, le coin ou le « + » suit la souris au centimètre, sans arrondi au demi-mètre. */
  function tirerSeul(v){
@@ -70,14 +72,19 @@
   if(g.type==='coin'){p=g.pts.slice();p[i]=coin(add(a,v.map(cm)))}
   else if(g.type==='milieu'){p=creerAngle(g.pts,i,coin(add(mil(a,b),v.map(cm))));if(p)M.nouvelAngle=i}
   else{const u=uni(sub(b,a)),d=cm(dot(v,[u[1],-u[0]]));cran=alignerCote(g.pts,i,d,voisins,pres);p=cran?.p||propre(pousser(g.pts,i)(d));if(cran)cran.moi=[a,b].map(x=>pied(x,...cran.sur).p)}
-  if(!p)return;M.aligne=cran&&{...cran,z:g.z,nom:R.nomNiveau(o,cran.i)};const r=M.tirerEtage(p);if(r===null)M.maj();else if(r)document.getElementById('aide').textContent=r;
+  if(!p)return;
+  // Contre la limite du terrain, l'étage s'arrête avant d'arriver où la souris le tire.
+  const m=mil(a,b),forme=g.type==='coin'?x=>g.pts.map((q,j)=>j===i?add(q,x):q):g.type==='milieu'?x=>creerAngle(g.pts,i,add(m,x)):x=>propre(pousser(g.pts,i)(x[0])),ici=g.type==='coin'?sub(p[i],a):g.type==='milieu'?sub(p[i+1],m):[cm(dot(v,[uni(sub(b,a))[1],-uni(sub(b,a))[0]])),0];
+  let dit=null;g.x=M.projet.limiter(o,x=>{const f=x===ici?p:forme(x),r=f?M.tirerEtage(f):false;if(x===ici)dit=r;return r===null},g.x??=[0,0],ici,g.type!=='cote');const la=g.x===ici;
+  M.aligne=la&&cran?{...cran,z:g.z,nom:R.nomNiveau(o,cran.i)}:null;M.maj();if(!la&&typeof dit==='string')document.getElementById('aide').textContent=dit;
  }
  /* Le point du tracé visé en q : exactement là, au centimètre. Il ne s'accroche qu'au premier point, pour fermer la forme. */
  function pointTrace(q){
   const s=auSol(q),t=E.trace.pts,n=t.length;if(!s)return null;
   if(n>2&&E.trace.kind!=='voirie'&&lg(sub(P(t[0],R.hauteur(t[0])+.2),q))<16)return t[0].slice();
   if(E.droits&&n===1&&E.trace.kind==='parking')return equerre(s,t[0],[Math.cos(axe()),Math.sin(axe())]); // une bande suit l'axe du terrain dès le premier trait
-  return E.droits&&n>1?equerre(s,t[n-1],uni(sub(t[1],t[0]))):auCm(s);
+  const p=E.droits&&n>1?equerre(s,t[n-1],uni(sub(t[1],t[0]))):auCm(s);if(E.trace.kind==='terrain'||E.trace.nb)return p;
+  const d=M.projet.pointDedans(p,['parking','voirie'].includes(E.trace.kind)?null:t[n-1],E.droits&&n>1);return d;
  }
  /* Appelé à chaque image : le trait sous la souris est toujours là où le point se posera, même après un zoom. */
  M.viserTrait=()=>{
@@ -93,7 +100,7 @@
   const t=e.timeStamp,bat=f.touche?(f.o||f.c).id:null,k=bat!==null?'bat'+bat:f.type+f.i,dbl=dernier&&t-dernier.t<380&&dernier.k===k;dernier={t,k,q,bat:bat!==null};
   if(f.touche&&dbl&&!f.bouton&&E.outil==='choisir'){dernier=null;M.entrerEtage(f.touche,f.o||f.c);return}
   if(f.touche&&f.type==='fond')return; // un clic sur le bâtiment garde l'étage choisi
-  if(f.seul){const p=f.pts,a=dbl&&f.type==='coin'&&p.length>3?p.filter((_,j)=>j!==f.i):f.type==='milieu'||dbl&&f.type==='cote'?creerAngle(p,f.i):null;if(a){const r=M.tirerEtage(a);if(r===null)valider();else if(r)document.getElementById('aide').textContent=r}return}
+  if(f.seul){const p=f.pts,a=dbl&&f.type==='coin'&&p.length>3?p.filter((_,j)=>j!==f.i):f.type==='milieu'||dbl&&f.type==='cote'?creerAngle(p,f.i):null;if(a){const r=M.tirerEtage(a);if(r===null)M.projet.conclure('Cet étage sortirait du terrain. Rien n’a changé.');else if(r)document.getElementById('aide').textContent=r}return}
   if(dbl&&f.type==='coin'&&f.o.pts.length>3){supprimerCoin(f.o,f.i);return}
   if(f.type==='milieu'){couperAuMilieu(f.o,f.i);return}
   if(dbl&&f.type==='cote'){couperAuMilieu(f.o,f.i);return}

@@ -3,7 +3,7 @@
  'use strict';
  const node=typeof module==='object'&&module.exports;
  const {unir,part}=node?require('./union'):root.MaquetteUnion;
- const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages,BA=node?require('./bandes'):root.MaquetteBandes,VO=node?require('./voies'):root.MaquetteVoies;
+ const G=node?require('./geometrie'):root.MaquetteGeometrie,C=node?require('./calculs'):root.MaquetteCalculs,D=node?require('./donnees'):root.MaquetteDonnees,B=node?require('./bibliotheque'):root.MaquetteBibliotheque,Z=node?require('./relief'):root.MaquetteRelief,L=node?require('./plans'):root.PlanProjet,V=node?require('./separer'):root.MaquetteSeparer,H=node?require('./etages'):root.MaquetteEtages,BA=node?require('./bandes'):root.MaquetteBandes,VO=node?require('./voies'):root.MaquetteVoies,LI=node?require('./limites'):root.MaquetteLimites;
  const {add,sub,uni,tour,aire,centre,dans,propre,valide,angle,regrouper,arr}=G;
  const RETOURS=80;
  /* Le terrain de l'exemple, sous la même forme qu'un vrai terrain. */
@@ -127,8 +127,8 @@
   /* Un étage remis à la souris dans l'alignement du bâtiment redevient ordinaire, même s'il lui reste des points le long de ses façades. */
   function simplifierEtage(o,i){if(o.propres?.[C.cleNiveau(o,i)]&&H.memes(contourNiveau(o,i),commun(o,i)))poserEtages(o,{[i]:null})}
   const memeSorte=(o,i)=>modifiables(o).filter(k=>k!==i&&k<o.n===i<o.n); // les niveaux auxquels « Appliquer aussi à… » peut donner ce contour
-  function reprendreContour(o,i){const r=poserEtages(o,{[i]:null});if(!r)valider();return r}
-  function appliquerAussi(o,i,l){const c=contourNiveau(o,i),r=poserEtages(o,Object.fromEntries(l.map(k=>[k,c])));if(!r)valider();return r}
+  function reprendreContour(o,i){const r=poserEtages(o,{[i]:null});return r||(conclure()?r:DEPASSE)}
+  function appliquerAussi(o,i,l){const c=contourNiveau(o,i),r=poserEtages(o,Object.fromEntries(l.map(k=>[k,c])));return r||(conclure()?r:DEPASSE)}
   /* Après chaque changement, les contours propres repartent du bâtiment tel qu'il est : l'écart reste le même. Un étage revenu au contour commun n'est plus à part.
    * Un étage qui ne tient plus sur rien reprend le contour du bâtiment, et E.repris le nomme. */
   const proches=(a,b)=>{const x=G.morceaux(a),y=G.morceaux(b);return x.length===y.length&&x.every((p,i)=>p.length===y[i].length&&p.every((q,k)=>G.lg(sub(q,y[i][k]))<1e-6))};
@@ -149,6 +149,37 @@
    const j=JSON.stringify(E.S);
    if(j!==E.avant){E.hist.push(E.avant);if(E.hist.length>RETOURS)E.hist.shift();E.futur=[];E.avant=j;garder()}
    surChange();
+  }
+  /* ---------- « Rester dans le terrain » (road book 11) ---------- */
+  const DEPASSE='Cette valeur dépasse du terrain. L’ancienne est conservée.',PASPLACE='Cette forme ne tient pas dans le terrain.',SORT='Cette forme sortirait du terrain. Rien n’a changé.';
+  const limites=()=>terrains().map(t=>t.pts),garde=()=>!E.S.horsTerrain&&terrains().length>0;
+  const contours=l=>l.map(o=>o.kind==='bat'?C.silhouette(o):o.pts),ensemble=o=>o.kind==='bat'?V.membres(o):[o];
+  /* Vrai si l'objet tient dans le terrain, ou s'il n'en sort pas plus que ref. */
+  const accepte=(l,ref,jeu)=>LI.tient(l,limites(),jeu)||ref>0&&LI.hors(l,limites())<=ref+1e-4;
+  /* Finir une action : si elle fait sortir un objet du terrain, ou sortir davantage celui qui dépassait, rien ne change. Rend false, et E.dit le dit. */
+  function conclure(dit=DEPASSE){
+   if(garde()){
+    const avant=JSON.parse(E.avant),lire=l=>JSON.stringify(l.filter(o=>o.kind==='terrain').map(o=>o.pts)),l=new Map(avant.objs.map(o=>[o.id,o]));lier();
+    if(lire(avant.objs)===lire(E.S.objs))for(const o of E.S.objs){
+     const a=l.get(o.id);if(o.kind==='terrain'||a&&JSON.stringify(a)===JSON.stringify(o))continue;const u=ensemble(o),c=contours(u);if(LI.tient(c,limites(),LI.JEU))continue;
+     const v=u.map(p=>l.get(p.id));if(v.every(Boolean)&&accepte(c,LI.hors(contours(v),limites()),LI.JEU))continue;
+     E.S=avant;lier();if(!choisi())E.sel=null;E.dit=dit;surChange();return false;
+    }
+   }
+   valider();return true;
+  }
+  /* Un geste sur o. faire(x) lui donne la forme du geste arrivé en x, toujours depuis le départ, et rend false si elle est impossible. de : le dernier x permis ; vers : celui de la souris.
+   * droit : l'objet se déplace sans tourner ni se déformer, un seul contour suffit. Rend le x atteint : contre la limite, l'objet s'arrête, ou glisse le long. */
+  function limiter(o,faire,de,vers,glisse=true,droit=false){
+   if(!garde())return faire(vers)===false?(faire(de),de):vers;
+   let forme=()=>contours(ensemble(o));faire(de);const jeu=LI.tient(forme(),limites())?LI.PRES:LI.JEU,ref=LI.tient(forme(),limites(),jeu)?0:LI.hors(forme(),limites());let ok=x=>faire(x)!==false&&accepte(forme(),ref,jeu),mettre=faire;
+   if(droit){const l=forme();let ici=de;const pousse=x=>l.map(p=>p.map(a=>add(a,sub(x,de))));mettre=x=>{ici=x};forme=()=>pousse(ici);ok=x=>accepte(pousse(x),ref,jeu)}
+   const x=LI.glisser(ok,de,vers,glisse?x=>{mettre(x);return LI.contacts(forme(),limites())}:undefined);faire(x);return x;
+  }
+  function resterDedans(oui){if(oui)delete E.S.horsTerrain;else E.S.horsTerrain=true;valider()}
+  /* Le point d'un tracé : dans le terrain, et relié au précédent sans en sortir. droit : il reste sur son trait. */
+  function pointDedans(s,dernier,droit){
+   if(!garde())return s;const l=limites(),r=dernier&&droit?s:LI.ramener(s,l),ok=q=>l.some(t=>LI.dedans([dernier,q],t,LI.JEU));if(!dernier)return r;return add(dernier,sub(r,dernier),LI.avancer(ok,dernier,r));
   }
   function aller(de,vers){
    if(!de.length)return;
@@ -197,7 +228,7 @@
    const f=biblio.variante(complete());if(!f)return false;
    E.fiche=entete(f);plansGardes=biblio.lirePlans(f.id);biblio.marquer(f.id);surChange();return true;
   }
-  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio(),...lesPlaces(),...(E.S.relief?{relief:true}:{}),...(E.S.rdj?{rdj:E.S.rdj}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
+  function vider(){E.S={parc:[],mes:[],objs:[],...(E.S.site?{site:E.S.site}:{}),...leRatio(),...lesPlaces(),...(E.S.relief?{relief:true}:{}),...(E.S.rdj?{rdj:E.S.rdj}:{}),...(E.S.horsTerrain?{horsTerrain:true}:{})};E.sel=null;E.outil='parcelles';E.trace=E.mesure=null;valider()}
   /* Depuis un vrai terrain, l'exemple s'ouvre à part et la maquette en cours reste enregistrée : rend true. */
   function exemple(){
    if(E.S.site){
@@ -251,7 +282,11 @@
    const o=choisi();if(!o||o.kind==='terrain')return;
    const w=angle(o.kind==='arbre'?terrains()[0]?.pts||[[0,0],[1,0],[1,1]]:o.pts),r=o.kind==='arbre'?4:3;
    const c={...JSON.parse(JSON.stringify(o)),id:E.nid++,nom:o.kind==='bat'?nomBat():o.nom};for(const k of ['souche','branche','enPlus','coupe','corps','vp'])delete c[k]; // une copie ne fait plus partie du bâtiment séparé
-   for(const k of ['pts','milieu'])if(c[k])c[k]=c[k].map(a=>add(a,[Math.cos(w),Math.sin(w)],r));E.S.objs.push(c);E.sel=c.id;valider();
+   for(const k of ['pts','milieu'])if(c[k])c[k]=c[k].map(a=>add(a,[Math.cos(w),Math.sin(w)],r));
+   if(garde()){ // la copie se place là où elle tient, au plus près
+    const p=C.silhouette(c),x=LI.tient([p],limites())?p:LI.placer(p,centre(p),limites())?.pts;if(!x){E.dit=PASPLACE;surChange();return}
+    const d=sub(x[0],p[0]);if(G.lg(d)>0)for(const k of ['pts','milieu'])if(c[k])c[k]=c[k].map(a=>add(a,d));
+   }E.S.objs.push(c);E.sel=c.id;conclure(PASPLACE);
   }
   /* Séparer le bâtiment o par un trait droit de a à b, deux points de ses façades. Le plus grand morceau garde son nom ; l'autre reçoit le premier nom libre.
    * Rien d'autre ne bouge : altitude, niveaux, toit, style, sous-sols et surfaces. Rend {refus}, ou {ids, perdus} : le plus grand d'abord, et ce qui était sur le trait des plans. */
@@ -389,16 +424,30 @@
   /* Poser une forme prête : au centre du terrain, ou au point donné s'il n'y a pas de terrain. */
   function poser(k,ailleurs=[25,24]){
    const p=D.FORMES[k],c=centre(p),t=terrains()[0],w=t?angle(t.pts):0,ou=t?centre(t.pts):ailleurs;
-   const o=neuf('bat',p.map(a=>add(tour(sub(a,c),w),ou)),k==='maison'?{n:1,toit:'pente',nom:nomBat()}:{nom:nomBat()});
-   E.S.objs.push(o);E.sel=o.id;E.outil='choisir';E.trace=E.mesure=null;valider();
+   let pts=p.map(a=>add(tour(sub(a,c),w),ou)),dit=null;
+   if(garde()&&!LI.tient([pts],limites())){ // tournée, puis réduite, jamais à moins de la moitié
+    const sens=[...limites().flatMap(t=>t.map((a,i)=>sub(t[(i+1)%t.length],a)))].sort((a,b)=>G.lg(b)-G.lg(a)).map(d=>Math.atan2(d[1],d[0])).filter((x,i,l)=>l.findIndex(y=>Math.abs(Math.sin(x-y))<.02)===i).slice(0,5);
+    const x=LI.placer(p,ou,limites(),[w,w+Math.PI/2,...sens.flatMap(x=>[x,x+Math.PI/2])],Array.from({length:11},(_,i)=>1-i*.05));if(!x){E.dit=PASPLACE;surChange();return}
+    pts=x.pts;if(x.echelle<1)dit='Forme réduite à '+Math.round(x.echelle*100)+' % pour tenir dans le terrain.';
+   }
+   const o=neuf('bat',pts,k==='maison'?{n:1,toit:'pente',nom:nomBat()}:{nom:nomBat()});
+   E.S.objs.push(o);E.sel=o.id;E.outil='choisir';E.trace=E.mesure=null;E.dit=dit;valider();
   }
-  function planter(p){const o=neuf('arbre',[p],{nom:'Arbre',h:7});E.S.objs.push(o);E.sel=o.id;valider()}
+  function planter(p){const o=neuf('arbre',[pointDedans(p)],{nom:'Arbre',h:7});E.S.objs.push(o);E.sel=o.id;valider()}
   /* ---------- bandes de parking (road book 11) ---------- */
   /* La bande en cours, là où elle se poserait : {pts, range, envers}, ou null. */
   function bande(){
    const t=E.trace,d=dimensions(),c=t?.cur;if(t?.kind!=='parking'||!c)return null;
-   if(t.nb)return BA.attachee(c,t.nb,d,E.S.objs.filter(o=>['terrain','voirie','parking'].includes(o.kind)),axe(),t.retour);
-   if(!t.pts.length)return null;return BA.bande(t.pts[0],c,d.long,t.sens??BA.sensLibre(t.pts[0],c,d.long,terrains().map(o=>o.pts),bats().filter(o=>!o.z0).map(o=>o.pts)));
+   if(t.nb){
+    const a=c=>BA.attachee(c,t.nb,d,E.S.objs.filter(o=>['terrain','voirie','parking'].includes(o.kind)),axe(),t.retour);if(!garde())return a(c);
+    // Elle reste dans le terrain : contre la limite, elle glisse. Avant d'y être entrée, elle suit la souris, et un clic la refuse.
+    const ok=c=>LI.tient([a(c).pts],limites());if(ok(c))t.der=c;else if(t.der&&ok(t.der))t.der=LI.glisser(ok,t.der,c,c=>LI.contacts([a(c).pts],limites()));else return{...a(c),dehors:true};
+    return a(t.der);
+   }
+   if(!t.pts.length)return null;const a=t.pts[0],sens=t.sens??BA.sensLibre(a,c,d.long,limites(),bats().filter(o=>!o.z0).map(o=>o.pts));if(!garde())return BA.bande(a,c,d.long,sens);
+   const essai=s=>LI.rentrer(a,c,limites(),(a,b)=>BA.bande(a,b,d.long,s).pts,(p,u)=>[p,add(p,[-u[1]*s,u[0]*s],d.long)]),long=x=>x?G.lg(sub(x[1],x[0])):0;let s=sens,x=essai(s);
+   if(t.sens===undefined&&long(x)<G.lg(sub(c,a))/2){const y=essai(-s);if(long(y)>long(x)){x=y;s=-s}}
+   return x&&BA.bande(x[0],x[1],d.long,s);
   }
   /* « Changer de côté » : le choix tient jusqu'à ce que la bande soit posée. */
   function retournerBande(){const t=E.trace,b=bande();if(t?.nb)t.retour=!t.retour;else if(b)t.sens=b.envers?1:-1}
@@ -407,12 +456,21 @@
   /* Un clic de l'outil « Parking » : le départ, puis la fin. Rend la raison d'un refus, ou null. L'outil reste actif. */
   function cliquerBande(s){
    const t=E.trace;if(!t.nb&&!t.pts.length){t.pts.push(s);return null}
-   t.cur=s;const b=bande();if(!b||!t.nb&&G.lg(sub(b.pts[1],b.pts[0]))<dimensions().large-C.ARRONDI)return'Une bande compte au moins une place : '+dimensions().large.toFixed(2).replace('.',',')+' m de long. Cliquer plus loin.';
+   t.cur=s;const b=bande();if(b?.dehors)return PASPLACE;if(!b&&garde()&&G.lg(sub(s,t.pts[0]))>=dimensions().large)return PASPLACE;if(!b||!t.nb&&G.lg(sub(b.pts[1],b.pts[0]))<dimensions().large-C.ARRONDI)return'Une bande compte au moins une place : '+dimensions().large.toFixed(2).replace('.',',')+' m de long. Cliquer plus loin.';
    const o=neuf('parking',b.pts,{nom:D.NOMS.parking,src:'libre',range:b.range,...(b.envers?{envers:true}:{})});
    E.S.objs.push(o);E.sel=o.id;E.trace={kind:'parking',pts:[],cur:null};valider();return null;
   }
   /* Un clic de l'outil « Voirie » : le départ, puis chaque virage. Rend la raison d'un refus, ou null. */
-  function cliquerVoie(s){const m=[...E.trace.pts,s],v=m.length>1&&VO.voie(m);if(v?.refus)return v.refus;E.trace.pts.push(s);return null}
+  function cliquerVoie(s){const m=voieVers(s);if(!m)return PASPLACE;const v=m.length>1&&VO.voie(m);if(v?.refus)return v.refus;E.trace.pts=m;return null}
+  /* Le milieu de la voie prolongée vers s, sans sortir du terrain : son bout s'arrête à la limite, et son départ avance s'il le faut. null si elle n'a pas la place. */
+  function voieVers(s,l=VO.LARGEUR){
+   const p=E.trace.pts,brut=[...p,s];if(!garde()||!p.length||VO.voie(brut,l).refus)return brut;
+   const t=limites(),bon=m=>{const v=VO.voie(m,l);return!v.refus&&LI.tient([v.pts],t,LI.JEU)};if(bon(brut))return brut;
+   const bouts=[s,LI.enRetrait(s,l/2,t)].filter(Boolean),bande=(a,b)=>VO.voie([a,b],l).pts||[a,b],tranche=(q,u)=>[add(q,[u[1],-u[0]],l/2),add(q,[-u[1],u[0]],l/2)],r=[];
+   if(p.length===1){for(const a of [p[0],LI.enRetrait(p[0],l/2,t)])if(a)for(const b of bouts){const x=LI.rentrer(a,b,t,bande,tranche);if(x&&bon(x))r.push(x)}}
+   else for(const b of bouts){const a=p.at(-1),d=sub(b,a);let k=1;while(k>0&&!bon([...p,add(a,d,k)]))k-=.02;if(k<=0)continue;let y=Math.min(1,k+.02);for(let i=0;i<14;i++){const c=(k+y)/2;if(bon([...p,add(a,d,c)]))k=c;else y=c}r.push([...p,add(a,d,k)])}
+   const cout=m=>G.lg(sub(m.at(-1),s))+G.lg(sub(m[0],p[0]));return r.sort((a,b)=>cout(a)-cout(b))[0]||null;
+  }
   /* Fermer le tracé en cours. Rend false si la forme est impossible. */
   function finirTrace(){
    if(!E.trace||E.trace.kind==='parking')return true;
@@ -425,6 +483,7 @@
    const k=E.trace.kind;
    if(k==='terrain'){E.S.objs=E.S.objs.filter(o=>o.kind!=='terrain');E.S.parc=[]}
    const o=neuf(k,p,{nom:k==='bat'?nomBat():D.NOMS[k],src:'libre'});
+   if(k!=='terrain'&&garde()&&!LI.tient([p],limites(),LI.JEU))return'Le dernier côté sort du terrain. Ajouter un point, ou en annuler un avec Retour arrière.';
    if(k==='terrain')E.S.objs.unshift(o);else E.S.objs.push(o);
    E.sel=o.id;E.trace=null;E.outil='choisir';valider();return true;
   }
@@ -501,7 +560,7 @@
    const l=site().parcelles,prises=q=>l.some(p=>p.ps.some(([c,...t])=>dans(q,c)&&!t.some(h=>dans(q,h))));
    return terrains().flatMap(t=>cotes(t.pts).filter(([a,b])=>{const u=uni(sub(b,a));return G.lg(sub(b,a))>1&&[.5,.25,.75].every(k=>!prises(add(add(a,sub(b,a),k),[u[1],-u[0]],1.5)))})).map(ici);
   }
-  function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)&&etirer(o,p))valider()}
+  function supprimerCoin(o,i){const p=o.pts.filter((_,j)=>j!==i);if(valide(p)&&etirer(o,p))conclure(SORT)}
   function couperAuMilieu(o,i){const p=G.creerAngle(o.pts,i);if(p){suivreRange(o,o.pts,p);o.pts=p;valider()}}
   /* Couper un côté à la distance l de son premier point, au demi-mètre. */
   function couper(o,i,l){const a=o.pts[i],b=o.pts[(i+1)%o.pts.length];const p=o.pts.slice();p.splice(i+1,0,add(a,uni(sub(b,a)),arr(l)||.5));suivreRange(o,o.pts,p);o.pts=p;E.outil='choisir';valider()}
@@ -533,7 +592,7 @@
     else if(champ==='ratio'){if(!ratioPossible(v))bon=false;else if(v!==C.ratioDe(o,ratio()))o.ratio=v}
     else if(champ==='ang'){const c=o.kind==='bat'?pivot(o):centre(o.pts),w=v*Math.PI/180-(((angle(o.pts)+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2);bouger(o,a=>tour(a,w,c))}
    }
-   valider();return bon;
+   return conclure()?bon:DEPASSE;
   }
 
   /* La règle du RDJ, pour tout le projet : seul ce qui diffère de celle de départ est écrit. */
@@ -561,7 +620,7 @@
   }
 
   E.S=depart();E.sel=E.S.objs.find(o=>o.kind==='bat').id;E.avant=JSON.stringify(E.S);
-  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,derniereCoupe,reinitialiser,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,cliquerVoie,bande,retournerBande,attacherBande,cliquerBande,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
+  return{etat:E,plans,vues,biblio,site,complete,parcelles,situer,ouvrirTerrain,enregistrerTerrain,remettreTerrain,synchroniser,variante,contenance,voisins,poserVoisins,poserRelief,montrerRelief,relief,obj,choisi,bats,terrains,axe,valider,annuler,retablir,reprendre,vider,exemple,prendre,supprimer,dupliquer,separer,derniereCoupe,reinitialiser,memeBatiment,suite,mesurer,fixerLongueur,SEUL,etage,choisirEtage,contourNiveau,contourCommun:commun,modifiables,tirerEtage,simplifierEtage,memeSorte,reprendreContour,appliquerAussi,etirer,bouger,pivot,nomDe,enToutesLettres,unites:()=>V.unites(bats()),voisines:V.voisines,poser,planter,finirTrace,cliquerVoie,voieVers,pointDedans,conclure,limiter,garde,resterDedans,bande,retournerBande,attacherBande,cliquerBande,basculerParcelle,niveaux,hauts,retraitAttique,supprimerCoin,couperAuMilieu,couper,regler,ratio,reglerRatio,reprendreRatio,dimensions,places,bilan,info,rdjDeCote,sousSols,reglerPlaces,reglerPente,reglerRdj,acces};
  }
 
  const api={creer,lettre,lire};

@@ -1,7 +1,7 @@
 /* Calculs de la maquette 3D : hauteurs, surfaces, places et distances. */
 (function(root){
  'use strict';
- const node=typeof module==='object'&&module.exports,G=node?require('./geometrie'):root.MaquetteGeometrie,H=node?require('./toits'):root.MaquetteToits,V=node?require('./separer'):root.MaquetteSeparer,E=node?require('./etages'):root.MaquetteEtages;
+ const node=typeof module==='object'&&module.exports,G=node?require('./geometrie'):root.MaquetteGeometrie,H=node?require('./toits'):root.MaquetteToits,V=node?require('./separer'):root.MaquetteSeparer,E=node?require('./etages'):root.MaquetteEtages,LI=node?require('./limites'):root.MaquetteLimites;
  const {add,sub,dot,cro,lg,uni,mil,tour,aire,centre,dans,croise,propre,valide,pied,angle,COTE_MIN,fixerCote,morceaux,unContour,surface}=G;
 
  /* ---------- hauteurs et surfaces d'un objet ---------- */
@@ -287,10 +287,8 @@
   }
   return res;
  }
- const deborde=(o,terrains,p=o.kind==='bat'?silhouette(o):o.pts)=>terrains.length>0&&p.some((a,i)=>{
-  const m=mil(a,p[(i+1)%p.length]),c=centre(p);
-  return[a,m].some(q=>!terrains.some(t=>dans(add(q,uni(sub(c,q)),.03),t.pts)));
- });
+ /* Tout le contour est regardé, pas seulement les coins. Toucher la limite, au centimètre près, n'est pas dépasser. */
+ const deborde=(o,terrains,p=o.kind==='bat'?silhouette(o):o.pts)=>terrains.length>0&&!LI.tient([p],terrains.map(t=>t.pts),LI.JEU);
 
  /* ---------- saisies de cotes : l'objet change, ou la valeur est refusée (false) ---------- */
  function fixerLongueur(o,i,x){

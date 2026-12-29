@@ -171,3 +171,8 @@ body{overflow:auto}
 #cp_liste span{display:flex;justify-content:space-between;gap:10px;padding:2px 4px 0;font-size:16px}#cp_liste i{font-style:normal;color:var(--doux);white-space:nowrap}#cp_liste small{padding:0 4px;font-size:13.5px;line-height:1.4;color:var(--doux)}
 @media(max-width:860px){.reglages .lig label{font-size:15px}.reglages select.champ{width:176px;font-size:16px}.style .duo>i,.style input[type=color]{width:44px}}
 @media(max-width:480px){#comparer{padding:0}#comparer>div{border-radius:0;padding:0 14px 24px}}
+
+/* « Rester dans le terrain » : une case à cocher dans le menu Terrain. */
+#rester .coche{visibility:hidden}
+#rester[aria-checked=true] .coche{visibility:visible}
+#resterNote:not([hidden]){display:block;grid-column:1/-1;padding:0 8px 4px;color:var(--doux);text-align:center}

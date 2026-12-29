@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const D='../public/maquette-3d/',G=require(D+'geometrie'),P=require(D+'projet'),V=require(D+'separer'),{lg,sub}=G,copie=x=>JSON.parse(JSON.stringify(x));
 const FORMES={barre:[[0,0],[40,0],[40,12],[0,12]],L:[[4,5],[43,5],[43,17],[16,17],[16,40],[4,40]],U:[[0,0],[40,0],[40,30],[28,30],[28,12],[12,12],[12,30],[0,30]],libre:[[0,0],[30,-4],[42,10],[25,22],[6,18]],travers:[[0,0],[40,3],[36,16],[2,14]],triangle:[[0,0],[20,0],[5,15]],aligne:[[0,0],[20,0],[40,0],[40,12],[0,12]]};
-function depart(pts,o={}){const p=P.creer(),b=p.bats()[0];p.etat.S.objs=p.etat.S.objs.filter(x=>x.kind!=='bat'||x===b);Object.assign(b,{pts:copie(pts),n:3,toit:'plat',...o});p.etat.sel=b.id;p.valider();return p}
+function depart(pts,o={}){const p=P.creer(),b=p.bats()[0];p.etat.S.horsTerrain=true;p.etat.S.objs=p.etat.S.objs.filter(x=>x.kind!=='bat'||x===b);Object.assign(b,{pts:copie(pts),n:3,toit:'plat',...o});p.etat.sel=b.id;p.valider();return p}
 const cotes=p=>p.map((a,i)=>lg(sub(p[(i+1)%p.length],a))),pres=(a,b,e=1e-4)=>{assert.equal(a.length,b.length);a.forEach((x,i)=>assert.ok(Math.abs(x-b[i])<e,a.map(x=>x.toFixed(2))+' ≠ '+b.map(x=>x.toFixed(2))))};
 
 test('Saisir une longueur ne change aucune autre longueur, quelle que soit la forme ; « Annuler » la rend en une fois',()=>{
