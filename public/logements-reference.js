@@ -20,7 +20,9 @@ function title(root,t,subtitle){
 }
 function growth(n){
  if(typeof n!=='number'||!Number.isFinite(n))return null;
- const span=elm('span','lg-growth '+(n<0?'negative':'positive'),(n<0?'↓ ':'↑ ')+(n>=0?'+':'')+pct(n));
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ n=Math.round(n*10)/10||0;
+ const span=elm('span','lg-growth'+(n<0?' negative':n>0?' positive':''),(n<0?'↓ ':n>0?'↑ +':'')+pct(n));
  return span;
 }
 function lineChart(root,points,color){

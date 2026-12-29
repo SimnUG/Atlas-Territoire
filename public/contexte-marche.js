@@ -35,6 +35,37 @@
   }
   return familles;
  }
+ // Les mêmes tableaux servent à l'onglet, à l'aperçu de la synthèse et à ses exports.
+ const ha=(v,k)=>fmt(v[k],2);
+ const ENAF={
+  periodes:v=>[n('p','Consommation communale du 1er janvier 2011 au 1er janvier 2025 : '+ha(v,'naf11art25')+' ha.'),
+   table([['Période','Surface (ha)','Rythme (ha/an)'],...[[11,21],[21,25]].map(([a,b])=>{const x=v['naf'+a+'art'+b];return ['20'+a+'–20'+b,fmt(x,2),fmt(Number.isFinite(x)?x/(b-a):null,2)]})])],
+  usages:v=>[table([['Usage','Surface 2011–2025 (ha)'],...Object.entries({hab:'Habitat',act:'Activité',mix:'Mixte',rou:'Routes',fer:'Ferroviaire',inc:'Inconnue'}).map(([k,l])=>[l,ha(v,'art11'+k+'25')])])],
+  annees:v=>[table([['Année de départ','Surface consommée (ha)'],...Array.from({length:14},(_,i)=>[2011+i,ha(v,'naf'+(11+i)+'art'+(12+i))])])]
+ };
+ function risques(lignes){
+  const familles=grouper(lignes),precisions=lignes.length-familles.length;
+  return [n('p',lignes.length+(lignes.length>1?' risques recensés':' risque recensé')+' par Géorisques à l’échelle de la commune'
+    +(precisions?', dont '+precisions+(precisions>1?' précisions rangées':' précision rangée')+' sous leur famille':'')+'.'),
+   table([['Famille de risque','Précisions pour la commune'],...familles.map(f=>[f.libelle,f.precisions.join(' · ')||'—'])])];
+ }
+ const lignesRisques=s=>s.risk?.details||(s.risk?.risques||[]).map(libelle=>({code:null,libelle}));
+ const epciPret=(d,s)=>s.prixEpci?.periodes?.[d.annee]==='disponible';
+ function quartier(d,s){
+  const row=(label,stats)=>[label,...['maisons','appartements'].flatMap(k=>[fmt(stats?.[k]?.count),fmt(stats?.[k]?.median)])];
+  const epci={};
+  if(epciPret(d,s))for(const k of ['maisons','appartements']){const a=s.prixEpci[k]?.annees?.[d.annee];if(a)epci[k]={count:a.count,median:a.count>=5?a.prix_median:null}}
+  return [...(d.iris?.code.endsWith('0000')?[n('p','Cette commune constitue un seul IRIS.')]:[]),
+   n('p','Ventes individuelles hors VEFA en '+d.annee+'. Au quartier, seules les ventes géolocalisées peuvent être affectées. Ventes communales sans point : '+fmt(d.sansPoint)+'. Prix médian affiché à partir de cinq prix exploitables.'),
+   table([['Périmètre','Maisons vendues','Médiane (€/m²)','Appartements vendus','Médiane (€/m²)'],row('Quartier',d.quartier),row('Commune',d.commune),row('Intercommunalité',epci)])];
+ }
+ const nomQuartier=d=>d.iris?d.iris.nom+' · IRIS '+d.iris.code:'Quartier IRIS indisponible';
+ function contenu(id,sub,s){
+  if(id==='artificialisation')return ENAF[sub](s.enaf.valeurs);
+  if(id==='risques'){const l=lignesRisques(s);return l.length?risques(l):[n('p','Géorisques a répondu : aucun risque n’est recensé dans cette commune.')]}
+  return [n('h4',nomQuartier(s.quartier)),...quartier(s.quartier,s),
+   ...(epciPret(s.quartier,s)?[]:[n('p','Comparaison intercommunale indisponible.')])];
+ }
  function render(root,id,s){
   if(!['focus','artificialisation','risques'].includes(id))return false;
   const code=s.loc?.code_insee;
@@ -45,22 +76,16 @@
    const box=n('div');section.append(box);
    fetchPanel(box,adresseEnaf(s),d=>{
     const v=d.valeurs;if(!v){box.append(n('p','Commune absente du millésime Cerema 2011–2025.'));return}
-    const ha=k=>fmt(v[k],2);
-    box.append(n('p','Consommation communale du 1ᵉʳ janvier 2011 au 1ᵉʳ janvier 2025 : '+ha('naf11art25')+' ha.'),
-     table([['Période','Surface (ha)','Rythme (ha/an)'],...[[11,21],[21,25]].map(([a,b])=>{const x=v['naf'+a+'art'+b];return ['20'+a+'–20'+b,fmt(x,2),fmt(Number.isFinite(x)?x/(b-a):null,2)]})]),
-     n('h3','Destinations sur la période 2011–2025'),table([['Usage','Surface (ha)'],...Object.entries({hab:'Habitat',act:'Activité',mix:'Mixte',rou:'Routes',fer:'Ferroviaire',inc:'Inconnue'}).map(([k,l])=>[l,ha('art11'+k+'25')])]),
-     n('h3','Évolution annuelle'),table([['Année de départ','Surface consommée (ha)'],...Array.from({length:14},(_,i)=>[2011+i,ha('naf'+(11+i)+'art'+(12+i))])]),
+    box.append(...ENAF.periodes(v),n('h3','Destinations sur la période 2011–2025'),...ENAF.usages(v),
+     n('h3','Évolution annuelle'),...ENAF.annees(v),
      link('Cerema · données communales 2011–2025',d.source));
    });return true;
   }
   if(id==='risques'){
    section.append(n('h2','Risques recensés à '+s.loc.commune));
-   const lignes=s.risk?.details||(s.risk?.risques||[]).map(libelle=>({code:null,libelle}));
+   const lignes=lignesRisques(s);
    if(lignes.length){
-    const familles=grouper(lignes),precisions=lignes.length-familles.length;
-    section.append(n('p',lignes.length+(lignes.length>1?' risques recensés':' risque recensé')+' par Géorisques à l’échelle de la commune'
-      +(precisions?', dont '+precisions+(precisions>1?' précisions rangées':' précision rangée')+' sous leur famille':'')+'.'),
-     table([['Famille de risque','Précisions pour la commune'],...familles.map(f=>[f.libelle,f.precisions.join(' · ')||'—'])]));
+    section.append(...risques(lignes));
    }else if(s.risk)section.append(n('p','Géorisques a répondu : aucun risque n’est recensé dans cette commune.'));
    else if(s.contextRequest||!s.riskRead)section.append(n('p','Lecture de Géorisques…'));
    else{
@@ -75,17 +100,12 @@
   const box=n('div');section.append(box);
   const url=adresseQuartier(s);
   fetchPanel(box,url,d=>{
-   box.append(n('h3',d.iris?d.iris.nom+' · IRIS '+d.iris.code:'Quartier IRIS indisponible'));
+   box.append(n('h3',nomQuartier(d)));
    if(!d.iris){cache.delete(url);const b=n('button','Réessayer la localisation');b.onclick=()=>global.dispatchEvent(new Event('atlas-market-saved'));box.append(b)}
-   if(d.iris?.code.endsWith('0000'))box.append(n('p','Cette commune constitue un seul IRIS.'));
-   box.append(n('p','Ventes individuelles hors VEFA en '+d.annee+'. Au quartier, seules les ventes géolocalisées peuvent être affectées. Ventes communales sans point : '+fmt(d.sansPoint)+'. Prix médian affiché à partir de cinq prix exploitables.'));
-   function row(label,stats){return [label,...['maisons','appartements'].flatMap(k=>[fmt(stats?.[k]?.count),fmt(stats?.[k]?.median)])]}
-   const inter=s.prixEpci,ok=inter?.periodes?.[d.annee]==='disponible',epci={};
-   if(ok)for(const k of ['maisons','appartements']){const a=inter[k]?.annees?.[d.annee];if(a)epci[k]={count:a.count,median:a.count>=5?a.prix_median:null}}
-   box.append(table([['Périmètre','Maisons vendues','Médiane (€/m²)','Appartements vendus','Médiane (€/m²)'],row('Quartier',d.quartier),row('Commune',d.commune),row('Intercommunalité',epci)]));
-   if(!ok){const b=n('button','Charger la comparaison intercommunale');b.type='button';b.onclick=async()=>{b.disabled=true;await global.atlasMarcheEpci();if(b.isConnected)b.disabled=false};box.append(b)}
+   box.append(...quartier(d,s));
+   if(!epciPret(d,s)){const b=n('button','Charger la comparaison intercommunale');b.type='button';b.onclick=async()=>{b.disabled=true;await global.atlasMarcheEpci();if(b.isConnected)b.disabled=false};box.append(b)}
    box.append(n('p','Sources : IGN, contours IRIS au jour de la consultation et DGFiP, DVF 2025.'),link('Consulter la source des contours IRIS',d.sources.iris));
   });return true;
  }
- global.AtlasContexteMarche={render,grouper,request,adresses};
+ global.AtlasContexteMarche={render,contenu,grouper,request,adresses};
 })(window);

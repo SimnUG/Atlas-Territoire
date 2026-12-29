@@ -46,8 +46,10 @@
  const format=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  const pct=v=>typeof v==='number'&&Number.isFinite(v)?
   new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1}).format(v)+' %':'—';
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ const arrondi=v=>Math.round(v*10)/10||0;
  const signed=v=>typeof v==='number'&&Number.isFinite(v)?
-  (v>0?'+':'')+pct(v):'—';
+  (arrondi(v)>0?'+':'')+pct(arrondi(v)):'—';
  const observation=r=>r&&typeof r.value==='number'&&Number.isFinite(r.value);
  const graphicChart=(records=[])=>{
   const view=svg('svg',{class:'atlas-pop-lineplot',viewBox:'0 0 540 220',role:'img',
@@ -105,7 +107,7 @@
     (p2023/p2017-1)*100:null;
    card.append(E('h3','atlas-pop-charttitle',name));
    card.append(E('p','atlas-pop-chartsub','% Variation 2017 → 2023'));
-   const span=E('span','atlas-pop-neutral-pill'+(delta!==null?(delta>=0?' atlas-pop-up':' atlas-pop-down'):''),signed(delta));
+   const span=E('span','atlas-pop-neutral-pill'+(delta!==null&&arrondi(delta)?(delta>0?' atlas-pop-up':' atlas-pop-down'):''),signed(delta));
    card.append(span,graphicChart(records));
    pair.append(card);
   });
@@ -116,8 +118,8 @@
   const has=record&&typeof record.value==='number'&&Number.isFinite(record.value);
   stat.append(E('strong','atlas-pop-stat',has?format.format(record.value):'—'));
   const change=has?record.change:null;
-  stat.append(E('span','atlas-pop-change'+(typeof change==='number'?
-   (change>=0?' atlas-pop-up':' atlas-pop-down'):''),signed(change)));
+  stat.append(E('span','atlas-pop-change'+(typeof change==='number'&&arrondi(change)?
+   (change>0?' atlas-pop-up':' atlas-pop-down'):''),signed(change)));
   stat.append(E('span','atlas-pop-share',has?pct(record.share):'—'));
   content.append(stat);
   const track=E('div','atlas-pop-track');

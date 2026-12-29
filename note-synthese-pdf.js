@@ -12,6 +12,7 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const number=v=>finite(v)?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(v):'N/D';
 const decimal=v=>finite(v)?new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(v):'N/D';
 const percent=v=>finite(v)?decimal(v)+' %':'N/D';
+const variation=v=>{if(!finite(v))return 'N/D';v=Math.round(v*10)/10||0;return (v>0?'+':'')+percent(v)};
 const price=v=>finite(v)?number(Math.round(v))+' €':'N/D';
 const bounded=(x,min,max)=>Math.min(max,Math.max(min,x));
 const n=v=>finite(v)?v:null;
@@ -55,7 +56,7 @@ function generate(input){
  const rental=finite(rents.apartments)&&rents.apartments>0?rents.apartments:null;
  const insights=[];
  if(finite(growth))insights.push((growth>1.5?'La population progresse':growth< -1.5?'La population recule':'La population est relativement stable')+
-  ' entre '+popThen.year+' et '+popNow.year+' ('+(growth>0?'+':'')+percent(growth)+').');
+  ' entre '+popThen.year+' et '+popNow.year+' ('+variation(growth)+').');
  if(finite(one))insights.push('Les ménages d’une personne représentent '+percent(one)+' des ménages (INSEE, '+hYear+').');
  if(finite(vacancy))insights.push('La vacance représente '+percent(vacancy)+' du parc de logements (INSEE, '+housingYear+').');
  if(fullPeriod)insights.push('Le nombre de logements autorisés sur '+permitItems[0].year+'-'+permitItems[2].year+
@@ -161,7 +162,7 @@ function generate(input){
   const gap=10,cw=(INNER-2*gap)/3;
   const cards=[
    ['Population',popNow?number(popNow.value):'N/D',popNow?'INSEE '+popNow.year:'INSEE'],
-   ['Évolution population',percent(growth),popThen&&popNow?popThen.year+'–'+popNow.year:'Période manquante'],
+   ['Évolution population',variation(growth),popThen&&popNow?popThen.year+'–'+popNow.year:'Période manquante'],
    ['Ménages',number(hTotal),'INSEE '+hYear],
    ['Niveau de vie médian',price(median),'FiLoSoFi '+incomeYear+' / UC / an'],
    ['Parc de logements',number(hCount),'INSEE '+housingYear],

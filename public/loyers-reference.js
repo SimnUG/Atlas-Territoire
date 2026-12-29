@@ -14,6 +14,8 @@
  const add=(node,...children)=>(node.append(...children.filter(Boolean)),node);
  const link=(label,href)=>{const a=el('a',null,label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a};
  const decimal=(v,fraction=1)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('fr-FR',{minimumFractionDigits:fraction,maximumFractionDigits:fraction}):'—';
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ const signe=v=>{v=Math.round(v*10)/10||0;return (v>0?'+':'')+decimal(v)};
  const euro=(v)=>typeof v==='number'&&Number.isFinite(v)?decimal(v,1)+' €/m²':'—';
  const pc=(v)=>typeof v==='number'&&Number.isFinite(v)?decimal(v,1)+' %':'—';
  const any=v=>typeof v==='number'&&Number.isFinite(v);
@@ -51,7 +53,7 @@
    if(r?.niveau_prediction&& !/^(com|commune|communale)$/i.test(r.niveau_prediction))
     detail+=(detail?' · ':'')+'estimation sur un groupe de communes';
    if(median!==null&&r?.loyer!==null&&r?.loyer!==undefined)
-    detail+=(detail?' · ':'')+(r.loyer-median>=0?'+':'')+decimal(r.loyer-median)+' € vs médiane EPCI';
+    detail+=(detail?' · ':'')+signe(r.loyer-median)+' € vs médiane EPCI';
    card.append(el('p','rp-small',detail||'Aucune estimation communale confirmée pour 2025'));
    grid.append(card);
   }
@@ -111,7 +113,7 @@
   p.append(title);
   const early=valueFor(kind.id,2024)?.loyer;
   if(any(last)&&any(early)&&early>0&&valueFor(kind.id,2024)?.comparaison_autorisee&&valueFor(kind.id,2025)?.comparaison_autorisee){
-   p.append(el('span','rp-delta',((last/early-1)*100>=0?'+':'')+decimal((last/early-1)*100)+' % vs 2024'));
+   p.append(el('span','rp-delta',signe((last/early-1)*100)+' % vs 2024'));
   }
   const refs=[2022,2023,2024,2025].map(y=>comparison(kind.id,y));
   p.append(chartSvg(values.map(v=>v.value),kind.color,refs));
@@ -201,7 +203,7 @@
   }
   const target=current?.loc?.code_insee,rank=rows.findIndex(x=>x.code===target)+1;
   const med=comparison(state.ranking,2025);
-  p.insertBefore(el('p','rp-rank-note',(rank?current.loc.commune+' se classe '+rank+'e sur '+rows.length+' communes. ':'')+
+  p.insertBefore(el('p','rp-rank-note',(rank?current.loc.commune+' se classe '+rank+(rank===1?'re':'e')+' sur '+rows.length+' communes. ':'')+
     (med?'Médiane : '+decimal(med)+' €/m².':'Médiane non disponible.')),tabs);
   const max=Math.max(1,...rows.map(x=>x.value));
   const chosen=rows.find(x=>x.code===target);

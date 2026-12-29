@@ -217,7 +217,8 @@ function docChildren(data){
     }
     hasContent=true;
    }
-   const maxImageHeight=dense?145:density.images>2?190:265;
+   // Une planche entière (Focus commune) prend sa page ; les graphiques se partagent la leur.
+   const maxImageHeight=part.images[0]?.planche?700:dense?145:density.images>2?190:265;
    for(let i=0;i<part.images.length;i+=2){
     const pair=part.images.slice(i,i+2),maxWidth=pair.length===1?600:310;
     const units=Math.max(...pair.map(img=>imageHeight(img,maxWidth,maxImageHeight)))+90;
@@ -265,7 +266,9 @@ async function generate(input){
     margin:{top:MARGIN,right:MARGIN,bottom:MARGIN,left:MARGIN}}},
    children:docChildren(data)
   }],
-  styles:{default:{document:{run:{font:'Aptos',size:19,color:TEXT_COLOR},
+  styles:{default:{
+   heading1:{run:{size:32,color:ACCENT}},heading2:{run:{size:26,color:TEXT_COLOR}},
+   document:{run:{font:'Aptos',size:19,color:TEXT_COLOR},
    paragraph:{spacing:{after:85}}}}}
  });
  return Packer.toBuffer(doc);

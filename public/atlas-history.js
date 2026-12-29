@@ -147,6 +147,9 @@
    const pieces=data.commune?.pieces;
    return Array.isArray(pieces)&&pieces.length>0&&!pieces.some(p=>parseInt(p?.piece,10)>=5);
   }
+  if(url.startsWith('/api/elections-officielles?'))return !data.nuances_departement_2026;
+  if(url.startsWith('/api/equipements-bpe?'))return !!data.types?.some(t=>/^Type /.test(t.label||''));
+  if(url.startsWith('/api/focus-commune?'))return JSON.stringify(data.boards||[]).includes('"label":"Suroccupation"');
   if(url.startsWith('/api/migrations-detail-insee?'))return !!data.profilsParOrigine&&!data.noms;
   if(url.startsWith('/api/permis-sitadel?'))
    return !('edition' in data)||Array.isArray(data.dossiers)&&data.dossiers.some(d=>/\u00c3\u0082\u00c2/.test((d?.adresse||'')+(d?.demandeur||'')));

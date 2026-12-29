@@ -39,7 +39,7 @@
   }
   kpis.append(kpi('TAUX SRU ACTUEL',percent(rate),'taux cible : '+percent(goal),'pink'));
   kpis.append(kpi('PRÉLÈVEMENT NET DONT MAJORATION',euro(paid),
-   paid===null?'non publié pour cette commune':('prélèvement '+(d.prelevement_annee||2026)),'orange'));
+   paid===null?'non publié pour cette commune':('inventaire publié en '+(d.annee_publication||2026)),'orange'));
   root.append(kpis);
 
   const objective=el('section','sru-panel sru-progress');
@@ -86,7 +86,7 @@
    const csv=el('a',null,'Télécharger le CSV officiel');csv.href=d.source.fichier;
    csv.target='_blank';csv.rel='noopener noreferrer';description.append(csv,document.createTextNode('. '));
   }
-  description.append(document.createTextNode('Le prélèvement est celui de l’exercice '+(d?.prelevement_annee||'non indiqué')+' et peut différer du bilan du parc au 1er janvier 2025. Licence : Ministère du Logement — Licence Ouverte 2.0.'));
+  description.append(document.createTextNode('Prélèvement : inventaire publié en '+(d?.annee_publication||2026)+'. Il peut différer du bilan du parc au 1er janvier 2025. Licence : Ministère du Logement — Licence Ouverte 2.0.'));
   foot.append(description);root.append(foot);
   return true;
  }

@@ -12,14 +12,8 @@ function winner(r){
  if(!r?.candidats?.length)return null;
  return [...r.candidats].sort((a,b)=>b.voix-a.voix)[0];
 }
-function nuance(c){return c?.nuance||'Non renseignée'}
-function nuanceColor(code){
- const x=(code||'').toUpperCase();
- if(x.includes('DVG')||x.includes('SOC')||x.includes('UG')||x.includes('EXG'))return '#dc9987';
- if(x.includes('DVR')||x.includes('DVD')||x.includes('LR')||x.includes('UD')||x.includes('EXD'))return '#b67b21';
- if(x.includes('MDM')||x.includes('ENS')||x.includes('CEN'))return '#e5ac15';
- return '#d4bea5';
-}
+const nuance=c=>window.AtlasNuances.nom(c?.nuance);
+const nuanceColor=code=>window.AtlasNuances.couleur(code);
 function voteBar(root,values,expressed){
  const bar=el('div','el-vote-bar'),legend=el('div','el-vote-legend');
  for(const c of values){
@@ -136,7 +130,7 @@ function personaCards(root,title,items,unit='habitants'){
    const card=el('div','el-persona-card');const circle=el('div','el-persona-circle',pct(item.share));
    circle.style.setProperty('--share',(typeof item.share==='number'?Math.max(0,Math.min(100,item.share)):0)+'%');
    card.append(el('h5',null,item.label),el('p',null,n(item.value)+' '+unit),circle,
-    el('small',null,typeof item.change==='number'?'Évolution : '+(item.change>0?'+':'')+pct(item.change):'Évolution non disponible'));
+    el('small',null,typeof item.change==='number'?'Évolution : '+(Math.round(item.change*10)>0?'+':'')+pct(Math.round(item.change*10)/10||0):'Évolution non disponible'));
    cards.append(card);
   }
   container.append(cards);grid.append(container);

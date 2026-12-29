@@ -20,6 +20,16 @@ function index(){
  }catch(_){cached=null}
  return cached;
 }
+// Liste en tête du dernier tour de 2026 dans chaque commune du 44 et du 85, avec la nuance publiée.
+let nuances;
+function nuancesDepartement(){
+ return nuances??=Object.fromEntries(Object.entries(index()||{}).flatMap(([code,c])=>{
+  const dernier=(c.scrutins||[]).filter(r=>r.annee===2026&&r.candidats?.length).sort((a,b)=>b.tour-a.tour)[0];
+  if(!dernier)return [];
+  const tete=dernier.candidats.reduce((a,b)=>b.voix>a.voix?b:a);
+  return [[code,{liste:tete.liste||tete.nom,nuance:tete.nuance||''}]];
+ }));
+}
 async function get(code){
  if(!valid.test(code||''))throw Error('Code INSEE invalide');
  const target=path.join(DATA,'elections-'+code+'.json');
@@ -38,7 +48,7 @@ async function get(code){
  if(scrutins.some(r=>r.annee===2026&&Array.isArray(r.candidats)&&r.candidats.length)){
   const sources=scrutins.filter(r=>r.source).map(r=>({annee:r.annee,tour:r.tour,url:r.source}));
   return {statut:'disponible',code_insee:code,commune:legacy?.commune||'',
-   scrutins,sources,
+   scrutins,sources,nuances_departement_2026:nuancesDepartement(),
    avertissement:'Résultats municipaux issus de l’index ministériel 2026 déjà vérifié. Les tours absents du fichier officiel ne sont pas inventés.'};
  }
  const sourceArr=new Map();
@@ -62,7 +72,7 @@ async function get(code){
  for(const x of fallback?.sources||[])sourceArr.set(x.annee+'-'+x.tour,x);
  return combined.length?{
   statut:'disponible',code_insee:code,commune:legacy?.commune||'',
-  scrutins:combined,sources:[...sourceArr.values()],
+  scrutins:combined,sources:[...sourceArr.values()],nuances_departement_2026:nuancesDepartement(),
   avertissement:'Résultats officiels communaux du ministère de l’Intérieur. Les millésimes non documentés restent absents. Le détail des bureaux n’est affiché que si une source contrôlée le fournit.'
  }:{
   statut:'indisponible',code_insee:code,scrutins:[],
@@ -70,4 +80,4 @@ async function get(code){
   sources:fallback?.sources||[]
  };
 }
-module.exports={get,index};
+module.exports={get,index,nuancesDepartement};

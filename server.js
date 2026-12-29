@@ -428,6 +428,11 @@ http.createServer(async(req,res)=>{
     catch(e){return send(res,503,{statut:'indisponible',erreur:'Transactions DVF indisponibles : '+e.message})}
   }
   if(url.pathname==='/api/batiments-bdnb'){
+    if(url.searchParams.has('lon')){
+     const q=url.searchParams;
+     try{return send(res,200,await batimentsBdnb.autour(q.get('lon'),q.get('lat'),q.get('debut')))}
+     catch(e){return send(res,e.status||503,{statut:'indisponible',erreur:e.message})}
+    }
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();
     if(!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(code))
      return send(res,400,{statut:'invalide',erreur:'Code INSEE communal invalide'});

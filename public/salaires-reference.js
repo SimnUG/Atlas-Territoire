@@ -28,7 +28,9 @@
  };
  const good=n=>typeof n==='number'&&Number.isFinite(n);
  const euro=n=>good(n)?money.format(n)+' €':'—';
- const variation=n=>good(n)?(n>0?'+':'')+percent.format(n)+' %':'—';
+ // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+ const arrondi=n=>Math.round(n*10)/10||0;
+ const variation=n=>good(n)?(arrondi(n)>0?'+':'')+percent.format(arrondi(n))+' %':'—';
  const place=(s,k)=>{
   const x=k==='commune'?(s.loc?.commune||s.admin?.commune?.nom):
    k==='epci'?s.admin?.epci?.nom:s.admin?.departement?.nom;

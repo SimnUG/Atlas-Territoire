@@ -143,6 +143,8 @@
    if(typeof prev==='number'&&typeof current==='number'){
     const dif=current-prev;
     gap=variant==='pct'?dif:prev?100*dif/prev:null;
+    // Arrondir avant de choisir le signe : jamais de « −0,0 ».
+    if(gap!==null)gap=Math.round(gap*10)/10||0;
    }
    const sign=el('span','rs-year-gap '+(gap===null||gap===0?'neutral':gap>0?'positive':'negative'),
     gap===null?'—':(gap>0?'+':'')+dec(gap)+(variant==='pct'?' pt':' %'));

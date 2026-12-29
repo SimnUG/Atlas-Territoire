@@ -50,7 +50,7 @@
           let svg=label(m.value,x+7,y+25,fs,true,C.ink),dy=32;
           const title=paragraph(m.label,x+7,y+dy,inner,11,true,C.muted);dy+=title.h+3;svg+=title.svg;
           if(m.detail){const d=paragraph(m.detail,x+7,y+dy,inner,10,false,C.muted);dy+=d.h+3;svg+=d.svg;}
-          if(m.change){const d=paragraph(m.change,x+7,y+dy,inner,10,true,m.change[0]==='-'?C.red:C.green);dy+=d.h;svg+=d.svg;}
+          if(m.change){const d=paragraph(m.change,x+7,y+dy,inner,10,true,m.change[0]==='-'?C.red:m.change[0]==='+'?C.green:C.ink);dy+=d.h;svg+=d.svg;}
           return {x,svg,h:dy+7};
         });
         const height=Math.max(...cards.map(c=>c.h));
@@ -82,7 +82,7 @@
           out+=rounded(labelW+3,mid-3,barW,6,'#f6f2ed','none',3);
           if(Number.isFinite(i.value))out+=rounded(labelW+3,mid-3,barW*i.value/max,6,C.ink,'none',3);
           out+=label(pct(i.value),changes?w-51:w,mid+4,11,true,C.ink,'end');
-          if(changes)out+=label(i.change||'—',w,mid+4,10,true,String(i.change).startsWith('-')?C.red:C.green,'end');
+          if(changes)out+=label(i.change||'—',w,mid+4,10,true,String(i.change).startsWith('-')?C.red:String(i.change).startsWith('+')?C.green:C.ink,'end');
         }else out+=label(i.value,w,mid+4,12,true,C.ink,'end');
         y+=h;
       }

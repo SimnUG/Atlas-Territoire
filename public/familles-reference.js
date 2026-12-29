@@ -24,7 +24,9 @@ const elem=(tag,cls,value)=>{
 };
 const valid=x=>typeof x==='number'&&Number.isFinite(x);
 const percent=x=>valid(x)?percentage.format(x)+' %':'—';
-const signed=x=>valid(x)?(x>0?'+':'')+percent(x):'—';
+// Arrondir avant de choisir le signe : jamais de « −0,0 ».
+const arrondi=x=>Math.round(x*10)/10||0;
+const signed=x=>valid(x)?(arrondi(x)>0?'+':'')+percent(arrondi(x)):'—';
 const territory=(s,type)=>{
  const name=type==='epci'?s?.admin?.epci?.nom:s?.loc?.commune||s?.admin?.commune?.nom;
  return typeof name==='string'&&name.trim()?name.trim():(type==='epci'?'INTERCOMMUNALITÉ':'COMMUNE');
@@ -63,7 +65,7 @@ function indicator(item,max,color){
  const value=valid(item?.value)?item.value:null;
  stat.append(elem('strong','atlas-pop-stat',value===null?'—':number.format(value)));
  const delta=valid(item?.change)?item.change:null;
- stat.append(elem('span','atlas-pop-change'+(delta===null?'':delta>=0?' atlas-pop-up':' atlas-pop-down'),signed(delta)));
+ stat.append(elem('span','atlas-pop-change'+(delta===null||!arrondi(delta)?'':delta>0?' atlas-pop-up':' atlas-pop-down'),signed(delta)));
  stat.append(elem('span','atlas-pop-share',percent(item?.share)));
  box.append(stat);
  const bar=elem('div','atlas-pop-track'),fill=elem('div','atlas-pop-fill '+color);

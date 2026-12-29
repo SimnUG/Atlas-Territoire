@@ -136,7 +136,7 @@
   const fin=a[y]||{},debut=a[y-1]||{},comparable=pleines.includes(y-1);
   const e=comparable&&fin.prix_median>0&&debut.prix_median>0?(fin.prix_median/debut.prix_median-1)*100:null;
   return [['Ventes en '+y,n(fin.count)],['Prix médian, '+(y-1)+' à '+y,!comparable?'—':
-   fin.count>=5&&debut.count>=5&&e!==null?(e>0?'+':'')+new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(e)+' %':'Trop peu de ventes']];
+   fin.count>=5&&debut.count>=5&&e!==null?(Math.round(e*10)>0?'+':'')+new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(Math.round(e*10)/10||0)+' %':'Trop peu de ventes']];
  }
  function recommendations(){
   const node=panel("Lecture pour l’offre future","Pistes de lecture fondées sur la structure observée des ventes. Elles ne constituent pas une programmation cible.",'dv-market-lesson');

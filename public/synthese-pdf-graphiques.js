@@ -10,6 +10,7 @@
  const nb=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  const dec=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
  const num=n=>finite(n)?nb.format(n):'—';
+ const arrondi=n=>finite(n)?Math.round(n*10)/10||0:n;
  const pct=n=>finite(n)?dec.format(n)+' %':'—';
  const trimmed=(s,max=46)=>{
   const t=String(s??'').trim();
@@ -223,7 +224,7 @@
      drawText(svg,x+18,y+105,num(tile.item.value)+' personnes',{'font-size':20,'font-weight':700,fill:tile.color});
      drawText(svg,x+18,y+136,'Part : '+pct(tile.item.share),{'font-size':14});
     }else{
-     drawText(svg,x+18,y+105,(tile.item.change>0?'+':'')+pct(tile.item.change)+' d’évolution',
+     drawText(svg,x+18,y+105,(arrondi(tile.item.change)>0?'+':'')+pct(arrondi(tile.item.change))+' d’évolution',
       {'font-size':20,'font-weight':700,fill:tile.color});
      drawText(svg,x+18,y+136,'Effectif : '+num(tile.item.value),{'font-size':14});
     }
