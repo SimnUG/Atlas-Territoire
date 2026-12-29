@@ -14,18 +14,18 @@
 @font-face{font-family:AtlasTitre;src:url(/fonts/atlas-titre.ttf) format("truetype");font-display:swap}
 @font-face{font-family:"DM Sans";src:url(/fonts/dm-sans-latin.woff2) format("woff2");font-weight:100 1000;font-display:swap}
 html{color-scheme:light}
-html,body{margin:0;height:100%;overflow:hidden;background:#fdfaf7;color:#421d22}
+html,body{margin:0;height:100%;overflow:hidden;background:#f8fbfd;color:#0f2837}
 #accueil,.outil{position:fixed;inset:0;width:100%;height:100%}
 #accueil{z-index:2;background:#fff}
 #camera{width:100%;height:100%;transform-origin:0 0;will-change:transform}
 atlas-accueil{display:block}
 /* Les pages restent peintes sous l'accueil : elles s'ouvrent sans délai ni éclair. */
-.outil{z-index:1;border:0;background:#fdfaf7;color-scheme:light;transform-origin:0 0;will-change:transform,opacity;backface-visibility:hidden}
+.outil{z-index:1;border:0;background:#f8fbfd;color-scheme:light;transform-origin:0 0;will-change:transform,opacity;backface-visibility:hidden}
 .outil.monte{z-index:3;pointer-events:none}
 .outil.ouvert{z-index:4}
-.vol{position:fixed;z-index:5;left:0;top:0;margin:0;white-space:nowrap;transform-origin:0 0;pointer-events:none;will-change:transform;color:#421d22}
-.vol svg{position:absolute;color:#892e24;right:-.43em;top:.045em;width:.35em;height:.35em}
-#avis{position:fixed;z-index:6;left:50%;bottom:28px;margin:0;padding:12px 18px;border-radius:12px;background:#421d22;color:#fff6e8;font:15px/1.4 Arial,sans-serif;transform:translateX(-50%)}
+.vol{position:fixed;z-index:5;left:0;top:0;margin:0;white-space:nowrap;transform-origin:0 0;pointer-events:none;will-change:transform;color:#0f2837}
+.vol svg{position:absolute;color:#003f60;right:-.43em;top:.045em;width:.35em;height:.35em}
+#avis{position:fixed;z-index:6;left:50%;bottom:28px;margin:0;padding:12px 18px;border-radius:12px;background:#0f2837;color:#f0f9ff;font:15px/1.4 Arial,sans-serif;transform:translateX(-50%)}
 #avis[hidden]{display:none}
 </style>
 </head>

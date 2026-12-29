@@ -11,7 +11,7 @@
  const moyenne=()=>ui.measure.endsWith('average');
  const priceKey=()=>moyenne()?'prix_moyen':'prix_median';
  const priceName=()=>moyenne()?'prix moyen':'prix médian';
- const COLORS=['#d2bca3','#8e662f','#572c31','#82665b','#dfc9b0'];
+ const COLORS=['#afc3d1','#35759f','#203949','#5b707f','#bcd0df'];
  const fmt=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
  const dec=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
  const n=v=>Number.isFinite(v)?fmt.format(v):'—';
@@ -225,15 +225,15 @@
   };
   for(let i=0;i<5;i++){
    const y=243-i*51;
-   svgEl('line',{x1:30,y1:y,x2:748,y2:y,stroke:'#f5f1ec','stroke-dasharray':'3 4'});
-   svgEl('text',{x:25,y:y+4,'text-anchor':'end',fill:'#876b60','font-size':'11'},Math.round(max*i/4));
+   svgEl('line',{x1:30,y1:y,x2:748,y2:y,stroke:'#eef2f5','stroke-dasharray':'3 4'});
+   svgEl('text',{x:25,y:y+4,'text-anchor':'end',fill:'#607584','font-size':'11'},Math.round(max*i/4));
   }
   series.forEach((v,i)=>{
    const x=45+i*88,known=Number.isFinite(v.count),level=known?v.count:0,height=level?Math.max(4,level/max*190):0;
-   if(height)svgEl('rect',{x,y:243-height,width:53,height,rx:2,fill:i===series.length-1?'#5d3135':'#ccb69e'});
-   svgEl('text',{x:x+26,y:Math.max(15,236-height),'text-anchor':'middle',fill:'#562a2f','font-size':11 ,'font-weight':700},known?level:'—');
-   if(height>28&&Number.isFinite(v[cle]))svgEl('text',{x:x+26,y:243-height/2,'text-anchor':'middle',fill:'#fffcf5','font-size':10,'font-weight':700},n(v[cle])+' €');
-   svgEl('text',{x:x+26,y:265,'text-anchor':'middle',fill:'#73574d','font-size':11},yearCaption(v.year));
+   if(height)svgEl('rect',{x,y:243-height,width:53,height,rx:2,fill:i===series.length-1?'#253e4e':'#a7bece'});
+   svgEl('text',{x:x+26,y:Math.max(15,236-height),'text-anchor':'middle',fill:'#1e3747','font-size':11 ,'font-weight':700},known?level:'—');
+   if(height>28&&Number.isFinite(v[cle]))svgEl('text',{x:x+26,y:243-height/2,'text-anchor':'middle',fill:'#f9fdff','font-size':10,'font-weight':700},n(v[cle])+' €');
+   svgEl('text',{x:x+26,y:265,'text-anchor':'middle',fill:'#4d6270','font-size':11},yearCaption(v.year));
   });
   wrap.append(svg);return wrap;
  }
@@ -309,7 +309,7 @@
       pct((count/counts[i-1]-1)*100):n(count);
      td.append(elt('strong',null,content),elt('small',null,euro(price)));
      td.style.background='rgba(153,99,0,'+(0.05+0.65*count/max).toFixed(3)+')';
-     td.style.color=count/max>.65?'#fffcf5':'#562a2f';
+     td.style.color=count/max>.65?'#f9fdff':'#1e3747';
     }
     row.append(td);
    });
@@ -440,21 +440,21 @@
    const group=L.featureGroup().addTo(map);
    const shown=valid.slice(0,1000);
    for(const sale of shown){
-    const fill=COLORS[Math.max(0,LABELS.indexOf(sale.typologie))]||'#c1401b';
-    const mark=L.circleMarker([sale.latitude,sale.longitude],{radius:7,color:'#fffcf5',weight:2,fillColor:fill,fillOpacity:0.9});
+    const fill=COLORS[Math.max(0,LABELS.indexOf(sale.typologie))]||'#18784a';
+    const mark=L.circleMarker([sale.latitude,sale.longitude],{radius:7,color:'#f9fdff',weight:2,fillColor:fill,fillOpacity:0.9});
     mark.addTo(group);
     mark.bindPopup('<strong>'+escapeText(sale.adresse||sale.commune||'Vente')+'</strong><p>'+escapeText(sale.typologie||kindLabel())+' · '+euro(sale.prix_m2)+'/m²</p>');
     mark.on('click',()=>selectSale(sale,true));
    }
    if(Number.isFinite(current.loc?.latitude)&&Number.isFinite(current.loc?.longitude)){
-    L.circleMarker([current.loc.latitude,current.loc.longitude],{radius:8,color:'#fbbc11',fillColor:'#c8431d',fillOpacity:1,weight:3}).addTo(map).bindPopup('Adresse recherchée');
-    if(ui.mapRadius!=='none')L.circle([current.loc.latitude,current.loc.longitude],{radius:Number(ui.mapRadius),color:'#572c31',weight:1,fillOpacity:.05}).addTo(map);
+    L.circleMarker([current.loc.latitude,current.loc.longitude],{radius:8,color:'#fbbc11',fillColor:'#1f7d4f',fillOpacity:1,weight:3}).addTo(map).bindPopup('Adresse recherchée');
+    if(ui.mapRadius!=='none')L.circle([current.loc.latitude,current.loc.longitude],{radius:Number(ui.mapRadius),color:'#203949',weight:1,fillOpacity:.05}).addTo(map);
    }
    if(shown.length)map.fitBounds(group.getBounds().pad(0.25),{maxZoom:15});
    else map.setView([center.latitude,center.longitude],13);
    fetch('/api/permis-contour?code_insee='+encodeURIComponent(current.loc.code_insee))
     .then(r=>r.ok?r.json():null).then(info=>{
-     if(index===drawIndex&&container.isConnected&&info?.geometry)L.geoJSON(info.geometry,{style:{color:'#5b2f34',weight:2,fillOpacity:0.02}}).addTo(map);
+     if(index===drawIndex&&container.isConnected&&info?.geometry)L.geoJSON(info.geometry,{style:{color:'#233c4c',weight:2,fillOpacity:0.02}}).addTo(map);
     }).catch(()=>{});
    setTimeout(()=>{if(container.isConnected)map.invalidateSize()},120);
   }).catch(e=>{if(index===drawIndex)container.textContent=e.message});

@@ -40,8 +40,8 @@
  M.eclairer=o=>{
   const e=M.etageDe(o);if(!e)return;const [bas,haut]=altitudes(o,e.i),d=window.MaquetteSeparer;
   for(const [k,p] of morceaux(contourNiveau(o,e.i)).entries()){
-   const q=d.ecarter(p,()=>.05),m=M._.bloc(q,bas-.02,haut-bas+.04,0xb83e1c,{id:o.id});Object.assign(m.material,{transparent:true,opacity:k===e.m?.42:.24,depthWrite:false});m.castShadow=m.receiveShadow=false;m.renderOrder=2;
-   M._.traits([...M._.boucle2(q,bas),...M._.boucle2(q,haut),...q.flatMap(a=>[V(a[0],a[1],bas),V(a[0],a[1],haut)])],0xb83e1c);
+   const q=d.ecarter(p,()=>.05),m=M._.bloc(q,bas-.02,haut-bas+.04,0x17784a,{id:o.id});Object.assign(m.material,{transparent:true,opacity:k===e.m?.42:.24,depthWrite:false});m.castShadow=m.receiveShadow=false;m.renderOrder=2;
+   M._.traits([...M._.boucle2(q,bas),...M._.boucle2(q,haut),...q.flatMap(a=>[V(a[0],a[1],bas),V(a[0],a[1],haut)])],0x17784a);
   }
  };
 

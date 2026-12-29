@@ -5,7 +5,7 @@
 const PDFDocument=require('pdfkit');
 const {validate,imageData}=require('./synthese-word');
 const W=595.28,H=841.89,M=44,INNER=W-2*M;
-const TEXT='#4e2328',PINK='#c45e42',MUTED='#75594f';
+const TEXT='#173040',PINK='#2e6e97',MUTED='#4f6472';
 const safe=(v,n=250)=>String(v??'').replace(/[\x00-\x1f]/g,'').replace(/[\u202f\u2009]/g,'\u00a0').trim().slice(0,n);
 // Protection côté serveur : les parties « Familles et ménages »,
 // « Emploi et activité », « Salaires nets » et « Revenus disponibles »
@@ -95,14 +95,14 @@ function generate(input,omissions=[]){
     const h=Math.max(19,...heights.map(x=>x+2*pad));
     room(h);
     const y=doc.y;
-    if(isHeader){doc.rect(M,y,INNER,h).fill('#f9f6f1')}
+    if(isHeader){doc.rect(M,y,INNER,h).fill('#f3f7fa')}
     doc.font(isHeader?'Helvetica-Bold':'Helvetica').fontSize(fontSize).fillColor(TEXT);
     for(let i=0;i<cols;i++){
-     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#f2eee8').lineWidth(.5).stroke();
+     if(i)doc.moveTo(M+i*width,y).lineTo(M+i*width,y+h).strokeColor('#ebeff3').lineWidth(.5).stroke();
      doc.text(normalized[i],M+i*width+pad,y+pad,
       {width:width-2*pad,height:h-2*pad,lineGap:1,ellipsis:true});
     }
-    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#f2eee8').lineWidth(.5).stroke();
+    doc.moveTo(M,y+h).lineTo(M+INNER,y+h).strokeColor('#ebeff3').lineWidth(.5).stroke();
     doc.y=y+h;
    }
    items.forEach((row,i)=>line(row,i,i===0));

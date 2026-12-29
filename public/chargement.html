@@ -7,37 +7,37 @@
 <title>Chargement de l'étude — Atlas</title>
 <style>
 *{box-sizing:border-box}
-html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#ffffff;color:#38171b}
+html{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#ffffff;color:#07212f}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column}
 header{height:82px;padding:0 clamp(22px,5vw,75px);display:flex;align-items:center;justify-content:space-between}
-.brand{font-size:17px;font-weight:800;letter-spacing:-.4px}.brand span{color:#795e53;font-weight:450}
-header small{color:#8a6d62}
+.brand{font-size:17px;font-weight:800;letter-spacing:-.4px}.brand span{color:#536876;font-weight:450}
+header small{color:#627886}
 main{width:min(780px,100%);margin:auto;padding:55px 26px 90px}
-.eyebrow{letter-spacing:1.9px;color:#765b50;font-size:11px;font-weight:760;text-transform:uppercase;margin-bottom:12px}
+.eyebrow{letter-spacing:1.9px;color:#506573;font-size:11px;font-weight:760;text-transform:uppercase;margin-bottom:12px}
 h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.2px;margin:0 0 12px}
-.address{color:#6e5349;font-size:15px;line-height:1.5;margin:0 0 42px;overflow-wrap:anywhere}
+.address{color:#485d6b;font-size:15px;line-height:1.5;margin:0 0 42px;overflow-wrap:anywhere}
 .progress-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
 .progress-head strong{font-size:18px;font-weight:720}
 .percent{font-size:29px;font-weight:760;font-variant-numeric:tabular-nums;letter-spacing:-.8px}
-.progress-track{height:16px;border-radius:20px;background:#f6f3ed;overflow:hidden;margin:13px 0 12px;border:1px solid #ede9e2}
-.progress-fill{height:100%;width:0;background:#38171b;border-radius:20px;transition:width .25s ease}
-.message{font-size:14px;color:#644a40;line-height:1.6;min-height:45px}
-.meta{display:flex;justify-content:space-between;color:#7e6257;font-size:12px;margin:9px 0 0}
-.errors{font-size:12px;color:#9b5b28;line-height:1.5;min-height:16px;margin:12px 0 0}
+.progress-track{height:16px;border-radius:20px;background:#f0f4f7;overflow:hidden;margin:13px 0 12px;border:1px solid #e5eaee}
+.progress-fill{height:100%;width:0;background:#07212f;border-radius:20px;transition:width .25s ease}
+.message{font-size:14px;color:#3b5466;line-height:1.6;min-height:45px}
+.meta{display:flex;justify-content:space-between;color:#576c7b;font-size:12px;margin:9px 0 0}
+.errors{font-size:12px;color:#1d74a7;line-height:1.5;min-height:16px;margin:12px 0 0}
 .steps{padding:0;margin:27px 0 0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 22px;max-height:230px;overflow:auto}
-.steps li{font-size:11px;padding:8px 10px;border:1px solid #ede9e3;border-radius:7px;background:#ffffff;color:#71564c;overflow-wrap:anywhere}
-.steps .step-ok{color:#50603b}.steps .step-error{color:#9e6131;background:#ffffff}
+.steps li{font-size:11px;padding:8px 10px;border:1px solid #e6eaee;border-radius:7px;background:#ffffff;color:#4b606e;overflow-wrap:anywhere}
+.steps .step-ok{color:#50603b}.steps .step-error{color:#2a79a9;background:#ffffff}
 .actions{display:flex;gap:12px;margin-top:22px}
-.actions button,.actions a{padding:10px 19px;border-radius:9px;border:1px solid #38171b;color:#38171b;background:#ffffff;cursor:pointer;font-size:13px}
-.actions button:first-child{color:white;background:#38171b}
-.note{font-size:12px;line-height:1.65;color:#84685d;margin-top:24px}
-footer{text-align:center;color:#c8b29a;font-size:11px;padding:22px}
+.actions button,.actions a{padding:10px 19px;border-radius:9px;border:1px solid #07212f;color:#07212f;background:#ffffff;cursor:pointer;font-size:13px}
+.actions button:first-child{color:white;background:#07212f}
+.note{font-size:12px;line-height:1.65;color:#5d7281;margin-top:24px}
+footer{text-align:center;color:#a3baca;font-size:11px;padding:22px}
 @media(max-width:600px){header small{display:none}.steps{grid-template-columns:1fr}main{padding-top:45px}.address{margin-bottom:28px}}
 @media(prefers-reduced-motion:reduce){.progress-fill{transition:none}}
 </style>
 <link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-cadre.js"></script></head>
 <body class="p-chargement">
-<header class="atlas-tete"><a class="atlas-logo" href="/" aria-label="Atlas, retour à l’accueil">Atlas<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(13 24 24)" stroke="currentColor" fill="none"><circle cx="24" cy="24" r="15" stroke-width="1.5"/><path d="M24 1L28 21 45 24 28 27 24 47 20 27 3 24 20 21Z" fill="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.55" fill="#f5e8d4" stroke="none"/></g></svg></a><span class="atlas-outil">Étude de marché</span><span class="atlas-droite"></span></header>
+<header class="atlas-tete"><a class="atlas-logo" href="/" aria-label="Atlas, retour à l’accueil">Atlas<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(13 24 24)" stroke="currentColor" fill="none"><circle cx="24" cy="24" r="15" stroke-width="1.5"/><path d="M24 1L28 21 45 24 28 27 24 47 20 27 3 24 20 21Z" fill="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.55" fill="#e3ebf1" stroke="none"/></g></svg></a><span class="atlas-outil">Étude de marché</span><span class="atlas-droite"></span></header>
 <main>
 <div class="eyebrow">Création de votre analyse territoriale</div>
 <h1 id="progressHeadline">Identification de l’adresse</h1>

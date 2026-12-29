@@ -22,7 +22,7 @@
   if(!enCours())return'';const h=a=>P(a,R.hauteur(a)+.2),trait=l=>l.map(a=>h(a).slice(0,2)).join('L'),b=M.projet.bande();let s='';
   if(b){
    const {n,lignes}=M.projet.places({kind:'parking',...b}),[p,q]=[b.pts[0],b.pts[1]],m=centre(b.pts),x=h(m);
-   s+=`<path d="M${trait(b.pts)}Z" fill="#b83e1c22" stroke="var(--plein)" stroke-width="1.500"/><path d="${lignes.map(l=>'M'+trait(l)).join('')}" fill="none" stroke="var(--plein)" stroke-width="1.500"/><path d="M${trait([p,q])}" stroke="var(--plein)" stroke-width="3.500"/>`;
+   s+=`<path d="M${trait(b.pts)}Z" fill="#0e734622" stroke="var(--plein)" stroke-width="1.500"/><path d="${lignes.map(l=>'M'+trait(l)).join('')}" fill="none" stroke="var(--plein)" stroke-width="1.500"/><path d="M${trait([p,q])}" stroke="var(--plein)" stroke-width="3.500"/>`;
    lab(x[0],x[1],b.dehors?'Hors du terrain':dit(n)+' · '+fr(lg(sub(q,p)))+' m','r',null,true);
    if(E.droits&&!E.trace.nb){const u=uni(sub(E.trace.cur,E.trace.pts[0]));s+=`<path class="cote r" stroke-dasharray="4 4" d="M${trait([add(E.trace.cur,u,.3),add(E.trace.cur,u,6)])}"/>`}
   }

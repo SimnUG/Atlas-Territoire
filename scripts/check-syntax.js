@@ -96,6 +96,7 @@ const files=[
   "demographics.js",
   "public/market-dashboard.js",
   "public/market-live.js",
+  "public/atlas-icones.js",
   "public/mockup-live.js",
   "public/population-reference.js",
   "public/familles-reference.js",

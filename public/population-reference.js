@@ -62,14 +62,14 @@
   const scale=ceiling>0?ceiling*1.14:1;
   for(let i=0;i<5;i++){
    const y=top+(bottom-top)*i/4;
-   view.append(svg('line',{x1:left,y1:y,x2:right,y2:y,stroke:'#f3efe9','stroke-dasharray':'2 3','stroke-width':1}));
+   view.append(svg('line',{x1:left,y1:y,x2:right,y2:y,stroke:'#ecf0f4','stroke-dasharray':'2 3','stroke-width':1}));
    view.append(svg('text',{x:31,y:y+3,'text-anchor':'end',class:'atlas-pop-axis-tick'},
     known.length?format.format(scale*(4-i)/4):'—'));
   }
-  view.append(svg('line',{x1:left,y1:bottom,x2:right,y2:bottom,stroke:'#c2ac94','stroke-width':'1.1'}));
+  view.append(svg('line',{x1:left,y1:bottom,x2:right,y2:bottom,stroke:'#9db4c4','stroke-width':'1.1'}));
   YEARS.forEach((year,i)=>{
    const x=left+(right-left)*i/(YEARS.length-1);
-   view.append(svg('line',{x1:x,y1:bottom,x2:x,y2:bottom+4,stroke:'#c2ac94'}));
+   view.append(svg('line',{x1:x,y1:bottom,x2:x,y2:bottom+4,stroke:'#9db4c4'}));
    view.append(svg('text',{x,y:bottom+17,'text-anchor':'middle',class:'atlas-pop-year'},year));
   });
   if(known.length){
@@ -81,9 +81,9 @@
      y:bottom-(r.value/scale)*(bottom-top),value:r.value
     }));
     view.append(svg('path',{d:'M '+coords.map(p=>p.x+','+p.y).join(' L '),
-     fill:'none',stroke:'#865e28','stroke-width':2.2,'stroke-linecap':'round','stroke-linejoin':'round'}));
+     fill:'none',stroke:'#2d6d96','stroke-width':2.2,'stroke-linecap':'round','stroke-linejoin':'round'}));
     for(const pt of coords){
-     view.append(svg('circle',{cx:pt.x,cy:pt.y,r:3.3,fill:'#865e28'}));
+     view.append(svg('circle',{cx:pt.x,cy:pt.y,r:3.3,fill:'#2d6d96'}));
      view.append(svg('text',{x:pt.x,y:Math.max(12,pt.y-7),'text-anchor':'middle',
       class:'atlas-pop-axis-tick'},format.format(pt.value)));
     }

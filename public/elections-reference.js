@@ -26,7 +26,7 @@ function voteBar(root,values,expressed){
  }
  root.append(bar,legend);
 }
-function lineBar(parent,label,count,share,color='#d8c2a9'){
+function lineBar(parent,label,count,share,color='#b5c9d8'){
  const row=el('div','el-line'),lab=el('span',null,label),back=el('span','el-line-track'),fill=el('i');
  fill.style.width=(typeof share==='number'&&Number.isFinite(share)?Math.max(1,Math.min(100,share)):0)+'%';fill.style.background=color;back.append(fill);
  append(row,lab,back,el('b',null,n(count)),el('small',null,pct(share)));parent.append(row);
@@ -85,9 +85,9 @@ function behavioral(root,rs){
  const rounds=sorted(rs);
  root.append(el('h3',null,"Évolution du nombre d'inscrits"));
  const max=Math.max(1,...rounds.map(x=>x.inscrits||0));
- for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.inscrits,ratio(r.inscrits,max),'#dac4ab');
+ for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.inscrits,ratio(r.inscrits,max),'#b7cbda');
  root.append(el('h3',null,"Évolution de l'abstention — premier et deuxième tour"));
- for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.abstentions,ratio(r.abstentions,r.inscrits),r.tour===2?'#dda190':'#dac4ab');
+ for(const r of rounds)lineBar(root,r.annee+' · T'+r.tour,r.abstentions,ratio(r.abstentions,r.inscrits),r.tour===2?'#9eb5c5':'#b7cbda');
  root.append(el('h3',null,"Taux d'abstention — série historique municipale"));
  createTable(root,['Indicateur',...rounds.map(r=>r.annee+' T'+r.tour)],
  [['Abstention',...rounds.map(r=>pct(ratio(r.abstentions,r.inscrits)))],

@@ -64,3 +64,8 @@
 - Une donnée annuelle se prépare d’avance (scripts/prepare-*.js). Pas d’appel en direct à chaque recherche.
 - Maquette 3D : l’ordre des couches (parkings, voies, espaces verts) ne se lit que dans public/maquette-3d/couches.js, et la
   limite du terrain dans limites.js. Un parking se pose en bande (bandes.js), une voie par son milieu (voies.js).
+- Couleurs « Grand large » : demande de Simon du 29 décembre 2026, elles remplacent celles du road book 10 (bordeaux, brique,
+  beige). Fond toujours blanc. Une couleur par famille d’onglets : Territoire bleu, Socio / Démo rouge brique, Immo vert,
+  Terrain et quartier ocre ; une par outil : Étude bleu, Contacts rouge brique, Maquette 3D vert. Elles se règlent en haut de
+  public/atlas-theme.css (--c-…, --f). Une icône différente par onglet : public/atlas-icones.js.
+  Restent à part : couleurs des DPE, des nuances politiques, des cartes et des matériaux de la maquette.

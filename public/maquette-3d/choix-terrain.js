@@ -258,8 +258,8 @@
  const latlng=([x,y])=>[y,x],anneaux=g=>polygones(g).map(p=>p.map(a=>a.map(latlng)));
  function style(id){
   const pris=selection.a(id),dessus=survolee===id,photo=$('carte').classList.contains('photo');
-  return{color:pris?'#b83e1c':photo?'#fffcf5':'#6e4044',weight:pris?1.5:dessus?2.2:1,opacity:pris||dessus?1:photo?.8:.65,
-   fill:pris||dessus,fillColor:pris?'#b83e1c':photo?'#fffcf5':'#b37718',fillOpacity:pris?(dessus?.55:.4):.28};
+  return{color:pris?'#0e7346':photo?'#f9fdff':'#395364',weight:pris?1.5:dessus?2.2:1,opacity:pris||dessus?1:photo?.8:.65,
+   fill:pris||dessus,fillColor:pris?'#0e7346':photo?'#f9fdff':'#328ec6',fillOpacity:pris?(dessus?.55:.4):.28};
  }
  function survoler(p){
   const id=p?.id||null;if(id===survolee)return;
@@ -285,7 +285,7 @@
  function poserEpingle(){
   epingle?.remove();epingle=null;
   if(adresse&&carte)epingle=L.marker([adresse.latitude,adresse.longitude],{interactive:false,keyboard:false,icon:L.divIcon({className:'epingle',iconSize:[30,40],iconAnchor:[15,39],
-   html:'<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C8 28 2 22 2 14.500a13 13 0 0126 0C28 22 22 28 15 39z" fill="#38171b" stroke="#fffcf5" stroke-width="2"/><circle cx="15" cy="14.500" r="5" fill="#fffcf5"/></svg>'})}).addTo(carte);
+   html:'<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C8 28 2 22 2 14.500a13 13 0 0126 0C28 22 22 28 15 39z" fill="#07212f" stroke="#f9fdff" stroke-width="2"/><circle cx="15" cy="14.500" r="5" fill="#f9fdff"/></svg>'})}).addTo(carte);
  }
 
  /* ---------- sélection ---------- */
@@ -328,7 +328,7 @@
   dates(codes);
   $('effacer').disabled=!n;$('valider').disabled=!n||n>MAX;
   contour?.remove();contour=null;
-  if(carte&&contours.length)contour=L.polygon(contours.map(c=>[c.map(latlng)]),{pane:'contour',interactive:false,fill:false,color:'#b83e1c',weight:4.5,smoothFactor:0,lineJoin:'round'}).addTo(carte);
+  if(carte&&contours.length)contour=L.polygon(contours.map(c=>[c.map(latlng)]),{pane:'contour',interactive:false,fill:false,color:'#0e7346',weight:4.5,smoothFactor:0,lineJoin:'round'}).addTo(carte);
  }
  /* Date du cadastre : celle des parcelles choisies, sinon celle des communes lues autour de l'adresse. */
  function dates(codes){
