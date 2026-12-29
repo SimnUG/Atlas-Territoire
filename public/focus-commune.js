@@ -26,9 +26,9 @@ window.AtlasFocusCommune = (() => {
     async function load() {
       const status = make('p', 'Chargement du Focus commune…');
       status.setAttribute('role', 'status');
-      node.replaceChildren(status);
+      node.replaceChildren(window.AtlasOssature?.('Chargement du Focus commune…') || status);
       try {
-        const response = await fetch('/api/focus-commune?' + params);
+        const response = await (window.atlasFetch || fetch)('/api/focus-commune?' + params);
         if (!response.ok) throw new Error(response.status === 404 ?
           'Cette commune est absente du millésime disponible.' : 'Le Focus commune est temporairement indisponible.');
         const data = await response.json();

@@ -95,3 +95,12 @@
 .atlas-load-retry:hover{background:#f7f3ee}
 .atlas-load-retry[hidden]{display:none}
 @media(max-width:640px){.atlas-load-banner{flex-direction:column;align-items:flex-start}}
+.atlas-ossature{display:grid;gap:18px;padding:6px 0 30px}
+.atlas-ossature-texte{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.atlas-ossature i{display:block;background:#f3f0ec;border-radius:12px}
+.atlas-ossature>div{display:grid;gap:16px}
+.atlas-ossature-tuiles{grid-template-columns:repeat(4,1fr)}.atlas-ossature-tuiles i{height:96px}
+.atlas-ossature-cartes{grid-template-columns:3fr 2fr}.atlas-ossature-cartes i{height:270px}
+.atlas-ossature-lignes{gap:10px!important}.atlas-ossature-lignes i{height:20px;border-radius:6px}
+@media(prefers-reduced-motion:no-preference){.atlas-ossature i{animation:atlas-ossature 1.4s ease-in-out infinite alternate}}
+@keyframes atlas-ossature{to{background:#faf8f5}}

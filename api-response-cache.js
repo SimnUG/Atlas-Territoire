@@ -10,7 +10,7 @@ const CACHE=new Map();
 const LIMIT=200,MAX_BYTES=4*1024*1024,MAX_TOTAL_BYTES=24*1024*1024;
 const TTL_MS=6*60*60*1000,PARTIAL_TTL_MS=10*60*1000;
 const PATHS=new Set([
- '/api/profil-administratif','/api/population-insee','/api/familles-insee',
+ '/api/etude-prete','/api/profil-administratif','/api/population-insee','/api/familles-insee',
  '/api/emploi-insee','/api/salaires-insee','/api/revenus-insee',
  '/api/migrations-insee','/api/migrations-melodi','/api/migrations-detail-insee',
  '/api/logements-insee-complet','/api/logements-detail','/api/etude-complements',

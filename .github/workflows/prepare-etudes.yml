@@ -1,0 +1,40 @@
+name: Préparer les études communales du 44 et du 85
+# Une fois par an, à la sortie d'un nouveau millésime : lancer depuis une branche, jamais depuis main.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'scripts/prepare-etudes.js'
+      - 'scripts/controle-etudes.js'
+      - '.github/workflows/prepare-etudes.yml'
+permissions:
+  contents: read
+concurrency:
+  group: prepare-etudes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  etudes:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --omit=dev --no-audit --no-fund
+      - name: Télécharger les fichiers complets et préparer les communes
+        run: node --max-old-space-size=8000 scripts/prepare-etudes.js
+      - name: Comparer dix communes avec les réponses en direct
+        run: node scripts/controle-etudes.js
+      - name: Publier sur la branche en cours
+        run: |
+          git add -f data/etudes-44-85/*.json.gz
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Préparer les études communales du 44 et du 85"
+            git pull -q --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF"
+          fi

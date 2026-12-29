@@ -44,6 +44,7 @@ const parcelleRadar=require('./parcelle-radar-search');
 const annonceRadar=require('./parcelle-radar-annonce');
 const scope4485 = require('./scope-44-85');
 const apiCache = require('./api-response-cache');
+const etudes = require('./etudes-preparees');
 const dashboardAssets = require('./dashboard-assets');
 const syntheseWord = require('./synthese-word');
 const synthesePdf = require('./synthese-pdf');
@@ -354,6 +355,15 @@ http.createServer(async(req,res)=>{
     },360000);
     jobNew.timer.unref?.();
     pending.set(key,jobNew);
+  }
+  // Données annuelles préparées d'avance : le service extérieur n'est appelé que si elles manquent.
+  const preparee=etudes.lire(url.pathname,url.searchParams);
+  if(preparee)return send(res,200,preparee);
+  if(url.pathname==='/api/etude-prete'){
+    const code=(url.searchParams.get('code_insee')||'').trim();
+    if(!scope4485.supported(code))return send(res,422,{statut:'invalide',erreur:'Commune hors 44/85'});
+    try{return send(res,200,await etudes.pack(code,url.searchParams.get('partie')==='2'?2:1))}
+    catch(e){return send(res,503,{statut:'indisponible',erreur:'Étude préparée indisponible'})}
   }
   if(url.pathname==='/api/google-maps-config'){
     // Restrict the browser key by HTTPS referrer (Render domain) in Google Cloud.

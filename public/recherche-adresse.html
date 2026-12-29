@@ -104,14 +104,41 @@ historyClear.onclick=async()=>{
  try{await AtlasHistorique.removeAll();await renderHistory()}catch(e){showStatus(e.message)}
 };
 renderHistory();
-input.addEventListener('input',()=>{selected=null;clearTimeout(timer);if(controller)controller.abort();closeSuggestions();showStatus('');const q=input.value.trim();if(q.length<3)return;timer=setTimeout(async()=>{controller=new AbortController();try{const r=await fetch('/api/recherche?adresse='+encodeURIComponent(q),{signal:controller.signal});const json=await r.json();if(!r.ok)return;const list=json.resultats||[];if(!list.length)return;suggest.replaceChildren();for(const item of list){const b=document.createElement('button');b.type='button';b.textContent=item.adresse;const detail=document.createElement('small');detail.textContent=item.commune||'';b.append(detail);b.onclick=()=>{selected=item;input.value=item.adresse;closeSuggestions();form.requestSubmit()};suggest.append(b)}suggest.style.display='block'}catch(e){if(e.name!=='AbortError')showStatus('Recherche d’adresses momentanément indisponible.')}},340)});
+input.addEventListener('input',()=>{selected=null;clearTimeout(timer);if(controller)controller.abort();closeSuggestions();showStatus('');const q=input.value.trim();if(q.length<3)return;timer=setTimeout(async()=>{controller=new AbortController();try{const r=await fetch('/api/recherche?adresse='+encodeURIComponent(q),{signal:controller.signal});const json=await r.json();if(!r.ok)return;const list=json.resultats||[];if(!list.length)return;suggest.replaceChildren();for(const item of list){const b=document.createElement('button');b.type='button';b.textContent=item.adresse;const detail=document.createElement('small');detail.textContent=item.commune||'';b.append(detail);b.onclick=()=>{selected=item;input.value=item.adresse;closeSuggestions();form.requestSubmit()};suggest.append(b)}suggest.style.display='block';prechargerEtude()}catch(e){if(e.name!=='AbortError')showStatus('Recherche d’adresses momentanément indisponible.')}},340)});
+// Dès les premières suggestions : la page de l'étude et ses fichiers arrivent d'avance.
+let prechargee=false;
+async function prechargerEtude(){
+ if(prechargee)return;prechargee=true;
+ try{
+  const page=new DOMParser().parseFromString(await (await fetch('/dashboard.html')).text(),'text/html');
+  const immediats=[page,...[...page.querySelectorAll('#assets-focus-commune')].map(t=>t.content)];
+  for(const n of immediats.flatMap(p=>[...p.querySelectorAll('script[src],link[rel=stylesheet]')])){
+   const l=document.createElement('link');l.rel='prefetch';l.href=n.getAttribute('src')||n.getAttribute('href');document.head.append(l);
+  }
+ }catch(_){prechargee=false}
+}
+// Une adresse choisie dans la liste est déjà localisée : l'étude s'ouvre sans page d'attente.
+async function ouvrirEtude(loc){
+ const next=new URLSearchParams({adresse:loc.adresse,code_insee:loc.code_insee});
+ if(loc.ban_id)next.set('ban_id',loc.ban_id);
+ try{
+  const historique=window.AtlasHistorique;
+  const garder=(async()=>{const entree=await historique?.remember(loc,loc.adresse);if(entree)await historique.markComplete();return entree})();
+  const entree=await Promise.race([garder,new Promise(r=>setTimeout(r,400))]);
+  if(entree)next.set('historique',entree.id);
+ }catch(_){}
+ try{sessionStorage.setItem('atlas-etude-localisee',JSON.stringify({loc,at:Date.now()}))}catch(_){}
+ window.location.assign('/dashboard.html?'+next);
+}
 form.addEventListener('submit',async(e)=>{
  e.preventDefault();
  window.AtlasHistorique?.requestPersistence();closeSuggestions();const q=input.value.trim();
  if(q.length<3)return;
- showStatus('Préparation de votre analyse…');
+ showStatus('Ouverture de votre étude…');
  // Une nouvelle recherche passe par la progression en temps réel.
  // Les rectangles d'historique ouvrent l'étude de marché de cette adresse.
+ if(selected?.adresse===q&&/^(44|85)\d{3}$/.test(selected.code_insee||'')&&
+   Number.isFinite(selected.latitude)&&Number.isFinite(selected.longitude))return ouvrirEtude(selected);
  const next=new URLSearchParams({adresse:q});
  if(selected?.adresse===q&&/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(selected.code_insee||'')){
   next.set('code_insee',selected.code_insee);

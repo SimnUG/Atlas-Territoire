@@ -280,7 +280,7 @@ function render(root,state){
     try{
      const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),68000);
      let response;
-     try{response=await fetch('/api/elections-bureaux?code_insee='+encodeURIComponent(code),
+     try{response=await (window.atlasFetch||fetch)('/api/elections-bureaux?code_insee='+encodeURIComponent(code),
       {signal:ctrl.signal,headers:{Accept:'application/json'}})}
      finally{clearTimeout(timeout)}
      const data=await response.json();

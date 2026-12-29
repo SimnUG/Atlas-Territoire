@@ -4,6 +4,10 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atlas — Analyse territoriale</title>
 <link rel="stylesheet" href="/mockup.css">
+<script>/* Les réponses préparées de la commune partent avant même le code de la page. */
+window.atlasPret=(function(){var c=new URLSearchParams(location.search).get('code_insee')||'';
+return /^(44|85)\d{3}$/.test(c)?{code:c,envoi:fetch('/api/etude-prete?code_insee='+c).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}:null})()</script>
+<link rel="preload" as="style" href="/focus-commune.css"><link rel="preload" as="script" href="/focus-planches.js"><link rel="preload" as="script" href="/focus-commune.js">
 <link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-cadre.js"></script></head>
 <body class="p-etude">
 <div class="app">
