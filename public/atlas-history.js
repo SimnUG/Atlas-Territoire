@@ -47,6 +47,9 @@
    tx.onabort=()=>reject(tx.error||Error('Stockage interrompu'));
   });
  }
+ // Onglets retirés du menu : une étude qui s'était arrêtée sur eux s'ouvre sur Focus commune.
+ const RETIRES=new Set(['programmation','commercialisation']);
+ const openable=item=>item&&RETIRES.has(item.lastTab)?{...item,lastTab:'focus-commune'}:item;
  const keyOf=(code,ban,address)=>{
   const c=String(code||'').trim().toUpperCase();
   if(!/^(?:\d{5}|2[AB]\d{3})$/.test(c))return null;
@@ -88,7 +91,7 @@
    code_insee:loc.code_insee,commune:loc.commune||'',
    ban_id:loc.ban_id||'',code_postal:loc.code_postal||'',
    localisation:loc,created:old?.created||Date.now(),
-   visited:Date.now(),lastTab:old?.lastTab||'programmation',
+   visited:Date.now(),lastTab:openable(old)?.lastTab||'focus-commune',
    complete:old?.complete===true,preloadProblems:old?.preloadProblems||[]
   };
   await transaction('readwrite',STORE,s=>s.put(item));
@@ -118,7 +121,7 @@
   active=item.id;
   item.visited=Date.now();
   await transaction('readwrite',STORE,s=>s.put(item));
-  return item;
+  return openable(item);
  }
  // Les anciennes versions conservaient aussi les tableaux entièrement
  // vides. Les écarter à la lecture sans supprimer les études de cet appareil.
@@ -133,8 +136,9 @@
     Object.values(profile?.composition||{}).some(Number.isFinite));
  }
  // Une étude enregistrée garde ses chiffres, sauf s'ils portent une erreur
- // corrigée le 22 décembre 2026 : seule la réponse concernée est relue.
+ // corrigée les 22 et 29 décembre 2026 : seule la réponse concernée est relue.
  function beforeCorrection(url,data){
+  if(url.startsWith('/api/contexte-foncier?'))return !data.risques;
   if(url.startsWith('/api/parc-social-rpls?'))return !!data.occupation&&!('association' in data.occupation);
   if(url.startsWith('/api/logements-detail?')){
    const pieces=data.commune?.pieces;
@@ -142,7 +146,7 @@
   }
   if(url.startsWith('/api/migrations-detail-insee?'))return !!data.profilsParOrigine&&!data.noms;
   if(url.startsWith('/api/permis-sitadel?'))
-   return Array.isArray(data.dossiers)&&data.dossiers.some(d=>/\u00c3\u0082\u00c2/.test((d?.adresse||'')+(d?.demandeur||'')));
+   return !('edition' in data)||Array.isArray(data.dossiers)&&data.dossiers.some(d=>/\u00c3\u0082\u00c2/.test((d?.adresse||'')+(d?.demandeur||'')));
   return false;
  }
  function usableResponse(url,data){
@@ -323,6 +327,6 @@
   list,find,remember,markComplete,rememberTab,activateSaved,remove,removeAll,count,storageStatus,requestPersistence,
   flush:async()=>Promise.allSettled([...pending]),
   get active(){return active},
-  keyOf,normalizeUrl,shareable,usableResponse
+  keyOf,openable,normalizeUrl,shareable,usableResponse
  };
 })(window);

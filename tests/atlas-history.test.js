@@ -57,6 +57,20 @@ test('Les réponses enregistrées avant les corrections du 22 décembre 2026 son
  assert.equal(ok(logements,{commune:{pieces:[{piece:'4 pièces',valeur:1},{piece:'5 pièces ou plus',valeur:2}]}}),true);
  assert.equal(ok(migrations,{statut:'disponible',profilsParOrigine:{}}),false);
  assert.equal(ok(migrations,{statut:'disponible',profilsParOrigine:{},noms:{}}),true);
- assert.equal(ok(permis,{statut:'disponible',dossiers:[{adresse:'LOUA\u00c3\u0082\u00c2\u008bTRIE'}]}),false);
- assert.equal(ok(permis,{statut:'disponible',dossiers:[{adresse:'LOUËTRIE',demandeur:null}]}),true);
+ assert.equal(ok(permis,{statut:'disponible',edition:'2026-11',dossiers:[{adresse:'LOUA\u00c3\u0082\u00c2\u008bTRIE'}]}),false);
+ assert.equal(ok(permis,{statut:'disponible',edition:'2026-11',dossiers:[{adresse:'LOUËTRIE',demandeur:null}]}),true);
+});
+test('Permis sans édition et risques vides : relus après les corrections du 29 décembre 2026',()=>{
+ const {usableResponse:ok}=app(),permis='/api/permis-sitadel?code_insee=44109',risques='/api/contexte-foncier?code_insee=44109&lat=47&lon=-1';
+ assert.equal(ok(permis,{statut:'disponible',dossiers:[]}),false);
+ assert.equal(ok(permis,{statut:'disponible',edition:null,dossiers:[]}),true);
+ assert.equal(ok(risques,{urbanisme:null,risques:null}),false);
+ assert.equal(ok(risques,{urbanisme:null,risques:{statut:'aucun',risques:[]}}),true);
+});
+test('Une étude arrêtée sur un onglet retiré s’ouvre sur Focus commune',()=>{
+ const {openable}=app();
+ assert.equal(openable({id:'x',lastTab:'programmation'}).lastTab,'focus-commune');
+ assert.equal(openable({id:'x',lastTab:'commercialisation'}).lastTab,'focus-commune');
+ assert.equal(openable({id:'x',lastTab:'prix'}).lastTab,'prix');
+ assert.equal(openable(null),null);
 });

@@ -51,6 +51,9 @@
   s.value=String(current);s.onchange=()=>{callback(s.value);draw()};
   return s;
  }
+ const enLettres=(iso,options)=>new Date(iso+'T12:00:00Z').toLocaleDateString('fr-FR',{timeZone:'UTC',...options});
+ const jourLong=iso=>enLettres(iso,{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ');
+ const moisLong=mois=>enLettres(mois+'-01',{month:'long',year:'numeric'});
  function heading(city,data){
   const top=elem('div','pc-topline');
   const left=elem('div');
@@ -58,6 +61,7 @@
   const name=elem('div','pc-commune');
   append(name,elem('h1',null,city),elem('span','pc-pink-tag','2026 partiel'));
   left.append(name,elem('p','pc-muted','Période 2013–2026 · Source : Sit@del · '+(data?.lignes_source??data?.dossiers?.length??'—')+' dossiers Sitadel (PC et DP)'));
+  if(data?.edition)left.append(elem('p','pc-muted','Permis connus jusqu’au '+jourLong(data.jusquau)+' · édition de '+moisLong(data.edition)));
   const right=elem('div','pc-top-right');
   right.append(elem('small','pc-eyebrow','QUARTIER À AFFICHER'));
   const quart=dropdown('Quartier à afficher',[['commune','Commune seule']],'commune',()=>{},'pc-quarter');
@@ -429,9 +433,9 @@
   }
   if(d.statut!=='disponible'){
    const message=elem('div','pc-loading pc-loading-diagnostic');
-   message.append(elem('strong',null,'Données Sitadel momentanément indisponibles'));
-   message.append(elem('p',null,d.erreur||d.message||'Le service national n’a pas répondu. Aucune donnée fictive n’est affichée.'));
-   const retry=elem('button','pc-retry','Réessayer la connexion Sitadel');
+   message.append(elem('strong',null,'Les permis ne sont pas disponibles pour le moment'));
+   message.append(elem('p',null,'Le service du ministère n’a pas répondu. Vous pouvez réessayer maintenant ou un peu plus tard.'));
+   const retry=elem('button','pc-retry','Réessayer');
    retry.type='button';retry.onclick=()=>window.atlasReloadPermis?.();
    message.append(retry);rootRef.append(message,footnote());return;
   }

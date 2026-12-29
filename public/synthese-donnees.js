@@ -3,14 +3,6 @@
 (function(){
  // La cartographie de l'onglet Équipements reste masquée ; les autres rubriques conservent leurs sous-parties.
  const CATALOGUE=[
-  {id:'programmation',label:'Programmation théorique',group:'Programmation',items:[
-   ['scenario','Scénario de logements et surfaces'],['demographie','Indicateurs démographiques et évolution de population'],
-   ['logements','Composition du parc de logements existant'],
-   ['permis','Dynamique des permis de construire'],
-   ['prix','Indicateurs de prix immobiliers']]},
-  {id:'commercialisation',label:'Commercialisation',group:'Programmation',items:[
-   ['comparables','Références de programmes neufs'],['financement','Hypothèses de prix et de solvabilité'],['prix-marche','Prix du marché immobilier'],['revenus','Revenus et pouvoir d’achat des ménages'],
-   ['loyers','Loyers du parc privé'],['dvf','Transactions immobilières DVF']]},
   {id:'population',label:'Population',group:'Socio / Démographie',items:[
    ['evolution','Population : évolution en séries longues'],['ages','Population par tranches d’âge'],
    ['csp','Population par catégorie socioprofessionnelle (CSP)'],['origines','Population par origines']]},
@@ -111,7 +103,12 @@
   }catch(_){return new Set()}
  }
  function save(key,selected){
-  try{localStorage.setItem(key,JSON.stringify({selected:[...selected],updatedAt:Date.now()}))}
+  try{
+   // Les choix faits dans une rubrique retirée du menu restent enregistrés, sans être affichés.
+   const avant=JSON.parse(localStorage.getItem(key)||'null')?.selected;
+   const retires=Array.isArray(avant)?avant.filter(k=>/^(?:programmation|commercialisation)\./.test(k)):[];
+   localStorage.setItem(key,JSON.stringify({selected:[...selected,...retires],updatedAt:Date.now()}));
+  }
   catch(e){console.warn('Sélection de synthèse non enregistrée :',e)}
  }
  function selectedGroups(selected){
@@ -124,7 +121,7 @@
  // garantit ni la fin des requêtes ni la fraîcheur des chiffres exportés.
  const requestsByGroup={
   population:['population'],familles:['families'],emploi:['employment'],salaires:['salaries'],
-  revenus:['revenus'],commercialisation:['revenus'],equipements:['equipementsBpe'],
+  revenus:['revenus'],equipements:['equipementsBpe'],
   migrations:['migrations','migrationsDetail','migrationsMelodi'],
   elections:['elections','electionsBureaux','electionsPersona','population','employment'],
   logements:['logementsReference'],social:['social'],sru:['sru'],zonage:['zonage'],

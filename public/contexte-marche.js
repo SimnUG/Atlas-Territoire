@@ -19,6 +19,17 @@
   }).catch(()=>{if(!host.isConnected)return;const b=n('button','Réessayer');b.type='button';b.onclick=load;host.replaceChildren(n('p','Source temporairement indisponible.'),b)})}
   load();
  }
+ // Géorisques numérote les familles sur deux chiffres (11 Inondation) et leurs
+ // précisions sur trois (112 Par une crue à débordement lent).
+ function grouper(lignes){
+  const familles=[],parCode=new Map();
+  for(const l of lignes)if(!l.code||l.code.length===2){const f={...l,precisions:[]};familles.push(f);if(l.code)parCode.set(l.code,f)}
+  for(const l of lignes)if(l.code?.length>2){
+   const f=parCode.get(l.code.slice(0,2));
+   if(f)f.precisions.push(l.libelle);else familles.push({...l,precisions:[]});
+  }
+  return familles;
+ }
  function render(root,id,s){
   if(!['focus','artificialisation','risques'].includes(id))return false;
   const code=s.loc?.code_insee;
@@ -39,9 +50,18 @@
   }
   if(id==='risques'){
    section.append(n('h2','Risques recensés à '+s.loc.commune));
-   const rows=s.risk?.risques;
-   section.append(n('p',Array.isArray(rows)?rows.length+' aléa(s) renvoyé(s) par Géorisques à l’échelle de la commune.':'L’inventaire communal n’est pas encore disponible.'));
-   if(rows?.length)section.append(table([['Aléa recensé dans la commune'],...rows.map(v=>[v])]));
+   const lignes=s.risk?.details||(s.risk?.risques||[]).map(libelle=>({code:null,libelle}));
+   if(lignes.length){
+    const familles=grouper(lignes),precisions=lignes.length-familles.length;
+    section.append(n('p',lignes.length+(lignes.length>1?' risques recensés':' risque recensé')+' par Géorisques à l’échelle de la commune'
+      +(precisions?', dont '+precisions+(precisions>1?' précisions rangées':' précision rangée')+' sous leur famille':'')+'.'),
+     table([['Famille de risque','Précisions pour la commune'],...familles.map(f=>[f.libelle,f.precisions.join(' · ')||'—'])]));
+   }else if(s.risk)section.append(n('p','Géorisques a répondu : aucun risque n’est recensé dans cette commune.'));
+   else if(s.contextRequest||!s.riskRead)section.append(n('p','Lecture de Géorisques…'));
+   else{
+    const b=n('button','Réessayer');b.type='button';b.onclick=()=>global.atlasReloadRisques();
+    section.append(n('p','Géorisques n’a pas répondu. Aucun risque n’est affiché pour le moment.'),b);
+   }
    section.append(n('p','Pour vérifier l’exposition du terrain et les prescriptions applicables, consultez le rapport à l’adresse et les plans de prévention.'),
     link('Consulter Géorisques','https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi'));return true;
   }
@@ -62,5 +82,5 @@
    box.append(n('p','Sources : IGN, contours IRIS au jour de la consultation et DGFiP, DVF 2025.'),link('Consulter la source des contours IRIS',d.sources.iris));
   });return true;
  }
- global.AtlasContexteMarche={render};
+ global.AtlasContexteMarche={render,grouper};
 })(window);
