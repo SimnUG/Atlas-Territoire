@@ -332,9 +332,10 @@ function missingDataContext(root,tab){
  }
  root.append(c);
 }
+// Programmation théorique et Commercialisation : retirées du menu à la demande de Simon (29 décembre 2026), pour
+// l'instant. Leur code et ce que Simon a saisi sont gardés.
 const groups=[
  {name:'Territoire',items:[['focus-commune','◎','Focus commune']]},
- {name:'Programmation',items:[['programmation','▥','Programmation théorique'],['commercialisation','◈','Commercialisation']]},
  {name:'Socio / Démo',items:[['population','♙','Population'],['familles','♧','Familles et ménages'],['emploi','◫','Emploi et activité'],['salaires','▤','Salaires nets'],['revenus','◇','Revenus disponibles'],['migrations','⇄','Migrations résidentielles'],['elections','▣','Élections'],['equipements','♧','Équipements et transports']]},
  {name:'Immo',items:[['logements','⌂','Logements'],['social','▥','Parc social'],['sru','▤','Loi SRU'],['zonage','◈','Zonage ABC'],['permis','▧','Permis de construire'],['prix','€','Prix (DVF)'],['loyers','◈','Loyers du parc privé'],['synthese','▤','Synthèse des données']]},
  {name:'Terrain et quartier',items:[['focus','⌖','Quartier et ventes DVF'],['batiments','⌂','Bâtiments et DPE'],['risques','△','Risques territoriaux'],['artificialisation','▧','Artificialisation']]}
@@ -955,13 +956,14 @@ function contextData(key,path,ms,visible){
  if(!state[request]){
   state[request]=get(path,ms).then(d=>{
    if(d&&d.statut!=='indisponible'&&!d.partiel)state[key]=d;
-   if(key==='context'&&d){state.risk=d.risques;state.planning=d.urbanisme}
+   if(key==='context'){state.risk=d?.risques||null;state.planning=d?.urbanisme||null;state.riskRead=true}
    if(visible.includes(state.tab))redraw();
    return d;
   }).finally(()=>{state[request]=null});
  }
  return state[request];
 }
+window.atlasReloadRisques=()=>{state.riskRead=false;ensureContext('risques');redraw()};
 function ensureContext(id){
  const l=state.loc;
  if(!l)return [];
@@ -1332,10 +1334,11 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('atlas-market-saved',redraw);
 $('print').onclick=()=>window.print();
-$('reset').onclick=()=>pick('programmation');
+$('reset').onclick=()=>pick('focus-commune');
 $('homeSearch').onclick=()=>location.assign('/recherche-adresse.html');
 $('viewAll').onclick=()=>{compact=false;redraw()};
 $('viewCompact').onclick=()=>{compact=true;redraw()};
+$('tabCount').textContent=tabs.length;
 refreshOverviewStatus();
 redraw();
 load().catch(error=>{

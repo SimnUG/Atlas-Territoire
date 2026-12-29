@@ -54,3 +54,11 @@
   .mp4, .webm, -debut.webp pour la première image, .webp si les animations sont réduites). Un clic l’agrandit.
   Les fiches de contacts du film sont des exemples : ne jamais y mettre de vrai contact.
 - Une nouvelle page d’outil charge /atlas-theme.css et /atlas-cadre.js, et son logo mène à « / ».
+- Étude de marché et outils de la Maquette 3D : suivre docs/ROADBOOK-ETUDE-ET-MAQUETTE-3D.md. Simon a donné
+  son accord d’avance le 29 décembre 2026 pour enchaîner toutes les étapes, mise en ligne comprise.
+  S’arrêter seulement dans les cas listés au début de ce road book.
+- Programmation théorique et Commercialisation : retirées de l’étude à la demande de Simon (29 décembre 2026),
+  pour l’instant. Leur code et les variantes enregistrées sont gardés. Ne pas les remettre sans une demande de
+  Simon. Avant leur retour : séparer immeuble et maisons dans la répartition T1 à T5+, reprendre les ventes de
+  l’onglet Prix, et utiliser le taux et l’assurance séparés.
+- Une donnée annuelle se prépare d’avance (scripts/prepare-*.js). Pas d’appel en direct à chaque recherche.

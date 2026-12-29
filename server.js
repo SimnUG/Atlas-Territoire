@@ -1,4 +1,5 @@
 const http = require('node:http');
+const zlib = require('node:zlib');
 const privateAccess = require('./site-auth');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -52,15 +53,18 @@ const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
 const allowed = 'https://data.geopf.fr/geocodage/search';
 
-function finish(res,status,raw,type,cacheStatus){
+function finish(res,status,raw,type,cacheStatus,kept){
  if(res.destroyed||res.writableEnded)return;
  const elapsed=Math.max(0,Date.now()-(res._atlasStarted||Date.now()));
+ const zip=raw.length>1024&&/\bgzip\b/.test(res.req?.headers['accept-encoding']||'');
+ const body=!zip?raw:kept?apiCache.compressed(kept):zlib.gzipSync(raw,{level:4});
  res.writeHead(status,{
+  'Vary':'Accept-Encoding',...(zip?{'Content-Encoding':'gzip'}:{}),
   'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
   'Server-Timing':'atlas;dur='+elapsed,
   'X-Atlas-Cache':cacheStatus||'MISS'
  });
- res.end(raw);
+ res.end(body);
  if(res._atlasRoute&&elapsed>=3000){
   // Pas d'adresse, de parcelle ni d'identifiant personnel dans les logs.
   console.info('[ATLAS-PERF]',res._atlasRoute,status,elapsed+'ms',cacheStatus||'MISS');
@@ -70,13 +74,14 @@ function send(res, status, body, type='application/json; charset=utf-8') {
  const raw=typeof body==='string'?body:JSON.stringify(body);
  const key=res._atlasCacheKey;
  if(key)apiCache.put(key,status,raw,type);
- finish(res,status,raw,type,'MISS');
+ const kept=key?apiCache.get(key):null;
+ finish(res,status,raw,type,'MISS',kept);
  if(key){
   const job=pending.get(key);
   if(job&&job.owner===res){
    pending.delete(key);
    clearTimeout(job.timer);
-   for(const waiter of job.waiters)finish(waiter,status,raw,type,'SHARED');
+   for(const waiter of job.waiters)finish(waiter,status,raw,type,'SHARED',kept);
   }
  }
 }
@@ -328,7 +333,7 @@ http.createServer(async(req,res)=>{
   res._atlasCacheKey=apiCache.keyOf(url);
   if(res._atlasCacheKey){
     const cached=apiCache.get(res._atlasCacheKey);
-    if(cached)return finish(res,200,cached.raw,cached.type,'HIT');
+    if(cached)return finish(res,200,cached.raw,cached.type,'HIT',cached);
     // Une même commune et le même millésime ne doivent jamais déclencher
     // deux calculs longs en parallèle. Le second appel reçoit exactement
     // le résultat du premier, y compris les détails de provenance.
@@ -445,7 +450,10 @@ http.createServer(async(req,res)=>{
     const code=(url.searchParams.get('code_insee')||'').trim();
     if(!permisSitadel.valid(code))return send(res,400,{statut:'invalide',erreur:'Code INSEE hors 44/85 ou invalide'});
     try{return send(res,200,await permisSitadel.permits(code))}
-    catch(e){return send(res,503,{statut:'indisponible',erreur:e.message})}
+    catch(e){
+      console.warn('[ATLAS] Sitadel :',e.message);
+      return send(res,503,{statut:'indisponible',erreur:'Le service des permis du ministère ne répond pas pour le moment.'});
+    }
   }
   if(url.pathname==='/api/permis-contour'){
     const code=(url.searchParams.get('code_insee')||'').trim().toUpperCase();

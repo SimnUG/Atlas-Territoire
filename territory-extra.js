@@ -68,21 +68,24 @@ async function risks({code_insee}){
   url.searchParams.set('code_insee',code_insee);
   url.searchParams.set('page_size','100');
   const raw=await withCache('risques:'+code_insee,()=>fetchOfficial(url.toString()),86400000);
-  const rows=objectArray(raw);
-  const risques=[];
+  // Géorisques range les risques de la commune dans risques_detail.
+  const rows=objectArray(raw).flatMap(r=>Array.isArray(r?.risques_detail)?r.risques_detail:[r]);
+  const details=[];
   for(const row of rows){
-   const p=row.properties||row;
-   const text=label(p)||value(p?.libelle_risque_long||p?.nomRisque||null);
-   if(text&&!risques.includes(text))risques.push(text);
+   const p=row?.properties||row;
+   const text=value(p?.libelle_risque_long)||label(p)||value(p?.nomRisque);
+   if(text&&!details.some(d=>d.libelle===text))
+    details.push({code:/^\d{2,}$/.test(String(p?.num_risque??''))?String(p.num_risque):null,libelle:text});
   }
-  if(!risques.length)return null;
-  return {source:sources.risques,risques:risques.slice(0,35),niveau:'commune',code_insee,
+  return {statut:details.length?'recenses':'aucun',source:sources.risques,
+   risques:details.map(d=>d.libelle),details,niveau:'commune',code_insee,
    avertissement:'Risques recensés dans la commune : leur présence ne prouve pas que la parcelle est exposée. Consulter les PPR et cartographies à l’adresse exacte.'};
  }catch(_){return null}
 }
 async function analyze({longitude,latitude,code_insee}){
  const [u,r]=await Promise.all([urbanism({longitude,latitude}),risks({code_insee})]);
- return {urbanisme:u,risques:r,sources_supplementaires:[
+ // Sans réponse de Géorisques, ne rien conserver : la demande doit pouvoir être relancée.
+ return {urbanisme:u,risques:r,...(r?{}:{partiel:true}),sources_supplementaires:[
   ...(u?[sources.urbanisme]:[]),...(r?[sources.risques]:[])
  ]};
 }

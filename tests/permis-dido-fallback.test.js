@@ -11,10 +11,13 @@ const sample=(code,id,kind='PC',etat='5')=>({
  DENOM_DEM:'PROMOTEUR EXEMPLE',ADR_LIBVOIE_TER:'RUE DE LA GARE'
 });
 
-test('DiDo JSON : premier tour + deuxième tour, garder les PC et ignorer DP / annulés',async()=>{
+test('DiDo JSON, si le CSV échoue : premier tour + deuxième tour, garder les PC et ignorer DP / annulés',async()=>{
  const original=global.fetch,urls=[];
  global.fetch=async input=>{
-  const u=new URL(String(input));urls.push(u);
+  const u=new URL(String(input));
+  if(!/\/(rows|csv)$/.test(u.pathname))return {ok:true,json:async()=>({millesime:'2026-11'})};
+  if(u.pathname.endsWith('/csv'))return {ok:false,status:503};
+  urls.push(u);
   assert.equal(u.searchParams.get('COMM'),'eq:85081');
   assert.equal(u.searchParams.get('TYPE_DAU'),null);
   const rows=u.searchParams.get('page')==='1'
@@ -34,11 +37,11 @@ test('DiDo JSON : premier tour + deuxième tour, garder les PC et ignorer DP / a
   assert.equal(urls.length,2);
  }finally{global.fetch=original}
 });
-test('DiDo : export CSV officiel filtré récupère le permis si JSON échoue',async()=>{
+test('DiDo : l’export CSV officiel filtré est demandé en premier et suffit',async()=>{
  const original=global.fetch;
  global.fetch=async input=>{
   const u=new URL(String(input));
-  if(u.pathname.endsWith('/rows'))return {ok:false,status:429,text:async()=> 'Trop de requêtes'};
+  if(!/\/(rows|csv)$/.test(u.pathname))return {ok:true,json:async()=>({millesime:'2026-11'})};
   assert.ok(u.pathname.endsWith('/csv'));
   assert.equal(u.searchParams.get('COMM'),'eq:44109');
   const csv=[
@@ -59,6 +62,7 @@ test('DiDo : une réponse non filtrée sur la commune est rejetée',async()=>{
  const original=global.fetch;
  global.fetch=async input=>{
   const u=new URL(String(input));
+  if(!/\/(rows|csv)$/.test(u.pathname))return {ok:true,json:async()=>({millesime:'2026-11'})};
   if(u.pathname.endsWith('/rows'))return {ok:true,json:async()=>({rows:[sample('75056','Faux-PC')]})};
   return {ok:false,status:503};
  };

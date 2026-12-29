@@ -11,6 +11,33 @@ const SOURCE='https://www.data.gouv.fr/datasets/liste-des-permis-de-construire-e
 const FIELD='COMM';
 const cache=new Map(), geoCache=new Map();
 const now=()=>Date.now();
+// Le ministère dépose l'édition du mois avant de l'ouvrir. Demander la dernière
+// édition ouverte, sinon l'API refuse de répondre jusqu'à la date de diffusion.
+const META=API.replace(/\/rows$/,'');
+let edition=null;
+const editionDe=mois=>({millesime:mois.toISOString().slice(0,7),
+ // Une édition couvre les permis jusqu'à la fin du mois précédent.
+ jusquau:new Date(mois-86400000).toISOString().slice(0,10)});
+async function editionPubliee(){
+ if(edition&&edition.until>now())return edition.value;
+ const r=await fetch(META,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error('DiDo SDES : édition inconnue, HTTP '+r.status);
+ const d=await r.json(),m=/^(\d{4})-(\d{2})$/.exec(d.millesime||'');
+ if(!m)throw Error('DiDo SDES : édition illisible');
+ const ouverture=Date.parse(d.date_diffusion||d.published||0),ouverte=ouverture<=now();
+ const value=editionDe(new Date(Date.UTC(+m[1],+m[2]-1-(ouverte?0:1),1)));
+ edition={value,until:Math.min(now()+3600000,ouverte?Infinity:ouverture)};
+ return value;
+}
+// Fiche de l'édition illisible : l'édition par défaut, puis les deux mois précédents.
+async function editionsPossibles(errors){
+ try{return [await editionPubliee()]}
+ catch(e){
+  errors.push(e.message);
+  const d=new Date(now());
+  return [null,...[1,2].map(k=>editionDe(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-k,1))))];
+ }
+}
 const valid=c=>/^(?:[0-9]{5}|2[AB][0-9]{3})$/i.test(String(c||''));
 function val(row,key) {
  if(!row||typeof row!=='object')return null;
@@ -125,8 +152,9 @@ async function fetchPage(url){
  if(!rows)throw Error('DiDo : réponse sans tableau de permis ; clés : '+Object.keys(data||{}).slice(0,10).join(', '));
  return {rows,info:data};
 }
-async function retrieveRows(code){
- const pageSize=500,maxPages=200,raw=[],seenPages=new Set();
+async function retrieveRows(code,millesime){
+ // L'API n'accepte que 10, 20, 50 ou 100 lignes par page.
+ const pageSize=100,maxPages=400,raw=[],seenPages=new Set();
  let sourceRows=0,pages=0;
  for(let page=1;page<=maxPages;page++){
   const url=new URL(API);
@@ -136,6 +164,7 @@ async function retrieveRows(code){
   url.searchParams.set(FIELD,'eq:'+code);
   url.searchParams.set('page',String(page));
   url.searchParams.set('pageSize',String(pageSize));
+  if(millesime)url.searchParams.set('millesime',millesime);
   const {rows,info}=await fetchPage(url);
   pages=page;
   if(!rows.length)break;
@@ -155,12 +184,13 @@ async function retrieveRows(code){
  }
  return {rows:raw,pages,lignes_source:sourceRows,mode:'API DiDo (JSON)'};
 }
-async function retrieveCsv(code){
+async function retrieveCsv(code,millesime){
  const url=new URL(CSV_API);
  url.searchParams.set(FIELD,'eq:'+code);
  url.searchParams.set('withColumnName','true');
  url.searchParams.set('withColumnDescription','false');
  url.searchParams.set('withColumnUnit','false');
+ if(millesime)url.searchParams.set('millesime',millesime);
  const response=await fetch(url,{signal:AbortSignal.timeout(55000),headers:{Accept:'text/csv, text/plain;q=0.9,*/*;q=0.5'}});
  if(!response.ok)throw Error('DiDo CSV : HTTP '+response.status);
  const buffer=await response.arrayBuffer();
@@ -173,17 +203,23 @@ async function retrieveCsv(code){
  return {rows,pages:1,lignes_source:rows.length,mode:'API DiDo (CSV filtré)'};
 }
 async function retrieve(code){
- let out,errors=[];
- try{out=await retrieveRows(code)}
- catch(e){errors.push(e.message)}
- // Si la route JSON est rejetée ou retourne zéro ligne pour une commune,
- // réessayer l'export officiel filtré (la seconde voie ne change pas la source).
- if(!out||!out.rows.length){
-  try{const csv=await retrieveCsv(code);if(!out||csv.rows.length)out=csv}
-  catch(e){errors.push(e.message)}
+ let out,lue=null;const errors=[];
+ // Le CSV donne toute la commune en une demande ; les pages servent de secours.
+ for(const e of await editionsPossibles(errors)){
+  const refus=[];
+  for(const voie of [retrieveCsv,retrieveRows]){
+   try{
+    const reponse=await voie(code,e?.millesime);
+    if(!out||reponse.rows.length){out=reponse;lue=e}
+    if(out.rows.length)break;
+   }catch(error){refus.push(error.message)}
+  }
+  errors.push(...refus);
+  // Une commune vide n'est acceptée que si les deux voies le confirment.
+  if(out?.rows.length||(out&&!refus.length))break;
+  out=undefined;
  }
  if(!out)throw Error('Sitadel inaccessible pour '+code+' : '+errors.join(' / '));
- if(!out.rows.length&&errors.length)throw Error('Sitadel : aucune ligne vérifiée pour '+code+' ; '+errors.join(' / '));
  const dossiers=[],seen=new Set();
  for(const row of out.rows){
   const obj=normalize(row,code);
@@ -200,6 +236,7 @@ async function retrieve(code){
    n(first(row,'NB_LGT_TOT_CREES'))===null)uncertain.add(year);
  }
  return {statut:'disponible',code_insee:code,dossiers,tous_dossiers:true,
+  edition:lue?.millesime??null,jusquau:lue?.jusquau??null,
   annees_couvertes:[...years].filter(year=>!uncertain.has(year)).sort(),
   pages_consultees:out.pages,lignes_source:out.lignes_source,mode_acces:out.mode,
   message:dossiers.length?null:out.rows.length?
@@ -264,4 +301,4 @@ async function geocodes(code,ids,city){
   source:{nom:'Géoplateforme — Base Adresse Nationale',url:'https://data.geopf.fr/geocodage/search'},
   note:'Seules les adresses avec code INSEE concordant et score de rapprochement suffisant sont placées.'};
 }
-module.exports={permits,geocodes,normalize,extractArray,asRecords,csvParse,retrieveRows,retrieveCsv,n,date,valid,RID,API,CSV_API,SOURCE};
+module.exports={editionPubliee,oublier:()=>{edition=null;cache.clear()},permits,geocodes,normalize,extractArray,asRecords,csvParse,retrieveRows,retrieveCsv,n,date,valid,RID,API,CSV_API,SOURCE};
