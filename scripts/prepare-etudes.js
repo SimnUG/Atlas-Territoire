@@ -93,9 +93,18 @@ async function telecharger(jeu,dossier,utile){
  for(let essai=1;;essai++){
   try{
    const debut=Date.now(),adresse=await adresseFichier(jeu);
-   // L'Insee fabrique ses plus gros fichiers au moment de la demande : rien n'arrive pendant de longues minutes.
-   await lancer('curl',['--fail','--location','--silent','--show-error','--connect-timeout','25','--max-time','7200',
-    '--speed-limit','1','--speed-time','1500','--output',zip,adresse]);
+   // L'envoi de l'Insee se fige souvent vers 20 Mo : la demande suivante reprend là où il s'est arrêté.
+   for(let morceau=1;;morceau++){
+    try{
+     await lancer('curl',['--fail','--location','--silent','--show-error','--connect-timeout','25','--max-time','1800',
+      '--speed-limit','2000','--speed-time','20','--continue-at','-','--output',zip,adresse]);
+     break;
+    }catch(e){
+     // 18 : envoi coupé ; 28 : plus rien n'arrive ; 56 : connexion perdue. Le reste est une vraie panne.
+     if(![18,28,56].includes(e.code)||morceau===30)throw e;
+     await attendre(3000);
+    }
+   }
    const {stdout}=await lancer('unzip',['-Z1',zip]);
    const nom=stdout.split('\n').find(x=>/_data\.csv$/i.test(x));
    if(!nom)throw Error('Fichier de données absent de l’archive : '+stdout.trim());
@@ -105,7 +114,7 @@ async function telecharger(jeu,dossier,utile){
    console.log(jeu,'·',Math.round(fs.statSync(zip).size/1e6)+' Mo ·',Math.round((Date.now()-debut)/1000)+' s ·',resultat.zones.size,'territoires');
    return resultat;
   }catch(e){
-   if(essai===(e.code===28?2:4))throw Error(jeu+' : '+String(e.stderr||e.message).trim());
+   if(essai===4)throw Error(jeu+' : '+String(e.stderr||e.message).trim());
    console.warn(jeu,'essai',essai,String(e.stderr||e.message).trim());await attendre(essai*20000);
   }finally{fs.rmSync(zip,{force:true})}
  }
