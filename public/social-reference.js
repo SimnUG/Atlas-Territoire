@@ -287,7 +287,7 @@
    info.replaceChildren(el('strong',null,pluriel(places,'logement')+' placé'+(places>1?'s':'')+', '+number(sans)+' sans position connue.'),
     ' '+(current.length<all.length?'Filtre en cours : '+pluriel(visibles,'logement')+' sur '+pluriel(current.length,'position')+'. ':'')+
     (d.total&&d.total!==places+sans?'Le tableau communal compte '+pluriel(d.total,'logement')+' : ce sont deux fichiers distincts du ministère, leurs totaux peuvent différer un peu. ':'')+
-    'Source : RPLS 2025, positions indicatives.');
+    'Source : RPLS 2025, '+number(all.length)+' positions indicatives.');
    if(!leafletMap||!Llib)return;
    if(markers)markers.clearLayers();
    else{markers=Llib.layerGroup().addTo(leafletMap)}
