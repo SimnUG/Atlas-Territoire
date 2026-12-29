@@ -28,8 +28,6 @@ jobs:
       - run: npm install --ignore-scripts --omit=dev --no-audit --no-fund
       - name: Télécharger les fichiers complets et préparer les communes
         run: node --max-old-space-size=8000 scripts/prepare-etudes.js
-      - name: Comparer dix communes avec les réponses en direct
-        run: node scripts/controle-etudes.js
       - name: Publier sur la branche en cours
         run: |
           git add -f data/etudes-44-85/*.json.gz
@@ -38,3 +36,7 @@ jobs:
             git pull -q --rebase origin "$GITHUB_REF_NAME"
             git push origin "HEAD:$GITHUB_REF"
           fi
+      # Le contrôle vient après l'envoi sur la branche : une relance garde ce qui a déjà été obtenu.
+      # Une branche dont ce contrôle échoue ne se fusionne pas.
+      - name: Comparer dix communes avec les réponses en direct
+        run: node scripts/controle-etudes.js
