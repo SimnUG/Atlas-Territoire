@@ -62,3 +62,5 @@
   Simon. Avant leur retour : séparer immeuble et maisons dans la répartition T1 à T5+, reprendre les ventes de
   l’onglet Prix, et utiliser le taux et l’assurance séparés.
 - Une donnée annuelle se prépare d’avance (scripts/prepare-*.js). Pas d’appel en direct à chaque recherche.
+- Maquette 3D : l’ordre des couches (parkings, voies, espaces verts) ne se lit que dans public/maquette-3d/couches.js, et la
+  limite du terrain dans limites.js. Un parking se pose en bande (bandes.js), une voie par son milieu (voies.js).
