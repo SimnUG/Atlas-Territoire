@@ -81,19 +81,28 @@ function repondre(jeux,url){
  // L'API annonce une page suivante au-delà de la limite demandée : même comportement ici.
  return {observations,...(observations.length>max&&!/DS_BPE/.test(url)?{paging:{next:'suite'}}:{})};
 }
+/* L'adresse du fichier complet porte souvent son millésime : elle se lit au catalogue. */
+async function adresseFichier(jeu){
+ const {stdout}=await lancer('curl',['--fail','--location','--silent','--show-error','--max-time','90',MELODI+'catalog/'+jeu],{maxBuffer:5e7});
+ const fiche=[JSON.parse(stdout)].flat()[0],adresse=(fiche?.product||[]).map(p=>p.accessURL).find(u=>/_CSV_FR$/.test(u||''));
+ if(!adresse?.startsWith(MELODI+'file/'+jeu+'/'))throw Error('Fichier CSV absent du catalogue');
+ return adresse;
+}
 async function telecharger(jeu,dossier,utile){
  const zip=path.join(dossier,jeu+'.zip');
  for(let essai=1;;essai++){
   try{
-   await lancer('curl',['--fail','--location','--silent','--show-error','--connect-timeout','25','--max-time','900',
-    '--speed-limit','2000','--speed-time','60','--output',zip,`${MELODI}file/${jeu}/${jeu}_CSV_FR`]);
+   const debut=Date.now(),adresse=await adresseFichier(jeu);
+   // Le service de l'Insee envoie lentement : jusqu'à deux heures pour le plus gros fichier.
+   await lancer('curl',['--fail','--location','--silent','--show-error','--connect-timeout','25','--max-time','7200',
+    '--speed-limit','2000','--speed-time','120','--output',zip,adresse]);
    const {stdout}=await lancer('unzip',['-Z1',zip]);
    const nom=stdout.split('\n').find(x=>/_data\.csv$/i.test(x));
    if(!nom)throw Error('Fichier de données absent de l’archive : '+stdout.trim());
    const lecture=spawn('unzip',['-p',zip,nom],{stdio:['ignore','pipe','inherit']});
    const fin=new Promise((oui,non)=>lecture.on('close',c=>c?non(Error('Archive abîmée')):oui()));
    const [resultat]=await Promise.all([lireJeu(lecture.stdout,utile,JEUX[jeu]),fin]);
-   console.log(jeu,'·',Math.round(fs.statSync(zip).size/1e6)+' Mo ·',resultat.zones.size,'territoires');
+   console.log(jeu,'·',Math.round(fs.statSync(zip).size/1e6)+' Mo ·',Math.round((Date.now()-debut)/1000)+' s ·',resultat.zones.size,'territoires');
    return resultat;
   }catch(e){
    if(essai===4)throw Error(jeu+' : '+String(e.stderr||e.message).trim());
@@ -175,7 +184,7 @@ async function main(demandees){
  const utile=cle=>/^COM-(?:44|85)\d{3}$/.test(cle)||cle.startsWith('EPCI')&&epcis.has(cle.split('-').pop())||cle.startsWith('FRANCE-');
  const dossier=fs.mkdtempSync(path.join(os.tmpdir(),'atlas-etudes-')),jeux=new Map(),pannes=[];
  const file=Object.keys(JEUX);
- await Promise.all([1,2,3].map(async()=>{
+ await Promise.all([1,2,3,4].map(async()=>{
   for(let jeu;jeu=file.shift();){
    try{jeux.set(jeu,await telecharger(jeu,dossier,utile))}
    catch(e){console.error('SOURCE EN PANNE',e.message)}

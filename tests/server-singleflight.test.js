@@ -15,6 +15,7 @@ test('Deux requêtes publiques identiques partagent un calcul et restent intacte
   if(id==='node:http')return http;
   if(id==='./site-auth')return {allow:()=>true};
   if(id==='./api-response-cache')return cache;
+  if(id==='./etudes-preparees')return {lire:()=>null};
   if(id==='./pages-retirees')return require('../pages-retirees');
   if(id==='./administrative-profile')return {profile:async code=>{
    queries++;await gate;
