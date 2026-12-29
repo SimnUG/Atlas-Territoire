@@ -170,7 +170,7 @@
   /* Ce qui change la forme de la terre autour d'un parking. Un volume posé en hauteur ne touche pas le sol. */
   const poses=()=>objets('bat').filter(o=>!o.z0);
   const emprise=x=>x.kind==='bat'?C.auSol(x):x.pts;
-  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places])});
+  const lire=()=>({s:lesol(),cle:JSON.stringify([objets('terrain').map(o=>o.pts),poses().map(C.auSol),objets('parking').map(o=>[o.id,o.pts,o.alt,o.mur,o.range,o.envers]),objets('voirie').map(o=>[o.id,o.pts,o.mur]),S().places])});
   /* Le temps d'une image ou d'un calcul, rien ne bouge : l'entourage n'est lu qu'une fois. */
   const entourage=()=>(fige??lire()).cle,figer=(f,lu=fige)=>{const avant=fige;fige=lu??lire();try{return f()}finally{fige=avant}};
   /* Voie qui touche un parking : à son niveau devant l'allée, puis en rampe droite jusqu'au vrai sol. null si elle n'en touche aucun.
